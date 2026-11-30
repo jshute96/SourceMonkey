@@ -16,6 +16,11 @@
 
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# In a cloud session, the setup hook may still be installing what this
+# needs. Wait for it rather than fail with advice to install alongside it.
+# A failed setup is only reported: what it missed may since have been
+# done by hand, and if not, the error below says what's missing.
+"$root/scripts/wait-session-setup.sh" || true
 if [[ ! -f "$root/lib/harness/cli.js" ]]; then
   echo "sm-dev isn't built: The file lib/harness/cli.js is missing. Run pnpm run build." >&2
   exit 1

@@ -31,7 +31,7 @@ One-line descriptions of every source file, grouped by directory.
 | File | Description |
 |------|-------------|
 | `.claude/settings.json` | Local dev settings — Bash permissions for `pnpm` commands, and the SessionStart hook |
-| `.claude/hooks/session-start.sh` | Cloud-session startup: installs deps and Playwright's Chromium, builds `lib/` and `dist/` when stale |
+| `.claude/hooks/session-start.sh` | Cloud-session startup, in the background: installs deps and Playwright's Chromium, builds when stale |
 | `.claude/commands/codereview.md` | `/codereview` slash command — launches a background review subagent |
 | `.claude/skills/SourceMonkey-dev` | Symlink to `skills/SourceMonkey-dev/`, so agents here load the harness skill too |
 | `.claude/skills/SourceMonkey-friction` | Symlink to `skills/SourceMonkey-friction/`, so agents here log tool friction too |
@@ -50,6 +50,7 @@ One-line descriptions of every source file, grouped by directory.
 |------|-------------|
 | `scripts/build.mjs` | Build the extension into `dist/` (assets + `tsc`) and the package into `lib/` (optional `--watch`) |
 | `scripts/sm-dev` | Runs the harness's command line from this checkout, from the built `lib/` (it never builds) |
+| `scripts/wait-session-setup.sh` | Waits for the cloud-session setup hook to finish, or reports that it failed |
 | `scripts/gather-scripts.mjs` | Symlink to the `SourceMonkey-dev` skill's script of the same name, for running it on its own |
 | `scripts/zip_extension.sh` | Build and zip `dist/` for distribution; release builds add a Chrome Web Store zip without `key` |
 | `scripts/pack-npm.sh` | Pack both npm packages into `.tgz` files, with `packages/sourcemonkey/README.md` as `sourcemonkey`'s README |

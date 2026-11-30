@@ -9,7 +9,21 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
+# Run in the background, so the session starts without waiting. Commands
+# that need this setup wait for it with scripts/wait-session-setup.sh
+# (scripts/sm-dev does), which reads the status file written here.
+echo '{"async": true, "asyncTimeout": 600000}'
+
 cd "${CLAUDE_PROJECT_DIR:-.}"
+
+# Outside the checkout, so a new container starts without one. Keep in
+# step with scripts/wait-session-setup.sh.
+state=/tmp/sm-session-start
+mkdir -p "$state"
+echo "running $$" > "$state/status"
+trap 'if [ $? -eq 0 ]; then echo done; else echo failed; fi > "$state/status"' EXIT
+# The rest goes to the log, which the wait names on a failure.
+exec > "$state/log" 2>&1
 
 # Dependencies: only when a file that decides what gets installed changed
 # since the last successful install. The hash file lives in node_modules,

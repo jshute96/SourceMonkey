@@ -186,6 +186,10 @@ user before elaborating further. Default to action over planning.
 
 ## Running tests
 - See `docs/testing.md` for the full layout and harness details.
+- **In a cloud session**, `.claude/hooks/session-start.sh` installs
+  dependencies and Chromium and builds, in the background. Run
+  `scripts/wait-session-setup.sh` before tests or a build, so they don't
+  race it. `scripts/sm-dev` waits on its own.
 - To run a single test file:
   - Unit: `node --test tests/unit/<file>.test.mjs`
   - E2E: `pnpm exec playwright test tests/e2e/<file>.spec.ts`
