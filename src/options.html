@@ -34,6 +34,8 @@
       details.token-help { margin-top: 0.8em; font-size: 0.9em; }
       details.token-help summary { cursor: pointer; color: #555; }
       details.token-help ol { margin: 0.5em 0 0; padding-left: 1.4em; }
+      /* Indented under the summary, so the steps read as its contents. */
+      details.token-help > ol { padding-left: 2.8em; }
       details.token-help li { margin: 0.3em 0; }
       details.token-help code { background: #f4f4f4; padding: 0 0.25em; border-radius: 2px; }
       #local-roots textarea {
@@ -142,13 +144,11 @@
       <div id="github-auth" class="settings-section">
         <h2 class="settings-heading">GitHub authentication</h2>
         <p class="settings-hint">
-          Optional personal access token used when fetching from
-          <code>api.github.com</code> and
-          <code>raw.githubusercontent.com</code>. Lets you add private
-          repos and lifts the GitHub API limit from <strong>60</strong>
-          to <strong>5000</strong> requests per hour. Stored in
-          <code>chrome.storage.local</code> on this machine; never sent
-          to any non-GitHub host.
+          SourceMonkey can use a personal access token when
+          fetching from <code>api.github.com</code> and
+          <code>raw.githubusercontent.com</code>.<br />
+          This lets you access private repos and raises the GitHub API
+          limit from 60 to 5000 requests per hour.
         </p>
         <div class="token-row">
           <input id="github-token" type="password" autocomplete="off" spellcheck="false"
@@ -164,29 +164,40 @@
             <li>
               Open
               <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">
-                github.com/settings/personal-access-tokens
-              </a>
-              and click <strong>Generate new token</strong> (fine-grained recommended).
+                github.com/settings/personal-access-tokens</a>.
+            </li>
+            <li>Click <strong>Generate new token</strong>.</li>
+            <li>
+              Enter a <strong>Token name</strong>, such as
+              <code>SourceMonkey on &lt;computer name&gt;</code>.
             </li>
             <li>
-              <strong>Repository access</strong>: pick the repos you want
-              SourceMonkey to reach (or <em>All repositories</em> for
-              convenience). For public repos you just want higher rate
-              limits on, the default <em>Public repositories</em> selection
-              is enough.
+              Choose an <strong>Expiration</strong>. (If the token
+              expires, you can click <strong>Regenerate token</strong> and
+              save the new token here.)
             </li>
             <li>
-              <strong>Permissions → Repository → Contents</strong>: select
-              <code>Read-only</code>. That's the only scope SourceMonkey
-              uses; leave everything else at <em>No access</em>.
+              (Optional) Enable access to your private repos:
+              <ol type="a">
+                <li>
+                  Under <strong>Repository access</strong>, select
+                  <strong>All repositories</strong>.
+                </li>
+                <li>
+                  Under <strong>Permissions</strong>, click
+                  <strong>Add permissions</strong>.
+                </li>
+                <li>
+                  Type <code>contents</code> and check
+                  <strong>Contents</strong>. Leave its access at
+                  <strong>Read-only</strong>.
+                </li>
+              </ol>
             </li>
-            <li>Set an expiry, generate the token, and paste it above.</li>
+            <li>Click <strong>Generate token</strong>.</li>
+            <li>Click the <strong>Copy</strong> button beside the new token.</li>
+            <li>Paste the token in the box above and click <strong>Save</strong>.</li>
           </ol>
-          <p class="settings-hint">
-            Tip: revoke the token from the same settings page if you
-            stop using SourceMonkey. Tokens never expire automatically
-            unless you set an expiry.
-          </p>
         </details>
       </div>
 
