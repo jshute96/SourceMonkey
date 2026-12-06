@@ -6,7 +6,7 @@ One-line descriptions of every source file, grouped by directory.
 
 | File | Description |
 |------|-------------|
-| `README.md` | Primary project documentation: setup, usage, commands |
+| `README.md` | Landing page: what SourceMonkey is, getting started, and links to the user guides |
 | `CLAUDE.md` | Guidance for AI agents working in this repository |
 | `TODO.md` | Backlog of candidate follow-ups and enhancements, with the trade-off behind each — not a list of obligations |
 | `LICENSE` | MIT license text |
@@ -803,4 +803,9 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/sm-dev-json.md` | sm-dev's `--json` output: how it prints, each command's result type, and examples |
 | `docs/harness-guide.md` | User-facing: what a userscript repo installs, the `sm-dev` commands, the Playwright fixture API, known limitations |
 | `docs/releasing.md` | How to cut a release: the GitHub release, the npm packages and the Chrome Web Store upload |
+| `docs/development.md` | Building and testing SourceMonkey from a checkout: setup, build, unpacked install, tests, code layout |
+| `docs/user-guide/using-sourcemonkey.md` | User guide: adding and installing scripts, the collections and script pages, the popup, backups, options |
+| `docs/user-guide/local-development.md` | User guide: developing scripts on local disk, when edits are picked up, local file overrides, manifests |
+| `docs/user-guide/sm-dev.md` | User guide: getting `sm-dev`, running scripts in a test browser, `validate`, and a first test |
+| `docs/user-guide/agentic-development.md` | User guide: building scripts with a coding agent, and setting up SourceMonkey's skills |
 | `docs/chrome-web-store/` | Files for the Chrome Web Store listing: the description, screenshots, and the promo tile with the source that renders it |

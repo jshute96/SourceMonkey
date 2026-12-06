@@ -153,8 +153,8 @@ enough to call directly:
 ## Trying the examples by hand
 
 `sm-dev` opens the same manager the tests use, in a browser of its
-own, with the examples loaded (see the README's "Starting test
-browsers and running scripts with `sm-dev`" for more):
+own, with the examples loaded (see
+[Starting a browser](user-guide/sm-dev.md#starting-a-browser) for more):
 
 ```sh
 # All of them, in SourceMonkey, on the examples' index page

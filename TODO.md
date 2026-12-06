@@ -2041,3 +2041,28 @@ Left from its design:
   happened on our side). Options: compare the DB hit against the DB's own
   answer for the known SSO host, or skip the DB tier for hosts whose HTML
   probe redirected cross-host.
+
+## User docs: follow-ups
+
+The user guides are in `docs/user-guide/`, linked from the README.
+
+- Import and export need more detail in
+  [using-sourcemonkey.md](docs/user-guide/using-sourcemonkey.md): what
+  each import choice does, and what an export contains.
+- A getting-started guide on moving from Tampermonkey or Violentmonkey:
+  importing their backups, and editing scripts without an in-browser
+  editor (local copies, or a directory collection).
+- Move `supported-GM-APIs.md` and `supported-headers.md` into
+  `docs/user-guide/`, and move their engineering text into the design
+  docs.
+- README landing page: tighten the intro and tours, shorten the Greasy
+  Fork corpus section, and remove the TODO notes.
+- `harness-guide.md`: a style pass, and trim its Setup and Quick start,
+  which overlap [sm-dev.md](docs/user-guide/sm-dev.md). Maybe split the
+  Playwright fixture section into its own guide.
+- New guides: a "Your first script" walkthrough, troubleshooting (a
+  script doesn't run, what each badge color means), differences from
+  Tampermonkey that users notice, and the trust and update model in one
+  place.
+- Maybe a `sm-dev skills install` command, to replace the `ln -s`
+  commands in [agentic-development.md](docs/user-guide/agentic-development.md).

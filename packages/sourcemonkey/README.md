@@ -30,9 +30,14 @@ In a repo of userscripts, install it with Playwright, and the Chromium
 build Playwright drives:
 
 ```sh
-pnpm add -D sourcemonkey @playwright/test   # or: npm install -D sourcemonkey @playwright/test
+pnpm add -D sourcemonkey @playwright/test
 pnpm exec playwright install chromium
 pnpm sm-dev --help
+
+# Or, with npm:
+npm install -D sourcemonkey @playwright/test
+npx playwright install chromium
+npx sm-dev --help
 ```
 
 Or run `sm-dev` without installing anything:
@@ -51,8 +56,8 @@ sm-dev --help
 Inside a repo that has its own `sourcemonkey` or `sm-dev` dependency, the
 global `sm-dev` runs the repo's copy instead.
 
-Commands that launch a browser require Chromium. They'll report the command
-to install the required version, if it's not already installed.
+Commands that start a browser need Playwright's Chromium. If it's missing,
+`sm-dev` shows the command to install it.
 
 ## Run a script
 
@@ -81,7 +86,7 @@ At the prompt:
 ```js
 import { test, expect } from 'sourcemonkey/harness';
 
-test('adds the button to the toolbar', async ({ page, loadUserscript, gm, reports }) => {
+test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
   await loadUserscript('sites/example.com/add-button.user.js');
   await page.goto('https://example.com/items/42');
   await reports.waitForStart();
@@ -94,5 +99,9 @@ test('adds the button to the toolbar', async ({ page, loadUserscript, gm, report
 
 - [The SourceMonkey extension](https://github.com/jshute96/SourceMonkey):
   the default userscript manager these tools use.
+- [Testing userscripts with sm-dev](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev.md):
+  how to get started.
+- [Agentic development](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development.md):
+  how to set up the agent skills.
 - [Harness guide](https://github.com/jshute96/SourceMonkey/blob/main/docs/harness-guide.md):
-  details on setup, browsers, all `sm-dev` commands, and the test fixture.
+  all `sm-dev` commands and options, and the test fixture.

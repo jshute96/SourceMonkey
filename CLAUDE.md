@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 This file provides guidance to agents when working with code in this
-repository. See `README.md` for setup instructions and available commands.
+repository. See `docs/development.md` for build and test commands.
 
 ## Workflow Rules
 
@@ -18,12 +18,13 @@ repository. See `README.md` for setup instructions and available commands.
   - **Avoid stating counts of list elements in comments or docs.** If there are more than 2-3 items, don't say the count before listing them. That requires unnecessary edits when the list changes.
 - **Commit Preparation**:
   - Ensure `README.md` is updated if setup, commands, or high-level user-visible features change.
-    - README contains
+    - README is the landing page. It contains
       - A high-level user-facing product overview - what it is, what the main UI pages are, but not every feature or capability on those pages.
-      - Setup instructions for users.
-      - Developer instructions - building, testing, tools, etc.
+      - Getting started instructions for users.
+      - Links to the user guides, and a short build-and-test section linking `docs/development.md`.
     - README should be concise and easy to read, without excessive details. It shouldn't list every feature or behavior, or implementation details of how things work.
-    - Use other `docs/*.md` files for more details.
+  - **User guides** live in `docs/user-guide/`. Keep them in sync with user-visible changes, and follow the user-facing writing rules: describe what users can do and how, not how it works inside. Design details go in the other `docs/*.md` files.
+  - **Developer instructions** (setup, build, tests, code layout) live in `docs/development.md`; releases in `docs/releasing.md`.
   - Always update `docs/file-index.md` when the file set changes or file descriptions become stale.
   - When changing `sm-dev` or the harness (commands, flags, output, behavior), update the `skills/SourceMonkey-dev/` instructions (`SKILL.md`, `references/*.md`) to match, where they cover it.
   - Include all significant changes in the commit message.

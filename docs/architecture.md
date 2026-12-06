@@ -330,8 +330,8 @@ How one extension page opens another — the rules live in
   Options, Collections and Help.
   - A middle or Ctrl/Cmd click opens a new background tab right of this
     one, even where the named tab is open; Shift opens a new window.
-  - Help opens the repo's GitHub page at its README (`#readme`) in a new
-    tab beside this one.
+  - Help opens the Using SourceMonkey user guide on GitHub in a new tab
+    beside this one.
 
 ## Extension-page styling
 

@@ -164,7 +164,7 @@ test.describe('cross-page links', () => {
     await collections.close();
   });
 
-  test('Help opens the README in a new tab, by a plain or a middle click', async ({
+  test('Help opens the user guide in a new tab, by a plain or a middle click', async ({
     extensionContext, extensionId,
   }) => {
     // Answered here, so the test doesn't reach GitHub.
@@ -178,7 +178,7 @@ test.describe('cross-page links', () => {
           extensionContext.waitForEvent('page'),
           page.locator('#open-help').click({ button }),
         ]);
-        await opened.waitForURL('https://github.com/jshute96/SourceMonkey#readme');
+        await opened.waitForURL('https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/using-sourcemonkey.md');
         await opened.close();
       }
       await page.close();

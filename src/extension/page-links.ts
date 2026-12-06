@@ -25,9 +25,9 @@
 
 import { VIEWER_PAGE, viewerUrl } from '../script-display.js';
 
-// What the header bar's Help button opens: the README, on the repo's
-// GitHub page, which scrolls to it with no file tree beside it.
-export const HELP_URL = 'https://github.com/jshute96/SourceMonkey#readme';
+// What the header bar's Help button opens: the Using SourceMonkey user
+// guide, on GitHub.
+export const HELP_URL = 'https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/using-sourcemonkey.md';
 
 // The pages that get at most one tab.
 export type NamedPage = 'collections' | 'options';

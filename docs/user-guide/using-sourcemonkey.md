@@ -1,0 +1,351 @@
+# Using SourceMonkey
+
+This guide covers using SourceMonkey to install and run userscripts.
+To write and develop your own scripts, see
+[Local development](local-development.md).
+
+## Contents
+
+- [Installing SourceMonkey](#installing-sourcemonkey)
+- [Collections](#collections)
+- [Adding scripts and collections](#adding-scripts-and-collections)
+- [Script install page](#script-install-page)
+- [The collections page](#the-collections-page)
+- [The script page](#the-script-page)
+- [The toolbar icon and popup](#the-toolbar-icon-and-popup)
+- [Updating scripts](#updating-scripts)
+- [Backups: export and import](#backups-export-and-import)
+- [Options](#options)
+- [How scripts run](#how-scripts-run)
+- [Design details](#design-details)
+
+## Installing SourceMonkey
+
+SourceMonkey requires Chrome 152 or newer.
+
+1. Install the extension from the
+   [Chrome Web Store](https://chromewebstore.google.com/detail/sourcemonkey/cgeoigcimmclmhiamjicgccmojfdgkkd).
+   - To install a release zip or your own build, see
+     [Installing an unpacked build](../development.md#installing-an-unpacked-build).
+2. Open `chrome://extensions` and, for SourceMonkey, enable:
+   - **Pin to toolbar**, so the SourceMonkey icon is visible.
+   - **Allow User Scripts**. Without it, Chrome can't run scripts.
+   - **Allow access to file URLs**, if you want to load scripts from
+     local disk.
+3. Double-click the SourceMonkey toolbar icon to open the
+   [collections page](#the-collections-page).
+   - On the first run, it shows a box of suggested scripts to install,
+     such as SourceMonkey's example scripts.
+
+## Collections
+
+SourceMonkey arranges scripts in **collections**. Each collection has a
+section on the [collections page](#the-collections-page), and you can
+enable or disable a whole collection at once.
+
+Collection types:
+
+- **Scripts collections** hold scripts installed individually.
+  - SourceMonkey creates `Scripts from local disk`, `Scripts from web`
+    and `Scripts from GitHub` the first time you install a script from
+    each source. You can also create your own scripts collections.
+  - One scripts collection can hold scripts from local disk, the web
+    and GitHub together.
+- **Directory collections** load all userscripts (`*.user.js`) under a
+  local directory, including subdirectories.
+- **GitHub collections** load all userscripts in a GitHub repo, or in a
+  repo directory.
+- **Manifest collections** load the scripts listed in a manifest file
+  (`script_manifest.json`). See
+  [Manifest files](local-development.md#manifest-files).
+- **`sm-dev` test collections** hold the scripts an
+  [`sm-dev`](sm-dev.md) run loads into its browser for testing.
+  SourceMonkey removes them when the run ends.
+
+## Adding scripts and collections
+
+### With `Add` on the collections page
+
+Enter a path or URL in the **Add** box and click **Add**. The path can be:
+
+- **A `.user.js` file**, as a URL or local path.
+- **A directory** containing userscripts, as an absolute path or a `file://`
+  URL.
+- **A GitHub URL**. A repo or a `/tree/…`
+  directory URL adds a collection. A `/blob/…` file URL opens the
+  install page for that script.
+- **A `script_manifest.json` file**, as a URL or local path.
+- **A name**, or nothing, to create a new scripts collection.
+
+Adding a script opens the [install page](#script-install-page).
+Adding a collection opens a dialog box to set up the collection.
+
+### Installing scripts from web links
+
+By default, when you click a link to a `.user.js` file in your browser (on Greasy
+Fork, GitHub, your own disk or anywhere else), SourceMonkey redirects the link
+to open the install page for that script.
+
+To let Chrome handle these links instead (for example, when another
+userscript manager installs them), turn off **Capture .user.js links**
+on the [Options](#options) page.
+
+## Script install page
+
+The install page opens when you **Add** a script or click a web link to a script.
+
+- The install page shows the script's source and a summary of its
+  headers. It checks the script and its `@require` libraries, and
+  reports any errors.
+- The install page suggests a default collection to use. You can pick another collection,
+  or create a new one.
+- Click **Install** to install the script.
+- If the script is already installed, the page lists the installed
+  copies. You can open or update each one, or install another copy.
+
+## The collections page
+
+The collections page lists all collections and their scripts. To open
+it, double-click the SourceMonkey toolbar icon, or click the
+SourceMonkey title in the toolbar popup.
+
+- The header at the top of the page has:
+  - **Help**, which opens this guide.
+  - **Options**, which opens the [Options](#options) page.
+  - **Refresh All**, which checks all collections for updates.
+  - A **⋯** menu, with additional commands, including [Export and Import](#backups-export-and-import).
+- Below the header, the **Add** box adds scripts or collections.
+- Then the page lists collections, and the scripts in each collection.
+- Each collection has controls to enable or disable it, refresh,
+  remove or move it, and do other actions.
+
+### Script status
+
+Each script row shows a status. Click it to open the script's log,
+which usually has more details.
+
+| Status | Meaning |
+| --- | --- |
+| `OK` | The script is loaded and registered. |
+| `INVALID` | The script can't run: its headers are bad or missing, a `@require` file didn't load, or it has a syntax error. |
+| `REJECTED` | The script is valid, but Chrome refused to register it. |
+| `REFRESH FAILED` | The last update failed. The script still runs its last good copy. |
+| `OUTDATED` | A newer version of the script is available. See [Updating scripts](#updating-scripts). |
+| `ERROR` / `WARNING` | The script loaded, but it has logged errors or warnings this session. |
+
+For scripts from local disk:
+
+- A `DELETED` or `MODIFIED` chip means the file was deleted or changed
+  since SourceMonkey last read it.
+- `REFRESH PENDING` on a collection means files changed on disk since
+  its last refresh.
+
+### Reordering, moving and removing scripts
+
+- To change the order of collections, use the move buttons on each
+  collection.
+- To move a script from one scripts collection to another, use the
+  **Move…** button in the **Collection** row on the script's page. The
+  script keeps its log and its stored values.
+- To uninstall a script, use the trash can on its script page.
+  - Scripts from a directory, GitHub or manifest collection can't be
+    uninstalled individually. Remove the collection instead.
+
+## The script page
+
+Click a script's name to open its script page. It shows the script's
+headers, its code (including its `@require` files) and its status. The
+**Log** tab lists the script's errors and other log messages.
+
+### Duplicate scripts: Other versions
+
+A script can be installed more than once: the same URL in two
+collections, or the same `@name` and `@namespace` from two places.
+
+- The script page lists all copies in an **Other versions** panel. From
+  there you can enable, update, open or remove each copy.
+- Enabling one copy disables the others, since two enabled copies would
+  both run.
+  - This applies wherever you enable a script or collection, including
+    the collections page and the toolbar popup.
+  - Turning a collection back off re-enables the copies it disabled.
+  - To enable more than one copy, Ctrl-click the checkbox (Cmd-click on
+    a Mac).
+- The **Compare** column shows whether each copy's code matches the one
+  on screen. **DIFF** opens a page comparing the two copies' headers and
+  files.
+
+### Making local editable copies of scripts
+
+SourceMonkey doesn't edit installed scripts. A script installed from a URL
+always runs the version at that URL.
+
+To edit a script, make a copy of the script on local disk, and edit that
+copy in any editor.
+
+- **Make local copy…**, under the heading of the script page, writes a
+  copy of the script into `SourceMonkey/` in the browser's Downloads
+  folder.
+  - The copy goes into the **Scripts copied in Downloads** collection,
+    and runs in place of the original.
+  - In the dialog, you can rename the file, change the version and
+    description, and copy the script's `@require` and `@resource` files
+    beside it.
+  - SourceMonkey picks up your edits to the copy, as for any
+    [local script](local-development.md).
+- To delete a local copy, use the trash can on the copy's script page.
+  - It deletes the file from disk and removes the script from
+    SourceMonkey.
+  - SourceMonkey deletes files only for local copies it made. It never
+    deletes other files on disk.
+
+## The toolbar icon and popup
+
+When viewing a web page, the SourceMonkey toolbar icon shows how many scripts
+match the page, colored by their status.
+
+If the icon isn't in the toolbar, click Chrome's **Extensions** button
+(the puzzle piece), then click the pin beside SourceMonkey.
+
+The colors mean:
+
+| Color | Meaning |
+| --- | --- |
+| **Green** | All scripts are running. |
+| **Orange** | Scripts are missing, unexpected, or still loading. |
+| **Purple** | Scripts were updated, enabled or disabled. Reload the page to apply the change. |
+| **Red** | A script had an error, Chrome refused to register a script, or user scripts are disabled in Chrome. |
+| **Grey** | No scripts ran, because the page was reloaded with **Reload page with no userscripts**. |
+
+Hover over the icon for a more detailed summary. Double-click it to
+open the collections page.
+
+Click the icon to open the **Active scripts** popup, which shows more
+detailed status for the scripts matching the page, grouped by collection. From
+there you can:
+
+- Enable or disable scripts and collections.
+- Click a script to open its script page, or click its status to open
+  its log.
+- Run a script's menu commands (from `GM_registerMenuCommand`).
+- Run a manual script (`@run-at context-menu`), which runs only when
+  you explicitly start it.
+- Reload the page with no userscripts, with only one script, or excluding
+  some script. Use these to test scripts on their own when multiple
+  scripts run on the same page.
+
+## Updating scripts
+
+SourceMonkey doesn't update scripts automatically in the background.
+It checks for updates when you click a Refresh button, load a page, or
+switch to a tab:
+
+- **Refresh buttons** check for updates right away:
+  - **Refresh All**, on the collections page, checks all collections.
+  - A collection's refresh button checks that collection.
+  - A script page's refresh button checks that script.
+- **When you load a page**, SourceMonkey checks the scripts that run on
+  it.
+- **When you switch to a tab**, SourceMonkey checks its scripts from
+  local disk. Scripts from the web are checked only on page load.
+
+SourceMonkey loads any new version it finds right away. When a script running
+on the current page is out of date, the toolbar icon turns purple. Reload the
+page to start the new version.
+
+### Update URLs
+
+Each script updates from the URL it was installed from. Some scripts
+also list another location in `@updateURL` or `@downloadURL`.
+
+- SourceMonkey checks the version at that location, and shows
+  `OUTDATED` when it's newer than the installed copy. Hover over the
+  status to see the version and URL.
+- SourceMonkey doesn't install the script from that location.
+  - To get updates from that URL instead, install the script from it.
+  - This prevents a published script from overwriting your local version.
+
+See [Local development](local-development.md#picking-up-edits-automatically)
+for additional details on working with local scripts.
+
+## Backups: export and import
+
+- To export, use **Export all collections…** in the collections page's **⋯**
+  menu, or **Export this collection…** in a collection's **⋯** menu.
+  - The export is a zip file of your scripts, and optionally their
+    stored values.
+  - Use it as a backup, or to copy scripts to another machine.
+  - Tampermonkey and Violentmonkey can import these backups too.
+- To import, use **Import scripts…** in the collections page's **⋯** menu. This can read
+  SourceMonkey's exports, and backups from Tampermonkey or
+  Violentmonkey. It opens the import dialog, which lists the backup's
+  scripts in groups:
+  - **New scripts**: choose which collection to add them to, and
+    whether to use the backup's enabled state and stored values.
+  - **Existing scripts with changes**: choose whether to replace the
+    installed version, and whether to replace stored values.
+  - **Directory collections**: directory, manifest and GitHub
+    collections in a SourceMonkey backup can be restored with their
+    settings.
+
+## Options
+
+The **Options** page can be opened from the collections page or the toolbar context menu.
+
+Options include:
+
+- **Capture .user.js links**: open SourceMonkey's
+  [install page](#script-install-page) when you open a
+  `.user.js` link. Turn this off to have Chrome show the file instead.
+- **Show suggested scripts**: show the box of suggested scripts and
+  collections on the collections page.
+- **Enable debug logging**: log more details about matching and update
+  checks to the extension's service worker console. This is for
+  debugging SourceMonkey itself.
+- **Search paths for local `@require` and `@resource` files**: more
+  directories where scripts from local disk look for these files. See
+  [Local file overrides](local-development.md#local-file-overrides).
+- **Downloads folder**: the folder under Downloads where
+  [local copies](#making-local-editable-copies-of-scripts) go.
+- **GitHub authentication**: a GitHub token, to load scripts from
+  private repos and to raise GitHub's limit on how many requests
+  SourceMonkey can make.
+
+## How scripts run
+
+- As in Tampermonkey and Violentmonkey, scripts run in the page's own
+  JavaScript context, so they can read the page's globals by name.
+- Unless it has `@grant none`, a script gets its own `window`.
+  - What the script (or a library it loads) sets on `window` stays
+    separate from the page.
+  - `unsafeWindow` is the page's `window`.
+- To run a script separately from the page's JavaScript, use
+  `@inject-into content` or `@sandbox DOM`.
+- A script gets only the `GM_*` and `GM.*` APIs it lists in `@grant`.
+  `@require`d libraries get the same APIs as their script.
+- SourceMonkey catches errors a script throws, at install time or while
+  it runs (including later errors from timers, event listeners and
+  promises).
+  - They show on the script's **Log** tab.
+  - Each error's stack trace links to the line that threw it, including
+    in a `@require` file.
+
+For the APIs and headers SourceMonkey supports, and how they compare
+with other managers, see
+[Supported GM APIs](../supported-GM-APIs.md) and
+[Supported headers](../supported-headers.md).
+
+## Design details
+
+These design docs describe how SourceMonkey behaves in more detail:
+
+- [Updates](../updates.md): when scripts are checked for updates, and
+  how update URLs are handled.
+- [Script enablement](../script-enablement.md): how enabling one copy
+  of a script disables the others.
+- [Install capture](../install-capture.md): how `.user.js` links open
+  the install page.
+- [Export](../export.md) and [import](../import.md): what a backup
+  holds, and the import dialog's choices.
+- [Injection modes](../injection-modes.md): the page and content
+  worlds, and `@inject-into` and `@sandbox`.
