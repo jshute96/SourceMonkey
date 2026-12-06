@@ -173,7 +173,7 @@ import {
   notePainted,
   setPageTitle,
 } from './page-heading.js';
-import { installHomeLinkHandler } from './page-links.js';
+import { installHomeLinkHandler, onScriptTabFocus } from './page-links.js';
 import { MarkupResponseError } from '../markup-response.js';
 import { resolveScriptResource } from '../file-loader.js';
 import {
@@ -340,6 +340,13 @@ void loadDebugLoggingFlag();
 // The header bar's icon and product name are a link home. Delegated, so
 // it survives the heading repaints an in-place copy switch does.
 installHomeLinkHandler();
+// Reused for a link to the script on screen: show the pane the link
+// names (Log, or the default for a script link).
+onScriptTabFocus((hash) => {
+  if (!scriptId) return;
+  history.replaceState(history.state, '', `${viewerUrl(scriptId)}${hash}`);
+  tabsView.applyHash();
+});
 void load();
 
 async function load(): Promise<void> {

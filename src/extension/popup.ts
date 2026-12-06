@@ -48,7 +48,7 @@ import { SM_DEV_CONTROL_LABEL } from './tab-status.js';
 import { closeMenu, moreMenuButton, openMenu as openSharedMenu, type MenuItem as SharedMenuItem } from './more-menu.js';
 import { collectionAnchorId, EDIT_COLLECTION_HASH_PREFIX, makeCollectionTypeBubble } from './collection-display.js';
 import {
-  namedPageUrl, openBackgroundTab, openExtensionTab, openExtensionWindow, openHow, openNamedTab, type NamedPage,
+  namedPageUrl, openBackgroundTab, openExtensionTab, openExtensionWindow, openHow, openNamedTab, openScriptTab, type NamedPage,
   type OpenHow,
 } from './page-links.js';
 import { touchesStructuralRows } from './structural-keys.js';
@@ -580,7 +580,7 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
   box.addEventListener('change', () => quietly(setEnabled('script', row.id, box.checked, takeSolo())));
 
   const name = el('a', { class: 'script-name', href: viewerUrl(row.id), target: '_blank', title: 'Open the script page' }, row.name);
-  onOpenClick(name, viewerUrl(row.id));
+  onOpenClick(name, viewerUrl(row.id), () => openScriptTab(row.id).then(closeSoon));
 
   const main = el('div', { class: 'row-main' }, box, name);
   if (row.status === 'PENDING' || row.status === 'UNTRACKED') {
@@ -594,7 +594,7 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
       title: row.tooltip ?? '',
       'data-status': row.status,
     }, POPUP_STATUS_LABELS[row.status]);
-    onOpenClick(pill, viewerUrl(row.id, 'log'));
+    onOpenClick(pill, viewerUrl(row.id, 'log'), () => openScriptTab(row.id, 'log').then(closeSoon));
     main.append(pill);
   }
   const menuBtn = moreMenuButton('Script actions');
@@ -602,8 +602,8 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
   // keeping it out is nothing.
   const perScriptReload = view?.perScriptReload === true && !row.manual;
   menuBtn.addEventListener('click', () => openMenu(menuBtn, [
-    pageItem('Script details', viewerUrl(row.id)),
-    pageItem('Script log', viewerUrl(row.id, 'log')),
+    scriptPageItem('Script details', row.id),
+    scriptPageItem('Script log', row.id, 'log'),
     { separator: true, hidden: !perScriptReload },
     // Greyed for a script that won't run (its box or its collection is
     // off): running it alone or keeping it out would do nothing.
@@ -772,9 +772,10 @@ interface MenuItem extends Omit<SharedMenuItem, 'run'> {
   url?: string;
 }
 
-// Menu items that open a page, by any of `onOpenClick`'s gestures.
-function pageItem(label: string, url: string): MenuItem {
-  return { label, run: () => openExtensionTab(url).then(closeSoon), url };
+// Menu items that open a script's viewer page, by any of
+// `onOpenClick`'s gestures.
+function scriptPageItem(label: string, scriptId: string, tab?: 'log'): MenuItem {
+  return { label, run: () => openScriptTab(scriptId, tab).then(closeSoon), url: viewerUrl(scriptId, tab) };
 }
 
 function namedPageItem(label: string, page: NamedPage, hash?: string): MenuItem {

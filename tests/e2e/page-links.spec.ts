@@ -226,4 +226,64 @@ test.describe('cross-page links', () => {
       if (/(options|collections)\.html/.test(p.url())) await p.close();
     }
   });
+
+  test('script and Log links reuse the script\'s viewer tab, and another script gets its own', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    for (const name of ['A', 'B']) {
+      scriptsDir.write({
+        relativePath: `${name.toLowerCase()}.user.js`,
+        meta: { name, match: ['https://example.com/*'] },
+        body: '',
+      });
+    }
+    const collection = await sm.addCollection(scriptsDir.path);
+    const withScripts = await sm.getCollectionWithScripts(collection!.id);
+    const idOf = (name: string): string => withScripts!.scripts.find((s) => s.relativePath === `${name.toLowerCase()}.user.js`)!.id;
+    const [a, b] = [idOf('A'), idOf('B')];
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/collections.html`);
+    const nameLink = (id: string) => page.locator(
+      `tr[data-script-id="${id}"] .name-cell a[href*="userscript.html"]`,
+    );
+    const logLink = (id: string) => page.locator(`tr[data-script-id="${id}"] td.status-cell a`);
+    const viewers = async (): Promise<Page[]> => tabsShowing(page, 'userscript.html');
+
+    const [viewer] = await Promise.all([extensionContext.waitForEvent('page'), nameLink(a).click()]);
+    await viewer.waitForURL(new RegExp(`script=${a}$`));
+
+    // The same script again, then its Log: one tab, moved to the Log pane.
+    await page.bringToFront();
+    await nameLink(a).click();
+    await page.bringToFront();
+    await logLink(a).click();
+    await expect(viewer).toHaveURL(/#Log$/);
+    await expect(viewer.locator('#log-pane')).toBeVisible();
+    // The reused tab is the active one again.
+    await expect.poll(() => viewer.evaluate(async () => (await chrome.tabs.getCurrent())?.active)).toBe(true);
+    // A script link takes it back to the default pane.
+    await page.bringToFront();
+    await nameLink(a).click();
+    await expect(viewer).not.toHaveURL(/#Log$/);
+    await expect(viewer.locator('#log-pane')).toBeHidden();
+    expect((await viewers()).length).toBe(1);
+
+    // Another script opens its own tab.
+    await page.bringToFront();
+    await Promise.all([extensionContext.waitForEvent('page'), nameLink(b).click()]);
+    await expect.poll(async () => (await viewers()).length).toBe(2);
+
+    // A viewer that moved in place to another script is found by the
+    // script it shows now. The move is simulated with `pushState`, as
+    // the viewer's own move does: A's tab now shows B in its URL, so a
+    // link to A opens a new tab rather than taking it back.
+    await viewer.evaluate((id) => history.pushState(null, '', `userscript.html?script=${id}`), b);
+    await page.bringToFront();
+    await Promise.all([extensionContext.waitForEvent('page'), nameLink(a).click()]);
+    await expect.poll(async () => (await viewers()).length).toBe(3);
+
+    for (const v of await viewers()) await v.close();
+    await page.close();
+  });
 });

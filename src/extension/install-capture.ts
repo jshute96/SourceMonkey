@@ -42,15 +42,11 @@
 // See [docs/install-capture.md].
 
 import { dlog } from '../debug-log.js';
+import { VIEWER_PAGE } from '../script-display.js';
 
 // Storage key for the user-facing "capture .user.js links" toggle
 // (options page). Absent means enabled — capture is the default.
 export const INSTALL_CAPTURE_KEY = 'smCaptureUserJsLinks';
-
-// The viewer page, which renders a not-yet-installed script from
-// `?preview=<url>` and offers Install / Update. Same page an installed
-// script opens in — see [docs/script-viewer.md].
-const PREVIEW_PAGE = 'userscript.html';
 
 // The one spelling of the suffix every matcher here keys off.
 const USER_JS_SUFFIX = '.user.js';
@@ -174,7 +170,7 @@ export const BESIDE_PARAM = 'beside';
 export function buildPreviewPageUrl(scriptUrl: string, beside = true): string {
   const qs = new URLSearchParams({ preview: scriptUrl, [CAPTURED_PARAM]: '1' });
   if (beside) qs.set(BESIDE_PARAM, '1');
-  return `${chrome.runtime.getURL(PREVIEW_PAGE)}?${qs.toString()}`;
+  return `${chrome.runtime.getURL(VIEWER_PAGE)}?${qs.toString()}`;
 }
 
 function bypassKey(url: string): string {

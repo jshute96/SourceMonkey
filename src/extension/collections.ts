@@ -78,7 +78,7 @@ import { openExportDialog } from './export-dialog.js';
 import { openImportDialog } from './import-dialog.js';
 import { closeDetachedMenu, closeMenu, moreMenuButton, openMenu } from './more-menu.js';
 import {
-  HELP_URL, namedPageUrl, onNamedTabFocus, openExtensionTab, openNamedTab, openTabBeside, wireOpenButton,
+  HELP_URL, installScriptLinkHandler, namedPageUrl, onNamedTabFocus, openExtensionTab, openNamedTab, openTabBeside, wireOpenButton,
 } from './page-links.js';
 import { getValue } from '../userscript-header.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
@@ -238,6 +238,8 @@ const initialRenderDone = new Promise<void>((resolve) => {
 // ReferenceError inside a message listener, where nothing would report
 // it.
 onNamedTabFocus('collections', (hash) => { void focusHashTarget(hash); });
+// Script and Log links reuse the script's viewer tab in this window.
+installScriptLinkHandler();
 
 installLocalRootsListener();
 // The page's startup steps, for the debug log: each step's time since

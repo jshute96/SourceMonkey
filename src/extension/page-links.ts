@@ -1,9 +1,10 @@
 // How one extension page opens another.
 //
 // Two of our pages are *named tabs*: Collections and Options each have
-// at most one tab by default, and every link to them reuses it rather
-// than stacking up copies. A viewer tab is not named — it is per-script,
-// and having several open at once is the point.
+// at most one tab per window, and every link to them reuses it rather
+// than stacking up copies. A viewer tab is per-script: a link to a
+// script reuses a viewer tab in the same window that shows that
+// script (`openScriptTab`), and other scripts get tabs of their own.
 //
 // The rules this module exists to keep in one place:
 //   - A link to a named page opens in a NEW tab, never in the tab the
@@ -21,6 +22,8 @@
 // call `chrome.tabs` and `chrome.runtime.getContexts`, and the worker
 // passes the window it wants explicitly (see `openCollectionsPage` in
 // src/extension/background.ts).
+
+import { VIEWER_PAGE, viewerUrl } from '../script-display.js';
 
 // What the header bar's Help button opens: the README, on the repo's
 // GitHub page, which scrolls to it with no file tree beside it.
@@ -81,6 +84,14 @@ export async function openNamedTab(page: NamedPage, opts: OpenNamedTabOptions = 
     await chrome.tabs.create(windowId == null ? { url } : { url, windowId });
     return;
   }
+  if (hash || !opts.preserveScroll) await notifyNamedTabFocus(page, hash);
+  await showTab(existing, windowId);
+}
+
+// Bring a found tab to the front. Callers send the tab its message
+// first: activating another tab closes the toolbar popup, which would
+// end the caller before a later send.
+async function showTab(existing: FoundTab, windowId: number | null): Promise<void> {
   await chrome.tabs.update(existing.tabId, { active: true });
   // Only when the window is unknown: a tab found in the current window
   // is already in front.
@@ -92,7 +103,6 @@ export async function openNamedTab(page: NamedPage, opts: OpenNamedTabOptions = 
       // activation above is the part that mattered.
     }
   }
-  if (hash || !opts.preserveScroll) await notifyNamedTabFocus(page, hash);
 }
 
 interface FoundTab {
@@ -100,24 +110,35 @@ interface FoundTab {
   windowId: number | undefined;
 }
 
-// The open tab showing `page` in `windowId`. A tab in another window
-// is not reused: focusing another window often fails (Linux window
-// managers refuse it, and it may be on another virtual desktop), and
-// the click then looks like it did nothing. With no `windowId`, any
-// window's tab will do.
+// The open tab showing `page` in `windowId`.
+async function findNamedTab(
+  page: NamedPage,
+  windowId: number | null,
+): Promise<FoundTab | null> {
+  const base = chrome.runtime.getURL(PAGE_FILES[page]);
+  return findTab(windowId, (url) => isPageUrl(url, base));
+}
+
+// The open extension tab in `windowId` whose URL `matches`. A tab in
+// another window is not reused: focusing another window often fails
+// (Linux window managers refuse it, and it may be on another virtual
+// desktop), and the click then looks like it did nothing. With no
+// `windowId`, any window's tab will do.
 //
 // getContexts, not tabs.query({url}): filtering a query by URL needs
 // permission for that URL, and `<all_urls>` does not cover the
 // `chrome-extension:` scheme — the query comes back empty for our own
 // pages and we'd open a duplicate tab every time. getContexts needs no
 // permission and reports tabId/windowId directly. It only sees loaded
-// contexts, so a named tab still navigating is missed; the cost of that
+// contexts, so a tab still navigating is missed; the cost of that
 // is one extra tab.
-async function findNamedTab(
-  page: NamedPage,
+//
+// `documentUrl` is the URL the tab shows now, including the viewer's
+// in-place moves to another script (`history.pushState`).
+async function findTab(
   windowId: number | null,
+  matches: (url: string) => boolean,
 ): Promise<FoundTab | null> {
-  const base = chrome.runtime.getURL(PAGE_FILES[page]);
   let contexts: chrome.runtime.ExtensionContext[];
   try {
     contexts = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.TAB] });
@@ -126,11 +147,11 @@ async function findNamedTab(
     // failure.
     return null;
   }
-  const matches = contexts.filter((ctx) => (
+  const found = contexts.filter((ctx) => (
     ctx.tabId != null && ctx.tabId >= 0
-    && typeof ctx.documentUrl === 'string' && isPageUrl(ctx.documentUrl, base)
+    && typeof ctx.documentUrl === 'string' && matches(ctx.documentUrl)
   ));
-  const pick = windowId == null ? matches[0] : matches.find((ctx) => ctx.windowId === windowId);
+  const pick = windowId == null ? found[0] : found.find((ctx) => ctx.windowId === windowId);
   return pick ? { tabId: pick.tabId, windowId: pick.windowId } : null;
 }
 
@@ -186,6 +207,86 @@ export function onNamedTabFocus(page: NamedPage, handler: (hash: string) => void
     // No reply, and no `true`: holding the channel open for an answer
     // we never send makes the sender wait for the timeout.
     return undefined;
+  });
+}
+
+// Sent to a viewer tab that was reused, to show the pane the link names.
+// Addressed by tab ID, since a second viewer of the same script in
+// another window must not move.
+export const SCRIPT_TAB_FOCUS_MESSAGE = 'sm:script-tab-focus';
+
+export interface ScriptTabFocusMessage {
+  type: typeof SCRIPT_TAB_FOCUS_MESSAGE;
+  tabId: number;
+  // The viewer fragment, WITH its `#`: `#Log`, or empty for the
+  // default pane.
+  hash: string;
+}
+
+// Show a script's viewer page: switch to a viewer tab in this window
+// that is showing the script, on the pane `tab` names, or open one.
+// A different copy of the script has its own ID, so it gets its own
+// tab.
+export async function openScriptTab(scriptId: string, tab?: 'log'): Promise<void> {
+  const page = viewerUrl(scriptId, tab);
+  const windowId = await currentWindowId();
+  const base = chrome.runtime.getURL(VIEWER_PAGE);
+  const existing = await findTab(windowId, (url) => {
+    if (!isPageUrl(url, base)) return false;
+    return URL.parse(url)?.searchParams.get('script') === scriptId;
+  });
+  if (!existing) {
+    const url = chrome.runtime.getURL(page);
+    await chrome.tabs.create(windowId == null ? { url } : { url, windowId });
+    return;
+  }
+  const message: ScriptTabFocusMessage = {
+    type: SCRIPT_TAB_FOCUS_MESSAGE, tabId: existing.tabId, hash: tab === 'log' ? '#Log' : '',
+  };
+  try {
+    await chrome.runtime.sendMessage(message);
+  } catch {
+    // Expected on every send: no listener replies. A viewer still
+    // loading has no listener yet and keeps the pane its URL names.
+  }
+  await showTab(existing, windowId);
+}
+
+// Register the viewer's handler for "you were reused; show this pane".
+// The argument is the fragment with its `#`, empty for the default.
+export function onScriptTabFocus(handler: (hash: string) => void): void {
+  const own = chrome.tabs.getCurrent().then((t) => t?.id, () => undefined);
+  chrome.runtime.onMessage.addListener((message) => {
+    const msg = message as Partial<ScriptTabFocusMessage> | null;
+    if (!msg || msg.type !== SCRIPT_TAB_FOCUS_MESSAGE) return undefined;
+    void own.then((id) => {
+      if (id !== undefined && id === msg.tabId) handler(typeof msg.hash === 'string' ? msg.hash : '');
+    });
+    // No reply, as for `onNamedTabFocus`.
+    return undefined;
+  });
+}
+
+// A plain left click on any link to a script's viewer page goes
+// through `openScriptTab`. Delegated, so links painted later (table
+// repaints, dialogs) are covered too.
+export function installScriptLinkHandler(): void {
+  document.addEventListener('click', (ev) => {
+    if (!isPlainClick(ev)) return;
+    const a = ev.target instanceof Element ? ev.target.closest('a') : null;
+    if (!a) return;
+    const url = URL.parse(a.href);
+    if (!url || url.origin !== location.origin || url.pathname !== `/${VIEWER_PAGE}`) return;
+    const scriptId = url.searchParams.get('script');
+    // A link to a line or code tab is left to the browser: reuse only
+    // knows the default pane and Log.
+    if (!scriptId || (url.hash !== '' && url.hash !== '#Log')) return;
+    ev.preventDefault();
+    openScriptTab(scriptId, url.hash === '#Log' ? 'log' : undefined).catch((err: unknown) => {
+      // Caught so it doesn't land in chrome://extensions/?errors: the
+      // tab closed between the lookup and the switch.
+      console.info('[SourceMonkey] could not open the script page:', err);
+    });
   });
 }
 

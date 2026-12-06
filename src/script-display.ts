@@ -318,10 +318,13 @@ export function formatScriptStatusLabel(status: DisplayStatus): string {
 // hundreds of rows with two links each. The service worker builds the
 // absolute form instead (`viewerUrlForScript` in background.ts)
 // because it has no page to be relative to.
+// The viewer page's file, for installed scripts and install previews.
+export const VIEWER_PAGE = 'userscript.html';
+
 export function viewerUrl(scriptId: string, tab?: 'log'): string {
   const params = new URLSearchParams({ script: scriptId });
   // The viewer parses `#Log` via parseHash and lands on the Log pane.
-  return `userscript.html?${params.toString()}${tab === 'log' ? '#Log' : ''}`;
+  return `${VIEWER_PAGE}?${params.toString()}${tab === 'log' ? '#Log' : ''}`;
 }
 
 // The compare page for two copies of a script (src/extension/compare.ts).
@@ -343,7 +346,7 @@ export function compareUrl(
 // Page-relative for the same reason `viewerUrl` is; callers that need
 // the absolute form wrap it in `chrome.runtime.getURL`.
 export function previewUrl(location: string): string {
-  return `userscript.html?preview=${encodeURIComponent(location)}`;
+  return `${VIEWER_PAGE}?preview=${encodeURIComponent(location)}`;
 }
 
 // Everything a Status cell shows about one stored script: the

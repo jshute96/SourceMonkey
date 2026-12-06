@@ -298,6 +298,14 @@ How one extension page opens another — the rules live in
   - The toolbar button's double click is the exception: it activates a reused tab
     without moving it, because "show me SourceMonkey" should not cost
     the user their place.
+- **Script tabs.** A link to a script's page or its Log, in the popup
+  or on Collections, reuses a viewer tab in the current window that
+  shows that script (`openScriptTab`).
+  - The reused tab switches to the pane the link names: Log, or the
+    default pane for a script link.
+  - Each copy of a script has its own ID, so another copy gets its own
+    tab. A viewer that moved in place to another copy is matched by
+    the copy it shows now.
 - **Links to a named page open a new tab, never the current one.**
   Leaving the viewer to look at a collection used to lose the viewer.
   - The Options button on Collections, and the Collections button on

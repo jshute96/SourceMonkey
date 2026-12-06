@@ -5,6 +5,7 @@
 // the window instead cancels, which the worker sees for itself.
 
 import { CONNECT_BUTTONS } from '../gm-connect.js';
+import { viewerUrl } from '../script-display.js';
 import {
   CONNECT_ANSWER_MESSAGE,
   CONNECT_PROMPT_ALIVE_MESSAGE,
@@ -38,7 +39,7 @@ function withoutQuery(url: string): string {
 
 const link = byId<HTMLAnchorElement>('script');
 link.textContent = params.get('name') || 'This script';
-link.href = chrome.runtime.getURL(`userscript.html?script=${encodeURIComponent(scriptId)}`);
+link.href = chrome.runtime.getURL(viewerUrl(scriptId));
 // The site, linked at its root. The request itself is in the tooltip.
 const site = byId<HTMLAnchorElement>('site');
 const url = params.get('url') ?? '';
