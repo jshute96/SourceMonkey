@@ -1261,10 +1261,10 @@ async function openCollectionsPage(windowId: number | null): Promise<void> {
       return;
     }
     // The same named-tab reuse every in-page link to the collections
-    // page uses (src/extension/page-links.ts), narrowed to this window, and
-    // leaving a reused tab scrolled where the user left it — the
-    // toolbar means "show me SourceMonkey", not "take me to the top".
-    await openNamedTab('collections', { windowId, sameWindowOnly: true, preserveScroll: true });
+    // page uses (src/extension/page-links.ts), leaving a reused tab
+    // scrolled where the user left it — the toolbar means "show me
+    // SourceMonkey", not "take me to the top".
+    await openNamedTab('collections', { windowId, preserveScroll: true });
   } catch (err) {
     // Caught rather than dropped: an unhandled rejection in the SW lands
     // in chrome://extensions/?errors. Nothing the user can act on.

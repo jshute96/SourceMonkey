@@ -54,10 +54,6 @@ export interface OpenNamedTabOptions {
   // page to use the page's own window; the worker passes the window the
   // click came from.
   windowId?: number | null;
-  // Refuse to reuse a tab in another window, opening a new one instead.
-  // The toolbar button wants this: focusing a window on another virtual
-  // desktop can look like the click did nothing (see background.ts).
-  sameWindowOnly?: boolean;
   // Leave a reused tab scrolled where the user left it. For a gesture
   // that means "show me that window" rather than "take me to this" —
   // the toolbar button — yanking the page back to the top would lose
@@ -80,15 +76,15 @@ export async function openNamedTab(page: NamedPage, opts: OpenNamedTabOptions = 
   const hash = opts.hash ?? '';
   const url = chrome.runtime.getURL(namedPageUrl(page, hash));
   const windowId = opts.windowId !== undefined ? opts.windowId : await currentWindowId();
-  const existing = await findNamedTab(page, windowId, opts.sameWindowOnly === true);
+  const existing = await findNamedTab(page, windowId);
   if (!existing) {
     await chrome.tabs.create(windowId == null ? { url } : { url, windowId });
     return;
   }
   await chrome.tabs.update(existing.tabId, { active: true });
-  // Only when it is somewhere else: the current window is already
-  // focused, and asking again is a no-op at best.
-  if (existing.windowId != null && existing.windowId !== windowId) {
+  // Only when the window is unknown: a tab found in the current window
+  // is already in front.
+  if (windowId == null && existing.windowId != null) {
     try {
       await chrome.windows.update(existing.windowId, { focused: true });
     } catch {
@@ -104,7 +100,11 @@ interface FoundTab {
   windowId: number | undefined;
 }
 
-// The open tab showing `page`, preferring one in `windowId`.
+// The open tab showing `page` in `windowId`. A tab in another window
+// is not reused: focusing another window often fails (Linux window
+// managers refuse it, and it may be on another virtual desktop), and
+// the click then looks like it did nothing. With no `windowId`, any
+// window's tab will do.
 //
 // getContexts, not tabs.query({url}): filtering a query by URL needs
 // permission for that URL, and `<all_urls>` does not cover the
@@ -116,7 +116,6 @@ interface FoundTab {
 async function findNamedTab(
   page: NamedPage,
   windowId: number | null,
-  sameWindowOnly: boolean,
 ): Promise<FoundTab | null> {
   const base = chrome.runtime.getURL(PAGE_FILES[page]);
   let contexts: chrome.runtime.ExtensionContext[];
@@ -131,8 +130,7 @@ async function findNamedTab(
     ctx.tabId != null && ctx.tabId >= 0
     && typeof ctx.documentUrl === 'string' && isPageUrl(ctx.documentUrl, base)
   ));
-  const here = windowId == null ? undefined : matches.find((ctx) => ctx.windowId === windowId);
-  const pick = here ?? (sameWindowOnly ? undefined : matches[0]);
+  const pick = windowId == null ? matches[0] : matches.find((ctx) => ctx.windowId === windowId);
   return pick ? { tabId: pick.tabId, windowId: pick.windowId } : null;
 }
 
@@ -146,13 +144,18 @@ function isPageUrl(documentUrl: string, base: string): boolean {
   return rest === '' || rest.startsWith('?') || rest.startsWith('#');
 }
 
-// This page's window, so a link prefers the named tab the user can
-// already see. Null in the worker, and on any page Chrome won't name a
-// tab for.
+// This page's window, where a link reuses or opens the named tab. Null
+// in the worker, whose callers pass a window.
+//
+// The popup is not a tab, so `tabs.getCurrent` gives nothing there.
+// `windows.getCurrent` gives the window the popup opened from.
 async function currentWindowId(): Promise<number | null> {
   try {
     const tab = await chrome.tabs.getCurrent();
-    return tab?.windowId ?? null;
+    if (tab) return tab.windowId ?? null;
+    if (typeof document === 'undefined') return null;
+    const win = await chrome.windows.getCurrent();
+    return win.id ?? null;
   } catch {
     return null;
   }

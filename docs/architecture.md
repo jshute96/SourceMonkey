@@ -285,10 +285,13 @@ details live in the topic-specific docs linked below.
 How one extension page opens another — the rules live in
 `src/extension/page-links.ts`, which every surface below goes through.
 
-- **Named tabs.** Collections and Options get at most one tab each. A
-  link to either focuses the open one rather than opening a second.
-  - Reuse prefers a tab in the current window; failing that it takes
-    whichever other window's tab Chrome reports first.
+- **Named tabs.** Collections and Options get at most one tab per
+  window. A link to either focuses the open one rather than opening a
+  second.
+  - Reuse looks only in the current window (for the popup, the window
+    it opened from). A tab in another window is not reused, because
+    focusing another window often fails on Linux and the click then
+    looks like it did nothing.
   - A reused tab is told where to scroll: the linked collection's
     section, or the top for a link to the page as a whole. Options has
     no anchors, so every link to it means the top.
