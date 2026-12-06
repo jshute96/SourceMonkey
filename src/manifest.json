@@ -32,7 +32,7 @@
     "128": "icons/icon-128.png"
   },
   "options_ui": {
-    "page": "collections.html",
+    "page": "options.html",
     "open_in_tab": true
   }
 }

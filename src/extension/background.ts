@@ -1237,29 +1237,22 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 realSweep();
 
-// Clicking the toolbar icon opens the collections page (the extension's
-// declared `options_ui.page`). We have no popup configured, so
-// onClicked fires on every action click, and Chrome hands us the tab
-// the click came from.
-//
-// We do NOT use chrome.runtime.openOptionsPage() when we know that
-// window: it focuses an already-open collections tab wherever it lives.
-// With several windows open — especially across virtual desktops, where
-// the window manager may not deliver the focus changes Chrome expects —
-// that can be a window the user isn't looking at, and the click appears
-// to do nothing. The click is the one reliable statement of "this
-// window", so reuse a collections tab only inside the clicked window,
-// and otherwise open a new one there.
+// A toolbar click opens the popup, and a double click opens the
+// collections page (`handleActionClick`). No popup is set in the
+// manifest, so onClicked fires on every action click, and Chrome hands
+// us the tab the click came from.
 chrome.action.onClicked.addListener((tab) => handleActionClick(tab));
 
+// Open the collections page in `windowId`, the window the gesture
+// came from. A collections tab is reused only in that window, and
+// otherwise a new one opens there: a tab in another window may be on
+// another virtual desktop, where the window manager may not deliver
+// the focus change, and the click would appear to do nothing.
+//
+// A null window (the SW console, tests) reuses a collections tab in
+// any window, or lets Chrome place a new one.
 async function openCollectionsPage(windowId: number | null): Promise<void> {
   try {
-    if (windowId == null) {
-      // No gesture window to aim at (the SW console, tests): let Chrome
-      // place it, which is the old behavior.
-      await chrome.runtime.openOptionsPage();
-      return;
-    }
     // The same named-tab reuse every in-page link to the collections
     // page uses (src/extension/page-links.ts), leaving a reused tab
     // scrolled where the user left it — the toolbar means "show me

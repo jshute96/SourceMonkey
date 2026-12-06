@@ -58,7 +58,10 @@ details live in the topic-specific docs linked below.
   settings page: `.user.js` link-capture toggle, suggested-scripts toggle,
   debug-logging toggle, local-file-override search roots, Downloads folder, GitHub auth token
   entry, and a read-only table of storage used, by kind, against Chrome's quota.
-  Reached via the Options link at the top of the collections page.
+  Reached via the Options link at the top of the collections page, the
+  popup's menu, the toolbar icon's right-click menu, and "Extension
+  options" on `chrome://extensions` (it is the manifest's
+  `options_ui.page`).
 - **Debug icons page** (`src/debug/icons.html` + `src/extension/debug/icons.ts`) —
   inspects the cached site icons in `chrome.storage.local`, with per-row
   refresh / delete. Linked from the Options page's storage section. See

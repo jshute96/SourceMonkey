@@ -23,6 +23,8 @@ plain-text rows and was capped at six top-level items.
       leaves it out (see [sm-dev-design.md](sm-dev-design.md)).
   - Recreated whenever the worker starts: re-enabling the extension
     fires no `onInstalled`.
+  - Chrome's own `Options` item on that menu opens the Options page
+    (the manifest's `options_ui.page`).
 
 ### Telling the two apart
 
