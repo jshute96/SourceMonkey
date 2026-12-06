@@ -365,6 +365,17 @@ def script_params(args) -> list[tuple[str, str]]:
   # the order given, which is the order they'll appear on the script.
   paths = [path for group in (args.image_files or []) for path in group.split(",") if path.strip()]
   paths = paths or doc_images
+  max_images = load_sibling("extract-description.py").MAX_IMAGES
+  if len(paths) > max_images:
+    if args.image_files:
+      raise SystemExit(f"error: --image-files gives {len(paths)} images, but Greasy Fork "
+                       f"allows at most {max_images}")
+    # Only `update` has --remove-images, to clear the gallery already posted.
+    remove = " and --remove-images" if args.command == "update" else ""
+    raise SystemExit(f"error: {args.extract_from_doc} has {len(paths)} images, but Greasy "
+                     f"Fork allows at most {max_images}. Pass up to {max_images} with "
+                     f"--image-files, the text from extract-description.py --no-images "
+                     f"with --info-file{remove}")
   if paths:
     params.append(("image_files", ",".join(checked_source(p.strip()) for p in paths)))
 

@@ -44,6 +44,9 @@ them when the change is invisible or trivially described.
   `extract-description.py` pulls the `Summary` text and the image list
   out of a doc, for Greasy Fork's description and gallery, and reads
   the `image-gallery-heading` comment.
+  - Greasy Fork allows at most 5 images per script. If the script will
+    be published there, keep to 5 screenshots, or expect that some
+    won't appear on Greasy Fork.
 
 * **Labels.** Label each image with what it is: `<what> before:` /
   `<what> after:` for a pair, `Example:` for a single one, where

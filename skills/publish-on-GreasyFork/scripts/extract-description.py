@@ -32,6 +32,9 @@ from pathlib import Path
 
 SECTION = "Summary"
 
+# Greasy Fork accepts at most this many images per script.
+MAX_IMAGES = 5
+
 # Markdown images: ![alt](path "title")  — and HTML ones: <img src="path">
 MD_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+[^)]*)?\)")
 HTML_IMAGE = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>""",
@@ -198,6 +201,9 @@ def main() -> None:
     if args.images:
       for path in images:
         print(path)
+      if len(images) > MAX_IMAGES:
+        print(f"warning: {args.doc} has {len(images)} images, but Greasy Fork "
+              f"allows at most {MAX_IMAGES}", file=sys.stderr)
     else:
       sys.stdout.write(body + "\n")
   else:

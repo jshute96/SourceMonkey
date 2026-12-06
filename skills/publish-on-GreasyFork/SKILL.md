@@ -437,6 +437,19 @@ on `localhost` for the images, so just run the plain command. Run it when
 the person is ready to look at the form, since the server stops after a
 few minutes unused.
 
+**Greasy Fork allows at most 5 images per script.** `greasyfork-url.py`
+stops with an error past 5, and `extract-description.py --images` warns.
+If there are more than 5, ask the person what to do, such as which
+images to leave out or whether to combine some. Then post the chosen
+ones:
+
+* Pass the text from `extract-description.py --no-images` with
+  `--info-file` and the chosen images with `--image-files`, instead of
+  `--extract-from-doc`. For `update`, also pass `--remove-images`, or
+  old images stay too, and count against the limit.
+* If the gallery heading no longer matches the chosen images, change it in
+  the text you post.
+
 ## After publishing
 
 * With a manifest, run `link` again if anything new was posted. It edits
