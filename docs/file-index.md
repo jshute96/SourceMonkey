@@ -806,9 +806,10 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/sm-dev-json-design.md` | Design: sm-dev's `--json` output beyond the spec: where the types live, planned events and schema file, decisions |
 | `docs/releasing.md` | How to cut a release: the GitHub release, the npm packages and the Chrome Web Store upload |
 | `docs/development.md` | Building and testing SourceMonkey from a checkout: setup, build, unpacked install, tests, code layout |
+| `docs/user-guide/README.md` | Index of the user guide pages, grouped into using SourceMonkey, developer tools and reference |
 | `docs/user-guide/using-sourcemonkey.md` | User guide: adding and installing scripts, the collections and script pages, the popup, backups, options |
 | `docs/user-guide/local-development.md` | User guide: developing scripts on local disk, when edits are picked up, local file overrides, manifests |
-| `docs/user-guide/sm-dev.md` | User guide: what a run gives you, getting `sm-dev`, running scripts in a test browser, `validate`, a first test |
+| `docs/user-guide/sm-dev.md` | User guide: how sm-dev runs your scripts, getting `sm-dev`, running scripts in a test browser, `validate` |
 | `docs/user-guide/sm-dev-reference.md` | User reference: all `sm-dev` commands and options, browsers, runs, tabs, logs, waiting, limitations |
 | `docs/user-guide/sm-dev-json.md` | User reference: sm-dev's `--json` output, how it prints, and each command's result type with examples |
 | `docs/user-guide/writing-tests.md` | User guide: the Playwright test fixture: setup, what it provides, and `sm-dev` commands mapped to it |

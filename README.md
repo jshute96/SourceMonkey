@@ -191,8 +191,8 @@ The [jshute96/userscripts](https://github.com/jshute96/userscripts) GitHub repo 
 
 ## Documentation
 
-User guides (start with Using SourceMonkey, or Local development to
-work on your own scripts):
+[User guides](docs/user-guide/README.md) (start with Using
+SourceMonkey, or Local development to work on your own scripts):
 
 - [Using SourceMonkey](docs/user-guide/using-sourcemonkey.md): adding
   and installing scripts, the collections page, script pages, the
@@ -200,9 +200,11 @@ work on your own scripts):
 - [Local development](docs/user-guide/local-development.md): developing
   scripts on local disk, local file overrides and manifest files.
 - [Testing userscripts with sm-dev](docs/user-guide/sm-dev.md): getting
-  `sm-dev`, running scripts in a test browser, and writing tests.
+  `sm-dev`, and running scripts in a test browser.
 - [Agentic development](docs/user-guide/agentic-development.md):
-  building scripts with a coding agent, and setting up the skills.
+  using coding agents to build and test scripts.
+- [Writing tests for userscripts](docs/user-guide/writing-tests.md):
+  the Playwright test fixture.
 
 Reference:
 
@@ -211,8 +213,6 @@ Reference:
   managers.
 - [sm-dev reference](docs/user-guide/sm-dev-reference.md): all `sm-dev`
   commands and options.
-- [Writing tests for userscripts](docs/user-guide/writing-tests.md):
-  the Playwright test fixture.
 
 ## Greasy Fork test corpus
 
