@@ -2054,9 +2054,9 @@ The user guides are in `docs/user-guide/`, linked from the README.
   editor (local copies, or a directory collection).
 - README landing page: tighten the intro and tours, shorten the Greasy
   Fork corpus section, and remove the TODO notes.
-- `harness-guide.md`: a style pass, and trim its Setup and Quick start,
-  which overlap [sm-dev.md](docs/user-guide/sm-dev.md). Maybe split the
-  Playwright fixture section into its own guide.
+- `harness-guide.md`: trim its Setup and Quick start, which overlap
+  [sm-dev.md](docs/user-guide/sm-dev.md). Maybe split the Playwright
+  fixture section into its own guide.
 - New guides: a "Your first script" walkthrough, troubleshooting (a
   script doesn't run, what each badge color means), differences from
   Tampermonkey that users notice, and the trust and update model in one

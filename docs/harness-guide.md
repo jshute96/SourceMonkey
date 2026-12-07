@@ -1,8 +1,8 @@
 # Testing userscripts with the SourceMonkey harness
 
-The harness is for a repo of userscripts that wants to probe sites,
-run a script under development, and write regression tests, with the
-script running in the real SourceMonkey extension.
+The harness lets you probe sites, run a script under development, and
+write regression tests from a repo of userscripts, with the script
+running in the real SourceMonkey extension.
 
 It has two parts:
 
@@ -20,7 +20,7 @@ shorter, task-focused version of this guide. The
 [SourceMonkey-userscripts skill](../skills/SourceMonkey-userscripts/SKILL.md)
 covers writing the scripts themselves, and the
 [SourceMonkey-friction skill](../skills/SourceMonkey-friction/SKILL.md)
-has them log where the tools got in the way.
+has agents log where the tools got in the way.
 
 ## Contents
 
@@ -61,9 +61,9 @@ has them log where the tools got in the way.
 - **Nothing left behind.** The run's scripts live in a test collection
   of its own, removed when it ends, and only they run in the run's tabs
   (see [How scripts run](#how-scripts-run)).
-- **The script's own reports.** Whether it started, was skipped for a
-  URL miss, or threw, attributed the same way the extension's Log tab
-  does.
+- **The script's own reports.** sm-dev reports whether the script
+  started, was skipped because the URL didn't match, or threw. It
+  attributes each report the same way the extension's Log tab does.
 
 ## Setup
 
@@ -75,14 +75,16 @@ has them log where the tools got in the way.
 - `@playwright/test` in the repo (`pnpm add -D @playwright/test`), for
   the fixture and the `playwright` command below.
 - Playwright's Chromium, for that browser. `pnpm install` doesn't fetch
-  it: run `pnpm exec playwright install chromium`, and again after
-  each Playwright update, since each version wants its own build.
-  - Where `@playwright/test` isn't installed beside it, as under
-    `npx sm-dev@latest` or a global install, sm-dev uses its own copy of
-    Playwright, and gives the command to run when that copy's Chromium
-    is missing.
-- For a lasting browser of your own: SourceMonkey loaded in it, with
-  "Allow User Scripts" on. See [Setting it up](#setting-it-up).
+  it. Run `pnpm exec playwright install chromium`, and run it again
+  after each Playwright update. Each Playwright version needs its own
+  Chromium build.
+  - Under `npx sm-dev@latest` or a global install, `@playwright/test`
+    isn't installed beside sm-dev, so sm-dev uses its own copy of
+    Playwright. When that copy's Chromium is missing, sm-dev prints the
+    command that installs it.
+- For a lasting browser of your own, SourceMonkey must be loaded in
+  that browser with "Allow User Scripts" enabled. See
+  [Setting it up](#setting-it-up).
 
 ### Install
 
@@ -101,10 +103,11 @@ To use `sm-dev` outside a repo:
   `npm update -g sm-dev` (or `pnpm update -g --latest sm-dev`).
 - The `sm-dev` package only runs the command from `sourcemonkey`.
 - `sm-dev --version` shows which copy runs, and where it's installed.
-- `sm-dev --version` and `start` also show when a newer version is out,
-  with the command that updates to it where sm-dev can tell how it was
-  installed. To check, sm-dev asks npm about
-  once a day. Set `SM_DEV_NO_UPDATE_CHECK=1` to turn that off.
+- `sm-dev --version` and `start` also report when a newer version is
+  available. When sm-dev can tell how it was installed, they also show
+  the command that updates it.
+- sm-dev checks the npm registry for a newer version about once a day.
+  Set `SM_DEV_NO_UPDATE_CHECK=1` to turn off the check.
 
 When you install from a checkout on disk (`file:../SourceMonkey`, while
 working on both), also add this to `package.json`:
@@ -116,12 +119,12 @@ working on both), also add this to `package.json`:
 - A plain symlink would leave the package resolving its own Playwright
   instead of yours, and Playwright refuses to run with two copies
   loaded.
-- `injected` copies it into your project's store instead, where the
-  peer dependency resolves to your copy.
-- Re-run `pnpm install` after rebuilding SourceMonkey, since the copy
-  is taken at install time.
-  - It copies SourceMonkey's `lib/` as it is, without building it, so
-    build there first (`pnpm run build`).
+- `injected` copies the package into your project's store instead.
+  There, its Playwright peer dependency resolves to your copy.
+- Re-run `pnpm install` after rebuilding SourceMonkey. pnpm takes the
+  copy at install time.
+  - pnpm copies SourceMonkey's `lib/` as it is and doesn't build it.
+    Build in the SourceMonkey checkout first (`pnpm run build`).
 
 ### Running `sm-dev`
 
@@ -131,17 +134,19 @@ working on both), also add this to `package.json`:
 - Without installing it, run `npx sm-dev@latest …`.
 - Installed globally, run `sm-dev …`. Inside a project that has its own
   copy (a `sourcemonkey` or `sm-dev` dependency, or a SourceMonkey
-  checkout), it runs that copy, so it's the same version the project's
-  specs use.
-  - A project that lists one but hasn't installed it gets an error with
-    the install command.
+  checkout), the global `sm-dev` runs that copy. That way the global command
+  runs the same version the project's specs use.
+  - In a project that lists one but hasn't installed it, sm-dev reports
+    an error with the install command.
   - Set `SM_DEV_NO_LOCAL=1` to run the global copy anyway.
   - `npx sm-dev@latest` always runs the version it downloaded.
-- In a SourceMonkey checkout, it is `scripts/sm-dev`, or `pnpm sm-dev`
-  (a `package.json` script running it). `pnpm exec sm-dev` skips package
-  scripts, and pnpm never links a package's own bin into itself, so there
-  it finds only a copy on your PATH, if any. Both run what
-  `lib/` has and never build it; `pnpm run build` does.
+- In a SourceMonkey checkout, run `scripts/sm-dev`, or `pnpm sm-dev`
+  (a `package.json` script that runs it).
+  - `pnpm exec sm-dev` finds only a copy on your PATH there, if any.
+    It skips package scripts, and pnpm never links a package's own bin
+    into itself.
+  - Both forms run what `lib/` holds and never build it. Use
+    `pnpm run build` to build it.
 - The examples below write it as plain `sm-dev`.
 
 ### Writing specs as ES modules
@@ -149,10 +154,10 @@ working on both), also add this to `package.json`:
 - The package is written as ES modules (ESM: files that use `import` /
   `export`, rather than CommonJS's `require()` / `module.exports`).
 - A CommonJS spec can't `require()` it reliably, so write specs and
-  fixtures as ESM: name them `.mjs`, or set `"type": "module"` in
-  `package.json` so plain `.js` files count. Playwright runs either.
+  fixtures as ESM. Name them `.mjs`, or set `"type": "module"` in
+  `package.json` to make plain `.js` files ESM. Playwright runs either.
 - Type declarations ship with the package, so a TypeScript spec gets
-  types without extra setup. Keep `skipLibCheck` on, since some
+  types without extra setup. Keep `skipLibCheck` enabled. Some
   declarations mention Chrome's extension types.
 
 ## Quick start
@@ -160,7 +165,8 @@ working on both), also add this to `package.json`:
 ### 1. Pick a browser
 
 - By default, each run launches a temp browser of its own, with
-  SourceMonkey loaded, closed when the run ends. Nothing to set up.
+  SourceMonkey loaded, and closes it when the run ends. It needs no
+  setup.
 - For sites that need a login, open a lasting browser instead, and add
   `--open-browser` to the commands below:
 
@@ -169,10 +175,10 @@ sm-dev --open-browser
 ```
 
 - A Chrome window opens, listening for sm-dev on port 9233.
-- It stays open across runs, and keeps its profile, so sign in to the
-  sites your scripts need once, there.
+- The browser stays open across runs and keeps its profile. Sign in
+  there once to the sites your scripts need.
 - The first time, load SourceMonkey into it (see
-  [Setting it up](#setting-it-up)). The profile keeps it.
+  [Setting it up](#setting-it-up)). The profile keeps the extension.
 
 ### 2. Start a run
 
@@ -180,12 +186,13 @@ sm-dev --open-browser
 sm-dev --interactive start sites/example.com/add-button.user.js --watch
 ```
 
-- Pushes the script into SourceMonkey, and opens its page (the first
-  URL its `@match` implies) in tab `T1`, where it runs.
-- Streams the script's console lines, errors, and whether it started.
+- `start` pushes the script into SourceMonkey and opens its page (the
+  first URL its `@match` implies) in tab `T1`, where the script runs.
+- The run then streams the script's console output and errors, and
+  reports whether the script started.
 - `--watch` pushes the script again and reloads the page on each save.
-- `--interactive` then shows a `> ` prompt for more commands. At a
-  prompt, the temp browser has a window.
+- `--interactive` then shows a `> ` prompt for more commands. When the
+  run shows a prompt, the temp browser has a visible window.
 
 ### 3. Work at the prompt
 
@@ -201,8 +208,8 @@ sm-dev --interactive start sites/example.com/add-button.user.js --watch
 
 ### From an agent or a script
 
-The same session without a prompt: `--detach` leaves the run in the
-background, and each later `sm-dev` command talks to it.
+The same session works without a prompt. `--detach` leaves the run in
+the background, and each later `sm-dev` command connects to that run.
 
 ```sh
 sm-dev start sites/example.com/add-button.user.js --watch --detach
@@ -212,7 +219,7 @@ sm-dev menu Bump -- values    # fire a menu command, then show stored values
 sm-dev stop
 ```
 
-What a run prints as it goes:
+A run prints what happens as it goes:
 
 ```
 [sm-dev] Pushed to SourceMonkey: sites/example.com/add-button.user.js
@@ -224,16 +231,16 @@ What a run prints as it goes:
 
 - On a page the header does not cover, nothing runs and no `started`
   line is shown. `sm-dev match <script> <url>` shows which rule keeps
-  it off.
-- A header problem prints the same wording the extension's viewer
-  would, and nothing is pushed.
+  the script from running there.
+- For a header problem, sm-dev prints the same message the extension's
+  viewer shows, and doesn't push the script.
 - A long stored value is cut after 100 characters in its `GM_setValue`
   line; `get` and `values` show it whole.
 - A DOM node logged to the console, at any level, prints as its opening
   tag (`<main id="target">`), cut at 120 characters.
-- Stack refs to a script's own `sourcemonkey://SourceMonkey/...` URLs
-  print decoded once, as the viewer's Log tab shows them, so a file
-  named `a%20b.user.js` reads as that, not `a%2520b.user.js`.
+- Stack references to a script's own `sourcemonkey://SourceMonkey/...`
+  URLs print decoded once, as in the viewer's Log tab. A file named
+  `a%20b.user.js` shows as that, not `a%2520b.user.js`.
 
 Once the script works, capture it in a spec (see
 [Writing specs](#writing-specs-the-playwright-fixture)):
@@ -259,7 +266,8 @@ sm-dev [global-options] <command> [args and options] [-- <command> ...]
 ```
 
 - Global options (`--run`, `--browser`, `--interactive`, ...) go
-  first, and hold for the whole line (see [Global options](#global-options)).
+  first, and apply to all the commands given (see
+  [Global options](#global-options)).
 - `--` separates commands, which run in order (see
   [Sending commands](#sending-commands)).
 
@@ -276,8 +284,8 @@ sm-dev [global-options] <command> [args and options] [-- <command> ...]
 
 ### Names
 
-Each kind of thing has its own style of name, so they can't be mixed
-up:
+Each kind of thing has its own style of name, so names of different
+kinds can't be confused:
 
 | Thing | Names | Listed by |
 | --- | --- | --- |
@@ -288,11 +296,12 @@ up:
 | Tabs | `T1`, `T2` | `tabs` |
 | Menu commands | `M1`, `M2` | `menu` |
 
-- A `T<n>.` prefix names one on another tab: `T2.3` is script 3 there,
-  `T2.M1` that tab's first menu command.
-- Tabs and menu commands always take their letter. `2` alone means
-  script 2; given where a tab or menu command belongs, it gets a hint
-  (`Did you mean T2?`).
+- A `T<n>.` prefix names a script or menu command on another tab.
+  `T2.3` is script 3 there, and `T2.M1` is that tab's first menu
+  command.
+- Tab and menu command names always include their letter. `2` alone
+  means script 2. Where a tab or menu command is expected, `2` gets a
+  hint (`Did you mean T2?`).
 - A script can also be named by its path, file name, or `@name`, or a
   piece of its name or path that no other loaded script shares.
 - A run's number is reused once its run has ended.
@@ -308,10 +317,9 @@ up:
 
 ### Help
 
-- The help is in sections, each a named topic: command input,
-  examples, then the commands grouped by what they work on, then the
-  flags (global and common), and how to name scripts, tabs and the
-  rest.
+- The help is split into named topics. They cover command input,
+  examples, the commands grouped by what they work on, the global and
+  common flags, and how to name scripts, tabs and the rest.
 - `sm-dev help` (or `sm-dev --help`) lists the topics, with a line on
   each.
 - `sm-dev help <topic>` shows one, e.g. `sm-dev help tabs`.
@@ -322,20 +330,20 @@ up:
 - `sm-dev help all` (or `help full`) shows everything.
 - `sm-dev help start` (or `sm-dev start --help`) shows one command: its
   usage, arguments, and only the options it takes.
-  - `--help` on a command always gives the command, even where a
-    topic shares its name (`scripts --help`).
+  - `--help` on a command always shows that command's help, even where
+    a topic shares its name (`scripts --help`).
 - `sm-dev help script save` (or `sm-dev script save --help`) shows one
   subcommand: its usage, and only the options it takes, its own and
   the command's shared ones.
-  - A subcommand the command doesn't have is an error, listing the
-    ones it has. So is a word shaped like one with `--help`
-    (`script savexx --help`).
-  - With other words, `--help` shows the forms with no subcommand
-    (`script E4 --help` shows `script <script>`).
+  - A subcommand the command doesn't have is an error, which lists the
+    subcommands it has. A word that looks like a subcommand, given with
+    `--help`, is an error too (`script savexx --help`).
+  - With other words in place of a subcommand, `--help` shows the forms
+    with no subcommand (`script E4 --help` shows `script <script>`).
 - At a terminal with color, commands and flags show in cyan, and
   headings in bold. `NO_COLOR` turns that off, and `FORCE_COLOR` on.
-- `--help` (or `-h`) anywhere on a line shows the help for each command
-  on it, once each, and runs none of them.
+- `--help` (or `-h`) anywhere in the commands given shows the help for
+  each of those commands, once each, and runs none of them.
 - In a run, `help [command [subcommand]]` or `?` does the same.
 
 ### Color
@@ -346,10 +354,12 @@ At a terminal with color, sm-dev's output is colored too:
   echoed before their output (`stdin > status`).
 - Errors are bold red, warnings bold magenta.
 - Headings (`Tabs:`, `Scripts`) and the `*` marking what is selected
-  are bold; IDs (`T1`, `E3`, `e4`) are green; URLs and file paths are
-  underlined; script and menu names are italic.
+  are bold.
+- IDs (`T1`, `E3`, `e4`) are green, URLs and file paths are
+  underlined, and script and menu names are italic.
 - Commands and code in messages are cyan (`` Use `tabs` to list them ``).
-  Without color, they keep their backticks where that helps them read.
+  Without color, commands and code keep their backticks where that
+  makes them easier to read.
 - Log lines' time and source prefix are dimmed.
 - `NO_COLOR` turns color off, and `FORCE_COLOR` on. `--json` results
   are never colored.
@@ -357,10 +367,10 @@ At a terminal with color, sm-dev's output is colored too:
 ## A browser to work in
 
 `sm-dev` drives a browser over CDP (Chrome DevTools Protocol, the
-remote-control interface DevTools and Playwright use). A line picks at
-most one of three browser modes: `--temp-browser` (the default),
-`--open-browser` and `--existing-browser`. Each needs SourceMonkey in
-the browser (see
+remote-control interface DevTools and Playwright use). Each command
+line picks at most one browser mode: `--temp-browser` (the default),
+`--open-browser` or `--existing-browser`. Each mode needs SourceMonkey
+in the browser (see
 [A browser with SourceMonkey installed](#a-browser-with-sourcemonkey-installed)).
 
 ### A lasting browser: `--open-browser`
@@ -374,38 +384,40 @@ sm-dev --open-browser --browser 9300            # another one, on port 9300
 ```
 
 - It has a window (`--headless` hides it), and listens on `--browser`'s
-  port (9233 by default), which is where later lines with
-  `--open-browser` or `--existing-browser` connect.
-- It stays open after sm-dev ends. Close it as any browser: by closing
-  its window.
+  port (9233 by default). Later commands with `--open-browser` or
+  `--existing-browser` connect there.
+- It stays open after sm-dev ends. Close it as you would any browser,
+  by closing its window.
 - It has sound. `--mute` starts it muted (no effect on one already
   running).
-- Google Chrome when it's installed (it handles Google sign-in), else
-  Playwright's Chromium. `SM_DEV_BROWSER_BINARY` names another binary.
+- It's Google Chrome when that's installed (Chrome handles Google
+  sign-in), else Playwright's Chromium. `SM_DEV_BROWSER_BINARY` names
+  another binary.
   - `--browser-type chrome` or `chromium` picks one, and fails if it isn't
     installed. It overrides `SM_DEV_BROWSER_BINARY`.
 - Google Chrome ignores the flag that would load SourceMonkey, so load
   it there once with `sm-dev --existing-browser manager install` (see
   [Setting it up](#setting-it-up)).
-- Its profile is kept, so sign-ins and extensions carry over:
-  `~/.config/sm-dev/browser-profile-{chrome,chromium}-<port>`, or
-  `--profile DIR`.
+- Its profile is kept, and sign-ins and extensions carry over. The
+  profile is `~/.config/sm-dev/browser-profile-{chrome,chromium}-<port>`,
+  or the `--profile DIR` given.
   - A `browser-profile-<port>` from before those names is renamed the first
     time it's needed, for the browser that was the default: Chrome if
     installed, else Chromium.
-  - One for each browser and port, since only one browser at a time can use
-    a profile. One already in use is refused, naming the port its browser
-    is on.
-- A browser already answering on the port is used as it is, so
-  `--open-browser` can go on any command line.
+  - Each browser and port gets its own profile. Only one browser at a
+    time can use a profile. sm-dev refuses a profile already in use and
+    reports the port its browser is on.
+- If a browser already answers on the port, sm-dev uses it as it is.
+  That lets `--open-browser` go on any command line.
   - With `--profile`, that browser must be the one using that profile.
-    Another is refused, naming the port of the browser that has the
-    profile, if any.
+    sm-dev refuses another browser and reports the port of the browser
+    that has the profile, if any.
   - With `--browser-type`, that browser must be that type.
-- It only starts one on this machine: `--browser` has to be a port alone
-  (`9300`), or one on `127.0.0.1` or `localhost`.
-- A browser that can't start, or whose port doesn't open within 10
-  seconds, is closed again, with the reason.
+- `--open-browser` starts a browser only on this machine. `--browser`
+  has to be a port alone (`9300`), or one on `127.0.0.1` or
+  `localhost`.
+- sm-dev closes a browser that can't start, or whose port doesn't open
+  within 10 seconds, and reports the reason.
 - Its output goes to `sm-dev-browser.log` in the profile directory, and
   the log's last line is shown if it fails to start.
 
@@ -413,44 +425,48 @@ sm-dev --open-browser --browser 9300            # another one, on port 9300
 
 - Launches a Chromium for each run, with an empty profile, closed when
   the run ends.
-- It's hidden, except on a line that goes to a prompt (`--interactive`,
-  or one implied). `--headed` or `--headless` says outright.
+- It's hidden, except when the commands given go to a prompt
+  (`--interactive`, or a prompt they imply). `--headed` or `--headless`
+  sets this explicitly.
 - It listens on a free port, or the local port `--browser` names,
   which must not be in use. `$SM_DEV_BROWSER` doesn't apply to it.
 - It's muted, headed or not. `--nomute` gives it sound.
-- Useful for a quick run whose page needs no login.
-- It needs no setup: it loads SourceMonkey's built extension (the
-  `dist/` beside sm-dev: the checkout's own build, or the copy
-  `pnpm install` took in a repo of userscripts), with "Allow User
-  Scripts" on and pinned to the toolbar.
+- It suits a quick run whose page needs no login.
+- It needs no setup. It loads SourceMonkey's built extension, with
+  "Allow User Scripts" enabled and the extension pinned to the toolbar.
+  - The build is the `dist/` beside sm-dev. That is the checkout's own
+    build, or the copy `pnpm install` took in a repo of userscripts.
   - With `--manager tm` or `vm`, Tampermonkey or Violentmonkey instead
     (see [Other managers](#other-managers-tampermonkey-and-violentmonkey)).
-- Starting it takes a few seconds, for the extension's first run in the
-  new profile.
-- Hidden, it still sends a windowed Chrome's user agent, not
-  `HeadlessChrome`, which some servers refuse a script's `@require`s
-  and requests for.
-- Hidden, it also reports a mouse (`(hover: hover)`, `(pointer: fine)`),
-  so hover styles and tooltips show as in a windowed browser.
-- Given outright, `--temp-browser` needs a `start` on the line (or
-  `--interactive` or `--stdin`, where one can come).
+- Starting it takes a few seconds while the extension does its first
+  run in the new profile.
+- When hidden, it still sends a windowed Chrome's user agent rather
+  than `HeadlessChrome`. Some servers refuse a script's `@require`s and
+  requests from `HeadlessChrome`.
+- When hidden, it also reports a mouse (`(hover: hover)`,
+  `(pointer: fine)`). Hover styles and tooltips then show as in a
+  windowed browser.
+- When given explicitly, `--temp-browser` needs a `start` command among
+  the commands given, or `--interactive` or `--stdin`, which can supply
+  one later.
 - `--browser-type chrome` uses Google Chrome instead of Playwright's
-  build (Chrome for Testing, which `chromium` names), which gets past some
-  bot checks that stop Chromium, most reliably with `--headed`.
+  build (Chrome for Testing, which `chromium` names). Google Chrome gets
+  past some bot checks that stop Chromium, most reliably with
+  `--headed`.
   - It works the same way: a new empty profile, the manager installed, and the
     browser closed and the profile deleted when the run ends.
-  - A run killed outright (SIGKILL) can't clean up. Its Chrome keeps running,
-    on a profile named `sm-dev-chrome-*` in the temp directory, which is how
-    to find it (`pgrep -af sm-dev-chrome-`). Other runs' Chromes have
-    profiles with that prefix too, so end only that one, then delete its
-    profile.
+  - A run killed outright (SIGKILL) can't clean up. Its Chrome keeps
+    running on a profile named `sm-dev-chrome-*` in the temp directory.
+    Use that name to find it (`pgrep -af sm-dev-chrome-`).
+  - Other runs' Chromes have profiles with that prefix too. End only
+    the killed run's Chrome, then delete its profile.
 
 ### Your own browser: `--existing-browser`
 
-Any Chromium started with `--remote-debugging-port`, with SourceMonkey
-loaded. Point sm-dev at it with `--existing-browser`, and `--browser`
-for its address. Your ordinary browser with SourceMonkey installed works
-too, given that port.
+Use any Chromium started with `--remote-debugging-port` and with
+SourceMonkey loaded. Point sm-dev at it with `--existing-browser`, and
+give its address with `--browser`. Your ordinary browser with
+SourceMonkey installed works too, given that port.
 
 ### A browser with SourceMonkey installed
 
@@ -459,29 +475,31 @@ too, given that port.
   `--existing-browser` browser needs it loaded once (see
   [Setting it up](#setting-it-up)).
   - Without it, with it turned off, or with "Allow User Scripts" off,
-    the run refuses to start and says how to fix it.
-  - `status` and the run's first line say which: `has SourceMonkey`,
+    the run doesn't start, and sm-dev reports how to fix the problem.
+  - `status` and the run's first line show which: `has SourceMonkey`,
     `SourceMonkey disabled` or `no SourceMonkey` (see
     [Managing runs](#managing-runs)). `status` also lists the browser's
     managers, for example `Managers: SourceMonkey 0.5.0 (in use),
     Tampermonkey 5.5.1 (disabled)`.
-  - Another manager enabled there runs its scripts in the run's tabs
-    too, so the run's first lines and `status` warn of it, with how to
-    turn it off.
+  - Another manager enabled in that browser runs its own scripts in the
+    run's tabs too. The run's first lines and `status` warn about it,
+    and show how to turn it off.
 - The run's tabs (the ones it opens, and the tabs those open) run only
-  the run's scripts: SourceMonkey keeps its own scripts out of them.
-  - They run there again from the tab's next load after the run ends.
-  - That holds for a run started with no scripts too, so scripts it
-    `load`s later run alone.
-- Your other tabs are left alone, and the run's scripts don't run in
+  the run's scripts. SourceMonkey keeps your installed scripts out of
   them.
+  - Your installed scripts run there again from the tab's next load
+    after the run ends.
+  - This also holds for a run started with no scripts. Scripts it
+    `load`s later run alone.
+- Your other tabs keep running your installed scripts, and the run's
+  scripts don't run in them.
 - In the run's tabs, SourceMonkey's toolbar icon has a cyan **T** in
-  its corner, its badge counts the run's scripts, and both its tooltip
-  and its popup say "Page under sm-dev control".
-- When SourceMonkey and sm-dev come from incompatible builds, the run
-  is refused, saying which one to update and how. When one is older but
-  still compatible, the run starts with a note saying which, and how
-  to update it.
+  its corner, and its badge counts the run's scripts. Both its tooltip
+  and its popup show "Page under sm-dev control".
+- When SourceMonkey and sm-dev come from incompatible builds, sm-dev
+  refuses the run and reports which one to update and how. When one is
+  older but still compatible, the run starts with a note naming the
+  older one and how to update it.
 - How it works: [sm-dev-design.md](sm-dev-design.md#tab-claims).
 
 ### Setting it up
@@ -492,9 +510,9 @@ For a browser that keeps the extension (and your logins):
    extension to its `dist/`. In a repo of userscripts, `pnpm install`
    already built it under `node_modules/sourcemonkey/dist/`.
 2. With the browser open (`sm-dev --open-browser`), run
-   `sm-dev --existing-browser manager install`. It loads `dist/` as an unpacked extension,
-   with "Allow User Scripts" on. An `--open-browser` profile keeps it
-   from then on.
+   `sm-dev --existing-browser manager install`. That command loads
+   `dist/` as an unpacked extension, with "Allow User Scripts" on. An
+   `--open-browser` profile keeps the extension from then on.
 
 By hand instead: in `chrome://extensions`, turn on Developer mode, then
 "Load unpacked" and pick `dist/`. Then on SourceMonkey's details page,
@@ -516,23 +534,24 @@ turn on "Allow User Scripts".
 - With a temp browser, it's the local port to launch it on.
 - `SM_DEV_BROWSER_BINARY` (not `SM_DEV_BROWSER`) names the binary
   `--open-browser` starts.
-- These are global options, so they go first:
+- These are global options, and they go first:
   `sm-dev --existing-browser start x.user.js`.
-  - As a global option, `--browser` holds for the whole line (and
-    `--open-browser`). After `start`, it's for that command alone.
-- One browser mode per line, and after `--open-browser`, `start` takes
-  no `--browser` of its own.
-- A command sent to a run acts in the run's browser. A `--browser` that
-  names another one is refused, rather than passed over.
+  - As a global option, `--browser` applies to all the commands given
+    (and to `--open-browser`). After `start`, it applies to that
+    command alone.
+- Each command line takes one browser mode. After `--open-browser`,
+  `start` takes no `--browser` of its own.
+- A command sent to a run acts in the run's browser. sm-dev refuses a
+  `--browser` that names a different browser, rather than ignoring it.
 - Commands for a browser rather than a run need `--existing-browser` or
-  `--open-browser` when there's no run to use, since a temp browser
-  exists only with a run.
+  `--open-browser` when there's no run to use. A temp browser exists
+  only with a run.
   - The `collection` and `script` commands for what's installed
-    (`collection list`, `script show`, ...) need no run, so with a
-    browser no run is in, they act on that browser.
+    (`collection list`, `script show`, ...) need no run. In a browser
+    with no run, they act on that browser.
   - The `manager` commands act on that browser unless a run is picked
-    (by `--run`, `start` or `attach`), and then on its browser. An
-    active run that isn't picked is left alone.
+    (by `--run`, `start` or `attach`), and then on the run's browser.
+    They ignore an active run that isn't picked.
   - `status` with no run shows the named browser and its managers,
     then the active runs.
 
@@ -558,28 +577,27 @@ sm-dev --existing-browser manager disable          # turn SourceMonkey off there
 - A fetched copy keeps its Web Store id, so its storage and settings
   carry over when it's updated.
 - A temp browser loads the chosen manager, fetching it the first
-  time. Its Tampermonkey has its "installed" page turned off, which it
-  would otherwise open in a new tab at each start.
+  time. In a temp browser, Tampermonkey's "installed" page is turned
+  off. Tampermonkey otherwise opens that page in a new tab at each
+  start.
 - **A run works with one manager**, the one it started with. A later
-  line's `--manager` has to match it, or it's refused.
-  - Except for the `manager` commands, which act on the browser rather
-    than the run: `--manager tm manager disable` beside a SourceMonkey
-    run turns Tampermonkey off in its browser.
+  command's `--manager` has to match it, or sm-dev refuses the command.
+  - The `manager` commands are the exception, since they act on the
+    browser rather than the run. `--manager tm manager disable` beside
+    a SourceMonkey run turns Tampermonkey off in its browser.
 - **Under Tampermonkey or Violentmonkey**, a run drives its pages:
   `snapshot`, `click`, `newtab`, `eval --page`, `logs` and the rest.
   - The manager runs its own installed scripts in the run's tabs.
   - Tabs a page opens aren't followed.
   - The commands that work through SourceMonkey alone (`values`,
-    `get`, `set`, `menu`, `--values`) are refused: `The
-    values command works with SourceMonkey only, and this run uses
-    Violentmonkey`.
+    `get`, `set`, `menu`, `--values`) are refused.
 - **Under either**, a run loads its scripts too, as normal scripts in
   the manager, and removes them when it ends.
   - `scripts` shows each with its E-id there: `1: Hello
     (hello.user.js), E6 in Violentmonkey`.
   - Whether a script is on a tab is predicted from its match rules,
-    since the manager doesn't say what ran. `scripts` and `status`
-    show `T1: Expected`, or `Not expected` with why when the script
+    since the manager doesn't report which scripts ran. `scripts` and
+    `status` show `T1: Expected`, or `Not expected` with why when the script
     matches but is off. `Expected` goes by the top frame: a script that
     matches only an iframe shows `Expected in frames (F2)`.
   - A script the manager already has by the same name and namespace
@@ -589,66 +607,73 @@ sm-dev --existing-browser manager disable          # turn SourceMonkey off there
   - Details: [sm-dev-violentmonkey.md](sm-dev-violentmonkey.md), and
     for Tampermonkey's differences,
     [sm-dev-tampermonkey.md](sm-dev-tampermonkey.md).
-- A browser can hold several managers. Each one enabled beside the
-  chosen one runs its scripts too, so sm-dev warns when it connects,
-  and in `status`: `Warning: Tampermonkey is also enabled in this
-  browser, so its scripts run too. To turn it off, use sm-dev --manager
-  tm manager disable.`
+- A browser can hold multiple managers. Each one enabled beside the
+  chosen one runs its scripts too. sm-dev warns about it when it
+  connects and in `status`, with the command that turns it off.
 
 ## How scripts run
 
 ### A test collection per run
 
-- `sm-dev start` pushes the script text into SourceMonkey, stored only
-  there, in a **test collection** of the run's own.
-  - It shows on the collections page as `sm-dev test collection (run
-    D2-a3f9)`, the same id `status` shows on its `Backend:` line.
+- `sm-dev start` pushes the script text into a **test collection** that
+  SourceMonkey keeps for the run. The text is stored only there.
+  - The collections page shows it as `sm-dev test collection (run
+    D2-a3f9)`, with the same ID that `status` shows on its `Backend:`
+    line.
   - The script is registered before the page opens.
   - The next push of the same file in the run (`update`, `--watch`)
     replaces it in place, keeping its stored values. Each run starts
     with no stored values, or those `--values` seeds.
-  - The `@require` and `@resource` files the script reads from disk are
-    pushed with it: relative paths, and local copies of remote URLs
-    under the collection root or a `--local` directory. Remote ones the
-    extension fetches.
-    - They're snapshots: a refresh in SourceMonkey doesn't reread them,
-      and the script's page marks a `@require` tab `snapshot`. `update`
-      (or a `--watch` save) pushes new versions.
+  - sm-dev pushes the script's `@require` and `@resource` files that
+    sm-dev reads from disk along with the script. These are the files at
+    relative paths, and local copies of remote URLs under the
+    collection root or a `--local` directory. The extension fetches the
+    other remote files.
+    - The pushed files are snapshots: a refresh in SourceMonkey
+      doesn't reread them, and the script's page marks a `@require`
+      tab `snapshot`. `update` (or a `--watch` save) pushes new
+      versions.
   - Nothing on disk is scanned.
 - The test collection is removed when the run ends, with its stored
   values. A run that crashed has its collection removed about 6 minutes
   later.
-- Only the run changes it: the extension won't move scripts into or
-  out of it, or install scripts into it.
+- Only the run changes the test collection. The extension doesn't move
+  scripts into or out of it, or install scripts into it.
 
 ### Which tabs they run in
 
 - The run's tabs run only the scripts it pushed, across reloads and in
   the tabs they open, until the run ends.
-- The scripts it pushed run only in the run's tabs: not in tabs you
-  open yourself, another run's tabs, or anywhere once the run ends.
-- The run's tabs show a cyan **T** at the top left of SourceMonkey's
-  toolbar icon, so you can tell them apart from your own tabs.
-- See [sm-dev-design.md](sm-dev-design.md#tab-claims) for how.
+- The scripts it pushed run only in the run's tabs. They don't run in
+  tabs you open yourself, in another run's tabs, or anywhere once the
+  run ends.
+- In the run's tabs, SourceMonkey's toolbar icon shows a cyan **T** at
+  its top left. Your own tabs don't show it.
+- See [sm-dev-design.md](sm-dev-design.md#tab-claims) for how this
+  works.
 
 ### What the run reports
+
+The run reports:
 
 - The script's starts, errors, menu commands and value writes.
 - Its `GM_xmlhttpRequest`s, downloads, notifications and opened tabs.
 - The entries it adds to its Log tab, and the page's console lines.
-- Values and menu clicks sent from sm-dev go through the extension.
+
+Values and menu clicks sent from sm-dev go through the extension.
 
 ### SourceMonkey-managed scripts
 
 - `scripts` and `status` also list the SourceMonkey-managed scripts
-  that match the current tab, with their status. Each is named by its
-  script number in SourceMonkey (`E12`), the same in every run, and
-  the `#E12` its Log ID shows in the script viewer.
-- `values E1` shows one's stored values, and `scripts E1` picks it for
-  `get` and `set`. Any installed script can be picked (`script list`
-  lists them), not only one on the current tab.
-- Outside a temp browser, `set` on one needs `--force`, since it
-  changes your real data: `set key --force <json>`.
+  that match the current tab, with their status.
+  - Each one is named by its script number in SourceMonkey (`E12`).
+  - The number is the same in every run, and matches the `#E12` Log ID
+    that the script viewer shows.
+- `values E1` shows a managed script's stored values, and `scripts E1`
+  picks it for `get` and `set`. Any installed script can be picked
+  (`script list` lists them), not only one on the current tab.
+- Outside a temp browser, `set` on a managed script needs `--force`,
+  because it changes your real data: `set key --force <json>`.
 
 ## Starting a run
 
@@ -664,15 +689,19 @@ sm-dev start [script.user.js]... [url]... [options]
   - When its `@match` names no page (a wildcard such as
     `*://*/*page.html`), the tab stays blank, with a note to `open` a
     page in it.
-- Several scripts go into the same page, for interaction tests.
+- Multiple scripts given run in the same page, to test how they
+  interact.
 - Without `--detach`, the run stops when sm-dev ends.
 
-`start` with nothing after it to keep the run going opens the `> `
+When nothing after `start` keeps the run going, `start` opens the `> `
 prompt at a terminal (stdin and stdout both), as `--interactive`
-would. Elsewhere it is refused:
-`The start command with nothing after it would stop the run as soon as
-it started. Add --interactive for a prompt, --detach to leave it
-running, --stop-after-seconds N to watch it for a while, or commands after --.`
+would.
+
+- Elsewhere, sm-dev refuses it, since the run would stop as soon as it
+  started.
+- Add `--interactive` for a prompt, `--detach` to leave the run going,
+  `--stop-after-seconds N` to watch it for a while, or commands after
+  `--`.
 
 ### Options at a glance
 
@@ -703,37 +732,37 @@ Details on each are in [`start` options in detail](#start-options-in-detail).
 - Where scripts are expected (`start`, `match`, `validate`, `load`), a
   directory stands for all `*.user.js` files under it, skipping
   `node_modules` and hidden directories.
-- `start` checks its scripts as `validate` does. The ones that are
-  invalid, or have a warning or note, it lists as `validate` would,
-  under `Script validation results:`, then the counts of all of them.
+- `start` checks its scripts as `validate` does. It lists the invalid
+  ones and those with a warning or note as `validate` would, under
+  `Script validation results:`, followed by counts for all of them.
   - An invalid script found in a directory or by a glob is left out,
     and the run starts without it.
   - An invalid script named outright stops the start, as does finding
     no valid script.
 - `start`, `validate` and `match` also take:
   - a script by its `http(s)` URL, fetched once;
-  - a `script_manifest.json`, as a path or URL, which stands for the
-    scripts it lists, resolved against it as the extension resolves a
-    manifest collection's (see
+  - a `script_manifest.json`, as a path or URL. It stands for the
+    scripts it lists, whose paths resolve against the manifest as in a
+    manifest collection in the extension (see
     [http-collections.md](http-collections.md)). Entries that don't
     end in `.user.js` are skipped.
 - When a manifest lists an invalid script, `start` skips it, as it
   does an invalid script in a directory.
-- `--watch` and `update` only re-read scripts from disk, so they never
-  re-fetch a web script: it stays as it was when the run started.
+- `--watch` and `update` re-read scripts only from disk. A script
+  fetched from the web stays as it was when the run started.
 - `load` takes files only.
 
 Globs:
 
-- A glob is expanded by sm-dev itself, so it also works quoted, on
-  stdin, and at the prompt.
+- sm-dev expands globs itself. A glob works quoted too, and on stdin
+  and at the prompt.
 - `*` matches within a name, and `**` any number of directories:
   `src/*.user.js`, `**/*.user.js`.
 - `**` must be a whole path part, and not the last one: `a**`,
   `**.user.js` and `src/**` are errors.
-- A glob's matches are then sorted into scripts and URLs as above, so
-  `pages/**/*.html` gives `start` and `match` pages. In `start`, each
-  non-script match opens a tab.
+- A glob's matches are then sorted into scripts and URLs as above. For
+  example, `pages/**/*.html` gives `start` and `match` pages. In
+  `start`, each non-script match opens a tab.
 - `open` and `newtab` expand globs too: `newtab` opens a tab per match,
   and `open` takes a glob that matches one file.
 - A word with a `*` and no scheme is always a glob, even one that looks
@@ -745,50 +774,56 @@ Globs:
 
 URLs without a scheme:
 
-- A word gets `http://` only when it starts with a host: one with a `.`
-  (`example.com/x`), `localhost`, a port (`localhost:3000/x`), or an
-  IPv6 address (`[::1]/x`).
-- Any other word is a local path, made a `file://` URL: one starting
-  with `/` or `.`, one naming a file that exists, or one whose first
-  part has no `.` (`pages/x.html`), existing or not.
+- A word naming an existing file, relative to the current directory,
+  is that file, made into a `file://` URL. This holds even when the word reads
+  as a host, as a file named `example.com` does.
+- Otherwise, a word gets `http://` when it starts with a host: one with
+  a `.` (`example.com/x`), `localhost`, a port (`localhost:3000/x`), or
+  an IPv6 address (`[::1]/x`). `example.com/x` reads as a host even
+  when the current directory has a directory named `example.com`.
+- Any other word is a local path, made into a `file://` URL. That
+  includes a word starting with `/` or `.`, and one whose first part
+  has no `.` (`pages/x.html`), whether or not the file exists.
 - With `--from-saved`, a word ending `.html` or `.htm` is a file even
-  where it would read as a host, so a mistyped name is reported as
-  missing rather than opened live. Give such a URL its `http://`.
+  where it would read as a host. A mistyped file name is then reported
+  as missing rather than opened as a live site. To open a live URL
+  ending in `.html`, give it its `http://`.
 
 ### `start` options in detail
 
 What to open:
 
-- `--all`, with several scripts, opens each one's default page, one tab
-  per distinct page, instead of only the first script's.
-  - The extra tabs are T2, T3, and stay open when the run ends.
-  - Scripts it opened no tab for are listed at the end, with the
-    reason.
-  - Can't be combined with a URL.
+- `--all`, with multiple scripts, opens each one's default page, one
+  tab per distinct page, instead of only the first script's.
+  - The extra tabs are named T2, T3 and so on, and they stay open when
+    the run ends.
+  - Scripts that got no tab are listed at the end, with the reason.
+  - `--all` can't be combined with a URL.
 - `--notab` opens no tab at startup. `newtab` opens one later, and the
   first it opens is T1.
-  - That tab isn't one a later run closes (see
+  - A later run doesn't close that tab (see
     [Which tab `start` uses](#which-tab-start-uses)).
   - The scripts run only in the tabs the run opens (`newtab`), not in
     pages you browse to yourself.
-  - Can't be combined with a URL or `--all`.
-- With no scripts given, it starts as a browser to drive with the run
-  commands, on a blank page or the URLs given. `load` adds scripts
-  later. It can't be combined with `--all`, `--values`,
+  - `--notab` can't be combined with a URL or `--all`.
+- With no scripts given, `start` starts a run with no scripts, to drive
+  with the run commands, on a blank page or the URLs given. `load` adds
+  scripts later. This mode can't be combined with `--all`, `--values`,
   `--values-file` or `--watch`.
-  - In a temp browser with `--headed`, that's a throwaway browser with
-    SourceMonkey, to try by hand. The scripts it `load`s run only in
-    the run's tabs (`newtab`, and the tabs those open), not in tabs you
-    open yourself.
+  - In a temp browser with `--headed`, this gives a throwaway browser
+    with SourceMonkey to try by hand. Scripts added with `load` run
+    only in the run's tabs (`newtab`, and the tabs those open), not in
+    tabs you open yourself.
 - `--from-saved` opens each `.html` file given as a saved page, at the
   URL it was saved from, with `--url` and `--offline` as for `newtab`.
-  See [Saved pages](#saved-pages). Not with `--all` or `--notab`.
+  See [Saved pages](#saved-pages). `--from-saved` can't be combined
+  with `--all` or `--notab`.
 
 The scripts:
 
 - `--watch` pushes again on each save of a script or a `@require`d file,
-  and reloads the tabs it runs in or now matches, all at once. (The run
-  command `update` does the same on demand.)
+  and reloads all the tabs the script runs in or now matches at once.
+  (The run command `update` does the same on demand.)
 - `--values '{"key": 1}'` seeds `GM_*` storage before the script runs.
   `--values-file values.json` does the same from a file holding a JSON
   object.
@@ -802,37 +837,40 @@ The browser's language:
   - `navigator.language` and `navigator.languages`;
   - the `Accept-Language` header the tabs send;
   - `Intl`'s default locale (dates, numbers), from the first language.
-- Each tab the run opens or follows gets it from its next load, over a
-  CDP (Chrome DevTools Protocol) session held for the run. Other tabs
-  in a shared browser keep theirs.
-- In a browser the run connects to (`--existing-browser`, `--open-browser`),
-  cross-site iframes and workers keep the browser's own languages, so a
-  script running in such an iframe sees those.
-- A temp browser is also launched with Chrome's `--lang`
-  and `--accept-lang`, which reach those iframes and workers too, and a
-  popup's first page. Use it when a script runs in frames.
-- `GM_xmlhttpRequest` and `GM_download` requests go from the
-  extension's service worker (its background script), which the tab's
-  setting doesn't reach. They carry the browser's own languages, unless
-  the script sets `Accept-Language` itself.
-  - A temp browser's launch flags reach them, so there
+- Each tab the run opens or follows gets the setting from its next
+  load on. sm-dev applies it over a CDP (Chrome DevTools Protocol)
+  session held for the run. Other tabs in a shared browser keep their
+  own languages.
+- In a browser the run connects to (`--existing-browser`,
+  `--open-browser`), cross-site iframes and workers keep the browser's
+  own languages. A script running in such an iframe sees those.
+- sm-dev also launches a temp browser with Chrome's `--lang` and
+  `--accept-lang` flags. These flags reach those iframes and workers
+  too, and a popup's first page. Use a temp browser when a script runs
+  in frames.
+- `GM_xmlhttpRequest` and `GM_download` requests are sent from the
+  extension's service worker (its background script). The tab's
+  setting doesn't apply there. These requests carry the browser's own
+  languages, unless the script sets `Accept-Language` itself.
+  - In a temp browser, the launch flags do reach these requests, and
     they carry the `--lang` languages.
 
 The run's lifetime:
 
 - `--detach` returns once the pages have settled, and leaves the run
-  going. `--new` and `--stop-after-idle-seconds` go with it. See
-  [Detached runs](#detached-runs).
-- `--stop-after-seconds N` stops the run after N seconds, as a safety limit.
-  - On its own (`sm-dev start x.user.js --stop-after-seconds 30`), sm-dev shows
-    what the run prints until then.
+  going. `--new` works only with it, and `--stop-after-idle-seconds`
+  sets when the run stops itself. See [Detached runs](#detached-runs).
+- `--stop-after-seconds N` stops the run after N seconds, as a safety
+  limit.
+  - On its own (`sm-dev start x.user.js --stop-after-seconds 30`),
+    sm-dev shows what the run prints until then.
   - To wait for a page or a script, use `wait` (see
     [Waiting](#waiting)) rather than a guess at a time.
   - For a longer session, leave it off and end the run with `sm-dev
-    stop`, so it can't expire mid-test.
-- `--nowait`: don't wait for the pages to settle before continuing. It
-  still waits for the scripts to start.
-- `--timeout-seconds S`: give up after S seconds (default: 30, with at
+    stop`. The run then can't expire mid-test.
+- `--nowait` doesn't wait for the pages to settle before continuing.
+  It still waits for the scripts to start.
+- `--timeout-seconds S` gives up after S seconds (default: 30, with at
   most 5 seconds to settle).
 
 ### Which tab `start` uses
@@ -844,45 +882,48 @@ starts on a clean page.
   that run has ended, `start` closes it. Re-running with the old tab
   still selected then doesn't pile up tabs.
 - A tab whose run is still going is never closed.
-- With several windows open, each window's showing tab counts. The
-  first such tab found is closed, if the new tab opened in its window.
+- With multiple windows open, the tab showing in each window counts.
+  The first such tab found is closed, if the new tab opened in its
+  window.
 - The tabs runs opened are recorded in `run-tabs.json` in
   `sm-dev-runs-<user name>` in the system temp directory, with the
   process that owns each.
-- Each run only touches the entries for its own browser, so parallel
-  sessions on other ports keep theirs.
+- Each run changes only the entries for its own browser. Parallel
+  sessions on other ports keep their entries.
 
 ### Replacing a run
 
 - `start` while sm-dev works with a run replaces that run under the
   same ID: the old one stops, and the new one starts.
-- To add a script to the run instead, use `load`; to open a page,
+- To add a script to the run instead, use `load`. To open a page, use
   `newtab`.
 
 ### What the stream shows
 
 Each line the page and scripts produce has a log source, shown in its
-prefix (see [Logs](#logs)). The stream shows all but the page's own
-lines, since a busy site logs enough (blocked trackers, failed ad
-requests) to bury the script's.
+prefix (see [Logs](#logs)). The stream shows all of them except the
+page's own lines. A busy site logs enough (blocked trackers, failed ad
+requests) to bury the script's lines.
 
 - Shown by default:
   - `[sm level]`: SourceMonkey's Log entries for the scripts;
   - `[event]`: what the scripts did (started, threw, `GM_*` calls);
-  - `[script log]`: console lines from the scripts, by any frame of
-    the call's stack, so a script logging through a page helper counts;
-  - errors whose stack runs through the scripts, and those with no
-    stack (a thrown string, an aborted fetch) that a script could have
-    thrown: in its own world, or in the page's when a script runs there
-    (`@grant none`).
+  - `[script log]`: console lines whose call stack passes through a
+    script, including a script logging through a page helper;
+  - errors whose stack runs through the scripts;
+  - errors with no stack (a thrown string, an aborted fetch) that a
+    script could have thrown, in its own isolated context or in the
+    page's context when a script runs there (`@grant none`).
 - A line from a tab after T1 starts with its tab: `[T2] [script log] ...`.
 - A script's own throw prints once, as `<name> threw:`.
 - Stack lines name the file and line the code was written on, as the
-  extension's Log tab does. A script's `@require`s run concatenated
-  ahead of it, so the raw frames count from the top of the requires;
-  sm-dev maps them back, and a frame in a require names the require.
+  extension's Log tab does.
+  - A script's `@require`s run concatenated ahead of it, which makes
+    the raw frames count from the top of the requires.
+  - sm-dev maps them back, and a frame in a require names the require
+    file.
 - `start --log-source all` shows the page's own lines too
-  (`[page log]`, `[page error]`). Reach for it when the script may be
+  (`[page log]`, `[page error]`). Use it when the script may be
   breaking the page, or when it runs code outside its own file:
   - a `<script>` element it adds to the page;
   - code it `eval`s, whose console lines lose the script's location;
@@ -892,16 +933,17 @@ requests) to bury the script's.
 - `logs` reads them back, the page's too with `--log-source all`.
 - A page whose `Content-Security-Policy` header sandboxes it without
   `allow-scripts` blocks scripts in the page's own context.
-  SourceMonkey runs them in the isolated context there instead, and on
-  each load of such a page the run names them. Under another manager,
-  it names them as blocked and suggests `@inject-into content`.
+  SourceMonkey runs them in the isolated context there instead, and
+  the run lists those scripts on each load of such a page. Under
+  another manager, the run lists them as blocked and suggests
+  `@inject-into content`.
 
 ## Sending commands
 
-A script's interesting moments are not all at startup: a menu command
-may need firing twice, or only once some state exists, and what the
-script stored is worth reading between steps. So a run takes commands
-while it goes, from several places.
+A script's interesting moments are not all at startup. A menu command
+may need to fire twice, or only once some state exists, and the
+script's stored values are worth reading between steps. A run takes
+commands while it goes, from the command line, the prompt or stdin.
 
 ### On the command line
 
@@ -909,10 +951,10 @@ Any run command can be given to sm-dev directly:
 
 ```sh
 sm-dev eval document.title
-sm-dev --run D1 values         # when several runs are active
+sm-dev --run D1 values         # when multiple runs are active
 ```
 
-`--` separates several commands, which run in order:
+`--` separates multiple commands, which run in order:
 
 ```sh
 sm-dev start sites/x/y.user.js -- menu Bump -- values
@@ -920,36 +962,39 @@ sm-dev start sites/x/y.user.js https://example.com/ --detach -- eval 'measure()'
 ```
 
 - Each one's output is headed by the command (`arg > menu Bump`).
-- They stop at the first that fails, as a shell's `&&` would: an
-  invalid command, a `click` or `hover` whose element
-  never became ready, an `eval` that threw, a `wait` that gave up. A
-  `match` or `validate` that finds a miss doesn't stop them, and sets
-  the exit code only when it comes last.
-- `start` and `attach` switch the rest of the line to their run.
+- The commands stop at the first one that fails, as with a shell's
+  `&&`. Failures include an invalid command, a `click` or `hover` whose
+  element never became ready, an `eval` that threw, and a `wait` that
+  gave up.
+  - A `match` or `validate` that finds a miss doesn't stop them. It
+    sets the exit code only when it comes last.
+- `start` and `attach` send the rest of the commands given to their
+  run.
   - In `start a.user.js -- start b.user.js`, b's run replaces a's,
     under the same ID.
-- Without `--detach`, a run a `start` began for the commands after it
-  is stopped once they are done, and the line ends with its log file's
-  name.
+- Without `--detach`, a run that `start` began is stopped once the
+  commands after it are done. The output then ends with the name of
+  the run's log file.
 
 ### At the prompt
 
-`--interactive`, first on the line, shows a `> ` prompt once the line's
-commands are done:
+`--interactive`, given first on the command line, shows a `> ` prompt
+once the commands given are done:
 
 ```sh
 sm-dev --interactive start sites/x/y.user.js --watch
 sm-dev --interactive      # no run yet: type start or attach
 ```
 
-- sm-dev reads the terminal only then. It needs a terminal, and can't
-  be combined with `--stdin`.
-- With no commands on the line, at a terminal (stdin and stdout both),
+- sm-dev reads the terminal only once the prompt shows.
+  `--interactive` needs a terminal, and can't be combined with
+  `--stdin`.
+- With no commands given, at a terminal (stdin and stdout both),
   the prompt is the default: plain `sm-dev` is the same as
   `sm-dev --interactive`.
 - Line editing and history work as in most shells (arrows, Ctrl-A /
   Ctrl-E, Ctrl-U), and Tab completes a command name.
-- A `{{` block is typed and edited as one, over several lines:
+- A `{{` block is typed and edited as one unit, over multiple lines:
   - Enter starts a new line until the `}}` line closes the block, then
     runs it, wherever the cursor is. Alt-Enter always starts a new
     line, such as inside a block brought back from the history.
@@ -972,27 +1017,28 @@ sm-dev --interactive      # no run yet: type start or attach
     is restarted, as in a shell.
 - Output streamed while you type is printed above the prompt, which is
   then redrawn with what you had typed so far.
-- `--` splits a typed line into several commands, as on the command
+- `--` splits a typed line into multiple commands, as on the command
   line, except inside a `{{` block.
 - A command that fails is reported, and the prompt goes on.
 
 Keys:
 
-- Ctrl-C or Esc clears a half-typed command. One of several lines
-  cleared this way stays in the history, to bring back. A one-line
+- Ctrl-C or Esc clears a half-typed command. A multi-line command
+  cleared this way stays in the history to bring back. A one-line
   command doesn't.
 - On an empty line, Ctrl-C or Ctrl-D exits, as `exit` does: a run this
   sm-dev started without `--detach` stops, and one it only attached to
   goes on.
-- A running command can't be cancelled. Ctrl-C while one runs says so,
-  and a second Ctrl-C exits.
+- A running command can't be cancelled. Ctrl-C while one runs prints
+  a note about that, and a second Ctrl-C exits.
 - Ctrl-Z suspends sm-dev and `fg` resumes it, as in a shell. The run is
   a process of its own, so it keeps going meanwhile.
 
 ### From stdin
 
-With no command on the line, commands piped in are read from stdin.
-`--stdin`, first on a line, reads them too, after the line's own:
+With no command given on the command line, sm-dev reads commands piped
+in on stdin. `--stdin`, given first, reads them too, after the
+commands given on the command line:
 
 ```sh
 sm-dev --run D1 < steps.txt
@@ -1013,7 +1059,8 @@ wait log /Saved record \d+/
 EOF
 ```
 
-- Each line is one command; `--` splits it into several.
+- Each input line is one command, and `--` splits it into multiple
+  commands.
 - They run in order, each finishing before the next starts. Their
   output is headed by the command (`stdin > menu Bump`).
 - Blank lines are skipped, `#` starts a comment, and `{{` blocks work
@@ -1022,29 +1069,32 @@ EOF
   mistake anywhere in it (an unknown command, a `{{` after another
   command, a block never closed) runs none of it.
 - Lines that come later, from a terminal or a slow writer, run as each
-  is read, and a block on its `}}`.
+  one is read. A block runs on its `}}` line.
 - A mistake or a command that fails (a `wait` that gives up) stops the
-  rest; a `match` or `validate` miss doesn't. To decide for yourself
-  after each, use the prompt.
+  rest. A `match` or `validate` miss doesn't. To decide for yourself
+  after each command, use the prompt.
 - A `start` read from stdin starts a run the rest go to (or replaces
   the one sm-dev works with). If it fails, the rest aren't run.
-- One argument of several lines is a list the same way, checked in
-  full: `sm-dev $'tabs T2\nmenu Bump'` (bash's `$'...'` quoting turns
-  `\n` into a newline). Several arguments are one command, so `eval`'s
-  JavaScript can be one multi-line argument.
+- A single argument of multiple lines is read as a list of commands
+  the same way, and checked in full: `sm-dev $'tabs T2\nmenu Bump'`
+  (bash's `$'...'` quoting turns `\n` into a newline).
+- Multiple arguments form one command. `eval`'s JavaScript can
+  therefore be one multi-line argument.
 
 When stdin is read:
 
-- Without `--stdin`, a line with commands never reads stdin, so a
-  caller's open pipe doesn't hold it up.
+- Without `--stdin`, a command line with commands never reads stdin.
+  A caller's open pipe therefore doesn't hold sm-dev up.
   - That includes piping into `sm-dev start`: add `--stdin` first to
     send it the pipe's commands.
 - A bare `sm-dev` given a pipe nothing writes to waits on it.
-- With no command on the line or in stdin, sm-dev says so, and exits 2.
+- With no command on the command line or in stdin, sm-dev reports an
+  error and exits 2.
 
 ### Multi-line blocks
 
-Some commands take several lines as a block, at the prompt or on stdin:
+Some commands take multiple lines as a block, at the prompt or on
+stdin:
 
 - `eval`: JavaScript.
 - `set <key>`: JSON.
@@ -1067,8 +1117,8 @@ Some commands take several lines as a block, at the prompt or on stdin:
 ```
 
 - `{{` at the end of the line opens the block, and a line of just `}}`
-  closes it. A lone `}` is JavaScript or JSON, so it doesn't end the
-  block.
+  closes it. A lone `}` is part of the JavaScript or JSON, and doesn't
+  end the block.
 - A tab and flags go before the `{{`. Words after a `}}` (`}} --nowait`)
   are an error, and the block is dropped. (`}});` or `}},` is still the
   block's own.)
@@ -1076,14 +1126,14 @@ Some commands take several lines as a block, at the prompt or on stdin:
   command is refused.
 - The prompt shows `... ` while a block is open.
 - `--` inside a block is the block's own, not a command separator.
-- Input that ends inside a block reports it rather than running half of
-  it.
+- When input ends inside an open block, sm-dev reports an error rather
+  than running part of the block.
 
 ### Quoting and flags
 
 - Quote a selector or text with spaces: `probe '.athing .title a'`,
   `type input 'hello world'`. `click`, `hover`, `snapshot` and `wait
-  selector` take the rest of the line as the selector, so need no
+  selector` take the rest of the command as the selector, and need no
   quotes: `click .athing .title a`.
 - On sm-dev's command line, quote `#` too, since the shell reads it as
   a comment: `sm-dev click '#submit'`. The shell's quoting is final
@@ -1091,12 +1141,14 @@ Some commands take several lines as a block, at the prompt or on stdin:
 - Typed or piped in, a quote that starts a word groups it and is taken
   off, as in a shell. One inside a word stays, so a selector keeps its
   own: `probe a[href="x.html"]`.
-- Text quoted as a whole is unquoted, for a menu label, `type`'s text,
-  `wait log`'s text: `menu 'Toggle dark'`, `menu T2.'Toggle dark'`. A
-  quoted menu label is always a label, even `menu 'all'`. `set` takes off single
-  quotes only, since JSON's strings are double-quoted. `cdp` takes off
-  none: its quotes are JSON's. `eval` keeps quotes inside its
-  JavaScript (`eval '"a" + x'`).
+- Quotes around a whole text argument are taken off. That applies to a
+  menu label, `type`'s text and `wait log`'s text: `menu 'Toggle
+  dark'`, `menu T2.'Toggle dark'`.
+  - A quoted menu label is always a label, even `menu 'all'`.
+  - `set` takes off single quotes only, since JSON's strings are
+    double-quoted.
+  - `cdp` takes off none, because its quotes are JSON's.
+  - `eval` keeps quotes inside its JavaScript (`eval '"a" + x'`).
 - Flags:
   - A flag that takes a value takes it after a space or `=`:
     `--out tree.txt`, `--out=tree.txt`.
@@ -1106,8 +1158,9 @@ Some commands take several lines as a block, at the prompt or on stdin:
   - Each subcommand (`script save`, `wait log`) takes only its own
     flags and the command's shared ones. Another subcommand's flag is
     refused, naming the subcommands that take it.
-  - `--help` on any command shows its help, as `help <command>` does,
-    rather than running it: the subcommand's, when one is named.
+  - `--help` on any command shows that command's help instead of
+    running it, as `help <command>` does. When a subcommand is named,
+    it shows the subcommand's help.
   - A quoted word is never a flag: `probe '--x'` looks for `--x`.
   - Flags can go anywhere, in free text too (`eval`'s JavaScript,
     `type`'s text, a menu label). There, a word of its own shaped like
@@ -1125,42 +1178,41 @@ Some commands take several lines as a block, at the prompt or on stdin:
 
 ### Global options
 
-- Options for the whole line go first, before any command
+- Options for the whole command line go first, before any command
   (`sm-dev --run D2 status`).
-- They only go on sm-dev's own command line, not a stdin or prompt
-  line.
-- Later on the line they are refused: `The --run flag is for the whole
-  command line, so it goes first, before any command: sm-dev --run ...
-  <command>`.
+- They only go on sm-dev's own command line, not in commands read from
+  stdin or the prompt.
+- Given later on the command line, they are refused.
   - That includes one anywhere in a command's text (`eval 1 --run D1`),
     unless the command takes the flag itself, or the word is quoted.
-- A command's own flag goes after it. One put before it is refused:
-  `The --nowait flag goes after the command (open), not before it`.
-- Mistake messages don't repeat the whole command back, which could be
+- A command's own flag goes after the command. One put before it is
+  refused.
+- Error messages don't repeat the whole command back, which could be
   a long script or selector. Where they show a fix, it's only the part
   that matters (`sm-dev --run D1 <command>`).
-- Flags where the command goes are checked left to right, so the
-  first wrong one is what's reported: `sm-dev --stdin --xx` gives
-  `There is no --xx flag`, not that a command is needed. The same
-  goes for a stdin or prompt line that starts with a flag.
+- Flags in the command's position are checked left to right, and the
+  first wrong one is reported. `sm-dev --stdin --xx` reports the
+  unknown `--xx` flag, not a missing command. The same applies to a
+  command from stdin or the prompt that starts with a flag.
 
 The options:
 
-- `--run ID` names the run to work with. It's needed only when several
-  are active; otherwise the command says so, and lists them.
+- `--run ID` names the run to work with. It's needed only when
+  multiple runs are active. When multiple runs are active and `--run`
+  isn't given, the command fails and lists them.
   - With `start`, it's the ID for the new run: `D` and then letters,
     digits, `_` or `-` (`sm-dev --run Dmain start ...`). A run already
     using it is stopped first.
-- `--root DIR` names the repo root, searched for local copies of
-  `@require` URLs the way the extension searches a collection's
-  directory. Defaults to the current directory.
-  - A script outside it uses the nearest directory above it with a
-    `script_manifest.json` instead, its collection's root. `--root`
-    then joins the `--local` directories. So a sibling repo's script
-    needs no `--root`.
+- `--root DIR` names the repo root. sm-dev searches it for local
+  copies of `@require` URLs, as the extension searches a collection's
+  directory. The default is the current directory.
+  - For a script outside the root, sm-dev instead uses the nearest
+    directory above the script that has a `script_manifest.json` (its
+    collection's root). `--root` then joins the `--local` directories.
+    A script in a sibling repo therefore needs no `--root`.
 - `--local DIR` adds another directory to that search; repeatable.
-  - A run keeps the `--root` and `--local` it started with. A line that
-    sends a command to a run it didn't start refuses them.
+  - A run keeps the `--root` and `--local` it started with. A command
+    line that sends commands to a run it didn't start refuses them.
 - `--stdin` and `--interactive`, above.
 - The browser mode (`--temp-browser`, `--open-browser`,
   `--existing-browser`) and its options (`--browser`, `--profile`,
@@ -1172,33 +1224,36 @@ The options:
 
 ### JSON output
 
-For a program reading sm-dev's answers rather than a person.
+JSON output is for a program reading sm-dev's results, rather than a
+person.
 
-- `--json`, first on the line, makes the commands that have a JSON form
-  print it: `list`, `status`, `scripts`, `tabs`, `values`, `get`,
-  `match`, `validate`, `menu`, `logs`, `probe`, and each `collection`
-  and `script` verb (`script list`, `script disable`, ...).
-  - The listing forms only of the others: `tabs`, `scripts` and
-    `menu T2`, not `tab T2`, `script 2` or a menu command fired.
+- `--json`, first on the command line, makes the commands that have a
+  JSON form print it: `list`, `status`, `scripts`, `tabs`, `values`,
+  `get`, `match`, `validate`, `menu`, `logs`, `probe`, and each
+  `collection` and `script` verb (`script list`, `script disable`, ...).
+  - `tabs`, `scripts` and `menu` print JSON only in their listing
+    forms (`tabs`, `scripts`, `menu T2`), not for `tab T2`, `script 2`
+    or firing a menu command.
   - The rest print text as usual.
 - `--json` or `--nojson` after one command turns it on or off for that
   command alone (`sm-dev scripts --json`).
 - Each result is one JSON object: multi-line at a terminal, on one line
   when piped. It starts with `"command"`, then that command's fields.
   - `--json=single` or `--json=multi` picks one line or multi-line,
-    wherever the output goes. On one command it wins over the global
-    option's; a plain `--json` there keeps the global one's.
+    wherever the output goes. Given on one command, it overrides the
+    global option's format. A plain `--json` there keeps the global
+    format.
 - A failed command prints its usual text on stderr, in place of a
   result, with the usual exit code.
 - Other log messages (`[sm-dev] ...` lines, `arg > ...` echoes) go to
   stderr.
   - So stdout holds only JSON when sm-dev isn't following a run's
     stream: a run started with `--detach`, or one named with `--run`.
-  - A line that starts a run and sends it commands also shows the
-    page's console lines on stdout.
+  - A command line that starts a run and sends it commands also shows
+    the page's console lines on stdout.
 
 - `status` without `--run` (or a `start` / `attach` before it) shows
-  the `--browser` browser and every run, so its result holds them in
+  the `--browser` browser and all runs. Its result holds them in
   `browser` and a `runs` array.
 
 ```sh
@@ -1213,8 +1268,8 @@ The shapes of every command's result, with examples:
 - Files are named from sm-dev's directory, not the run's.
 - Paths in output are relative to the current directory when inside
   it, and otherwise in full, never climbing with `../`.
-  - `validate`, `match` and a script that fails to load name it as
-    given.
+  - `validate`, `match` and the error for a script that fails to load
+    show the path as given.
   - `list` shows only file names, to fit its table.
 
 ### Exit codes
@@ -1232,9 +1287,9 @@ The shapes of every command's result, with examples:
     succeeds, since navigating may have been the point.
   - A few other commands exit 0 when the run answered (or 2 for an
     invalid command), even when they fail, for now. Read their output.
-- For a line or input of several commands, the code is the last one
-  run's, or 2 after a mistake found in the up-front check (1 after one
-  found later).
+- For a command line or input of multiple commands, the code is the
+  last command's, or 2 after a mistake found in the up-front check (1
+  after one found later).
 
 ## Working with scripts
 
@@ -1246,7 +1301,7 @@ The shapes of every command's result, with examples:
 | `update [script]` | Re-reads one script from disk, or all (with no argument, or `all`), as `--watch` does on a save |
 | `collection list` | Lists SourceMonkey's collections (`C1`, ...), with each one's kind, script count and whether it's enabled. `collection`, `collections` and `collections list` do the same. Works with no run too, against `--browser` |
 | `script list [collection]` | Lists every installed script (`E1`, ...) under its collection, or one collection's (`C3`, a name, or `id=<id>`). Runs' test collections' scripts too: this run's as `1`, `2`, another run's by name. The selected script is marked `*`. `scripts list` does the same. Works with no run too |
-| `status` | The run and its log file, the tab list, and each script's state on the current tab |
+| `status` | Shows the run and its log file, the tab list, and each script's state on the current tab |
 | `menu` | Lists the registered menu commands, numbered `M1`, `M2`, under the script that registered each |
 | `menu <M-number or label>` | Fires one, as picking it from the toolbar would. A label matches ignoring case and any emoji or symbols before or after it (`menu 'settings'` fires `⚙️ Settings`), when only one command's label matches that way |
 | `values [what]` | Prints what all scripts have stored (`all` too), one script's, or those of the scripts running on a tab (`T2`). A value longer than 1,000 characters is cut; `get` prints it whole |
@@ -1256,16 +1311,16 @@ The shapes of every command's result, with examples:
 | `set <key> <json>` | Stores a value, as another tab's write would: a running script sees it and its change listeners fire |
 | `set <key> --file <path>` | Stores a value read from a JSON file; a running script sees it and its change listeners fire |
 
-- `update` only counts a script whose file or local `@require`s were
-  modified since it was read, so touching a file forces it.
+- `update` only re-reads a script whose file or local `@require`s were
+  modified since it was read. Touching a file forces an update.
   - It reloads, all at once, the tabs where an updated script runs or
     where its rules now match. Stored values are kept.
-- Per script, `status` gives active or not, the other tabs it is
-  active on, and counts of its menu commands, stored values and errors
-  that are not zero.
-- `menu <label>` piped in while none is registered yet waits up to 5
-  seconds for a script that is still loading. Typed at the prompt, it
-  answers at once.
+- For each script, `status` shows whether it is active, the other tabs
+  it is active on, and its counts of menu commands, stored values and
+  errors that are not zero.
+- When piped in while no menu command is registered yet, `menu <label>`
+  waits up to 5 seconds for a script that is still loading. Typed at
+  the prompt, it answers at once.
   - With `--timeout-seconds S`, it waits up to S seconds for the
     command in any case, even while others are registered.
 - A read waits out the page's write batching first, so `menu Bump`
@@ -1280,18 +1335,18 @@ do. Like the listings, they work with no run too, against `--browser`.
 
 - **The script or collection comes first**, then the verb:
   `script E4 enable`, `collection C3 refresh`.
-  - In a run, a script left out is the selected one, except for
-    `uninstall`.
-  - Quote a name of several words: `script "Dark mode" enable`.
+  - In a run, a command given no script acts on the selected one,
+    except for `uninstall`.
+  - Quote a name of multiple words: `script "Dark mode" enable`.
 
 | Command | What it does |
 | --- | --- |
-| `collection <collection> show` | One collection's kind, location and status, and its scripts |
+| `collection <collection> show` | Shows one collection's kind, location and status, and its scripts |
 | `collection <collection> enable` / `disable` | Turns a whole collection on or off |
-| `collection <collection> refresh` | Re-reads it from its location, and says which scripts it updated |
+| `collection <collection> refresh` | Re-reads it from its location, and reports which scripts it updated |
 | `collection <collection> rename <name>` | Renames it |
-| `script [script] show` | One script in full: header rules, status, files, values count, and in a run, what it does on each tab |
-| `script [script] print` | Its installed text |
+| `script [script] show` | Shows one script in full: header rules, status, files, values count, and in a run, what it does on each tab |
+| `script [script] print` | Prints its installed text |
 | `script [script] enable` / `disable` | Turns a script on or off; in a run, one of its own too |
 | `script [script] refresh` | Re-reads it from its location; one of the run's own from disk, as `update` does |
 | `script install <file\|url>` | Installs a `.user.js` file or URL for every tab, to stay. `--collection <collection>` picks the container collection. Under Violentmonkey, replacing your script with the same name and namespace needs `--force` |
@@ -1306,18 +1361,20 @@ do. Like the listings, they work with no run too, against `--browser`.
     scripts;
   - uninstalling or moving a script a directory or manifest collection
     lists, since it comes from that collection's files;
-  - uninstalling the run's own scripts: they go when the run ends.
+  - uninstalling the run's own scripts: the run removes them when it
+    ends.
 - **One copy runs.** Installing, moving or enabling a script turns off
-  its other running copies, as the viewer does, with a line for each:
+  its other running copies, as the viewer does, and prints a line for
+  each:
   `Another version of this script was disabled: Version 1.0 (E7) in
   collection C3: Mine`.
 - **Changed on disk.** A local script file modified or deleted since
   it loaded, and a local collection a refresh would change, are marked
   as on the collections page: `(modified on disk)`, `Refresh pending:
   1 file modified on disk`.
-- **A disabled collection** keeps an enabled script from running, so
-  that gets a line too: `E4: Dark mode is enabled, but won't run
-  because it's inside disabled collection C3: Mine`.
+- **A disabled collection** keeps an enabled script from running. The
+  script gets a line for that too: `E4: Dark mode is enabled, but won't
+  run because it's inside disabled collection C3: Mine`.
 
 ### Extracting icons
 
@@ -1332,8 +1389,8 @@ These come from SourceMonkey only, not Tampermonkey or Violentmonkey.
   - `script print --file icon --out logo.png` writes it to a file.
   - `script save <dir>` saves it with the other files, by default.
 - **Site icons** are the ones a page heading shows for the script's
-  `@match` sites, up to 10, with identical icons merged into one and in
-  the same order.
+  `@match` sites. There are up to 10, in the same order, with identical
+  icons merged into one.
   - `script save <dir> --include all,site-icons` saves them too, or
     `--include site-icons` alone.
   - Each is saved under `site-icons/`, named by its site's host
@@ -1364,13 +1421,14 @@ On their own, with files:
   run on each URL, in a table per script. A `start` command line works
   with `match` in its place.
   - Its `Rules` column names each rule that matched or excluded the
-    URL, by an id (`M1`, `I2`, `X3`) that the `Rules:` list under the
+    URL, by an ID (`M1`, `I2`, `X3`) that the `Rules:` list under the
     table spells out. See [match](sm-dev-design.md#match-output).
 - `sm-dev validate <path>...` checks script validity (header,
-  `@require`, syntax) over files, directories, globs or script URLs,
-  with the message the extension would show, plus all warnings (each
-  with its line). `UNCHECKED` means the syntax check couldn't finish;
-  the script still loads.
+  `@require`, syntax) for files, directories, globs or script URLs.
+  - It shows the message the extension would show, plus all warnings,
+    each with its line.
+  - `UNCHECKED` means the syntax check couldn't finish. The script
+    still loads.
 - These run in the shell, run or no run.
 
 In a run, not given files, they act on the run's scripts and tabs:
@@ -1388,16 +1446,17 @@ In a run, not given files, they act on the run's scripts and tabs:
 | `validate 3`, `validate all` | Script 3, or all loaded scripts |
 | `validate <path>...` | Files and directories, as `sm-dev validate` does |
 
-- The output is the command line's: a heading per script when there are
-  several, and each page with the rules that matched or excluded it. A
-  tab's page is named by the tab when there are several.
-- `match` answers what the run has loaded, so an edit on disk counts
-  once `update` has re-read it. `validate` reads the file as it is now.
-- With no run active, a form that needs one says what the command-line
-  form needs.
+- The output matches the shell command's. It has a heading per script
+  when there are multiple, and each page with the rules that matched or
+  excluded it. A tab's page is named by the tab when there are multiple.
+- `match` checks what the run has loaded. An edit on disk counts once
+  `update` has re-read it. `validate` reads the file as it is now.
+- With no run active, a form that needs a run reports what the
+  command-line form needs.
 - A word that is also a file or directory in the shell's directory
   (`all`, `2024`) is taken for the path, not the run's scripts.
-- `--root` and `--local` are the run's own.
+- In a run, both commands look for local `@require` copies in the
+  `--root` and `--local` directories the run started with.
 
 ### Making a manifest: `manifest`
 
@@ -1409,9 +1468,9 @@ on files only, with no run or browser.
   hidden directories and `node_modules`) to `<dir>/script_manifest.json`.
 - With multiple arguments or a script file, `--dir` names the manifest's
   directory. Every local path must be under it; URLs are added as given.
-- A missing manifest is an error unless `--create` is given, so a
-  mistyped directory doesn't make a new file. `--format array` (the
-  default) or `object` picks the new file's shape.
+- A missing manifest is an error unless `--create` is given. This
+  keeps a mistyped directory from making a new file. `--format array`
+  (the default) or `object` picks the new file's shape.
 - An update keeps the file's other keys, entry fields and order:
   - Each new entry goes before the first one that sorts after it.
   - New entries are `{"path": ...}` objects if all existing entries
@@ -1443,7 +1502,7 @@ on files only, with no run or browser.
 - `newtab`:
   - The first new tab becomes the current tab and is brought to the
     front.
-  - Unlike one you open in the browser, it is controlled from the
+  - Unlike a tab you open in the browser, it is controlled from the
     start. It stays open when the run ends.
   - `newtab all` opens one tab per script's default page, as `--all`
     does at startup, and leaves the current tab as it was. Scripts it
@@ -1462,8 +1521,8 @@ on files only, with no run or browser.
   `open`, `focus`, `dialog` and the page commands act on. It
   starts as T1.
 - If the current tab closes, the first one still open takes over.
-- Any tab can be closed, T1 included, and the run notes it. With none
-  left, `tabs` says `No active tabs`, `status` still lists the scripts
+- Any tab can be closed, T1 included, and the run reports it. With none
+  left, `tabs` shows `No active tabs`, `status` still lists the scripts
   with their stored values and errors, and `newtab` opens another.
 
 ### What `tabs` and `status` show
@@ -1488,7 +1547,7 @@ on files only, with no run or browser.
   - First, whether the script should run there: `Expected` when its
     rules match the tab's URL and it is on.
     - `Not expected (matches page URL, but disabled)`: the manager
-      has it or its collection off.
+      has the script or its collection disabled.
     - `Not expected (matches page URL, but the tab has --noscript)`.
   - Then whether it runs on the tab's current page load: `Running` or
     `Not running`. Frames follow `Running` as in `tabs`.
@@ -1518,7 +1577,7 @@ on files only, with no run or browser.
     - Warnings are the ones SourceMonkey's Log has from that page, the
       same ones that mark the script Warning in its popup.
 - `reload` and the other loads don't wait on a script the manager has
-  off, since it never starts.
+  disabled, since it never starts.
 - Per tab:
   - `menu T2` lists T2's commands, and `menu T2.M1` fires one there
     without switching tabs. `menu all` shows all tabs in turn, each
@@ -1530,15 +1589,15 @@ on files only, with no run or browser.
 ### Frames
 
 A script runs in each iframe whose URL it matches (see
-[docs/frames.md](frames.md)). sm-dev gives each iframe an id, `F1`,
+[docs/frames.md](frames.md)). sm-dev gives each iframe an ID, `F1`,
 `F2`, ... across the run; the top frame goes by its tab's id.
 
 - An iframe keeps its id when it reloads or navigates, and when the tab
   reloads or navigates: a new frame in the same place, with the same
   URL, takes the id of the one that was there.
 - `frames` shows the current tab's frame tree, with the scripts running
-  in each frame. `frames T2`, `frames all`, or `frames F3` (that frame
-  and those in it) for others.
+  in each frame. `frames T2`, `frames all` or `frames F3` (that frame
+  and the frames in it) show others.
 - `tabs --frames` and `status --frames` show each tab's tree in place
   of its script list.
 - `match --frames` checks each iframe of a tab by its own URL, and
@@ -1546,8 +1605,9 @@ A script runs in each iframe whose URL it matches (see
 - `menu` shows the script's menu for the tab, as SourceMonkey's popup
   does, with each command an iframe registered labeled with its frame:
   `M3: Toggle (F2)`. Firing it runs it in that frame.
-- A line from a frame is prefixed with it: `[T1.F2] [event] ... started
-  in a frame on ...`, `[T1.F2] [script log] ...`. Its loads show in
+- An output line from a frame is prefixed with the frame's ID:
+  `[T1.F2] [event] ... started in a frame on ...`,
+  `[T1.F2] [script log] ...`. Its loads show in
   `logs` as `T1.F2 [event] Loaded <URL>`.
 - `eval --frame F2` runs in that frame, in the script's scope there (or
   `--script=<script>`, or `--page` for the frame's own page world).
@@ -1572,14 +1632,14 @@ A tab the run's tab opens is the run's too: it runs the run's scripts
 
 - Covered: links and `window.open` calls, `GM_openInTab`, and tabs
   those tabs open in turn.
-- Tabs you open yourself are left alone, unless you open them from a
+- Tabs you open yourself aren't controlled, unless you open them from a
   controlled tab's link (Ctrl-click, middle-click), which gives them
   that tab as their opener.
-- A followed tab's lines, its page output and the run's reports alike,
-  are prefixed with its name, as in `[T2]`.
+- A followed tab's output lines, from its page and the run's reports
+  alike, are prefixed with its name, as in `[T2]`.
 - The scripts run there from its first load. sm-dev finds the tab just
-  after, so console lines from that first load aren't shown; the
-  scripts' reports are.
+  after that load. Console lines from the first load aren't shown, but
+  the scripts' reports are.
 - When the run ends, these tabs stay open.
 
 ### Tabs without scripts
@@ -1629,8 +1689,8 @@ opens, rather than answering it automatically. The design is in
 - The File System Access pickers (`showOpenFilePicker`,
   `showSaveFilePicker`, `showDirectoryPicker`) aren't dialogs sm-dev
   can answer. While the run catches file choosers, Chrome fails them at
-  once with an `AbortError`, and the run warns.
-- Each has an id: its tab and a number counting that tab's dialogs
+  once with an `AbortError`, and the run prints a warning.
+- Each dialog has an ID: its tab and a number counting that tab's dialogs
   (`T1.2`).
 - The run's output shows its whole block as it opens: what it asks, its
   fields and buttons, and the command for each. `dialog show` shows it
@@ -1656,8 +1716,8 @@ opens, rather than answering it automatically. The design is in
   the page's JavaScript is stopped, so:
   - `menu`, `set`, `reload` and `open` refuse until it is answered;
   - `load` and `update` refuse for a dialog in any tab;
-  - `reload all` skips that tab and says so;
-  - `closetab` leaves that tab open and says so, unless `--force`.
+  - `reload all` skips that tab and reports it;
+  - `closetab` leaves that tab open and reports it, unless `--force`.
   - A connection prompt or file chooser doesn't stop the page.
 - `closetab` runs the page's `beforeunload` handlers, as closing a tab
   by hand does. A page that asks first shows "Leave site?":
@@ -1667,12 +1727,12 @@ opens, rather than answering it automatically. The design is in
     (sm-dev's `click`, `type` and `key` count).
   - `closetab --force` closes without running the handlers, even with
     a dialog open.
-- `reload` asks the same way. `reload --force` leaves the page anyway,
-  accepting its "Leave site?". It first cancels any dialog the tab is
-  already waiting on, so a navigation that dialog held back doesn't go
-  ahead too.
-- A command that opens a dialog returns once the dialog is up, and says
-  so.
+- `reload` runs the handlers the same way. `reload --force` leaves the
+  page anyway, accepting its "Leave site?". It first cancels any dialog
+  the tab is already waiting on, so a navigation that dialog held back
+  doesn't go ahead too.
+- A command that opens a dialog returns once the dialog is up, and
+  reports it.
 - Each command ends by naming each dialog that opened during it and is
   still waiting.
 - After answering, `dialog accept`, `dialog cancel` and `dialog click`
@@ -1694,8 +1754,8 @@ opens, rather than answering it automatically. The design is in
   that dialog the same way, and `dialog accept --tab T2` answers it,
   but `tabs` and `status` list the tab only once the dialog is
   answered.
-- A tab already showing a dialog when `sm-dev start` starts stops it
-  connecting: nothing in that tab answers until the dialog closes. The
+- When a tab is already showing a dialog as `sm-dev start` begins,
+  `sm-dev start` can't finish connecting until the dialog closes. The
   run names the tab and waits; answer the dialog or close the tab to
   continue, or Ctrl-C to abort.
 
@@ -1732,25 +1792,25 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
 - `click`, `hover`, `type` and `key` wait for the page to settle (see
   [Waiting](#waiting)) before returning, so the next command sees what
   they did. `--nowait` skips that.
-- One that opens a dialog returns once the dialog is up; answer it with
-  `dialog accept` or `dialog cancel`.
+- An action that opens a dialog returns once the dialog is up; answer
+  it with `dialog accept` or `dialog cancel`.
 - `click` and `hover` wait up to 5 seconds (or `--timeout-seconds S`)
   for their element to be visible, not moving, and not covered by
   another element (`click`: also enabled).
-  - Failing, they say which check it kept failing, and name a covering
-    element.
+  - When they fail, they report which check kept failing, and name a
+    covering element.
 - `key` takes the standard key names, case-insensitive (`home`,
   `ctrl+end`), and common short ones (`ctrl`, `cmd`, `esc`, `pgdn`,
   `del`).
 - Keys go to the page, not to Chrome, so Chrome's own shortcuts
   (reload, back, zoom) do nothing.
   - Escape doesn't leave fullscreen either. When the page is still
-    fullscreen after one, `key` says so; exit with
+    fullscreen after one, `key` reports it. Exit with
     `eval document.exitFullscreen()`.
 
 ### `eval`
 
-- Takes the rest of the line as JavaScript, its quotes kept unless
+- Takes the rest of the command as JavaScript, its quotes kept unless
   they wrap all of it (`eval 'document.title'`), or multiple
   lines as a block (see [Multi-line blocks](#multi-line-blocks)).
 - `eval --file probe.js` takes the JavaScript from a file instead,
@@ -1775,11 +1835,12 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
   - It sees what the script's own code sees: its `GM_*` functions, its
     `@require` libraries, its top-level `const`/`let`/`function`s, and
     the globals of its world.
-  - A script that opens with a wrapper function, the usual
-    `(function () { ... })()`, an arrow or `async` one included, gets
-    it inside that function, so its locals are in reach too.
-  - Not the locals inside other functions. Expose what you want to see
-    from there on `window`.
+  - For a script that opens with a wrapper function, the usual
+    `(function () { ... })()`, an arrow or `async` one included,
+    `eval` runs the code inside that function. The function's locals
+    are in reach too.
+  - The code can't see the locals inside other functions. Expose what you
+    want to see from there on `window`.
   - What it declares (`const`, `let`, `var`, `function`) lasts for that
     one `eval` only. Assigning to the script's variables changes them.
   - `await x` gives x, as in the console. Longer code with `await`
@@ -1787,7 +1848,7 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
   - With no script selected, `eval` runs in the page.
   - A selected script that hasn't run on the page (it doesn't match,
     or hasn't reached its `@run-at` yet) runs the code in the page
-    too, and says so. With `--script`, or `--script=<script>`, that's
+    too, and reports it. With `--script`, or `--script=<script>`, that's
     an error instead.
   - How it works: sm-dev's scripts carry a small eval hook in their
     wrapper (see [injection.md](injection.md#sm-devs-eval-hook)).
@@ -1797,15 +1858,16 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
 - Anywhere a command takes a selector, it also takes a ref from the
   latest `snapshot`: `click e4` (or `ref=e4`, `[ref=e4]`).
   - Playwright makes the refs; `f2e4` is one it numbered for a frame.
-- A command says what a ref named, from its snapshot line:
+- A command's output shows what a ref named, from its snapshot line:
   `Clicked e5 (link "past")`.
 - A ref names the same element in later snapshots, until its role or
   name changes (a button relabeled after a click gets a new one).
 - Only refs in the latest snapshot work, so take a new one after the
   page changes. A reload or navigation drops them all; a route change
   within the page (a single-page app's) doesn't.
-  - Refs from `snapshot --selector` work beside the rest's: it shows
-    parts of a snapshot of the whole page.
+  - Refs from `snapshot --selector` work alongside refs from a whole
+    page snapshot. `--selector` shows parts of a snapshot of the whole
+    page.
 - The whole page includes what scripts add after `<body>` (to
   `<html>`), and open shadow roots.
 - `[cursor=pointer]` marks an element the mouse shows a hand over: one
@@ -1815,7 +1877,7 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
 
 ### `probe`
 
-- Says which selectors match, and how many.
+- Shows which selectors match, and how many.
 - For the first 10 matches (`--limit n`; `0` for all), `--css` prints a
   CSS selector for each and `--html` its HTML, paired when both are
   given.
@@ -1830,9 +1892,9 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
 
 ### `cdp`
 
-`cdp` sends raw CDP calls to the tab, for what can't be done with sm-dev commands
-(mouse wheel, drag, window size). Its calls on a tab share one CDP
-session, which lasts as long as the tab:
+`cdp` sends raw CDP calls to the tab, for what can't be done with
+sm-dev commands (mouse wheel, drag, window size). Its calls on a tab
+share one CDP session, which lasts as long as the tab:
 
 ```sh
 sm-dev cdp Input.dispatchMouseEvent '{"type": "mouseWheel", "x": 400, "y": 300, "deltaX": 0, "deltaY": 600}' -- wait
@@ -1848,8 +1910,8 @@ sm-dev cdp Input.dispatchMouseEvent '{"type": "mouseWheel", "x": 400, "y": 300, 
 - A call is a `Domain.method`, then its params as a JSON object (bare,
   or in single quotes).
 - One call per command. A `{{` block, or `--file <path>`, holds
-  multiple, one per line. They run in order and stop
-  at the first failure.
+  multiple, one per line. They run in order and stop at the first
+  failure.
   - Blank lines and `#` comments are skipped, and a mistake names its
     line.
 - `Browser.*` and `Target.*` work too, and default to the tab
@@ -1888,7 +1950,7 @@ no login or live data.
 - A header records the URL, and each userscript running in the tab
   (`<!-- SourceMonkey: userscript active: Name 1.2.0 -->`).
 - A saved page has the scripts' changes in it, and would get them twice
-  on replay. For one to replay, open the page with
+  on replay. For a clean replay, open the page with
   `newtab --noscript <url>` and save that.
 - A page saved with Chrome's Save Page As records its URL the same way,
   so it opens too.
@@ -1908,7 +1970,7 @@ given as a saved page, one per tab: `open page.html --from-saved`,
 - Scripts match the URL as on the live site: nothing is forced to run.
 - URLs given beside the files open live, as without the flag.
 - `--url <url>` serves a single file at another URL, or one that
-  records none. With several files it's an error: open such a file by
+  records none. With multiple files it's an error: open such a file by
   itself.
 - `--from-saved` with no `.html` file is an error.
 - Its network requests (images, styles, fetches) go to the live site.
@@ -1923,13 +1985,13 @@ given as a saved page, one per tab: `open page.html --from-saved`,
 
 ### Afterwards
 
-It's sticky, for that URL only:
+The saved page stays in the tab, for that URL only:
 
 - `reload` serves the file again, re-read from disk, so it can be
   edited between loads. If it can't be read, the page and the run's
-  output both say why.
+  output both show why.
 - Other URLs in the tab load from the live site; coming back serves the
-  file. Tabs it opens don't inherit it.
+  file. Tabs that the tab opens don't get the saved page.
 - Another `--from-saved` replaces it. For the live page at the same
   URL, use another tab.
 - `tabs` and `status` show `(from saved: page.html)` after the URL
@@ -1938,8 +2000,8 @@ It's sticky, for that URL only:
 
 ## Logs
 
-A run logs every line the page and scripts produce, each with a source,
-from narrowest to broadest:
+A run logs every line the page and scripts produce. Each line has a
+source. The sources, from narrowest to broadest, are:
 
 - `sm`: SourceMonkey logs, as a script's Log tab shows them (reloads,
   updates, errors its wrapper caught, `@require` failures).
@@ -1970,10 +2032,10 @@ sm-dev logs --tab all --log-source all --find /error/i --tail 5m
 ```
 
 - A tab (`T2`) or `all` picks the tabs; a script picks one script.
-  Without a tab, the current one, and the lines its scripts logged
-  outside any tab.
+  Without a tab, `logs` shows the current tab, plus the lines its
+  scripts logged outside any tab.
 - `--log-source <source>`: `sm`, `event`, `script`, `page` or `all`;
-  several can be given, separated by commas.
+  multiple can be given, separated by commas.
 - `--find <text>`: only lines with the text, or matching `/regex/`.
 - `--tail N` or `--tail 30s`: the last N lines, or those from the last
   stretch of time.
@@ -1981,11 +2043,11 @@ sm-dev logs --tab all --log-source all --find /error/i --tail 5m
   an ISO 8601 time (`2026-10-03T14:05:12Z`; local without a zone), a
   time of day today (`14:05:12`), or a time ago (`30s`, `5m`).
 - Each line's log ID is when it arrived, in microseconds since the
-  epoch. `logs` ends with the newest, `Logs up to ...`, to pass to the
-  next `--since`.
+  epoch. `logs` ends by printing the newest ID (`Logs up to ...`).
+  Pass that ID to the next `--since`.
 - Identical lines in a row show once, marked `(N times)`.
-- The run keeps the last 5000 lines. A `--since` from before them says
-  `Lines before ... are no longer kept`.
+- The run keeps the last 5000 lines. A `--since` from before them
+  reports that the earlier lines are no longer kept.
 
 The design: [sm-dev-logs.md](sm-dev-logs.md).
 
@@ -2008,8 +2070,8 @@ sm-dev start x.user.js https://example.com/ -- screenshot before.png \
 | `wait {500ms\|2s}` | That long passes |
 
 - `wait selector` and `wait selector-gone` take a tab as `--tab T2`.
-  One before the selector (`wait selector T2 .x`) is refused, rather
-  than taken for the selector.
+  A tab given before the selector (`wait selector T2 .x`) is refused
+  rather than taken as the selector.
 
 ### When a tab has settled
 
@@ -2027,23 +2089,23 @@ All of these hold together for 200ms:
 
 Timers aren't waited for: they are set up to run later.
 
-- A short one that matters changes the DOM when it fires, which the
-  200ms catches.
+- A short timer that matters changes the DOM when it fires, and the
+  200ms window catches that change.
 - For a script that finishes later than that, print a line when done
   and `wait log` for it.
 
 Limits of the heuristic:
 
 - A request over 3 seconds that the page is still waiting on (a slow
-  API call) counts as long-lived, so the page can settle before its
-  results show. `wait selector` for them instead.
+  API call) counts as long-lived. The page can then settle before the
+  request's results show. Use `wait selector` for the results instead.
 - A resource that never finishes loading holds the page's `load` event,
   so the page never settles.
 
 ### Commands that wait on their own
 
-- `start` settles its tabs before taking commands (or `--detach`
-  returning). `start --nowait` skips that.
+- `start` settles its tabs before taking commands (or, with
+  `--detach`, before returning). `start --nowait` skips that.
 - `click`, `hover`, `type`, `key`, `reload`, `open` and `newtab` settle
   the tabs they touch before returning. Each takes `--nowait`.
 - `dialog accept`, `dialog cancel` and `dialog click` settle the
@@ -2052,25 +2114,25 @@ Limits of the heuristic:
 
 ### Giving up
 
-- The waits other than a delay give up after 5 seconds (a page load
-  after 30, a `cdp` call after 10), and say what was still busy:
+- All waits except a delay give up after 5 seconds (a page load after
+  30, a `cdp` call after 10), and report what was still busy:
   `T1 did not settle within 5s: 2 requests pending (/api/poll,
   /ads.js); the DOM is still changing (div#ticker)`.
 - `--timeout-seconds S` is the longest the command may take (default
   60), in place of those defaults.
-  - Every command takes it, so a timeout given out of habit
+  - Every command takes it. A timeout given out of habit
     (`dialog cancel --timeout-seconds 5`) isn't a mistake.
-- An explicit `wait` that gives up fails, so a line of several commands
-  (or a list in one argument, or commands piped in) stops there, and
-  says the rest weren't run.
-- A command's own wait that gives up only says so, since the command
-  itself worked.
+- An explicit `wait` that gives up fails. A command line of multiple
+  commands (or a list in one argument, or commands piped in) stops
+  there and reports that the rest weren't run.
+- When a command's own wait gives up, sm-dev only reports it. The
+  command itself worked.
 - A command still running past its limit fails, and the run takes the
   next command. `wait`, `cdp`, `start` and `attach` have no such limit.
-  - A page stuck running JavaScript is stopped then, so it answers
-    commands again.
-  - The command keeps running behind, so what it does (a page load,
-    say) can still happen while the next command runs.
+  - A page stuck running JavaScript is stopped at that point, and then
+    answers commands again.
+  - The command keeps running in the background. Its effects (a page
+    load, for example) can still happen while the next command runs.
 - A page load fails only when the page doesn't start loading within 30
   seconds (or `--timeout-seconds`). A page that started but hasn't
   finished by then gets a warning naming what it is still waiting on,
@@ -2084,48 +2146,50 @@ Limits of the heuristic:
     "/abc/"` is a regex too. For the literal characters, use
     `wait log /\/abc\//`.
 - The text can also be given with `--find`: `wait log --find saved`.
-- It looks at log lines (see [Logs](#logs)) logged since the previous
-  command began (not counting a `wait` or a command that only looks),
-  so one a click set off while it settled counts. Then at new ones.
-  - `--since <position>` looks from there instead.
-- It sees every tab's lines, or with `--tab T2` that tab's (its
-  frames' included).
-- It sees every source, the page's own lines too, unless
-  `--log-source` says otherwise. Each is matched in the form the
-  stream would print it, whole: `[page log] KEYUP 143`.
-- sm-dev's own replies and notices aren't looked at.
-- It ends with the line it matched, then where:
-  `[sm-dev] Found at 1759512345678901 (14:05:12.678)`. One that gives up
-  says where it searched to: `[sm-dev] Searched up to ...`.
-- A `--word` in unquoted text is a flag, so a near miss of
-  `--timeout-seconds` (`--timeout 40`) is refused, rather than looked
-  for as text. Quote text that has one: `wait log 'Running --dry-run'`.
+- `wait log` checks the log lines (see [Logs](#logs)) logged since the
+  previous command began, not counting a `wait` or a command that only
+  looks. A line that a click set off while the click settled counts.
+  After those, `wait log` checks new lines as they arrive.
+  - `--since <position>` makes it check from there instead.
+- `wait log` checks all tabs' lines, or with `--tab T2` only that
+  tab's (its frames' included).
+- `wait log` checks all sources, including the page's own lines,
+  unless `--log-source` limits them. Each line is matched whole, in the
+  form the stream would print it: `[page log] KEYUP 143`.
+- sm-dev's own replies and notices aren't checked.
+- `wait log` prints the line it matched, then where it found it:
+  `[sm-dev] Found at 1759512345678901 (14:05:12.678)`. When it gives
+  up, it prints where it searched to: `[sm-dev] Searched up to ...`.
+- A `--word` in unquoted text is read as a flag. A near miss of
+  `--timeout-seconds` (`--timeout 40`) is therefore refused rather than
+  searched for as text. Quote text that contains one:
+  `wait log 'Running --dry-run'`.
 
 ## Background runs and logs
 
 ### Which run, and what you see
 
-- sm-dev works with one run at a time: `--run`'s, else the one it
-  started or attached to, else the only one going.
-- `start` prints the run's startup output. The run's first line names
-  it, and how to reach it:
+- sm-dev works with one run at a time. It picks the run `--run` names,
+  else the one it started or attached to, else the only one running.
+- `start` prints the run's startup output. The run's first line gives
+  its name and how to reach it:
   `[sm-dev] Started as run D1. Other shells reach it with sm-dev --run
   D1 <command>, or sm-dev attach D1, and stop it with sm-dev stop D1.`
-- After that, what sm-dev shows depends on the line:
-  - A line with a command that acts (`eval`, `click`, `type`, `key`,
-    `reload`, `open`, `newtab`, `load`, `update`, `set`, firing a
-    `menu` command, `wait`, `start`, `attach`), or input with no known
-    end (`--stdin`, `--interactive`), follows the run's whole stream,
-    between commands too.
-  - A line of only commands that look (`status`, `values`, `get`,
-    listing `tabs`, `scripts` or `menu`, `snapshot`, `probe`, `logs`,
-    `match`, `validate`, `list`, `help`) prints just their answers.
-- Commands that only look answer the sender alone. Ones that change
-  something (`reload`, `click`, `menu Bump`) also show in the run's
-  log, and to other clients following it.
+- After that, what sm-dev shows depends on the commands given:
+  - If they include a command that acts (`eval`, `click`, `type`,
+    `key`, `reload`, `open`, `newtab`, `load`, `update`, `set`, firing
+    a `menu` command, `wait`, `start`, `attach`), or the input has no
+    known end (`--stdin`, `--interactive`), sm-dev follows the run's
+    whole stream, between commands too.
+  - If they only look (`status`, `values`, `get`, listing `tabs`,
+    `scripts` or `menu`, `snapshot`, `probe`, `logs`, `match`,
+    `validate`, `list`, `help`), sm-dev prints just their answers.
+- Commands that only look, and their replies, go to the sender alone.
+  Commands that change something (`reload`, `click`, `menu Bump`) also
+  show in the run's log, and to other clients following the run.
 - Commands from multiple shells run one after another, except `wait`
   and the commands that read only sm-dev's own state (`status`, `logs`,
-  listing `tabs` and `scripts`). Those run right away, so one shell's
+  listing `tabs` and `scripts`). Those run right away. One shell's
   `wait 10s` doesn't hold up another shell's commands.
 
 When a command's reply is complete:
@@ -2133,7 +2197,7 @@ When a command's reply is complete:
 - Each command prints its output, and returns as soon as it is done.
 - A command that loads a page (`reload`, `open`, `newtab`, `load`) is
   done once the tab's scripts have started and their top-level code has
-  run, so that output is in the reply.
+  run. The reply includes that code's output.
 - `menu` and `eval` include what the handler or expression printed
   while it ran.
 - Output a script prints later, from a timer or event, goes to the
@@ -2146,20 +2210,22 @@ When a command's reply is complete:
 sm-dev start sites/x/y.user.js --detach
 sm-dev list
 sm-dev menu Bump                          # the command's output
-sm-dev --run D1 values                    # when several runs are active
+sm-dev --run D1 values                    # when multiple runs are active
 sm-dev attach D1                          # watch it; Ctrl-C leaves it going
 sm-dev stop                               # or stop D1, or stop --all
 ```
 
-- `sm-dev attach [ID]` connects to a run that is going (default:
-  `--run`'s, or the only one) and shows what it prints from now on. On
-  its own, until the run ends or Ctrl-C, which leaves it going.
+- `sm-dev attach [ID]` connects to an active run (default: the one
+  `--run` names, or the only one) and shows what the run prints from
+  then on. With no other commands, it keeps showing output until the
+  run ends or Ctrl-C. Ctrl-C leaves the run going.
 - `sm-dev stop [ID]` stops the run sm-dev works with (or the one
-  named); `--all` stops all of them. One that doesn't respond is
-  killed, along with a browser it launched.
-- A browser a run launched ends with the run: one that doesn't close
-  in time is killed. One left by a run that was itself killed is killed
-  once sm-dev next looks at the runs (not on Windows).
+  named); `--all` stops all of them. A run that doesn't respond is
+  killed, along with any browser it launched.
+- A browser that a run launched closes when the run ends, and is killed
+  if it doesn't close in time. If the run itself was killed, its
+  browser is killed the next time sm-dev checks the runs (not on
+  Windows).
 - `exit` (or Ctrl-C) ends sm-dev. A run it started without `--detach`
   stops with it; a run it only attached to goes on.
 - At the prompt or on stdin, `start`, `attach`, `stop`, `exit` and
@@ -2175,38 +2241,42 @@ D1   81234  2m      127.0.0.1:9233                     SourceMonkey  2     a.use
 D2   81502  1m      127.0.0.1:41234 (owned, headless)  SourceMonkey  1     a.user.js
 ```
 
-- Browser is where the run's browser takes CDP connections.
-- Manager is the one the run works with (`--manager`).
-- `owned` marks one the run launched (a temp browser), which closes
-  when it ends; `headless`, one without a window.
-- `status` says the same on its first line:
+- Browser gives the address where the run's browser accepts CDP
+  connections.
+- Manager is the script manager the run works with (`--manager`).
+- `owned` marks a browser the run launched (a temp browser), which
+  closes when the run ends. `headless` marks one without a window.
+- `status` shows the same on its first line:
   `Attached run: D2 (pid 81502), connected to owned headless browser
   127.0.0.1:41234 (has SourceMonkey)`.
-  - The heading says how this sm-dev came to the run: `Started run:`
+  - The heading shows how this sm-dev came to the run: `Started run:`
     (`Started run (detached):`), `Attached run:`, or `Selected run:`
-    (by `--run`, or an earlier command on the line).
-  - With no run picked, `status` says `No current run`, then shows
-    every active run, each headed `Other run:`. With
+    (by `--run`, or an earlier command on the same command line).
+  - With no run picked, `status` prints `No current run`, then shows
+    all active runs, each headed `Other run:`. With
     `--existing-browser`, it shows that browser and its managers first.
   - `has SourceMonkey`, `SourceMonkey disabled` or `no SourceMonkey`
-    says whether the run's manager is there. Checked each time.
-  - The `Managers:` line after it lists every manager in the browser,
-    with its version, and whether it's in use, disabled, or has "Allow
-    User Scripts" off.
-  - The run's first line says it too, after the Chrome version.
+    shows whether the run's manager is in the browser. `status` checks
+    this each time.
+  - The `Managers:` line after it lists all managers in the browser,
+    with their versions, and whether each is in use, disabled, or has
+    "Allow User Scripts" off.
+  - The run's first line also shows whether the manager is there,
+    after the Chrome version.
 
 ### How a run ends
 
-- Prefer `stop` to `--stop-after-seconds` for a background run, so the run can't
-  expire while you're still testing.
+- Prefer `stop` to `--stop-after-seconds` for a background run. A time
+  limit can expire while you're still testing.
 - Every run stops itself after 30 minutes with no command sent, unless
-  a client is following it. `start --stop-after-idle-seconds N` changes that, and
-  `--stop-after-idle-seconds 0` turns it off.
+  a client is following it. `start --stop-after-idle-seconds N` changes
+  that, and `--stop-after-idle-seconds 0` turns it off.
 - Piping sm-dev's output into something that stops reading (`| head`)
   ends sm-dev.
-- Every run's last line says it has ended. Its test collection is
-  removed, and its tabs are SourceMonkey's again: from their next load
-  they run SourceMonkey-managed scripts, not the run's.
+- Every run's last line reports that it has ended. The run's test
+  collection is removed, and SourceMonkey takes back the run's tabs.
+  From their next load, those tabs run SourceMonkey-managed scripts,
+  not the run's.
 - Pages already open keep what the run's scripts did until reloaded,
   but nothing from them streams anywhere.
 
@@ -2223,43 +2293,46 @@ sm-dev eval 'measure()'
 sm-dev stop
 ```
 
-- The run goes on when sm-dev ends. It is also marked as detached, for
-  a later `start --detach` to replace.
-- Alone on the line, it returns once the run would take its first
-  command: the pages have settled (see [Waiting](#waiting)), or it gave
-  up on them. Its output until then is printed, then the lines above.
+- The run keeps going when sm-dev exits. The run is marked as
+  detached, and a later `start --detach` replaces it.
+- With no commands after it, `start --detach` returns once the run
+  would take its first command. That happens when the pages have
+  settled (see [Waiting](#waiting)) or the run gave up on them. It
+  prints the run's output until then, followed by the lines above.
 - With commands after it (`start x.user.js --detach -- eval
   'measure()'`), it sends them, and leaves the run going.
-- It exits with the run's code if the run ends before that (a script
-  that doesn't parse, no browser to connect to).
-- Starting one stops any earlier detached run first, and closes its
-  tab when that tab is selected. Runs started without `--detach` are
-  left alone.
+- `start --detach` exits with the run's exit code if the run ends
+  before that (a script that doesn't parse, no browser to connect to).
+- Starting a detached run first stops any earlier detached run, and
+  closes that run's tab when that tab is selected. Runs started
+  without `--detach` keep running.
   - `--new` leaves the earlier ones going, and starts another beside
     them.
   - `sm-dev --run Dname start ... --detach` stops only the run named
     that, if one is going.
-- `sm-dev attach` shows its output from then on.
+- `sm-dev attach` shows the run's output from then on.
 
 ### The log file
 
-Every run keeps a log of its stream, to tail for what the scripts and
-page print on their own, or to look back at what happened when.
+Every run writes its stream to a log file. Tail the file for what the
+scripts and page print on their own, or read it to look back at what
+happened when.
 
 - It's `/tmp/sm-dev-logs-<user>/sm-dev-<timestamp>.log`, with a
   timestamp starting each line. It's kept after the run ends.
 - `D1.log` beside it links to the latest log of the run named `D1`.
-- Its name is printed as `Output log: <path> (D1.log)`: once a detached
-  run has started, and when sm-dev stops a run it started (at the end
-  of the line, or on `exit`). `status` shows it too, as `Log: ...`.
-- Its first line says which browser the run uses:
+- sm-dev prints the file's path as `Output log: <path> (D1.log)`. It
+  does this once a detached run has started, and when sm-dev stops a
+  run it started (after the last command given, or on `exit`).
+  `status` shows it too, as `Log: ...`.
+- The file's first line shows which browser the run uses:
   `Connected to browser 127.0.0.1:9233 (Chrome 153.0.8010.12)`, or
   `Launched owned headless browser ...` for a temp browser (without
   `headless` when it's headed).
-- The run's output all goes there. A client following the run shows the
-  same lines, without the timestamps.
+- All of the run's output goes to the file. A client following the
+  run shows the same lines, without the timestamps.
 
-It's what the page and scripts do, not all the replies:
+The file records what the page and scripts do, not all the replies:
 
 - Commands a client sent that change something show where they
   happened, with their replies, headed by who sent them and how:
@@ -2271,8 +2344,8 @@ It's what the page and scripts do, not all the replies:
   - An `eval` block shows as `primary:arg > eval {{`, then `... `
     before each line of code, then `... }}`.
 - Clients following the run see other clients' commands headed the
-  same way. Their own go without the who (`arg > reload`), and ones
-  typed at their prompt aren't repeated.
+  same way. A client's own commands show without the who
+  (`arg > reload`), and ones typed at its prompt aren't repeated.
 - Commands that only look (`status`, `snapshot`) and their replies are
   left out.
 
@@ -2295,16 +2368,17 @@ test('adds the button to the toolbar', async ({ page, loadUserscript, gm, report
 
 ### How it runs the scripts
 
-- In the real SourceMonkey, as `sm-dev`'s runs do. Each test's scripts
-  go into a test collection of its own, removed when the test ends.
-- The test's `page` is claimed for the test, so only its scripts run
-  there, and SourceMonkey-managed ones stay out.
-- The browser: by default each Playwright worker process launches one
-  hidden Chromium with the package's built extension (its `dist/`),
-  and its tests share it.
-  - Starting it takes a few seconds, once per worker.
-  - `--headed` shows it.
-- A worker's tests share the browser's own context: cookies and
+- The fixture runs scripts in the real SourceMonkey, as `sm-dev`'s
+  runs do. Each test's scripts go into their own test collection,
+  which is removed when the test ends.
+- The test's `page` is claimed for the test. Only the test's scripts
+  run there, not SourceMonkey-managed ones.
+- By default, each Playwright worker process launches one hidden
+  Chromium with the package's built extension (its `dist/`), and that
+  worker's tests share it.
+  - Starting the browser takes a few seconds, once per worker.
+  - `--headed` shows the browser window.
+- A worker's tests share the browser's own context. Cookies and
   storage carry over between them, and Playwright's context options
   (`baseURL`, `viewport`, `locale`) don't apply. Each test's tabs are
   closed at its end.
@@ -2356,34 +2430,39 @@ test('adds the button to the toolbar', async ({ page, loadUserscript, gm, report
     check them with `expect.poll`, not once.
 - Connection prompts: `connectPrompts()`, and
   `answerConnectPrompt(promptId, choice)` with `once`, `cancel`,
-  `allow`, `deny` or `allow-all`. A request to a host the script's `@connect` lines don't cover
-  waits on one.
+  `allow`, `deny` or `allow-all`. A request to a host that the
+  script's `@connect` lines don't cover waits for an answer to its
+  prompt.
 - Network control: `failHosts(...hosts)` gives a synthetic 503 for
   those hosts, to force a fallback path. `interceptRequests(fn)`
-  answers any request from the test. Await either before the request
-  can go.
+  answers any request from the test. Await either call before the
+  script sends the request.
   - A `load` answer's status, headers, `responseText` and `finalUrl`
-    are what the script sees; `finalUrl` by a redirect to it.
+    are what the script sees. A `finalUrl` other than the request's
+    URL reaches the script through a redirect to it.
   - An `error`, `timeout` or `abort` answer reaches the script as a
     network failure, with the extension's own message.
   - The interceptor gets a script id only when one script is loaded.
-  - In a browser of your own, other tabs' scripts' requests are
-    intercepted too while it is set.
-- `downloads()` lists the ones the extension handles: http(s) URLs.
-  A `data:` or `blob:` download happens in the page, and isn't listed.
-- Values and commands are per script. When several are loaded, name one
-  by the path it was loaded from, its basename, or its `@name`.
+  - In a browser of your own, requests from other tabs' scripts are
+    also intercepted while the interceptor is set.
+- `downloads()` lists the downloads the extension handles, which are
+  http(s) URLs. A `data:` or `blob:` download happens in the page, and
+  isn't listed.
+- Values and commands are per script. When multiple scripts are
+  loaded, name one by the path it was loaded from, its basename, or its
+  `@name`.
 
 `reports`:
 
 - `await reports.waitForStart()` is the usual gate before interacting.
-  When nothing starts, it says which script was skipped where, and why.
+  When nothing starts, it reports which script was skipped where, and
+  why.
 
 `serveHtml`:
 
 - `url` is matched exactly, query string included. Without it, the URL
   the file records is used.
-- Resolves to the URL, to pass to `page.goto`.
+- `serveHtml` resolves to the URL, to pass to `page.goto`.
 - A `<name>_files` folder beside the file is served too.
 - Other requests fall through to the page's other routes and the
   network, unless `block` is set.
@@ -2446,9 +2525,9 @@ that, since the answer is a function.
   [Tabs the page opens](#tabs-the-page-opens)).
 - When Chrome restarts SourceMonkey's service worker (its background
   script) during a run, what the scripts did meanwhile may be missing
-  from the run's output. The run says when this happens.
-- A log line from an iframe can lack its frame prefix: a console line
-  logged before sm-dev reached the frame's process.
+  from the run's output. The run reports when this happens.
+- A console line from an iframe can lack its frame prefix, when it was
+  logged before sm-dev connected to the frame's process.
 - `--lang` doesn't reach `GM_xmlhttpRequest` and `GM_download` in a
   connected browser (see [`start` options in detail](#start-options-in-detail)).
 - In specs, a worker's tests share the browser's context (see
@@ -2459,20 +2538,20 @@ that, since the answer is a function.
 - **The manager isn't installed or enabled in the browser**: use `manager
   install` (or `manager enable`), set it up yourself as in
   [Setting it up](#setting-it-up), or use `--temp-browser`.
-- **Its "Allow User Scripts" is off**: turn it on in its extension
-  settings, or use `--temp-browser`.
+- **The manager's "Allow User Scripts" is off**: turn it on in its
+  extension settings, or use `--temp-browser`.
 - **No `started` line for a script on a page**: its header may not
   cover the page, so it would not run there outside sm-dev either.
   `sm-dev match <script> <url>` names the rule; broaden the pattern or
   change the URL.
 - **`GM_getValue is not defined`**: the script uses an API it did not
   `@grant`.
-- **The script sees `undefined` for a page global**: it is in the
-  isolated world (`@inject-into content` or `@sandbox DOM`). Remove
+- **The script sees `undefined` for a page global**: the script runs in
+  the isolated world (`@inject-into content` or `@sandbox DOM`). Remove
   that line.
 - **A `@require` fails to load**: sm-dev resolves it the way the
   extension does, including local overrides. The message names the URL
   and the reason.
 - **`sm-dev start` hangs at connect**: a tab in the browser is showing
-  a dialog. The run names it; answer the dialog or close the tab (see
+  a dialog. The run reports the dialog; answer it or close the tab (see
   [Dialogs](#dialogs)).
