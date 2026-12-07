@@ -760,7 +760,6 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/match-rules.md` | What `@match`/`@include`/`@exclude` rules mean, compared with Chrome, Tampermonkey and Violentmonkey |
 | `docs/injection.md` | `chrome.userScripts` registration lifecycle, activation/error wrapper, opt-in requirements |
 | `docs/injection-modes.md` | Three possible per-script `js[]` arrangements (separate entries vs concat vs eval-per-require); why we ship separate entries |
-| `docs/supported-headers.md` | Inventory of `@tag` metadata fields — which ones SourceMonkey honors, which are parsed-only, and which are ignored |
 | `docs/logging.md` | SW console-message catalog: log IDs (basename + `#E<number>`), the debug-logging gate, and which lines it gates |
 | `docs/names-and-paths.md` | Decode-for-display rule for names/URLs: what gets percent-decoded, what stays encoded, and why |
 | `docs/script-log.md` | Per-script event log: schema, storage layout, what gets logged, viewer Log tab behavior |
@@ -777,7 +776,6 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/connect-permissions.md` | `@connect` gating for `GM_xmlhttpRequest`: rules, own origin, the connection prompt and its stored answers |
 | `docs/xhr-header-surgery.md` | How `GM_xmlhttpRequest` sets forbidden request headers via short-lived DNR rules — URL-tag targeting, defaults, blind spots |
 | `docs/GM-APIs-storage.md` | Storage subsystem in depth: why values live in-document, how the cache is seeded, freshness mechanisms after `GM_setValue`, wire format |
-| `docs/supported-GM-APIs.md` | User-facing per-API inventory: which `GM_*` names work, which are stubbed, and how they map to TM / VM / GM4 |
 | `docs/corpus-validation.md` | The corpus validator: offline dependency roots, how the report groups failures, JSON records |
 | `docs/corpus-validation-results.md` | Snapshot of the validator's findings over the example suites and the GreasyFork top-2000 |
 | `docs/testing.md` | Unit + e2e test harness layout, the SW test surface, and the Chrome-flags workaround for headless user-scripts |
@@ -808,4 +806,6 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/user-guide/local-development.md` | User guide: developing scripts on local disk, when edits are picked up, local file overrides, manifests |
 | `docs/user-guide/sm-dev.md` | User guide: getting `sm-dev`, running scripts in a test browser, `validate`, and a first test |
 | `docs/user-guide/agentic-development.md` | User guide: building scripts with a coding agent, and setting up SourceMonkey's skills |
+| `docs/user-guide/supported-GM-APIs.md` | User reference: which `GM_*` APIs SourceMonkey supports, and how it compares with TM, VM and GM4 |
+| `docs/user-guide/supported-headers.md` | User reference: each header tag SourceMonkey reads or ignores, and how it compares with TM, VM and GM4 |
 | `docs/chrome-web-store/` | Files for the Chrome Web Store listing: the description, screenshots, and the promo tile with the source that renders it |

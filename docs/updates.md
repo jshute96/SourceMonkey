@@ -156,6 +156,12 @@ inside that window is a no-op.
   channel to an origin the user never approved: install from a site you
   trust, and the second version comes from somewhere else.
 - Tampermonkey accepts that trade. We don't need to.
+- How the other managers use `@updateURL` and `@downloadURL`:
+  - TM and GM4 fetch `@updateURL` for the latest metadata block.
+  - VM's metadata-block docs don't list `@updateURL`, but its updater
+    reads it: it fetches `@updateURL` for the metadata block, compares
+    `@version`, then downloads the body from `@downloadURL` (falling
+    back to the install URL).
 
 **Report, never follow.** The URL the user installed from stays
 authoritative; the only thing that crosses over from a probed copy is

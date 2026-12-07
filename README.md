@@ -133,8 +133,8 @@ SourceMonkey works and is generally compatible with
 userscript managers.
 
 Most common `GM*` APIs work, and most common script headers are supported.
-See [docs/supported-GM-APIs.md](docs/supported-GM-APIs.md) and
-[docs/supported-headers.md](docs/supported-headers.md) for details.
+See [docs/user-guide/supported-GM-APIs.md](docs/user-guide/supported-GM-APIs.md) and
+[docs/user-guide/supported-headers.md](docs/user-guide/supported-headers.md) for details.
 
 SourceMonkey requires **Chrome 152 or newer**.
 
@@ -205,8 +205,8 @@ work on your own scripts):
 
 Reference:
 
-- [Supported GM APIs](docs/supported-GM-APIs.md) and
-  [supported headers](docs/supported-headers.md), compared with other
+- [Supported GM APIs](docs/user-guide/supported-GM-APIs.md) and
+  [supported headers](docs/user-guide/supported-headers.md), compared with other
   managers.
 - [Harness guide](docs/harness-guide.md): all `sm-dev` commands and
   options, and the Playwright fixture.

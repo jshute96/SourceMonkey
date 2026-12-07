@@ -72,9 +72,14 @@ Lookup helpers (callers pick the one that matches the tag they want):
 
 The parser is **policy-free**: it doesn't decide which tags can
 repeat (`@match`, `@grant`, …) vs which are single-valued (`@name`,
-`@version`). That policy lives in the caller. See
-`references/header-reference.md` in the `tampermonkey` plugin skill
-for the tag catalog.
+`@version`). That policy lives in the caller. It also keeps
+every tag, known or not, so supporting a new tag needs only the code
+that reads it.
+
+- For which tags SourceMonkey reads, see
+  [user-guide/supported-headers.md](user-guide/supported-headers.md).
+- For the full tag catalog, see `references/header-reference.md` in
+  the `tampermonkey` plugin skill.
 
 ## Viewer page
 

@@ -603,7 +603,7 @@ Any script also gets tags for features it uses that SourceMonkey doesn't
 support but that don't make it invalid:
 
 - `unsupported-grant:<name>`: an API-shaped `@grant` not in the catalog
-  ([supported-GM-APIs.md](../docs/supported-GM-APIs.md)).
+  ([supported-GM-APIs.md](../docs/user-guide/supported-GM-APIs.md)).
 - `malformed-grant`: a `@grant` line that isn't an API name at all (some
   scripts use them as comments).
 - `ignored-match`: a `@match` Chrome would refuse, which SourceMonkey drops.
@@ -615,7 +615,7 @@ support but that don't make it invalid:
   that won't download, is over SourceMonkey's size limit, or was refused for
   another reason. The script runs without it.
 - `ignored-header:@<tag>`: a header another manager acts on and SourceMonkey
-  ignores ([supported-headers.md](../docs/supported-headers.md)).
+  ignores ([supported-headers.md](../docs/user-guide/supported-headers.md)).
 
 `script-gone` is derived separately, from `listing.gone_as_of`, and isn't stored
 in `corpus.json` as a tag. `results.html` and `list --tag` treat it like any other

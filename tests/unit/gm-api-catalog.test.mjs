@@ -191,7 +191,7 @@ test('window.close / window.focus are dropped by @grant none too', () => {
 
 test('an unknown window.* grant is still dropped', () => {
   // TM's own linter rejects these too — the `@grant window.x` family is
-  // a closed set. See docs/supported-GM-APIs.md#non-gm-grants.
+  // a closed set. See docs/user-guide/supported-GM-APIs.md#non-gm-grants.
   const r = resolveGrants(['window.open', 'window.alert']);
   assert.equal(r.granted.size, 0);
   assert.deepEqual(r.unknown.sort(), ['window.alert', 'window.open']);

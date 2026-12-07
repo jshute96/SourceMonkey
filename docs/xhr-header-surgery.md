@@ -7,7 +7,7 @@ script to set. Code: `src/extension/gm-xhr-headers.ts`, driven from
 For the rest of the XHR implementation see
 [GM-APIs.md](GM-APIs.md#gm_xmlhttprequest); for the script-facing
 surface see
-[supported-GM-APIs.md](supported-GM-APIs.md#forbidden-headers).
+[supported-GM-APIs.md](user-guide/supported-GM-APIs.md#forbidden-headers).
 
 ## What it does
 

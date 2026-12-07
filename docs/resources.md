@@ -53,7 +53,7 @@ Per-entry fields:
 - `name` — the `@resource` name. Duplicate names: first declaration
   wins; we're lenient so a typo only costs the one entry. TM rejects
   the script outright, and VM silently keeps the *last* declaration —
-  see [supported-headers.md](supported-headers.md).
+  see [supported-headers.md](user-guide/supported-headers.md).
 - `ref` — verbatim from the metadata line.
 - `url` — canonical resolved URL.
 - `blobRef` — `{hash, size}` of the body bytes: the hash is the key of
@@ -188,4 +188,4 @@ pass share one byte fetch — the typed assembly (`StoredRequire` vs
 ## SRI hash fragments
 
 Same as `@require`: parsed-and-preserved but not validated. See
-[supported-headers.md](supported-headers.md).
+[supported-headers.md](user-guide/supported-headers.md).

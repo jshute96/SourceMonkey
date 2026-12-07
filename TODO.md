@@ -570,8 +570,8 @@ The next items came from re-testing newer script versions, checked with
   files. See
   [docs/cross-manager-test-results.md](docs/cross-manager-test-results.md).
 - The known divergences to expect across managers are catalogued in
-  [docs/supported-GM-APIs.md](docs/supported-GM-APIs.md) and
-  [docs/supported-headers.md](docs/supported-headers.md).
+  [docs/user-guide/supported-GM-APIs.md](docs/user-guide/supported-GM-APIs.md) and
+  [docs/user-guide/supported-headers.md](docs/user-guide/supported-headers.md).
 
 ## `GM_*` — deferred surface
 
@@ -587,7 +587,7 @@ The next items came from re-testing newer script versions, checked with
 
 The Phase 1–10 work shipped the priority APIs; everything below is
 either a follow-up gap, a tractable second-tier API, or a research
-question. See [docs/supported-GM-APIs.md](docs/supported-GM-APIs.md)
+question. See [docs/user-guide/supported-GM-APIs.md](docs/user-guide/supported-GM-APIs.md)
 for the current state of the per-API matrix and
 [docs/GM-APIs.md](docs/GM-APIs.md) for implementation details.
 
@@ -824,7 +824,7 @@ Adding any of these is a catalog entry + a body — nothing structural.
     anchor click has none, so `onload` fires ~250 ms after the click
     rather than on completion — "handed to the browser", not "written
     to disk". http(s) is unaffected; documented under
-    [download caveats](docs/supported-GM-APIs.md#download-caveats).
+    [download caveats](docs/user-guide/supported-GM-APIs.md#download-caveats).
     - The click *does* create a real `chrome.downloads` item and the
       SW already sees every `onChanged`, so the transfer is
       observable — we just don't tie it back to a request.
@@ -2052,9 +2052,6 @@ The user guides are in `docs/user-guide/`, linked from the README.
 - A getting-started guide on moving from Tampermonkey or Violentmonkey:
   importing their backups, and editing scripts without an in-browser
   editor (local copies, or a directory collection).
-- Move `supported-GM-APIs.md` and `supported-headers.md` into
-  `docs/user-guide/`, and move their engineering text into the design
-  docs.
 - README landing page: tighten the intro and tours, shorten the Greasy
   Fork corpus section, and remove the TODO notes.
 - `harness-guide.md`: a style pass, and trim its Setup and Quick start,

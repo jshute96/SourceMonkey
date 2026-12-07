@@ -12,7 +12,7 @@ reach a site, and how it asks the user about sites the script's
 - Tests: `tests/e2e/gm-connect.spec.ts`, `tests/unit/gm-connect.test.mjs`
 
 Related: [GM-APIs.md](GM-APIs.md) (the rest of `GM_xmlhttpRequest`),
-[supported-GM-APIs.md](supported-GM-APIs.md#connect-gating) (what a
+[supported-GM-APIs.md](user-guide/supported-GM-APIs.md#connect-gating) (what a
 script author sees), [script-viewer.md](script-viewer.md) (the Network
 access row).
 

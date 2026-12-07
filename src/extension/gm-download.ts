@@ -29,7 +29,7 @@ import { dropEntriesForOriginator } from './gm-originator-map.js';
 import { hasAllowedScheme, WEB_SCHEMES } from './gm-url-scheme.js';
 
 // TM's documented `onerror` reason set (`{error, details}`). We emit a
-// subset — see docs/supported-GM-APIs.md for which ones can actually
+// subset — see docs/user-guide/supported-GM-APIs.md for which ones can actually
 // appear and why the other two are reserved.
 export type GmDownloadErrorCode =
   // Reserved: TM's global "downloads are switched off" setting. We have

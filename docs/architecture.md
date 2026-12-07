@@ -144,7 +144,7 @@ details live in the topic-specific docs linked below.
   `.user.js` file into header + body and parses the metadata block.
   See [script-viewer.md](script-viewer.md). For which `@tag` fields
   actually change behavior, see
-  [supported-headers.md](supported-headers.md).
+  [supported-headers.md](user-guide/supported-headers.md).
 - **URL matcher** (`src/url-match.ts`) — pure
   `@match`/`@include`/`@exclude` evaluator. What the rules mean:
   [match-rules.md](match-rules.md); how they're matched:
@@ -547,9 +547,9 @@ takes effect:
 - [connect-permissions.md](connect-permissions.md) — which sites a
   script's `GM_xmlhttpRequest` may reach: `@connect` rules, the page's
   own origin, and the connection prompt with its stored answers.
-- [supported-GM-APIs.md](supported-GM-APIs.md) — user-facing
-  inventory of which `GM_*` names work, which are stubbed, and how
-  they map to TM / VM / GM4 behavior.
+- [supported-GM-APIs.md](user-guide/supported-GM-APIs.md) — user-facing
+  list of which `GM_*` APIs work, and how they compare with TM, VM and
+  GM4.
 - [install-capture.md](install-capture.md) — capturing `.user.js`
   navigations (web links and local files) into the viewer's preview
   mode, and the Chrome-version quirks that make it necessary.

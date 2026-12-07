@@ -332,8 +332,8 @@ Options include:
 
 For the APIs and headers SourceMonkey supports, and how they compare
 with other managers, see
-[Supported GM APIs](../supported-GM-APIs.md) and
-[Supported headers](../supported-headers.md).
+[Supported GM APIs](supported-GM-APIs.md) and
+[Supported headers](supported-headers.md).
 
 ## Design details
 

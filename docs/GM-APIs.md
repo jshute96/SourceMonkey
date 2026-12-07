@@ -146,6 +146,39 @@ output ships whether the script lands in USER_SCRIPT or MAIN.
   and script-scoped requests are gated SW-side by `bridgeMayActAs`.
   See [`GM_*` in MAIN world](injection.md#gm_-in-main-world).
 
+## `unsafeWindow` and the execution world
+
+- `unsafeWindow` is defined as *the page's* window. In Chrome that
+  object exists only in MAIN world, and property access on it is
+  synchronous, so there is no async bridge that could stand in.
+- Every script runs in MAIN world unless it asks for isolation
+  (`@inject-into content` or `@sandbox DOM`), as in Tampermonkey and
+  Violentmonkey. So `unsafeWindow` reaches the page with or without a
+  grant line.
+- The script's `@grant`s work there too. The shared GM runtime is
+  registered in MAIN as well, and routes its service-worker traffic
+  over the bridge. A secret key keeps the page from reaching either
+  ([injection.md](injection.md#the-channel-key)).
+- `@inject-into content` / `@sandbox DOM` are explicit requests for
+  isolation. The binding stays (matching VM's content mode) but every
+  page global reads as `undefined`, so SourceMonkey emits a
+  `warning`-level startup log rather than letting that be silent.
+- **A reference with no grant line gets the binding.** Neither TM nor
+  VM keys `unsafeWindow` off `@grant`, so a script written against
+  either may use it and never declare it; 112 of the GreasyFork top
+  2000 do exactly that. SourceMonkey scans the body at load time and
+  emits the same binding.
+  - `GM_info.script.grant` still reports the `@grant` lines the file
+    declares. The binding is a `window` alias; it grants no API.
+  - What the scan can and can't see (comments and strings are
+    stripped, a source that declares the name itself is left alone)
+    is in [injection.md](injection.md#unsafewindow-is-the-pages-window)
+    and `src/unsafe-window-use.ts`.
+- Running in MAIN world has costs the isolated world doesn't: the page
+  can see and interfere with the script, and DOM injection is subject
+  to the page's CSP. See
+  [injection.md](injection.md#costs-of-running-in-main).
+
 ## `@grant` resolution
 
 - `@grant GM_setValue` and `@grant GM.setValue` both canonicalize to
@@ -154,9 +187,25 @@ output ships whether the script lands in USER_SCRIPT or MAIN.
 - `@grant none` wins over every other `@grant` line. Matches TM/VM
   behavior — a script declaring both `@grant none` and `@grant
   GM_setValue` is treated as ungranted.
-- Unknown names (e.g. TM-only `GM_audio`) are dropped silently from
-  the granted set and surfaced via the catalog's `unknown` return,
-  available for future warning surfacing.
+
+### Unknown and unsupported grants
+
+- An unknown or unsupported name (e.g. TM-only `GM_audio`, or
+  `GM_cookie`) is dropped from the granted set, so the script's call
+  sites get a `ReferenceError`.
+- Parsing records an "Ignoring unsupported @grant …" warning on the
+  stored script. It shows two ways:
+  - a `console.info` in the **page** DevTools console (via the
+    wrapper's startup-log channel; see [docs/logging.md][logging]) on
+    every matching page load. It's `console.info`, not `.warn`, since
+    injected warn/error leak into chrome://extensions/?errors.
+  - a `warning`-level row in the viewer's Log tab, emitted once per
+    loaded content version right after the "Installed" or "Loaded new
+    content" line.
+- Supporting one of the unsupported APIs later is a catalog entry and
+  a body, nothing structural.
+
+[logging]: logging.md#page-console-startup-logs
 
 ## API kinds
 
@@ -315,6 +364,26 @@ treatment: why values have to sit in the document's realm, how the
 snapshot gets seeded at document start, the freshness mechanisms
 that keep running and newly-starting documents up to date after a
 `GM_setValue`, and the wire format / batched-write details.
+
+### Storage caveats
+
+- Writes are eventually-consistent across tabs. A live cross-tab
+  broadcast covers already-running documents; new documents always
+  fetch a fresh snapshot from the SW on `sm:check-pending`.
+- Delivery survives an SW restart (the broadcast target list is
+  mirrored to session storage), and a document running a
+  value-change listener re-syncs its cache from the SW after an SW
+  start or when the tab becomes visible — so a broadcast that does
+  get lost is a delay rather than a permanent desync.
+- If the SW doesn't answer whether to run within the wrapper's 10 s
+  timeout, no script runs, and each says why in the page console. A
+  storage-granting script also refuses to run when its stored values
+  can't be read (no silent stale data). Reload to retry.
+- Same-extension userscripts share the trust boundary —
+  technically, userscript A can impersonate userscript B's
+  `scriptId` in the storage envelope and corrupt B's keys. This is
+  "A messes with B's data," not a privilege escalation against the
+  user.
 
 ## `GM_xmlhttpRequest`
 
@@ -512,6 +581,27 @@ there's no size cap and the worker never holds much of it.
 Which sites a script's `GM_xmlhttpRequest` may reach, and the prompt
 that asks about the rest: see
 [connect-permissions.md](connect-permissions.md).
+
+### Refusal messages
+
+A refused request fires `onerror` with one of these, all from
+`gm-connect.ts`, so the pre-flight check and the post-redirect
+re-check say the same thing:
+
+- `connectDeniedMessage`: the user denied the host.
+- `connectCancelledMessage`: the user cancelled (or closed) the prompt.
+- `connectUnansweredMessage`: the prompt had no answer in time.
+- `connectPromptFailedMessage`: the prompt couldn't be opened.
+- `connectBlockedMessage`: the header can't cover it, only for a URL
+  with no host (`file:`, `data:`) under rules other than `@connect *`.
+
+Two near neighbours deliberately name no rule, because the script's
+header isn't what refused the call:
+
+- A URL that won't parse. The request fails for a script with
+  `@connect *` too.
+- A failure to evaluate the rules at all, which carries `Internal
+  error:`.
 
 ## `GM_xmlhttpRequest` known limitations
 
@@ -756,7 +846,7 @@ Returns `undefined` (matches TM/VM signature).
 ## `GM_getTab` / `GM_saveTab` / `GM_getTabs`
 
 Per-tab objects, one per (tab, script). User-facing behavior is in
-[supported-GM-APIs.md](supported-GM-APIs.md#per-tab-data).
+[supported-GM-APIs.md](user-guide/supported-GM-APIs.md#per-tab-data).
 
 ### Page side
 
@@ -849,7 +939,7 @@ Per-tab objects, one per (tab, script). User-facing behavior is in
 ## `GM_download`
 
 User-facing surface (call shapes, error values, caveats) lives in
-[supported-GM-APIs.md](supported-GM-APIs.md#downloads). This section
+[supported-GM-APIs.md](user-guide/supported-GM-APIs.md#downloads). This section
 records the implementation and the choices behind it.
 
 ### Split transport
@@ -883,7 +973,7 @@ Why the split:
   `Content-Disposition` handling, resume, progress accounting and the
   Save-As dialog, and re-introduces the memory problem.
 - **`@connect` gating** — see
-  [supported-GM-APIs.md](supported-GM-APIs.md#connect-does-not-gate-downloads)
+  [supported-GM-APIs.md](user-guide/supported-GM-APIs.md#connect-does-not-gate-downloads)
   for why download URLs can't live in a header allowlist and why the
   exfiltration threat `@connect` addresses doesn't apply here.
 
@@ -946,6 +1036,29 @@ Why the split:
   turns an opaque `not_succeeded` into a clean `not_permitted`.
 - Both checks run in the SW (not page-side) so refusals also reach the
   per-script Log.
+
+### Permission, worker death and logging
+
+- **Chrome's `downloads` permission is required** and declared in the
+  manifest. Existing installs see a new "Manage your downloads"
+  permission on update. The `chrome.downloads.onChanged` listener that
+  comes with it sees every download in the browser (the API has no
+  per-extension filter); SourceMonkey ignores any id it didn't start.
+- **A dead service worker loses in-flight tracking.** While a download
+  runs, SourceMonkey polls the download manager, which keeps the SW
+  alive; but if it dies anyway (browser restart, crash) the file keeps
+  downloading and the script simply stops hearing about it. Unlike
+  `GM_xmlhttpRequest` there's no page-side timeout that eventually
+  synthesizes an error — a download can legitimately run for hours, so
+  there's no honest deadline to pick.
+- Failures log at `warning`, not `error`: a refused or interrupted
+  download is an outcome the script can handle, not a SourceMonkey
+  malfunction.
+  `error` wouldn't turn the toolbar icon red either, so it would
+  only raise the noise floor.
+- On the `blob:` / `data:` path, `onload` means "handed to the browser",
+  not "on disk". Closing that gap is possible; see the entry in
+  [TODO.md](../TODO.md).
 
 ## `GM_registerMenuCommand` / `GM_unregisterMenuCommand`
 
@@ -1056,7 +1169,7 @@ Why the split:
 
 `@grant window.onurlchange` is the one grant whose payload is an
 **event surface**, not a callable. See
-[supported-GM-APIs.md](supported-GM-APIs.md#non-gm-grants) for the
+[supported-GM-APIs.md](user-guide/supported-GM-APIs.md#non-gm-grants) for the
 user-facing contract.
 
 ### What the grant emits
@@ -1156,9 +1269,8 @@ TM lands in the same place from the other direction: it dispatches no
 real event either, so nothing outside its own sandbox `window` — not
 `unsafeWindow`, not `document` — can subscribe. Ours is a superset in
 one narrow way: the runtime patches the `window` of whichever world
-the script runs in, and a script that grants `unsafeWindow` runs in
-MAIN world, where that is the page's own `window`, so
-`unsafeWindow.addEventListener('urlchange', …)` does work here.
+it runs in. In MAIN world that is the page's own `window`, so
+`unsafeWindow.addEventListener('urlchange', …)` does work there.
 `document.addEventListener('urlchange', …)` is dead in both.
 
 ### Payload and handler slot
@@ -1187,20 +1299,21 @@ MAIN world, where that is the page's own `window`, so
 
 ### Observable differences from Tampermonkey
 
-- **Grant enforcement is per-document, not per-script.** USER_SCRIPT
-  world is one realm per extension per document, so once any script on
-  the page grants the API, a sibling SourceMonkey script that did NOT
-  grant it can also see `window.onurlchange` and register listeners.
-  TM gives each script its own sandboxed `window` and gates the
-  background subscription per script, so its enforcement is exact.
-  Same shared-realm root cause as the cross-script storage caveat
-  above; a real fix needs per-script worlds.
-- **MAIN world is unsupported.** A script with an explicit
-  `@inject-into page` gets no `urlchange` surface, because MAIN-world
-  scripts get no GM bindings at all (see *World gating*) and because
-  installing the patch there would mutate the page's own `window`.
-  `@grant window.onurlchange` on its own puts the script in
-  USER_SCRIPT world, so this only bites the explicit combination.
+- **Grant enforcement is per-document, not per-script.**
+  - The runtime installs the surface once per document, on its world's
+    own `window`.
+  - So once any script on the page grants the API, a sibling
+    SourceMonkey script in the same world that did NOT grant it can
+    also see `window.onurlchange` and register listeners.
+  - TM gives each script its own sandboxed `window` and gates the
+    background subscription per script, so its enforcement is exact.
+- **In MAIN world, the page sees the surface.**
+  - The runtime's `window` there is the page's own, so the accessor
+    and the patched `addEventListener` / `removeEventListener` are on
+    it. Each script's sandbox `window` reads those names live
+    (`liveWindowNames`, `isLiveName` in the prelude).
+  - The page can't fire `urlchange` or see the handlers: they live in
+    the runtime's own listener table.
 - **Latency.** Both managers round-trip through their background
   page, so both are asynchronous rather than synchronous with the
   `pushState` call. TM measures ~20–40 ms locally; we do one less hop
@@ -1240,7 +1353,7 @@ MAIN world, where that is the page's own `window`, so
 
 `@grant window.close` and `@grant window.focus` replace methods that
 already exist rather than adding new names. See
-[supported-GM-APIs.md](supported-GM-APIs.md#non-gm-grants) for the
+[supported-GM-APIs.md](user-guide/supported-GM-APIs.md#non-gm-grants) for the
 user-facing contract.
 
 ### Why the grant exists at all
@@ -1418,3 +1531,9 @@ detached parent isn't, since it's checked only at insert.
 - `attrs` is a plain object of attribute names → string values. The
   pseudo-attribute `textContent` sets inner text directly (TM
   convention).
+
+## Test coverage
+
+Every implemented API has both a unit test (binding emission,
+runtime helpers) and an end-to-end test (real userscript driving
+the API in headless Chromium). See [testing.md](testing.md#gm_-test-coverage).

@@ -109,8 +109,9 @@ const BLAMES = [
   'unknown',
 ];
 
-// Headers another manager acts on that SourceMonkey accepts and ignores, per
-// docs/supported-headers.md. A script declaring one may behave differently.
+// Headers another manager acts on that SourceMonkey accepts and ignores,
+// per docs/user-guide/supported-headers.md. A script declaring one may
+// behave differently.
 const IGNORED_HEADERS = ['exclude-match', 'run-in', 'sandbox', 'top-level-await', 'unwrap', 'webrequest'];
 
 // The options each command takes, beyond --corpus and --root. Anything else is

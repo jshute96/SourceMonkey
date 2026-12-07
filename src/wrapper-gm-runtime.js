@@ -3321,7 +3321,7 @@
             /* The anchor path has no completion signal — the browser
                owns the transfer from the click on. We report `load`
                once the click has been handed off. Documented
-               deviation; see docs/supported-GM-APIs.md. */
+               deviation; see docs/user-guide/supported-GM-APIs.md. */
             dispatchDownloadEvent(requestId, {
               kind: "load",
               downloadId: -1,

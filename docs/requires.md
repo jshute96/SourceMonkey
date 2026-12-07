@@ -136,7 +136,6 @@ Any of these is a dependency failure, named by the offending URL:
 - Resolution rejection — the message names *which* rule refused it: a
   path climbing out of the script's folder and an unsupported scheme
   are different mistakes with different fixes.
-- Non-`.js` suffix.
 - Fetch failure — likewise named: `HTTP 404`, over the size limit, an
   empty body, a timeout, or no response at all. A `file://` ref that
   won't read says so rather than blaming the network, and both
