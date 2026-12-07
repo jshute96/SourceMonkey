@@ -203,6 +203,10 @@ It runs against real headless Chromium with `chrome.userScripts`,
   first leg can't eat the whole test budget and report a bare
   "Test timeout exceeded"; `waitForInstallPrompt(page)` then waits
   for the preview.
+- `worker-stop.ts` — `stopServiceWorker(ctx, extensionId)` stops the
+  extension's worker, as Chrome does when it is idle, and
+  `wakeServiceWorker(ctx, url)` starts a new one by loading a page.
+  For tests of state that has to survive a restart.
 - `sw-api.ts` — `makeSwApi(getServiceWorker)` returns a typed proxy
   over the SW's test surface; `waitFor(read, predicate)` polls a
   SW-side query until a condition is met (or throws with the last

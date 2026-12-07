@@ -9,9 +9,15 @@
 // pass an explicit notificationId or "" to have Chrome assign one).
 // We always let Chrome assign — keeps our requestId space cleanly
 // page-side and avoids collisions between userscripts.
+//
+// The mapping is kept in session storage (`session-mirror.ts`): a
+// notification often stays up longer than the idle worker, and its
+// click or close has to reach the page after a fresh worker starts.
+// Every export that reads or changes it waits for the restore first.
 
 import { dropEntriesForOriginator } from './gm-originator-map.js';
 import { hasAllowedScheme, WEB_SCHEMES } from './gm-url-scheme.js';
+import { sessionMirror } from './session-mirror.js';
 
 export interface GmNotificationDetails {
   text: string;
@@ -41,13 +47,57 @@ interface NotificationEntry {
   // click / close events with that script's execution world — see
   // `pushWorld` in background.ts.
   scriptId: string;
-  // Auto-close timer set when details.timeout > 0. Cleared on closed
-  // event so we don't fire chrome.notifications.clear on an already-
-  // gone notification.
-  timeoutTimer: ReturnType<typeof setTimeout> | null;
+  // When to close it (epoch ms), for details.timeout > 0.
+  closeAt?: number;
 }
 
 const byChromeId = new Map<string, NotificationEntry>();
+
+// The auto-close timers, by Chrome id. A timer doesn't keep the worker
+// running, so an alarm backs up each one (`closeAlarmName`), and a
+// restore sets the timers again.
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+const CLOSE_ALARM_PREFIX = 'sm:gm-notification-close:';
+const closeAlarmName = (chromeId: string): string => CLOSE_ALARM_PREFIX + chromeId;
+
+function armClose(chromeId: string, closeAt: number): void {
+  timers.set(chromeId, setTimeout(() => closeNow(chromeId), Math.max(0, closeAt - Date.now())));
+}
+
+function closeNow(chromeId: string): void {
+  // onClosed then delivers the page's ondone the usual way.
+  try { chrome.notifications.clear(chromeId); } catch { /* gone */ }
+}
+
+function disarmClose(chromeId: string): void {
+  clearTimeout(timers.get(chromeId));
+  timers.delete(chromeId);
+  void chrome.alarms?.clear(closeAlarmName(chromeId)).catch(() => undefined);
+}
+
+const mirror = sessionMirror('sm:gm-notifications', {
+  snapshot: () => Object.fromEntries(byChromeId),
+  restore: (stored, liveTabIds) => {
+    if (!stored || typeof stored !== 'object') return false;
+    let dropped = false;
+    for (const [chromeId, entry] of Object.entries(stored as Record<string, NotificationEntry>)) {
+      if (liveTabIds && !liveTabIds.has(entry.originatorTabId)) { dropped = true; continue; }
+      byChromeId.set(chromeId, entry);
+      if (entry.closeAt !== undefined) armClose(chromeId, entry.closeAt);
+    }
+    return dropped;
+  },
+});
+
+// The alarm behind an auto-close timer went off: the worker may have
+// been stopped while the timer was pending. Other alarms are ignored.
+export async function onCloseAlarm(name: string): Promise<void> {
+  if (!name.startsWith(CLOSE_ALARM_PREFIX)) return;
+  await mirror.ready();
+  const chromeId = name.slice(CLOSE_ALARM_PREFIX.length);
+  if (byChromeId.has(chromeId)) closeNow(chromeId);
+}
 
 // One string for the two guards that check the same thing: this one and
 // `handleNotificationShow` in `background.ts`, which rejects before it
@@ -85,6 +135,7 @@ export async function showGmNotification(
   if (!chrome.notifications) {
     return { ok: false, error: NOTIFICATIONS_UNAVAILABLE };
   }
+  await mirror.ready();
   const d = payload.details;
   const options: chrome.notifications.NotificationOptions<true> = {
     type: 'basic',
@@ -112,17 +163,16 @@ export async function showGmNotification(
       originatorTabId,
       requestId: payload.requestId,
       scriptId: payload.scriptId,
-      timeoutTimer: null,
     };
     if (d.timeout > 0) {
-      entry.timeoutTimer = setTimeout(() => {
-        // chrome.notifications.clear fires its callback synchronously
-        // for our purposes; the onClosed listener will then dispatch
-        // the page-side ondone via the normal path.
-        try { chrome.notifications.clear(chromeId); } catch { /* gone */ }
-      }, d.timeout);
+      entry.closeAt = Date.now() + d.timeout;
+      armClose(chromeId, entry.closeAt);
+      // Chrome may round the alarm up to 30 seconds; the timer covers a
+      // shorter timeout while this worker runs.
+      void chrome.alarms?.create(closeAlarmName(chromeId), { when: entry.closeAt }).catch(() => undefined);
     }
     byChromeId.set(chromeId, entry);
+    mirror.save();
     return { ok: true, notificationId: chromeId };
   } catch (err) {
     return {
@@ -133,13 +183,14 @@ export async function showGmNotification(
 }
 
 // Called by the SW's chrome.notifications.onClicked listener.
-export function takeForClicked(chromeId: string): {
+export async function takeForClicked(chromeId: string): Promise<{
   originatorTabId: number;
   requestId: string;
   // See takeRequestForClosedTab in gm-tab.ts — the SW stamps the
   // event with the owning script's execution world.
   scriptId: string;
-} | null {
+} | null> {
+  await mirror.ready();
   const entry = byChromeId.get(chromeId);
   if (!entry) return null;
   // Don't delete the entry on click — TM's `onclick` is NOT terminal.
@@ -154,15 +205,17 @@ export function takeForClicked(chromeId: string): {
 
 // Called by the SW's chrome.notifications.onClosed listener.
 // Terminal — we free the entry.
-export function takeForClosed(chromeId: string): {
+export async function takeForClosed(chromeId: string): Promise<{
   originatorTabId: number;
   requestId: string;
   scriptId: string;
-} | null {
+} | null> {
+  await mirror.ready();
   const entry = byChromeId.get(chromeId);
   if (!entry) return null;
-  if (entry.timeoutTimer != null) clearTimeout(entry.timeoutTimer);
+  disarmClose(chromeId);
   byChromeId.delete(chromeId);
+  mirror.save();
   return {
     originatorTabId: entry.originatorTabId,
     requestId: entry.requestId,
@@ -175,8 +228,11 @@ export function takeForClosed(chromeId: string): {
 // themselves stay on screen — chrome.notifications survive tab close
 // (they're per-extension, not per-tab) — but with the originator
 // gone we have nobody to route the eventual events to.
-export function dropOriginator(originatorTabId: number): string[] {
-  return dropEntriesForOriginator(byChromeId, originatorTabId, (entry) => {
-    if (entry.timeoutTimer != null) clearTimeout(entry.timeoutTimer);
-  });
+export async function dropOriginator(originatorTabId: number): Promise<string[]> {
+  await mirror.ready();
+  const dropped = dropEntriesForOriginator(byChromeId, originatorTabId, () => undefined);
+  // The timers go with the entries: nothing is left to hear the close.
+  for (const chromeId of dropped) disarmClose(chromeId);
+  if (dropped.length > 0) mirror.save();
+  return dropped;
 }

@@ -62,12 +62,12 @@ test('takeRequestForClosedTab maps a chrome tab id back to its originator', asyn
   const res = await openGmTab({
     scriptId: 's1', requestId: 'r-3', url: 'https://example.com/', active: true, insert: false,
   }, 11);
-  const taken = takeRequestForClosedTab(res.tabId);
+  const taken = await takeRequestForClosedTab(res.tabId);
   assert.ok(taken);
   assert.equal(taken.originatorTabId, 11);
   assert.equal(taken.requestId, 'r-3');
   // Idempotent: a second take returns null.
-  assert.equal(takeRequestForClosedTab(res.tabId), null);
+  assert.equal(await takeRequestForClosedTab(res.tabId), null);
 });
 
 test('closeGmTab calls chrome.tabs.remove with the right id', async () => {
@@ -80,7 +80,7 @@ test('closeGmTab calls chrome.tabs.remove with the right id', async () => {
   // In production, chrome.tabs.onRemoved fires and calls
   // takeRequestForClosedTab to clear the entry. Simulate that here,
   // then verify a follow-up close is a no-op.
-  takeRequestForClosedTab(res.tabId);
+  await takeRequestForClosedTab(res.tabId);
   await closeGmTab('r-4');
   assert.deepEqual(removed, [res.tabId]);
 });
@@ -132,7 +132,7 @@ test('dropOriginator removes every request tied to a closed originator', async (
   await openGmTab({ scriptId: 's', requestId: 'd-1', url: 'https://e.test/a', active: true, insert: false }, 99);
   await openGmTab({ scriptId: 's', requestId: 'd-2', url: 'https://e.test/b', active: true, insert: false }, 99);
   await openGmTab({ scriptId: 's', requestId: 'd-3', url: 'https://e.test/c', active: true, insert: false }, 200);
-  const dropped = dropOriginator(99);
+  const dropped = await dropOriginator(99);
   assert.equal(dropped.length, 2);
   assert.ok(dropped.includes('d-1'));
   assert.ok(dropped.includes('d-2'));

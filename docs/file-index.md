@@ -256,9 +256,10 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/gm-download.ts` | SW-side `GM_download` dispatcher (`chrome.downloads` for http(s) + per-request mapping for progress/terminal routing) |
 | `src/extension/gm-notification.ts` | SW-side `GM_notification` dispatcher (`chrome.notifications.create` + per-request mapping for click/close routing) |
 | `src/extension/gm-url-scheme.ts` | Shared URL-scheme gate for the SW-side GM_* dispatchers (parse + allowlist check for tabs / notifications / downloads) |
-| `src/extension/gm-originator-map.ts` | Shared shed-on-tab-close helper for the gm-tab / gm-notification / gm-download per-request maps (drop entries by originator tab) |
+| `src/extension/gm-originator-map.ts` | Shared shed-on-tab-close helper for the gm-tab / gm-download per-request maps (drop entries by originator tab) |
 | `src/extension/frame-info.ts` | Whether a message came from an iframe or a page's top frame, and which page, via `webNavigation.getFrame` |
 | `src/extension/gm-menu.ts` | SW-side `GM_registerMenuCommand` per-(tab, document, script) command registry feeding the toolbar popup |
+| `src/extension/session-mirror.ts` | Keeps a worker module's in-memory table in session storage so it survives the idle worker being stopped |
 | `src/extension/gm-url-change.ts` | SW-side `window.onurlchange` driver — forwards `webNavigation.onHistoryStateUpdated` to the changed document as `sm:url-change` |
 | `src/extension/gm-tab-data.ts` | SW-side store for `GM_getTab` / `GM_saveTab` / `GM_getTabs`: per-(tab, script) objects mirrored to session storage |
 | `src/extension/gm-window-control.ts` | SW-side `window.close` / `window.focus` driver — closes or fronts the sender's own tab via `chrome.tabs` / `chrome.windows` |
@@ -383,6 +384,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/fixtures/zip-read.mjs` | Minimal zip reader for tests of the export, independent of the writer |
 | `tests/fixtures/backup-dialogs.ts` | Drives the collections page's export and import dialogs for the export, import and cross-manager specs |
 | `tests/fixtures/userscript-server.ts` | Per-test HTTP server with mutable userscript / manifest routes, conditional-GET handling, and a request-arrival wait |
+| `tests/fixtures/worker-stop.ts` | Stops the extension's service worker from chrome://serviceworker-internals, and wakes a new one |
 | `tests/fixtures/sw-api.ts` | Typed wrapper over the `self.SourceMonkey` SW test surface plus the shared `waitFor` / tab-id / badge-colour / all-scripts helpers |
 | `tests/fixtures/capture-nav.ts` | Shared `.user.js` capture helpers: start the navigation, wait for the preview, open one in its tab |
 | `tests/fixtures/pages/blank.html` | Minimal fixture page served by the in-test HTTP server |
@@ -411,6 +413,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/badge.spec.ts` | Per-tab badge and tooltip: green/red/orange/purple, MISSING, RELOAD, disabled since load, warnings |
 | `tests/e2e/sandbox-csp.spec.ts` | Pages sent with a CSP `sandbox` header or in an `<iframe sandbox>`: MAIN-world scripts run isolated instead |
 | `tests/e2e/resource-failure.spec.ts` | A `@resource` that doesn't load: the script runs, warns at load, gets "" and logs an error when asking, and a refresh recovers |
+| `tests/e2e/worker-restart.spec.ts` | Menu commands, notifications, GM_openInTab handles and skip reloads across a real worker stop |
 | `tests/e2e/reload-without-scripts.spec.ts` | "Reload page with no userscripts" and its per-script forms: one-shot skips, grey NOT_LOADED badge, info Log entries |
 | `tests/e2e/popup.spec.ts` | The toolbar popup: rows by collection, toggles, removed scripts and the reload banner, exclusive checkbox and shown copy, collection menu, menu commands, single vs double click |
 | `tests/e2e/body-reads.spec.ts` | Which reads load script bodies: enable toggles read none, unchanged refreshes one copy; full syncs skip held code |
@@ -595,6 +598,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/gm-download.test.mjs` | Unit tests for the `GM_download` SW dispatcher (URL/name validation, terminal events, timeout, abort, progress polling) |
 | `tests/unit/gm-xhr-headers.test.mjs` | Unit tests for XHR header classification, DNR rule building, and per-request URL tagging |
 | `tests/unit/gm-tab.test.mjs` | Unit tests for the `GM_openInTab` SW dispatcher (mapping, close routing, originator cleanup) |
+| `tests/unit/session-mirror.test.mjs` | Unit tests for `sessionMirror`: restore merging, dropping closed tabs, coalesced writes |
 | `tests/unit/gm-menu.test.mjs` | Unit tests for the `GM_registerMenuCommand` registry (declaration order, in-place update, per-document scoping of clear/unregister) |
 | `tests/unit/delete-icon.test.mjs` | Unit tests for the trash cans' Uninstall / Delete wording by script location |
 | `tests/unit/markup-response.test.mjs` | Unit tests for the markup guard: content-type families, leading-`<` body test, message wording |
@@ -756,6 +760,7 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/file-access.md` | `file://` access, FSA rationale, directory enumeration, listing-format caveat |
 | `docs/http-collections.md` | `http(s)://` script and manifest collections, container routing, GitHub handling, conditional GETs |
 | `docs/script-viewer.md` | Userscript viewer page + header parser (`splitHeaderBody`, `parseHeader`, …) |
+| `docs/worker-restart.md` | Which worker state survives Chrome stopping the idle worker, and the session-storage mirror that keeps it |
 | `docs/matching.md` | How rules are matched and registered, in-memory match index, per-tab badge |
 | `docs/match-rules.md` | What `@match`/`@include`/`@exclude` rules mean, compared with Chrome, Tampermonkey and Violentmonkey |
 | `docs/injection.md` | `chrome.userScripts` registration lifecycle, activation/error wrapper, opt-in requirements |

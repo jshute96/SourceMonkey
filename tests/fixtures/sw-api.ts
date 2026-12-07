@@ -217,6 +217,9 @@ export interface SmApi {
   // Stands in for a click on the popup's "Reload page with no
   // userscripts": reloads the tab with every wrapper told to skip.
   reloadWithoutScripts(tabId: number): Promise<void>;
+  // Clicks a shown notification (by the id `GM_notification` got), as
+  // the person would. False when SourceMonkey isn't tracking it.
+  clickNotification(notificationId: string): Promise<boolean>;
   // Stands in for a toolbar-icon click in the given window (Playwright
   // can't click chrome.action). Pass null for the "no gesture window"
   // fallback path.

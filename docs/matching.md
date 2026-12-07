@@ -443,18 +443,20 @@ Its per-script menus have two narrower forms:
   - Only a `reload` commit within a few seconds consumes *armed*; any
     other commit disarms. A reload the page cancels (`beforeunload`)
     must not make the next link click skip.
-- **Timing** — the commit listener settles the marker synchronously,
+- **Timing:** the commit listener settles the marker synchronously,
   before the queued tab work: a `document-start` wrapper's
   check-pending can arrive before that work runs.
-- **In memory, not persisted.** The marker normally lives for the
-  milliseconds between click and commit. A reload slow enough for the
-  SW to idle out in between just runs scripts as usual; a SW restart
-  mid-document only affects subframes injected afterwards.
-- **Badge** — `updateTabMatches` stamps `scriptsSkipped` (or
+- **Persistence:** armed is in memory only. It lives for the
+  milliseconds between click and commit, and a reload slow enough for
+  the SW to idle out in between just runs scripts as usual. The
+  skipping marker is kept in session storage, so frames the page adds
+  after a worker restart are still skipped
+  ([worker-restart.md](worker-restart.md)).
+- **Badge:** `updateTabMatches` stamps `scriptsSkipped` (or
   `skipOnly` / `skipWithout`) on the fresh document's `TabMatchState` (persisted, so the badge survives a SW
   restart); a bfcache return keeps it while the document is still in
   the per-tab LRU. Its scripts are `NOT_LOADED`, in grey.
-- **Log** — each wrapper's `sm:abandoned` lands on its script's Log
+- **Log:** each wrapper's `sm:abandoned` lands on its script's Log
   as `info` (not `warning`, the level for any other skip) with the
   reason `reload with no userscripts`, `reload with only another
   userscript`, or `reload without this userscript`.

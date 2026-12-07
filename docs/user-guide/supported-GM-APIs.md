@@ -523,9 +523,6 @@ how SourceMonkey sets these headers, and its limits.
 - The operating system has to allow Chrome's notifications.
 - If the tab that showed the notification closes before the user
   clicks or dismisses it, `onclick` and `ondone` never run.
-- A click can also be lost if SourceMonkey restarts in the background
-  while the notification is showing. The notification itself
-  stays on screen.
 
 ---
 
@@ -708,8 +705,6 @@ TM and VM show these commands in their own toolbar popups.
 - Going back or forward to a page Chrome kept in memory doesn't bring
   its commands back, since the script doesn't run again. Registering
   the commands again on the `pageshow` event avoids this.
-- If SourceMonkey restarts in the background, a page's commands
-  disappear from the popup until the page reloads.
 
 ---
 

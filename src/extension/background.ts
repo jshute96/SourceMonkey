@@ -320,6 +320,7 @@ import {
 import {
   dropOriginator as dropOriginatorNotifications,
   NOTIFICATIONS_UNAVAILABLE,
+  onCloseAlarm as onNotificationCloseAlarm,
   showGmNotification,
   takeForClicked as takeNotificationForClicked,
   takeForClosed as takeNotificationForClosed,
@@ -346,6 +347,7 @@ import {
   type MenuCommandEntry,
 } from './gm-menu.js';
 import { installUrlChangeWatch } from './gm-url-change.js';
+import { sessionMirror, settleSessionMirrors } from './session-mirror.js';
 import { frameInfo, type FrameInfo } from './frame-info.js';
 import { openNamedTab } from './page-links.js';
 import {
@@ -463,7 +465,7 @@ interface SourceMonkeyApi {
   // Clicks a shown notification (by the id `GM_notification` got), as
   // the person would: the script's `onclick` runs. False when it isn't
   // showing. sm-dev's fixture clicks one this way.
-  clickNotification: (notificationId: string) => boolean;
+  clickNotification: (notificationId: string) => Promise<boolean>;
   // Answers a connection prompt (by the id its `connect-prompt` event
   // carried), as the person would in its window. False when it isn't
   // waiting. sm-dev's `dialog` commands answer this way.
@@ -896,7 +898,7 @@ const api: SourceMonkeyApi = {
   },
   getParseCheckRuns: () => parseCheckRuns,
   getActionContextMenu: async (tabId: number) => {
-    const cmdsByScript = getMenuCommandsForTab(tabId);
+    const cmdsByScript = await getMenuCommandsForTab(tabId);
     const out: { scriptId: string; commands: MenuCommandEntry[] }[] = [];
     for (const [scriptId, commands] of cmdsByScript) {
       out.push({ scriptId, commands: commands.slice() });
@@ -1075,6 +1077,8 @@ const api: SourceMonkeyApi = {
     // lands first and gets wiped with everything else rather than
     // re-seeding `sm:gm-openers` just after.
     await resetGmOpenersState();
+    // A mirror's queued write landing after the clear would put rows back.
+    await settleSessionMirrors();
     // Same for value saves still in flight, before and after the clear:
     // a page write landing in between starts a save of its own, which
     // `valueWritesSaved` still waits for once its map is forgotten.
@@ -1419,13 +1423,14 @@ async function markLoadedBefore(tabId: number): Promise<void> {
 // seconds of the click: a reload the page cancels (`beforeunload`) or
 // that never commits must not make the tab's next link click skip.
 //
-// In-memory rather than persisted. The marker normally lives for the
-// milliseconds between the click and the commit; the rare reload whose
-// first byte takes long enough for the SW to idle out in between just
-// runs scripts as usual. A SW restart mid-document only affects
-// subframes that inject afterwards. The persisted `scriptsSkipped`
-// flag on the document's TabMatchState is what keeps the badge honest
-// across a restart.
+// Armed is in memory only: it lives for the milliseconds between the
+// click and the commit, and the rare reload whose first byte takes long
+// enough for the SW to idle out in between just runs scripts as usual.
+//
+// Skipping is kept in session storage (`skipMirror`): a frame the page
+// adds after the worker was stopped while idle still has to be skipped.
+// The persisted `scriptsSkipped` flag on the document's TabMatchState
+// is what keeps the badge honest across a restart.
 
 // Token the check-pending `skip` reply carries as its reason. Comes
 // back verbatim on the wrapper's `sm:abandoned`, which is how the Log
@@ -1465,6 +1470,34 @@ const SKIP_SCRIPTS_ARM_TTL_MS = 10_000;
 const skipScriptsArmed = new Map<number, { at: number; mode: ReloadMode }>();
 // tabId → the skip reload's document, and its mode.
 const skipScriptsDocByTab = new Map<number, { documentId: string; mode: ReloadMode }>();
+// Tabs whose marker this worker has set or cleared. The commit listener
+// runs before the restore can finish, and a stored marker for one of
+// these belongs to an earlier document.
+const skipScriptsDecided = new Set<number>();
+const skipMirror = sessionMirror('sm:skip-reloads', {
+  snapshot: () => Object.fromEntries(skipScriptsDocByTab),
+  restore: (stored, liveTabIds) => {
+    if (!stored || typeof stored !== 'object') return false;
+    let dropped = false;
+    for (const [key, entry] of Object.entries(stored as Record<string, { documentId: string; mode: ReloadMode }>)) {
+      const tabId = Number(key);
+      // Skipped entries are dropped from storage too: the write-back
+      // replaces the stored table, so a later worker can't restore one.
+      if (skipScriptsDecided.has(tabId)) { dropped = true; continue; }
+      if (liveTabIds && !liveTabIds.has(tabId)) { dropped = true; continue; }
+      skipScriptsDocByTab.set(tabId, entry);
+    }
+    return dropped;
+  },
+});
+
+// Set or clear a tab's skip marker, and save the change.
+function setSkipScriptsDoc(tabId: number, entry: { documentId: string; mode: ReloadMode } | null): void {
+  skipScriptsDecided.add(tabId);
+  if (entry) skipScriptsDocByTab.set(tabId, entry);
+  else if (!skipScriptsDocByTab.delete(tabId)) return;
+  skipMirror.save();
+}
 
 async function reloadTabWithMode(tabId: number, mode: ReloadMode): Promise<void> {
   skipScriptsArmed.set(tabId, { at: Date.now(), mode });
@@ -1495,10 +1528,10 @@ function noteCommitForSkipScripts(
     && transitionType === 'reload'
     && Date.now() - armed.at <= SKIP_SCRIPTS_ARM_TTL_MS
   ) {
-    skipScriptsDocByTab.set(tabId, { documentId, mode: armed.mode });
+    setSkipScriptsDoc(tabId, { documentId, mode: armed.mode });
     return true;
   }
-  skipScriptsDocByTab.delete(tabId);
+  setSkipScriptsDoc(tabId, null);
   return false;
 }
 
@@ -1518,7 +1551,7 @@ function skipReasonFor(mode: ReloadMode, scriptId: string): string | null {
 
 function clearSkipScripts(tabId: number): void {
   skipScriptsArmed.delete(tabId);
-  skipScriptsDocByTab.delete(tabId);
+  setSkipScriptsDoc(tabId, null);
 }
 
 // ---------- Per-tab badge + tooltip ----------
@@ -1633,7 +1666,7 @@ async function updateTabMatches(
   if (!url || !INJECTABLE_SCHEME.test(url)) {
     // Drop menu commands BEFORE renderBadge, whose popup notice has
     // an open popup read them back.
-    clearMenuCommandsForTab(tabId);
+    await clearMenuCommandsForTab(tabId);
     await renderBadge(tabId, null);
     await clearTabState(tabId);
     return;
@@ -1686,7 +1719,7 @@ async function updateTabMatches(
   //     the unconditional clear — stale commands must not outlive the
   //     document that registered them.
   if (trigger === 'navigation') {
-    clearMenuCommandsForTab(tabId, documentId ?? '');
+    await clearMenuCommandsForTab(tabId, documentId ?? '');
     // The new document's wrapper will resend sm:gm-menu-register from
     // scratch. renderBadge at the end of this function tells an open
     // popup, which then shows the cleared list.
@@ -1706,6 +1739,7 @@ async function updateTabMatches(
     if (prev.skipOnly !== undefined) state.skipOnly = prev.skipOnly;
     if (prev.skipWithout !== undefined) state.skipWithout = prev.skipWithout;
   } else {
+    await skipMirror.ready();
     const mode = skipModeFor(tabId, docId);
     if (mode?.kind === 'none') state.scriptsSkipped = true;
     if (mode?.kind === 'only') state.skipOnly = mode.scriptId;
@@ -2229,7 +2263,7 @@ async function pruneGoneFrames(tabId: number): Promise<boolean> {
   const current = getCurrentState(record);
   // Nothing held for frames: no need to ask Chrome. Most frame commits
   // (ads, trackers) land here.
-  if (!current?.frameRuns && !hasFrameMenuDocuments(tabId)) return false;
+  if (!current?.frameRuns && !(await hasFrameMenuDocuments(tabId))) return false;
   let frames: chrome.webNavigation.GetAllFrameResultDetails[] | null;
   try {
     frames = await chrome.webNavigation.getAllFrames({ tabId });
@@ -2238,7 +2272,7 @@ async function pruneGoneFrames(tabId: number): Promise<boolean> {
   }
   if (!frames) return false;
   const live = new Set(frames.map((f) => (f as { documentId?: string }).documentId ?? ''));
-  const menuChanged = pruneMenuDocuments(tabId, live);
+  const menuChanged = await pruneMenuDocuments(tabId, live);
   if (!record || !current) return menuChanged;
   const next = pruneFrameRuns(current, live);
   if (next === current) return menuChanged;
@@ -2315,7 +2349,7 @@ async function buildTabView(
       path: c.path,
       enabled: isCollectionEnabled(c),
     })),
-    menuCommands: getMenuCommandsForTab(tabId),
+    menuCommands: await getMenuCommandsForTab(tabId),
     manualRunnableIds: new Set(runnable.map((m) => m.id)),
     keepIds: new Set(keepIds),
     loadUrlMatchingIds,
@@ -2693,7 +2727,7 @@ async function dispatchMenuCommand(
   commandId: string,
   documentId?: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const entry = findMenuCommand(tabId, scriptId, commandId, documentId);
+  const entry = await findMenuCommand(tabId, scriptId, commandId, documentId);
   if (!entry) {
     // Not user-facing today, so not recased: the popup discards this
     // reply, and only the test surface reads it. If it ever reaches a
@@ -2705,7 +2739,7 @@ async function dispatchMenuCommand(
   // whichever frame it is in. Each goes to the document that registered
   // it: a tab-wide send would reach every frame, and an explicit `{id}`
   // can name a command in more than one of them.
-  const sends = menuCommandGroup(tabId, scriptId, entry).map((c) => chrome.tabs.sendMessage(tabId, {
+  const sends = (await menuCommandGroup(tabId, scriptId, entry)).map((c) => chrome.tabs.sendMessage(tabId, {
     type: 'sm:gm-menu-fire',
     smWorld: pushWorld(scriptId), smScript: scriptId,
     scriptId,
@@ -3195,7 +3229,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   frameStartupLogsByTab.delete(tabId);
   // GM_registerMenuCommand: the page-side callbacks are gone with the
   // document, so the SW-side mapping is dead weight after close.
-  clearMenuCommandsForTab(tabId);
+  void clearMenuCommandsForTab(tabId);
   // GM_* cross-tab broadcast: drop this tab from every scriptId's
   // openers set so future writes don't try to deliver to a closed
   // tab (broadcast() catches the "Receiving end does not exist"
@@ -3206,8 +3240,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   // pointing at this tab. The tabs we opened on its behalf stay
   // open (matches TM/VM); we just lose the ability to route close
   // notifications back to a tab that no longer exists.
-  dropOriginatorTabs(tabId);
-  dropOriginatorNotifications(tabId);
+  void dropOriginatorTabs(tabId);
+  void dropOriginatorNotifications(tabId);
   // GM_download: stop tracking this tab's transfers. They keep running
   // (a download the user started is theirs to keep) — we just have
   // nowhere left to route progress / completion events.
@@ -3231,15 +3265,15 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   // the originating tab so its onclose fires. Folded into this
   // listener (rather than a second onRemoved.addListener) so we
   // don't depend on cross-listener dispatch order.
-  const taken = takeRequestForClosedTab(tabId);
-  if (taken) {
+  void takeRequestForClosedTab(tabId).then((taken) => {
+    if (!taken) return;
     emitSmDevEvent({ kind: 'tab-closed', scriptId: taken.scriptId, requestId: taken.requestId });
     void chrome.tabs.sendMessage(taken.originatorTabId, {
       type: 'sm:gm-tab-closed',
       smWorld: pushWorld(taken.scriptId), smScript: taken.scriptId,
       requestId: taken.requestId,
     }).catch(() => undefined);
-  }
+  });
   // Drop the reload flash: there's no badge left to repaint, and its
   // backstop timer would keep the SW alive for nothing.
   dropReloadFlash(tabId);
@@ -3853,6 +3887,8 @@ async function handleCheckPending(
   // decided per tab, ahead of the fast path, and for every frame: a
   // subframe's documentId is its own, so the tab-level marker is the
   // only thing that covers it.
+  trace.stage = 'restoring the skip reloads';
+  await skipMirror.ready();
   const skip = tabId == null ? undefined : skipScriptsDocByTab.get(tabId);
   const skipReason = skip ? skipReasonFor(skip.mode, payload.id) : null;
   if (skipReason) return { action: 'skip', reason: skipReason };
@@ -4527,8 +4563,8 @@ async function handleNotificationShow(
 
 // A shown notification was clicked or closed: the script's `onclick`
 // or `ondone` hears it, and so does sm-dev.
-function deliverNotificationEvent(chromeId: string, event: 'clicked' | 'closed'): boolean {
-  const taken = event === 'clicked' ? takeNotificationForClicked(chromeId) : takeNotificationForClosed(chromeId);
+async function deliverNotificationEvent(chromeId: string, event: 'clicked' | 'closed'): Promise<boolean> {
+  const taken = await (event === 'clicked' ? takeNotificationForClicked(chromeId) : takeNotificationForClosed(chromeId));
   if (!taken) return false;
   emitSmDevEvent({ kind: 'notification', op: event, scriptId: taken.scriptId, tabId: taken.originatorTabId, requestId: taken.requestId });
   void chrome.tabs.sendMessage(taken.originatorTabId, {
@@ -4546,11 +4582,13 @@ function installNotificationListeners(): void {
     return;
   }
   chrome.notifications.onClicked.addListener((chromeId) => {
-    deliverNotificationEvent(chromeId, 'clicked');
+    void deliverNotificationEvent(chromeId, 'clicked');
   });
   chrome.notifications.onClosed.addListener((chromeId) => {
-    deliverNotificationEvent(chromeId, 'closed');
+    void deliverNotificationEvent(chromeId, 'closed');
   });
+  // The backstop for a timeout the worker was stopped during.
+  chrome.alarms.onAlarm.addListener((alarm) => { void onNotificationCloseAlarm(alarm.name); });
 }
 
 // ---------- window.close / window.focus dispatch ----------
@@ -5625,7 +5663,8 @@ function installScriptMessageListener(): void {
       // already wiped state for this tab, re-leaking one entry that
       // never sees a clearTab event. Same shape as gm-tab/gm-notification
       // dropOriginator races — left as-is for symmetry. Worst case
-      // is a small in-memory leak until the SW restarts.
+      // is a small leak until the worker restarts, whose restore drops
+      // closed tabs.
       //
       // The same window against a *navigation* is not survivable that
       // way (nothing would re-register the lost command), so the
@@ -5639,8 +5678,8 @@ function installScriptMessageListener(): void {
           // A frame's commands belong to the page it's in. When that
           // can't be told, the page whose commands the tab holds.
           const where = await frameInfo(sender);
-          const topDocId = !where.subframe ? menuDocId : where.topDocId || menuTopDocument(tabId) || menuDocId;
-          const changed = registerMenuCommand(tabId, menuDocId, scriptId, commandId, name, topDocId);
+          const topDocId = !where.subframe ? menuDocId : where.topDocId || (await menuTopDocument(tabId)) || menuDocId;
+          const changed = await registerMenuCommand(tabId, menuDocId, scriptId, commandId, name, topDocId);
           if (!changed) return;
           notifyPopup(tabId);
           emitSmDevEvent({
@@ -5656,7 +5695,7 @@ function installScriptMessageListener(): void {
         const { scriptId, commandId } = payload;
         if (typeof scriptId !== 'string' || typeof commandId !== 'string') return;
         inMenuQueue(tabId, async () => {
-          const changed = unregisterMenuCommand(tabId, menuDocId, scriptId, commandId);
+          const changed = await unregisterMenuCommand(tabId, menuDocId, scriptId, commandId);
           // Unknown ids (silent no-op contract) don't change visible
           // state, so an open popup isn't told.
           if (!changed) return;

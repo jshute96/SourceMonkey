@@ -708,7 +708,7 @@ interface Api {
   fireActionContextMenuItem(tabId: number, scriptId: string, commandId: string, documentId?: string): Promise<{ ok: boolean }>;
   runManualScript(tabId: number, scriptId: string): Promise<{ ok: boolean; error?: string }>;
   scriptsOnTab(tabId: number): Promise<{ id: string; name: string; status: string; collection: string; number?: number }[]>;
-  clickNotification(notificationId: string): boolean;
+  clickNotification(notificationId: string): Promise<boolean>;
   answerConnectPrompt(promptId: string, choice: 'once' | 'cancel' | 'allow' | 'allow-all' | 'deny'): Promise<boolean>;
   managedCollections(): Promise<ManagedCollection[]>;
   managedScripts(): Promise<ManagedScript[]>;

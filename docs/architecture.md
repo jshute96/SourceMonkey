@@ -40,6 +40,9 @@ details live in the topic-specific docs linked below.
     here. Extension pages read storage to paint, and ask the worker to
     change anything (`worker-client.ts`, `worker-ops.ts`); it keeps the
     rows in memory as it writes them. See [worker-writes.md](worker-writes.md).
+  - **Restarts**: Chrome stops the worker after about 30 idle seconds.
+    State that open pages depend on is kept in session storage. See
+    [worker-restart.md](worker-restart.md).
 - **Toolbar popup** (`src/popup.html` + `src/extension/popup.ts`, view
   built by `src/extension/popup-view.ts`) — "Active scripts": the
   scripts that match the current tab, by collection, with toggles,

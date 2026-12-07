@@ -2,11 +2,10 @@
 // `gm-tab.ts` (GM_openInTab), `gm-notification.ts` (GM_notification),
 // and `gm-download.ts` (GM_download).
 //
-// Each keeps an in-memory `Map<key, { originatorTabId, … }>` and, when
-// a tab that originated requests is itself closed, drops every entry
-// that points at it (the opened tabs / on-screen notifications /
-// running downloads stay; we just have nowhere left to route their
-// eventual events). The iterate → match `originatorTabId` → per-entry
+// Each keeps a `Map<key, { originatorTabId, … }>` and, when a tab that
+// originated requests is itself closed, drops every entry that points
+// at it (the opened tabs / on-screen notifications / running downloads
+// stay; we just have nowhere left to route their eventual events). The iterate → match `originatorTabId` → per-entry
 // cleanup → delete → collect-key loop is identical; only the per-entry
 // cleanup differs (a secondary index vs. timers). Factored here so the
 // dispatchers can't drift.

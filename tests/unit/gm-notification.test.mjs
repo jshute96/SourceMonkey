@@ -82,18 +82,18 @@ test('takeForClicked is non-terminal (entry survives for the closed event too)',
   const res = await showGmNotification({
     scriptId: 's1', requestId: 'r-3', details: detailsOf(),
   }, 11);
-  const click1 = takeForClicked(res.notificationId);
+  const click1 = await takeForClicked(res.notificationId);
   assert.ok(click1);
   assert.equal(click1.requestId, 'r-3');
   assert.equal(click1.originatorTabId, 11);
   // Click again — entry still present.
-  const click2 = takeForClicked(res.notificationId);
+  const click2 = await takeForClicked(res.notificationId);
   assert.ok(click2);
   // Closed IS terminal — entry gone after.
-  const closed = takeForClosed(res.notificationId);
+  const closed = await takeForClosed(res.notificationId);
   assert.ok(closed);
-  assert.equal(takeForClosed(res.notificationId), null);
-  assert.equal(takeForClicked(res.notificationId), null);
+  assert.equal(await takeForClosed(res.notificationId), null);
+  assert.equal(await takeForClicked(res.notificationId), null);
 });
 
 test('showGmNotification surfaces a chrome.runtime.lastError as ok:false', async () => {
@@ -117,10 +117,10 @@ test('dropOriginator clears every entry tied to a closing tab', async () => {
   const a = await showGmNotification({ scriptId: 's', requestId: 'd1', details: detailsOf() }, 50);
   const b = await showGmNotification({ scriptId: 's', requestId: 'd2', details: detailsOf() }, 50);
   await showGmNotification({ scriptId: 's', requestId: 'd3', details: detailsOf() }, 60);
-  const dropped = dropOriginator(50);
+  const dropped = await dropOriginator(50);
   assert.equal(dropped.length, 2);
-  assert.equal(takeForClosed(a.notificationId), null);
-  assert.equal(takeForClosed(b.notificationId), null);
+  assert.equal(await takeForClosed(a.notificationId), null);
+  assert.equal(await takeForClosed(b.notificationId), null);
 });
 
 test('showGmNotification short-circuits when chrome.notifications is undefined', async () => {

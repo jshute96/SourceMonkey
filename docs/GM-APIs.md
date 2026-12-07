@@ -837,11 +837,12 @@ Returns `undefined` (matches TM/VM signature).
 
 ### Per-call state
 
-- Three maps in-memory: `requestId` (page-generated) ↔ `chromeTabId`
-  (assigned by `chrome.tabs.create`) ↔ `originatorTabId`.
-- On SW restart all three go empty; userscripts holding control
-  handles from the prior SW lifetime stop receiving `onclose`
-  events. Opened tabs stay open — we don't clean up after a restart.
+- Two maps: `requestId` (page-generated) → `{ chromeTabId,
+  originatorTabId }` (the tab id assigned by `chrome.tabs.create`),
+  and `chromeTabId` → `requestId`.
+- The first is kept in session storage and the second is rebuilt
+  from it, so handles keep working after a worker restart
+  ([worker-restart.md](worker-restart.md)).
 
 ## `GM_getTab` / `GM_saveTab` / `GM_getTabs`
 
@@ -906,6 +907,9 @@ Per-tab objects, one per (tab, script). User-facing behavior is in
 
 - `details.timeout > 0` schedules a SW-side `setTimeout` that calls
   `chrome.notifications.clear`.
+- A pending timer doesn't keep the worker running, so an alarm at the
+  same time backs it up, and a worker that restores the mapping sets
+  the timer again.
 - Clearing fires the normal `onClosed` event flow, which routes
   back to the userscript's `ondone`.
 
@@ -918,19 +922,19 @@ Per-tab objects, one per (tab, script). User-facing behavior is in
   still fire.
 - `onClosed` IS terminal: SW frees the mapping, page-side frees
   the callback slot.
+- The mapping is kept in session storage, so clicks and closes still
+  reach the page after a worker restart
+  ([worker-restart.md](worker-restart.md)).
 
-### Manifest
+### Permission
 
-- Requires the `notifications` permission. Without it
+- Requires the `notifications` permission in the manifest. Without it
   `chrome.notifications` is `undefined`; the SW handler short-
   circuits with `ok:false, error: 'chrome.notifications
   unavailable'` and the page-side Promise re-throws.
 
 ### Known limitations
 
-- Click / done callbacks don't survive SW restart — in-memory
-  mapping is lost. Open notifications keep showing; events just
-  don't reach the userscript.
 - Originating-tab close drops the mapping. The notification stays
   on screen but events have nowhere to route.
 - `tag` is parsed but unused today — `chrome.notifications` has
@@ -980,7 +984,10 @@ Why the split:
 ### SW-side state
 
 - `requestId → entry` plus a `downloadId → requestId` index, both
-  in-memory (same lifetime story as `gm-tab` / `gm-notification`).
+  in memory only. A running download's polling keeps the worker
+  running, so they don't need session storage the way `gm-tab` /
+  `gm-notification` do (see below and
+  [worker-restart.md](worker-restart.md)).
 - Each entry carries the emit closure the message handler built, the
   timeout timer, and the progress interval.
 - `chrome.downloads.onChanged` is the terminal-event collection:
@@ -1144,9 +1151,9 @@ Why the split:
   in its frames. The registry is keyed by document, each filed under
   the tab's top document, and the popup merges them. See
   [frames.md](frames.md#menu-commands).
-- SW restart wipes the in-memory mirror. Page-side callbacks are
-  scoped to the same document so they're already gone; the symmetric
-  drop is correct.
+- The registry is kept in session storage, so a page's commands
+  survive a worker restart: the page is still open and doesn't
+  register them again ([worker-restart.md](worker-restart.md)).
 
 ### Test surface
 

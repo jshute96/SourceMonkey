@@ -8,12 +8,12 @@
 //   requestState: requestId -> { tabId?, originatorTabId, scriptId }
 //   tabIdToRequest: chromeTabId -> requestId
 //
-// The maps live in memory only. On SW restart the mapping is lost —
-// userscripts that hold a control handle from before the restart
-// stop receiving close notifications. That's the same boat as XHR
-// requests in flight; acceptable for v1.
+// `requestState` is kept in session storage (`session-mirror.ts`), so
+// the handle's `close()` and `onclose` still work after Chrome stops an
+// idle worker. Every export waits for the restore first.
 
 import { dropEntriesForOriginator } from './gm-originator-map.js';
+import { sessionMirror } from './session-mirror.js';
 import { hasAllowedScheme, WEB_SCHEMES } from './gm-url-scheme.js';
 
 interface RequestEntry {
@@ -34,6 +34,23 @@ interface RequestEntry {
 
 const requestState = new Map<string, RequestEntry>();
 const tabIdToRequest = new Map<number, string>();
+
+const mirror = sessionMirror('sm:gm-open-tabs', {
+  snapshot: () => Object.fromEntries(requestState),
+  restore: (stored, liveTabIds) => {
+    if (!stored || typeof stored !== 'object') return false;
+    let dropped = false;
+    for (const [requestId, entry] of Object.entries(stored as Record<string, RequestEntry>)) {
+      // Only a gone originator drops the entry. A gone opened tab is
+      // often the event that woke this worker, and its close still has
+      // to reach the page.
+      if (liveTabIds && !liveTabIds.has(entry.originatorTabId)) { dropped = true; continue; }
+      requestState.set(requestId, entry);
+      if (entry.tabId != null) tabIdToRequest.set(entry.tabId, requestId);
+    }
+    return dropped;
+  },
+});
 
 export interface GmTabOpenPayload {
   scriptId: string;
@@ -90,6 +107,7 @@ export async function openGmTab(
   // can still find the request. The originator can't have called
   // close() yet because it doesn't have the tabId yet, but the user
   // could theoretically close the new tab manually that fast.
+  await mirror.ready();
   requestState.set(payload.requestId, {
     originatorTabId,
     scriptId: payload.scriptId,
@@ -106,6 +124,7 @@ export async function openGmTab(
     });
     if (created.id == null) {
       requestState.delete(payload.requestId);
+      mirror.save();
       return { ok: false, error: 'internal error: the tab opened but Chrome reported no id for it' };
     }
     const entry = requestState.get(payload.requestId);
@@ -120,6 +139,7 @@ export async function openGmTab(
     }
     entry.tabId = created.id;
     tabIdToRequest.set(created.id, payload.requestId);
+    mirror.save();
     if (beforeLoad) {
       try {
         await beforeLoad(created.id);
@@ -140,6 +160,7 @@ export async function openGmTab(
     return { ok: true, tabId: created.id };
   } catch (err) {
     requestState.delete(payload.requestId);
+    mirror.save();
     return {
       ok: false,
       error: err instanceof Error ? err.message : String(err),
@@ -150,6 +171,7 @@ export async function openGmTab(
 // Close a tab by requestId. Idempotent — close on a tab that's
 // already gone is a no-op.
 export async function closeGmTab(requestId: string): Promise<void> {
+  await mirror.ready();
   const entry = requestState.get(requestId);
   if (!entry) return;
   if (entry.tabId == null) {
@@ -170,20 +192,22 @@ export async function closeGmTab(requestId: string): Promise<void> {
 // GM_openInTab-created tab). The caller is responsible for the
 // actual sendMessage so this module stays independent of the broader
 // message-routing surface.
-export function takeRequestForClosedTab(tabId: number): {
+export async function takeRequestForClosedTab(tabId: number): Promise<{
   originatorTabId: number;
   requestId: string;
   // Which script asked for the tab. The SW needs it to stamp the
   // close event with the script's execution world — see `pushWorld`
   // in background.ts.
   scriptId: string;
-} | null {
+} | null> {
+  await mirror.ready();
   const requestId = tabIdToRequest.get(tabId);
   if (!requestId) return null;
   tabIdToRequest.delete(tabId);
   const entry = requestState.get(requestId);
   if (!entry) return null;
   requestState.delete(requestId);
+  mirror.save();
   return { originatorTabId: entry.originatorTabId, requestId, scriptId: entry.scriptId };
 }
 
@@ -192,8 +216,11 @@ export function takeRequestForClosedTab(tabId: number): {
 // The opened tabs stay open (matches TM/VM), but we can't route close
 // notifications anywhere useful, so we shed the mapping. Returns the
 // dropped requestIds for logging.
-export function dropOriginator(originatorTabId: number): string[] {
-  return dropEntriesForOriginator(requestState, originatorTabId, (entry) => {
+export async function dropOriginator(originatorTabId: number): Promise<string[]> {
+  await mirror.ready();
+  const dropped = dropEntriesForOriginator(requestState, originatorTabId, (entry) => {
     if (entry.tabId != null) tabIdToRequest.delete(entry.tabId);
   });
+  if (dropped.length > 0) mirror.save();
+  return dropped;
 }

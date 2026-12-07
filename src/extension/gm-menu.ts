@@ -11,22 +11,23 @@
 //   - Cleared per-tab on a fresh-document navigation of the top frame
 //     (the new wrappers re-register from scratch) and on tab close.
 //   - A frame's commands go with its document (`pruneDocuments`).
-//   - SW restart wipes this state. The wrapper's per-document callbacks
-//     also vanish on document teardown, so the symmetric drop is
-//     correct: the SW would have no way to route a fire event back to a
-//     callback that no longer exists.
+//   - Kept in session storage (`session-mirror.ts`), so a worker that
+//     Chrome stopped while idle gets the commands back: the pages that
+//     registered them are still open and won't register them again.
 //
 // Every registration is kept. A script's caption shows once per tab, and
 // picking it runs all its registrations (`visibleCommands`,
 // `menuCommandGroup`).
 //
-// Storage is in-memory only — same shape as `gm-tab.ts` / `gm-notification.ts`.
+// Every export is async: it waits for the stored registry to be
+// restored first.
 //
 // A tab holds commands from several documents when scripts run in its
 // iframes: the top frame's and each frame's. The popup merges them per
 // script (docs/frames.md).
 
 import { visibleCommands } from '../menu-captions.js';
+import { sessionMirror } from './session-mirror.js';
 
 export interface MenuCommandEntry {
   commandId: string;
@@ -58,6 +59,34 @@ interface DocMenuState {
 
 // tabId → documentId → its commands, top frame first.
 const byTab = new Map<number, Map<string, DocMenuState>>();
+
+// Stored as [tabId, [docId, topDocId, [scriptId, [commandId, name][]][]][]][].
+type StoredMenus = [number, [string, string, [string, [string, string][]][]][]][];
+
+const mirror = sessionMirror('sm:gm-menu', {
+  snapshot: (): StoredMenus => [...byTab].map(([tabId, docs]) => [
+    tabId,
+    [...docs].map(([docId, doc]) => [
+      docId,
+      doc.topDocId,
+      [...doc.scripts].map(([scriptId, list]) => [scriptId, list.map((c) => [c.commandId, c.name])]),
+    ]),
+  ]),
+  restore: (stored, liveTabIds) => {
+    if (!Array.isArray(stored)) return false;
+    let dropped = false;
+    for (const [tabId, docs] of stored as StoredMenus) {
+      if (liveTabIds && !liveTabIds.has(tabId)) { dropped = true; continue; }
+      for (const [docId, topDocId, scripts] of docs) {
+        const into = ensureDoc(tabId, docId, topDocId);
+        for (const [scriptId, list] of scripts) {
+          into.set(scriptId, list.map(([commandId, name]) => ({ commandId, name, documentId: docId })));
+        }
+      }
+    }
+    return dropped;
+  },
+});
 
 // Commands are per-page, so a register under a different top document
 // than the one we're holding replaces the tab's state rather than
@@ -98,13 +127,27 @@ function ensureDoc(tabId: number, docId: string, topDocId: string): Map<string, 
 // Returns true iff the visible state changed (new entry, or an update
 // that changed `name`). Callers gate menu rebuilds on this so a noisy
 // no-op register doesn't send an open popup a redraw.
-export function registerMenuCommand(
+export async function registerMenuCommand(
   tabId: number,
   docId: string,
   scriptId: string,
   commandId: string,
   name: string,
   topDocId: string = docId,
+): Promise<boolean> {
+  await mirror.ready();
+  const changed = registerSync(tabId, docId, scriptId, commandId, name, topDocId);
+  if (changed) mirror.save();
+  return changed;
+}
+
+function registerSync(
+  tabId: number,
+  docId: string,
+  scriptId: string,
+  commandId: string,
+  name: string,
+  topDocId: string,
 ): boolean {
   const scripts = ensureDoc(tabId, docId, topDocId);
   const entry = { commandId, name, documentId: docId };
@@ -132,12 +175,13 @@ export function registerMenuCommand(
 // Scoped like the register side: an unregister reaches only its own
 // document's entries. The same commandId can legitimately exist in two
 // documents (an explicit `{id: '...'}`).
-export function unregisterMenuCommand(
+export async function unregisterMenuCommand(
   tabId: number,
   docId: string,
   scriptId: string,
   commandId: string,
-): boolean {
+): Promise<boolean> {
+  await mirror.ready();
   const docs = byTab.get(tabId);
   const scripts = docs?.get(docId)?.scripts;
   if (!docs || !scripts) return false;
@@ -152,6 +196,7 @@ export function unregisterMenuCommand(
   } else {
     scripts.set(scriptId, next);
   }
+  mirror.save();
   return true;
 }
 
@@ -171,9 +216,10 @@ function allCommandsForTab(tabId: number): Map<string, MenuCommandEntry[]> {
 // The commands a tab shows, keyed by scriptId: one per caption across
 // all the tab's documents (see `visibleCommands`). Returns an empty map
 // when nothing is registered (callers iterate it either way).
-export function getMenuCommandsForTab(
+export async function getMenuCommandsForTab(
   tabId: number,
-): ReadonlyMap<string, readonly MenuCommandEntry[]> {
+): Promise<ReadonlyMap<string, readonly MenuCommandEntry[]>> {
+  await mirror.ready();
   const shown = new Map<string, MenuCommandEntry[]>();
   for (const [scriptId, list] of allCommandsForTab(tabId)) {
     shown.set(scriptId, visibleCommands(list, (c) => c.name));
@@ -183,23 +229,25 @@ export function getMenuCommandsForTab(
 
 // The registrations picking `entry` runs: all of the script's commands
 // in the tab with its caption, in any document, in registration order.
-export function menuCommandGroup(
+export async function menuCommandGroup(
   tabId: number,
   scriptId: string,
   entry: MenuCommandEntry,
-): MenuCommandEntry[] {
+): Promise<MenuCommandEntry[]> {
+  await mirror.ready();
   return (allCommandsForTab(tabId).get(scriptId) ?? []).filter((c) => c.name === entry.name);
 }
 
 // Look up a single command — used by the popup's command handler to
 // resolve a clicked item back to the originating document. Without
 // `documentId`, the first document holding it, top frame first.
-export function findMenuCommand(
+export async function findMenuCommand(
   tabId: number,
   scriptId: string,
   commandId: string,
   documentId?: string,
-): MenuCommandEntry | null {
+): Promise<MenuCommandEntry | null> {
+  await mirror.ready();
   for (const [docId, doc] of byTab.get(tabId) ?? []) {
     if (documentId !== undefined && docId !== documentId) continue;
     const found = doc.scripts.get(scriptId)?.find((c) => c.commandId === commandId);
@@ -234,17 +282,19 @@ export function findMenuCommand(
 // intermediate document can still delete a newer document's
 // registrations if two navigations land inside one await window.
 // Neither side can order documents from local state alone.
-export function clearTab(tabId: number, keepDocumentId?: string): void {
+export async function clearTab(tabId: number, keepDocumentId?: string): Promise<void> {
+  await mirror.ready();
   const docs = byTab.get(tabId);
   if (keepDocumentId && docs && [...docs.values()].every((d) => d.topDocId === keepDocumentId)) return;
-  byTab.delete(tabId);
+  if (byTab.delete(tabId)) mirror.save();
 }
 
 // Drop the commands of a tab's frame documents that aren't in
 // `liveDocIds` (the tab's frames now): the frame navigated or was
 // removed. The top frame's are left to `clearTab`. Returns true iff
 // something went.
-export function pruneDocuments(tabId: number, liveDocIds: ReadonlySet<string>): boolean {
+export async function pruneDocuments(tabId: number, liveDocIds: ReadonlySet<string>): Promise<boolean> {
+  await mirror.ready();
   const docs = byTab.get(tabId);
   if (!docs) return false;
   let changed = false;
@@ -254,18 +304,21 @@ export function pruneDocuments(tabId: number, liveDocIds: ReadonlySet<string>): 
     changed = true;
   }
   if (docs.size === 0) byTab.delete(tabId);
+  if (changed) mirror.save();
   return changed;
 }
 
 // The top document the tab's commands belong to, or undefined when it
 // holds none.
-export function topDocument(tabId: number): string | undefined {
+export async function topDocument(tabId: number): Promise<string | undefined> {
+  await mirror.ready();
   return byTab.get(tabId)?.values().next().value?.topDocId;
 }
 
 // Whether the tab holds commands from any frame's document (as opposed
 // to only the top frame's): `pruneDocuments` has something to check.
-export function hasFrameDocuments(tabId: number): boolean {
+export async function hasFrameDocuments(tabId: number): Promise<boolean> {
+  await mirror.ready();
   for (const [docId, doc] of byTab.get(tabId) ?? []) if (docId !== doc.topDocId) return true;
   return false;
 }
