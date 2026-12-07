@@ -11,6 +11,7 @@ Violentmonkey (VM) and Greasemonkey 4 (GM4).
 
 ## Contents
 
+- [Example pages](#example-pages)
 - [How to read this page](#how-to-read-this-page)
 - [`GM_*` and `GM.*` forms](#gm_-and-gm-forms)
 - [Granting access to GM APIs](#granting-access-to-gm-apis)
@@ -60,6 +61,26 @@ Violentmonkey (VM) and Greasemonkey 4 (GM4).
   - [`GM_getResourceText`](#gm_getresourcetext)
   - [`GM_getResourceURL`](#gm_getresourceurl)
 - [Not supported](#not-supported)
+
+## Example pages
+
+SourceMonkey has example pages for most of these APIs. Each page runs
+one or more userscripts that call the APIs, and shows what the calls
+did. Sections with an example page link to it.
+
+- To try them in SourceMonkey, add the examples as a collection: on the
+  collections page, add
+  `https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json`.
+  After you first install SourceMonkey, the collections page suggests adding
+  this collection.
+- In another manager, install the scripts you want one by one. Each
+  example's page links to its scripts, and the
+  [examples directory](https://github.com/jshute96/SourceMonkey/tree/main/userscripts/examples)
+  has all the example scripts.
+- The [examples index page](https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html)
+  links to all the example pages. See the
+  [examples README](../../userscripts/examples/README.md) for more details,
+  including how to run them in a test browser with `sm-dev`.
 
 ## How to read this page
 
@@ -118,6 +139,8 @@ SourceMonkey supports both forms for all `GM_*` APIs:
 - `GM.setValue` doesn't wait for the value to be saved to disk, since
   `GM_setValue` doesn't either. Other tabs see the value shortly after.
 
+**Example:** [`GM_` vs `GM.` return values](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-return-values/gm-return-values.html).
+
 ## Granting access to GM APIs
 
 A script has to list each API it calls with `@grant`. The few APIs
@@ -161,6 +184,10 @@ These need no `@grant`, and every script has them, including
 Gives the script information about itself and about the userscript
 manager.
 
+**Example:** [`GM_info`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-info/gm-info.html).
+The page shows the whole object. When more than one manager runs the
+example script, the page compares their `GM_info` values in a table.
+
 ```js
 GM_info    // an object
 GM.info    // the same object
@@ -203,13 +230,6 @@ GM.info    // the same object
   [VM](https://violentmonkey.github.io/api/gm/#gm_info) and
   [GM4](https://wiki.greasespot.net/GM.info).
 
-**Tip:** To see the whole object, install the
-[`GM_info` example script](../../userscripts/examples/gm-info/gm-info.user.js)
-and open its [example page](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-info/gm-info.html).
-That page shows the live `GM_info` from each running manager.
-When more than one manager is running the script, the page compares
-their `GM_info` values in a table.
-
 ### `unsafeWindow`
 
 | SourceMonkey | TM | VM | GM4 |
@@ -218,6 +238,8 @@ their `GM_info` values in a table.
 
 Lets the script reach the page's own `window`, with the page's variables
 and functions.
+
+**Example:** [`unsafeWindow`](https://jshute96.github.io/SourceMonkey/userscripts/examples/unsafe-window/unsafe-window.html).
 
 ```js
 unsafeWindow    // the page's own window
@@ -319,6 +341,8 @@ Tampermonkey's `@grant` accepts these names outside the `GM_*` /
 
 Let the script close its tab, or bring its tab to the front.
 
+**Example:** [`window.close` / `window.focus`](https://jshute96.github.io/SourceMonkey/userscripts/examples/window-close-focus/window-close-focus.html).
+
 ```js
 // @grant window.close
 // @grant window.focus
@@ -364,6 +388,8 @@ refuse the page's own call.
 | ✅ | ✓ |   |   |
 
 Tells the script when the page's URL changes in a single-page app.
+
+**Example:** [`window.onurlchange`](https://jshute96.github.io/SourceMonkey/userscripts/examples/window-onurlchange/window-onurlchange.html).
 
 ```js
 // @grant window.onurlchange
@@ -423,6 +449,8 @@ See [GM-APIs.md](../GM-APIs.md#windowonurlchange) for details.
 
 Logs a message to the page console and to the script's Log tab.
 
+**Example:** [`GM_log`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-log/gm-log.html).
+
 ```js
 GM_log(...args)    // → undefined
 ```
@@ -459,6 +487,8 @@ and a circular reference throws. See
 
 Saves a value for the script.
 
+**Example:** [GM storage](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-storage/gm-storage.html).
+
 ```js
 GM_setValue(key, value)    // → undefined
 ```
@@ -484,6 +514,8 @@ GM_setValue(key, value)    // → undefined
 
 Reads a value the script saved.
 
+**Example:** [GM storage](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-storage/gm-storage.html).
+
 ```js
 GM_getValue(key, defaultValue?)    // → the value, or defaultValue
 ```
@@ -498,6 +530,8 @@ GM_getValue(key, defaultValue?)    // → the value, or defaultValue
 | ✅ | ✓ | ✓ | ✓ |
 
 Deletes a value the script saved.
+
+**Example:** [GM storage](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-storage/gm-storage.html).
 
 ```js
 GM_deleteValue(key)    // → undefined
@@ -514,6 +548,8 @@ GM_deleteValue(key)    // → undefined
 
 Lists the keys of the values the script saved.
 
+**Example:** [GM storage](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-storage/gm-storage.html).
+
 ```js
 GM_listValues()    // → an array of keys
 ```
@@ -525,6 +561,8 @@ GM_listValues()    // → an array of keys
 | ✅ | ✓ | ✓ |   |
 
 Reads multiple saved values at once.
+
+**Example:** [GM storage](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-storage/gm-storage.html).
 
 ```js
 GM_getValues(keys)        // → { key: value }
@@ -546,6 +584,8 @@ GM_getValues()            // → { key: value }
 
 Saves multiple values at once.
 
+**Example:** [GM storage](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-storage/gm-storage.html).
+
 ```js
 GM_setValues(values)    // → undefined
 ```
@@ -562,6 +602,8 @@ GM_setValues(values)    // → undefined
 
 Deletes multiple saved values at once.
 
+**Example:** [GM storage](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-storage/gm-storage.html).
+
 ```js
 GM_deleteValues(keys)    // → undefined
 ```
@@ -577,6 +619,8 @@ GM_deleteValues(keys)    // → undefined
 
 Calls a function when one of the script's saved values changes, in this
 tab or another.
+
+**Example:** [GM value-change listeners](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-value-listeners/gm-value-listeners.html).
 
 ```js
 GM_addValueChangeListener(key, listener)    // → the listener's id
@@ -603,6 +647,8 @@ listener(key, oldValue, newValue, remote)
 | ✅ | ✓ | ✓ |   |
 
 Removes a listener that `GM_addValueChangeListener` added.
+
+**Example:** [GM value-change listeners](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-value-listeners/gm-value-listeners.html).
 
 ```js
 GM_removeValueChangeListener(id)    // → undefined
@@ -644,6 +690,8 @@ GM_removeValueChangeListener(id)    // → undefined
 
 Adds CSS to the page.
 
+**Example:** [`GM_addStyle` / `GM_addElement`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-dom/gm-dom.html).
+
 ```js
 GM_addStyle(css)    // → the <style> element
 ```
@@ -659,6 +707,8 @@ GM_addStyle(css)    // → the <style> element
 | ✅ | ✓ | ✓ |   |
 
 Creates an element and adds it to the page.
+
+**Example:** [`GM_addStyle` / `GM_addElement`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-dom/gm-dom.html).
 
 ```js
 GM_addElement(tag, attrs?)            // → the element
@@ -695,6 +745,8 @@ GM_addElement(parent, tag, attrs?)    // → the element
 
 Copies text to the clipboard.
 
+**Example:** [`GM_setClipboard`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-clipboard/gm-clipboard.html).
+
 ```js
 GM_setClipboard(text, type?)    // → Promise<void>
 ```
@@ -717,6 +769,8 @@ GM_setClipboard(text, type?)    // → Promise<void>
 
 Sends an HTTP request to another site, with the user's cookies, and gets
 the response.
+
+**Examples:** [`GM_xmlhttpRequest`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-xmlhttp/gm-xmlhttp.html), [`@connect`](https://jshute96.github.io/SourceMonkey/userscripts/examples/xmlhttp-connect/xmlhttp-connect.html), [Dialog boxes](https://jshute96.github.io/SourceMonkey/userscripts/examples/dialogs/dialogs.html).
 
 ```js
 GM_xmlhttpRequest(details)    // → { abort }
@@ -922,6 +976,8 @@ Shows a system notification: a pop-up from Chrome in the corner of the
 screen, outside the page, which also goes to the operating system's
 notification list.
 
+**Example:** [`GM_notification`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-notification/gm-notification.html).
+
 ```js
 GM_notification(details, ondone?)                  // → a Promise of the notification's id
 GM_notification(text, title?, image?, onclick?)    // TM's older form
@@ -962,6 +1018,8 @@ GM_notification(text, title?, image?, onclick?)    // TM's older form
 Opens a URL in a new tab, and lets the script close that tab or find out
 when it closes.
 
+**Example:** [`GM_openInTab`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-open-in-tab/gm-open-in-tab.html).
+
 ```js
 GM_openInTab(url, options?)             // → { close(), closed, onclose }
 GM_openInTab(url, loadInBackground)     // TM's older form
@@ -994,6 +1052,8 @@ GM_openInTab(url, loadInBackground)     // TM's older form
 
 Reads the data the script saved for the current tab.
 
+**Example:** [`GM_getTab` / `GM_saveTab` / `GM_getTabs`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-tab/gm-tab.html).
+
 ```js
 GM_getTab(callback)    // → undefined; calls callback(tab)
 GM_getTab()            // → a Promise of tab
@@ -1011,6 +1071,8 @@ GM_getTab()            // → a Promise of tab
 Saves data for the current tab, which the script can read again on later
 pages in that tab.
 
+**Example:** [`GM_getTab` / `GM_saveTab` / `GM_getTabs`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-tab/gm-tab.html).
+
 ```js
 GM_saveTab(tab, callback)    // → undefined; calls callback() once saved
 GM_saveTab(tab)              // → a Promise, resolved once saved
@@ -1026,6 +1088,8 @@ GM_saveTab(tab)              // → a Promise, resolved once saved
 | ✅ | ✓ |   |   |
 
 Reads the data the script saved for each of its tabs.
+
+**Example:** [`GM_getTab` / `GM_saveTab` / `GM_getTabs`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-tab/gm-tab.html).
 
 ```js
 GM_getTabs(callback)    // → undefined; calls callback(tabs)
@@ -1056,6 +1120,8 @@ GM_getTabs()            // → a Promise of tabs
 | ✅ | ✓ | ✓ |   |
 
 Saves a file to the browser's download folder.
+
+**Example:** [`GM_download`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-download/gm-download.html).
 
 ```js
 GM_download(details)       // → { abort }
@@ -1176,6 +1242,8 @@ show under the script's row, and the user can click one to run it.
 
 Adds a command the user can run from the toolbar popup.
 
+**Examples:** [`GM_registerMenuCommand`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-menu/gm-menu.html), [Iframes and `@noframes`](https://jshute96.github.io/SourceMonkey/userscripts/examples/frames/frames.html).
+
 ```js
 GM_registerMenuCommand(name, callback, options?)    // → the command's id
 ```
@@ -1208,6 +1276,8 @@ GM_registerMenuCommand(name, callback, options?)    // → the command's id
 
 Removes a menu command.
 
+**Example:** [`GM_registerMenuCommand`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-menu/gm-menu.html).
+
 ```js
 GM_unregisterMenuCommand(id)    // → undefined
 ```
@@ -1239,6 +1309,8 @@ These read the files a script lists with `@resource`. See
 
 Reads the text of a file the script declared with `@resource`.
 
+**Examples:** [`GM_getResourceText` / `GM_getResourceURL`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-resource/gm-resource.html), [A `@resource` that doesn't load](https://jshute96.github.io/SourceMonkey/userscripts/examples/resource-missing/resource-missing.html).
+
 ```js
 GM_getResourceText(name)    // → a string
 ```
@@ -1256,6 +1328,8 @@ GM_getResourceText(name)    // → a string
 
 Gives a URL for a file the script declared with `@resource`, such as for
 an `<img>`.
+
+**Examples:** [`GM_getResourceText` / `GM_getResourceURL`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-resource/gm-resource.html), [A `@resource` that doesn't load](https://jshute96.github.io/SourceMonkey/userscripts/examples/resource-missing/resource-missing.html).
 
 ```js
 GM_getResourceURL(name)           // → a blob: URL

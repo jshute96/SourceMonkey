@@ -112,7 +112,7 @@ const BLAMES = [
 // Headers another manager acts on that SourceMonkey accepts and ignores,
 // per docs/user-guide/supported-headers.md. A script declaring one may
 // behave differently.
-const IGNORED_HEADERS = ['exclude-match', 'run-in', 'sandbox', 'top-level-await', 'unwrap', 'webrequest'];
+const IGNORED_HEADERS = ['exclude-match', 'run-in', 'top-level-await', 'unwrap', 'webrequest'];
 
 // The options each command takes, beyond --corpus and --root. Anything else is
 // refused, so a typo (`--tst pass`) can't silently record half a finding.

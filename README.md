@@ -154,7 +154,8 @@ To try them:
 
 1. Add the examples as a collection: on the collections page, add
    `https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json`.
-   - On a new install, the collections page's suggestion box offers this collection.
+   - After you first install SourceMonkey, the collections page suggests
+     adding this collection.
 2. Open the [examples index page](https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html).
    Each example's page runs its scripts and shows what they did.
 

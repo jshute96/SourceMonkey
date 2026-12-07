@@ -11,12 +11,13 @@ for what passes under each, and where the managers behave differently.
 ## Trying the examples
 
 1. Add the example scripts to SourceMonkey: on the collections page,
-   add `https://github.com/jshute96/SourceMonkey/tree/main/userscripts/examples`.
-   - A new install of SourceMonkey adds this collection on its first
-     run, so it may be there already.
+   add `https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json`.
+   - After you first install SourceMonkey, the collections page suggests
+     adding this collection.
    - In another manager, install the `*.user.js` files you want one by
      one, from their GitHub Pages URLs
      (`https://jshute96.github.io/SourceMonkey/userscripts/examples/<dir>/<file>.user.js`).
+     Each example's page links to its scripts.
 2. Open the [examples index page](https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html)
    and pick an example. Each example's page runs its scripts and
    shows what they did.

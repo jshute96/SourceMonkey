@@ -39,7 +39,7 @@ export const SUGGESTIONS: readonly Suggestion[] = [
   {
     id: 'sourcemonkey-examples',
     title: 'SourceMonkey example scripts',
-    description: 'Demo pages, with scripts showing the GM_* APIs and header tags SourceMonkey supports.',
+    description: 'Demo pages, with scripts showing the GM_* APIs and headers SourceMonkey supports.',
     kind: 'collection',
     // On github.com, which renders it; GitHub Pages serves it as plain text.
     infoUrl: 'https://github.com/jshute96/SourceMonkey/blob/main/userscripts/examples/README.md',

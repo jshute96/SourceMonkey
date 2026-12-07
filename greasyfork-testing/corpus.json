@@ -352,9 +352,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-14",
         "version": "2024.02.01"
       },
@@ -37713,9 +37710,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-13",
         "version": "27"
       },
@@ -47029,9 +47023,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-13",
         "version": "23.6.21"
       },
@@ -55083,9 +55074,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-13",
         "version": "1.42"
       },
@@ -62434,9 +62422,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-11-05",
         "version": "2.6.41"
       },
@@ -65184,9 +65169,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-11-05",
         "version": "2.3.32"
       },
@@ -65251,9 +65233,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-13",
         "version": "6.6.75"
       },
@@ -68808,9 +68787,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-13",
         "version": "1.5.8"
       },
@@ -87009,9 +86985,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-13",
         "version": "0.2.4"
       },
@@ -92431,9 +92404,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-11-05",
         "version": "5.8"
       },
@@ -96351,9 +96321,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-13",
         "version": "2.1.4"
       },
@@ -111518,9 +111485,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-11-05",
         "version": "6.9.0"
       },
@@ -112135,9 +112099,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-11-05",
         "version": "6.3.1"
       },
@@ -115153,9 +115114,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-14",
         "version": "6.5.4"
       },
@@ -118507,7 +118465,6 @@
           "@icon https://www.instagram.com/static/images/ico/favicon-200.png/ab6eff595bb1.png: The file is larger than the 128 KB limit (in the script, line 8)"
         ],
         "tags": [
-          "ignored-header:@sandbox",
           "icon-too-large"
         ],
         "date": "2026-10-14",
@@ -119482,7 +119439,6 @@
           "@icon https://cdn.discordapp.com/icons/1540876076224356437/ac27c0ce87c4c46b407ebca78e150aeb.webp?size=2048: The server returned HTTP 404 (in the script, line 6)"
         ],
         "tags": [
-          "ignored-header:@sandbox",
           "invalid:require-too-large",
           "icon-dead-link"
         ],
@@ -121673,9 +121629,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-14",
         "version": "5.4.0"
       },
@@ -122004,9 +121957,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-31",
         "version": "1.17.0"
       },
@@ -123981,9 +123931,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-11-05",
         "version": "1.6.17"
       },
@@ -124075,7 +124022,6 @@
           "@icon https://raw.githubusercontent.com/anotherRandomPersonlol/Sketchfab-Ripper/main/docs/icon64.png: The server returned HTTP 404 (in the script, line 26)"
         ],
         "tags": [
-          "ignored-header:@sandbox",
           "icon-dead-link"
         ],
         "date": "2026-10-31",
@@ -124259,9 +124205,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-11-05",
         "version": "1.5.1"
       },
@@ -124692,9 +124635,6 @@
       ],
       "valid": {
         "status": "ok",
-        "tags": [
-          "ignored-header:@sandbox"
-        ],
         "date": "2026-10-31",
         "version": "1.23.2"
       },

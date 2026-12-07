@@ -26,6 +26,7 @@ For the `GM_*` APIs a script can grant, see
 
 ## Contents
 
+- [Example pages](#example-pages)
 - [How to read this page](#how-to-read-this-page)
 - [Identity and display](#identity-and-display)
 - [URL matching](#url-matching)
@@ -46,6 +47,14 @@ For the `GM_*` APIs a script can grant, see
 - [Hash fragments on `@require` and `@resource` URLs](#hash-fragments-on-require-and-resource-urls)
 - [Local files in place of a declared URL](#local-files-in-place-of-a-declared-url)
 - [Unsupported headers](#unsupported-headers)
+
+## Example pages
+
+SourceMonkey has example pages for many of these headers. Each page
+runs one or more userscripts that use the headers, and shows what they
+did. Sections with an example page link to it. To install the examples,
+see [Example pages](supported-GM-APIs.md#example-pages) in the GM APIs
+reference.
 
 ## How to read this page
 
@@ -116,6 +125,8 @@ To see where TM and VM read these patterns differently, see
 A pattern has the form `<scheme>://<host><path>`, or is `<all_urls>`
 for every http, https, file and ftp page.
 
+**Example:** [`#hash` in matching](https://jshute96.github.io/SourceMonkey/userscripts/examples/headers-match-hash/headers-match-hash.html).
+
 - **Scheme**: `http`, `https`, `file` or `ftp`, or `*` for http and
   https.
   - With no scheme (`example.com/*`), the pattern matches http and
@@ -156,6 +167,8 @@ that has no `@include`, is marked invalid and doesn't run.
 Each pattern is a glob or a regex, matched against the whole URL,
 including any `#fragment`. Matching is **case-insensitive**.
 
+**Examples:** [Regex `@include`](https://jshute96.github.io/SourceMonkey/userscripts/examples/headers-include-regex/headers-include-regex.html), [`#hash` in matching](https://jshute96.github.io/SourceMonkey/userscripts/examples/headers-match-hash/headers-match-hash.html).
+
 - **Glob**: `*` matches any text. Every other character (including
   `?`) matches itself.
   - The glob has to cover the whole URL, so `*://example.com/*`
@@ -190,13 +203,15 @@ any public suffix, such as `google.com`, `google.de` or
 |-----|:----------:|:--:|:--:|:--:|-------|
 | `@run-at` | ✅ | ✓ | ✓ | ✓ (partial) | When the script runs: see [`@run-at` values](#run-at-values) below. |
 | `@inject-into` | ✅ |   | ✓ |   | VM's header for choosing the world the script runs in: see [`@inject-into` and `@sandbox` values](#inject-into-and-sandbox-values) below. |
-| `@noframes` | ✅ | ✓ | ✓ | ✓ | Runs the script in the top frame only. Without it, a script runs in every frame whose own URL it matches, as in TM and VM: see [frames.md](../frames.md). |
+| `@noframes` | ✅ | ✓ | ✓ | ✓ | Runs the script in the top frame only. Without it, a script runs in every frame whose own URL it matches, as in TM and VM: see [frames.md](../frames.md). Example: [Iframes and `@noframes`](https://jshute96.github.io/SourceMonkey/userscripts/examples/frames/frames.html). |
 | `@run-in` | ⚪ | ✓ (5.3+) |   |   | In TM, chooses which kinds of tab the script runs in, such as incognito tabs or Firefox containers. |
 | `@sandbox` | ✅ | ✓ (4.18+) |   |   | TM's header for choosing the world the script runs in: see [`@inject-into` and `@sandbox` values](#inject-into-and-sandbox-values) below. |
 | `@unwrap` | ⚪ | ✓ | ✓ |   | In TM and VM, runs the script without the manager's wrapper code. SourceMonkey always runs the script inside its own wrapper, which reports the script's errors. |
 | `@top-level-await` | ⚪ |   | ✓ |   | In VM, allows `await` at the top level of the script. TM has a setting for this instead. Chrome can't run a userscript as a module, so SourceMonkey can't support it. |
 
 ### `@run-at` values
+
+**Examples:** [`@run-at`](https://jshute96.github.io/SourceMonkey/userscripts/examples/headers-run-at/headers-run-at.html), [`@run-at context-menu`](https://jshute96.github.io/SourceMonkey/userscripts/examples/run-at-context-menu/run-at-context-menu.html).
 
 - `document-start`: as the page starts loading, before its DOM is
   built.
@@ -222,6 +237,8 @@ SourceMonkey times each value.
 
 Both headers choose the world a script runs in. VM uses `@inject-into`,
 and TM uses `@sandbox`.
+
+**Examples:** [`@inject-into`](https://jshute96.github.io/SourceMonkey/userscripts/examples/headers-inject-into/headers-inject-into.html), [`unsafeWindow`](https://jshute96.github.io/SourceMonkey/userscripts/examples/unsafe-window/unsafe-window.html).
 
 | World | The script can reach | `@inject-into` values | `@sandbox` values |
 |-------|----------------------|-----------------------|-------------------|
@@ -257,6 +274,8 @@ two worlds.
 | `@webRequest` | ⚪ | ✓ |   |   | An experimental TM header for changing the page's network requests. |
 
 ### `@connect` values
+
+**Examples:** [`@connect`](https://jshute96.github.io/SourceMonkey/userscripts/examples/xmlhttp-connect/xmlhttp-connect.html), [Dialog boxes](https://jshute96.github.io/SourceMonkey/userscripts/examples/dialogs/dialogs.html).
 
 - `*`: any host.
 - `self`: the hosts in the script's own `@match` and `@include`
@@ -327,6 +346,8 @@ be up to 2 MB, and an `@icon` up to 128 KB.
 
 ### `@require`
 
+**Example:** [`@require` scope](https://jshute96.github.io/SourceMonkey/userscripts/examples/require-scope/require-scope.html).
+
 - Required files run before the script's code, in the order listed,
   as in TM and VM. A URL listed twice runs once.
 - The script can use the top-level functions and variables a required
@@ -340,6 +361,8 @@ be up to 2 MB, and an `@icon` up to 128 KB.
 See [requires.md](../requires.md) for details.
 
 ### `@resource`
+
+**Examples:** [`GM_getResourceText` / `GM_getResourceURL`](https://jshute96.github.io/SourceMonkey/userscripts/examples/gm-resource/gm-resource.html), [A `@resource` that doesn't load](https://jshute96.github.io/SourceMonkey/userscripts/examples/resource-missing/resource-missing.html).
 
 - Each line gives a name and a URL:
   `// @resource logo https://example.com/logo.png`. The file can be of
