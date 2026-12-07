@@ -952,8 +952,6 @@ how SourceMonkey sets these headers, and its limits.
   as `Cookie` or `Referer`. Its other headers do carry over.
   - A `Cookie` the script set isn't sent to the redirect target, so
     the user's own cookies go there instead.
-  - The redirected request can also send
-    `Origin: chrome-extension://<id>`.
 - If SourceMonkey can't set the forbidden headers a request asks for,
   the request fails rather than going out without them.
 - There's no default `timeout`, as in TM and VM. But a request fails
