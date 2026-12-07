@@ -811,6 +811,6 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/user-guide/local-development.md` | User guide: developing scripts on local disk, when edits are picked up, local file overrides, manifests |
 | `docs/user-guide/sm-dev.md` | User guide: getting `sm-dev`, running scripts in a test browser, `validate`, and a first test |
 | `docs/user-guide/agentic-development.md` | User guide: building scripts with a coding agent, and setting up SourceMonkey's skills |
-| `docs/user-guide/supported-GM-APIs.md` | User reference: which `GM_*` APIs SourceMonkey supports, and how it compares with TM, VM and GM4 |
+| `docs/user-guide/supported-GM-APIs.md` | User reference: each `GM_*` API's signatures and behavior, and how it compares with TM, VM and GM4 |
 | `docs/user-guide/supported-headers.md` | User reference: each header tag SourceMonkey reads or ignores, and how it compares with TM, VM and GM4 |
 | `docs/chrome-web-store/` | Files for the Chrome Web Store listing: the description, screenshots, and the promo tile with the source that renders it |

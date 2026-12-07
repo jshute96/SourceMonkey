@@ -157,7 +157,7 @@ inside that window is a no-op.
   trust, and the second version comes from somewhere else.
 - Tampermonkey accepts that trade. We don't need to.
 - How the other managers use `@updateURL` and `@downloadURL`:
-  - TM and GM4 fetch `@updateURL` for the latest metadata block.
+  - TM fetches `@updateURL` for the latest metadata block.
   - VM's metadata-block docs don't list `@updateURL`, but its updater
     reads it: it fetches `@updateURL` for the metadata block, compares
     `@version`, then downloads the body from `@downloadURL` (falling

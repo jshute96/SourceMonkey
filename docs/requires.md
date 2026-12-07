@@ -25,9 +25,10 @@ same rules as `@icon`:
   stand-in, and its devtools file is `<script>/data/require-<hash>`.
 - **Not accepted:** absolute `file://`, `tampermonkey://vendor/`.
 
-Extension over TM/GM: relative paths at all — neither resolves one,
+Extension over TM: relative paths at all — TM doesn't resolve one,
 from a local script or a remote one, so a script that relies on them
-loses those two managers. VM resolves relative refs against the URL a
+loses TM. (GM4's Metadata_Block docs say it resolves them against the
+install URL; not checked.) VM resolves relative refs against the URL a
 script was installed from, which for a remote install is the same
 directory we use — so a remote script's relative ref works there, and a
 local script's works only here. To keep a script portable *and*

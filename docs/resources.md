@@ -51,8 +51,8 @@ note there).
 Per-entry fields:
 
 - `name` — the `@resource` name. Duplicate names: first declaration
-  wins; we're lenient so a typo only costs the one entry. TM rejects
-  the script outright, and VM silently keeps the *last* declaration —
+  wins; we're lenient so a typo only costs the one entry. VM silently
+  keeps the *last* declaration (TM's handling is unverified) —
   see [supported-headers.md](user-guide/supported-headers.md).
 - `ref` — verbatim from the metadata line.
 - `url` — canonical resolved URL.

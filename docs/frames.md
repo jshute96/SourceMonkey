@@ -131,7 +131,7 @@ Status stays per tab, kept on the top document's state
   frame's commands first, then each frame's.
 - A script's caption shows once per tab, however many frames registered
   it, and a click runs it in each of them, as in TM (see
-  [supported-GM-APIs.md](user-guide/supported-GM-APIs.md#menu-command-call-shape)).
+  [supported-GM-APIs.md](user-guide/supported-GM-APIs.md#gm_registermenucommand)).
 - Each entry also records the page (top document) it belongs to. A
   top-frame navigation drops every entry from an earlier page, frames
   included.

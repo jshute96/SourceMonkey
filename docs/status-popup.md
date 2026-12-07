@@ -398,7 +398,7 @@ Every pill has a tooltip:
 - Commands keep their registration order.
 - A caption registered again, in the same document or another frame,
   shows once, and a click runs all its registrations (see
-  [supported-GM-APIs.md](user-guide/supported-GM-APIs.md#menu-command-call-shape)).
+  [supported-GM-APIs.md](user-guide/supported-GM-APIs.md#gm_registermenucommand)).
 - A manual script's **Run this script** comes first, bold, and is never
   collapsed. Unlike a command, it leaves the popup open.
 

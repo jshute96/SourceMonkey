@@ -9,37 +9,131 @@ Violentmonkey (VM) and Greasemonkey 4 (GM4).
 - See [GM-APIs.md](../GM-APIs.md) for how the APIs are built, and
   [GM-API-strategy.md](../GM-API-strategy.md) for why.
 
-## Status legend
+## Contents
 
-| Symbol | Meaning |
-|:------:|---------|
-| ✅ | **Supported**: a script that grants the API can call it. |
+- [How to read this page](#how-to-read-this-page)
+- [`GM_*` and `GM.*` forms](#gm_-and-gm-forms)
+- [Granting access to GM APIs](#granting-access-to-gm-apis)
+- [Always available](#always-available)
+  - [`GM_info`](#gm_info)
+  - [`unsafeWindow`](#unsafewindow)
+  - [`cloneInto`, `exportFunction`, `createObjectIn`](#cloneinto-exportfunction-createobjectin)
+  - [Module names](#module-names)
+- [Non-GM grants](#non-gm-grants)
+  - [`window.close` / `window.focus`](#windowclose--windowfocus)
+  - [`window.onurlchange`](#windowonurlchange)
+- [Logging](#logging)
+  - [`GM_log`](#gm_log)
+- [Storage](#storage)
+  - [`GM_setValue`](#gm_setvalue)
+  - [`GM_getValue`](#gm_getvalue)
+  - [`GM_deleteValue`](#gm_deletevalue)
+  - [`GM_listValues`](#gm_listvalues)
+  - [`GM_getValues`](#gm_getvalues)
+  - [`GM_setValues`](#gm_setvalues)
+  - [`GM_deleteValues`](#gm_deletevalues)
+  - [`GM_addValueChangeListener`](#gm_addvaluechangelistener)
+  - [`GM_removeValueChangeListener`](#gm_removevaluechangelistener)
+  - [Storage caveats](#storage-caveats)
+- [DOM injection](#dom-injection)
+  - [`GM_addStyle`](#gm_addstyle)
+  - [`GM_addElement`](#gm_addelement)
+- [Clipboard](#clipboard)
+  - [`GM_setClipboard`](#gm_setclipboard)
+- [HTTP requests](#http-requests)
+  - [`GM_xmlhttpRequest`](#gm_xmlhttprequest)
+- [Notifications](#notifications)
+  - [`GM_notification`](#gm_notification)
+- [Tabs](#tabs)
+  - [`GM_openInTab`](#gm_openintab)
+  - [`GM_getTab`](#gm_gettab)
+  - [`GM_saveTab`](#gm_savetab)
+  - [`GM_getTabs`](#gm_gettabs)
+  - [Per-tab data](#per-tab-data)
+- [Downloads](#downloads)
+  - [`GM_download`](#gm_download)
+- [Menu commands](#menu-commands)
+  - [`GM_registerMenuCommand`](#gm_registermenucommand)
+  - [`GM_unregisterMenuCommand`](#gm_unregistermenucommand)
+  - [Menu lifecycle](#menu-lifecycle)
+- [Resource lookups](#resource-lookups)
+  - [`GM_getResourceText`](#gm_getresourcetext)
+  - [`GM_getResourceURL`](#gm_getresourceurl)
+- [Not supported](#not-supported)
 
-The APIs SourceMonkey doesn't support are listed under
-[Not supported](#not-supported).
+## How to read this page
 
-## Granting
+Each API, or small group of related APIs, has its own section. The
+section starts with a table of the managers that have the API:
 
-A script declares the APIs it uses with `@grant`:
+- ✅ under **SourceMonkey** means SourceMonkey supports it. The APIs it
+  doesn't support are listed under [Not supported](#not-supported).
+- ✓ under **TM**, **VM** or **GM4** means that manager documents it.
 
-```js
-// @grant GM_setValue
-// @grant GM.getValue       // GM4 form, the same API
-// @grant unsafeWindow
-```
+Below the table, the section describes the API and shows
+its signatures and details. Where TM or VM behaves
+differently, the section describes the difference.
 
-- Granting either the `GM_x` or the `GM.x` form allows both:
-  `GM_setValue` and `GM.setValue`.
-  - The tables below list each API by its `GM_` name. The `GM.` form
-    has the same name, except for two whose capitalization differs:
-    - `GM_xmlhttpRequest` is `GM.xmlHttpRequest`.
-    - `GM_getResourceURL` is `GM.getResourceUrl`.
-- Every `GM.` form returns a Promise, as in GM4 and TM. The `GM_` form
-  returns its value directly.
+## `GM_*` and `GM.*` forms
+
+Most APIs come in two forms:
+
+- `GM_setValue` and the other `GM_*` functions are the older form. TM
+  and VM have them, and most scripts use them.
+  - They're **synchronous**: they **return their result directly**.
+    `const n = GM_getValue('count', 0);`
+  - The ones that finish later, such as `GM_xmlhttpRequest`, take
+    callbacks for the result instead.
+- `GM.setValue` and the other `GM.*` functions are the form
+  Greasemonkey 4 introduced. GM4 has only these.
+  - They're **asynchronous**: they **return a Promise** of the result,
+    so a script waits for it.
+    `const n = await GM.getValue('count', 0);`
+  - A `GM.` call starts its work right away. Its Promise resolves when
+    the work is done.
+    - For `GM.log`, `GM.setValue` and the other calls whose work is done
+      at once, the Promise resolves at once. A script doesn't need to
+      wait for it: the message is already logged, and `GM.getValue`
+      already sees the new value.
+    - For `GM.xmlHttpRequest`, `GM.download` and the other calls that
+      finish later, the Promise resolves when they finish.
+
+SourceMonkey supports both forms for all `GM_*` APIs:
+
+- Each section below is headed by the API's `GM_` name, and its
+  signatures show the `GM_` form, plus the `GM.` form where it differs.
+  - The `GM.` form has the same name, except for two whose
+    capitalization differs: `GM_xmlhttpRequest` is `GM.xmlHttpRequest`,
+    and `GM_getResourceURL` is `GM.getResourceUrl`.
+- Every `GM.` form takes the same arguments as the `GM_` form, and
+  returns a Promise of what the `GM_` form returns, as in GM4 and TM.
+  Where the `GM_` form throws, the `GM.` form's Promise rejects.
+  - `GM.xmlHttpRequest` and `GM.download` return a Promise of the
+    result that arrives later, not of the `{ abort }` object. See their
+    sections.
   - `GM.addStyle` and `GM.addElement` return the element, and
     `GM.openInTab` returns its control object. Each of these values has
     a `then` on it, so it works both as the value and as a Promise, as
     in VM.
+- `GM.setValue` doesn't wait for the value to be saved to disk, since
+  `GM_setValue` doesn't either. Other tabs see the value shortly after.
+
+## Granting access to GM APIs
+
+A script has to list each API it calls with `@grant`. The few APIs
+under [Always available](#always-available) are the exception: every
+script has them.
+
+```js
+// @grant GM_setValue
+// @grant GM.getValue
+// @grant window.close
+```
+
+- Granting either the `GM_x` or the `GM.x` form allows both:
+  `GM_setValue` and `GM.setValue`.
+- Calling a `GM_` function the script didn't grant throws a
+  `ReferenceError`.
 - `@grant none` and no `@grant` line both give the script no `GM_*`
   APIs. They differ in what the script's `window` is, as in TM and VM:
   - With `@grant none`, `window` is the page's own `window`, so the
@@ -47,9 +141,9 @@ A script declares the APIs it uses with `@grant`:
   - With no `@grant` line, `window` is the script's own sandbox, as for
     a script that grants APIs. The page's variables are still
     reachable through `unsafeWindow`.
-- A name SourceMonkey doesn't recognize (e.g. TM-only `GM_audio`, or a typo
-  like `GM_setvalue`) is ignored. Calling it throws a `ReferenceError`,
-  and the script's Log tab names the unknown grant.
+- A name SourceMonkey doesn't recognize (e.g. TM-only `GM_audio`, or a
+  typo like `GM_setvalue`) is ignored. Calling it throws a
+  `ReferenceError`, and the script's Log tab names the unknown grant.
 
 ---
 
@@ -58,27 +152,56 @@ A script declares the APIs it uses with `@grant`:
 These need no `@grant`, and every script has them, including
 `@grant none` scripts.
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_info` | ✅ | ✓ | ✓ | ✓ | Information about the script and SourceMonkey: see [`GM_info` fields](#gm_info-fields) below. |
-| `unsafeWindow` | ✅ | ✓ | ✓ |   | The page's own `window`. Works without a grant: see [`unsafeWindow`](#unsafewindow) below. |
-| `cloneInto` / `exportFunction` / `createObjectIn` | ✅ | ✓ | ✓ |   | Firefox's helpers for passing values into the page. Chrome doesn't need them, so they pass their values through, as in TM and VM. |
-| `exports` / `module` / `define` | ✅ | ✓ | ✓ |   | Defined as `undefined`, as in TM and VM, so libraries loaded with `@require` set their global variables. See [Module names](#module-names) below. |
+### `GM_info`
 
-### `GM_info` fields
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
 
-- `GM_info.script` has the script's `name`, `version`, `namespace`,
-  `description`, `matches`, `includes`, `excludes`, `grant` and
-  `runAt`.
-  - `grant` lists each granted API by its `GM_` name, so
-    `@grant GM.setValue` shows up as `GM_setValue`. TM and VM list the
-    `@grant` lines as written.
-- `GM_info.scriptMetaStr` is the script's whole `==UserScript==` header,
-  as written.
+Gives the script information about itself and about the userscript
+manager.
+
+```js
+GM_info    // an object
+GM.info    // the same object
+```
+
+- `GM_info.script` holds values from the script's header:
+  - `name`: the `@name` value, or the script's file path when it has
+    none.
+  - `version`, `namespace` and `description`: strings, `""` when the
+    header has none.
+  - `matches`, `includes`, `excludes`, `grant`, `require` and
+    `connect`: arrays of the header's values, in order.
+    - `grant` lists each granted API by its `GM_` name, so
+      `@grant GM.setValue` shows up as `GM_setValue`. TM and VM list
+      the `@grant` lines as written.
+    - TM calls the list of `@require` URLs `requires`. SourceMonkey uses
+      VM's name, `require`.
+  - `run-at`: the `@run-at` value, or `""` when the header has none.
+  - `resources`: an array of `{ name, url }`, one for each `@resource`,
+    with the URL as written.
+  - `noframes`: `true` when the script has `@noframes`.
+  - `author`, `homepage`, `icon`, `icon64`, `supportURL`, `updateURL`,
+    `downloadURL`, `copyright` and `license`: the header's value, or
+    `null` when it has none, as in TM.
+- `GM_info.scriptMetaStr` is the script's whole `==UserScript==`
+  header, as written.
 - `GM_info.scriptHandler` is `"SourceMonkey"`, and `GM_info.version`
   is SourceMonkey's version.
 - `GM_info.uuid` is the id SourceMonkey stores the script under.
+- `GM_info.scriptWillUpdate` is always `true`, since SourceMonkey
+  re-reads every script from where it came from.
+- `GM_info.userAgentData` has the browser's `brands`, `mobile` and
+  `platform`, from `navigator.userAgentData`, as in TM and VM.
+- The object isn't frozen, so a script can add to it.
 - Code in a script's `@require` files can read `GM_info` too.
+- Each manager has its own set of `GM_info` fields, and some name the
+  same field differently. For a script that runs in other managers,
+  check their docs:
+  [TM](https://www.tampermonkey.net/documentation.php?locale=en&q=GM_info),
+  [VM](https://violentmonkey.github.io/api/gm/#gm_info) and
+  [GM4](https://wiki.greasespot.net/GM.info).
 
 **Tip:** To see the whole object, install the
 [`GM_info` example script](../../userscripts/examples/gm-info/gm-info.user.js)
@@ -89,11 +212,20 @@ their `GM_info` values in a table.
 
 ### `unsafeWindow`
 
-- `unsafeWindow` is the page's own `window`. Reading, writing and
-  calling through it reach the page's own variables and functions.
-- Unless the script has `@grant none`, its own `window` is a separate
-  sandbox, so `unsafeWindow === window` is `false`, as in TM and VM on
-  Chrome. With `@grant none`, `window` is the page's own `window`.
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
+
+Lets the script reach the page's own `window`, with the page's variables
+and functions.
+
+```js
+unsafeWindow    // the page's own window
+```
+
+- In the page's world, a script's own `window` is a separate sandbox,
+  so `unsafeWindow === window` is `false`, as in TM and VM on Chrome.
+  With `@grant none`, `window` is the page's own `window`.
 - **A script can use `unsafeWindow` without granting it.** Neither TM
   nor VM requires the grant, so many scripts never declare it.
   `GM_info.script.grant` still lists only the declared grants.
@@ -102,7 +234,45 @@ their `GM_info` values in a table.
   `unsafeWindow`, and SourceMonkey logs a warning. See
   [`@inject-into` and `@sandbox` values](supported-headers.md#inject-into-and-sandbox-values).
 
+### `cloneInto`, `exportFunction`, `createObjectIn`
+
+| API | SourceMonkey | TM | VM | GM4 |
+|-----|:------------:|:--:|:--:|:--:|
+| `cloneInto` | ✅ | ✓ | ✓ |   |
+| `exportFunction` | ✅ | ✓ | ✓ |   |
+| `createObjectIn` | ✅ | ✓ | ✓ |   |
+
+Firefox's helpers for passing values into the page. On Chrome, they pass
+values through unchanged.
+
+```js
+cloneInto(obj)                          // → obj
+exportFunction(fn, target, options?)    // → fn
+createObjectIn(target, options?)        // → a new empty object
+```
+
+- They don't copy anything, as in TM and VM.
+- With `options.defineAs`, `exportFunction` and `createObjectIn` also
+  set `target[options.defineAs]` to the function or the new object.
+- A script can declare its own functions with these names, which then
+  replace these.
+
 ### Module names
+
+| API | SourceMonkey | TM | VM | GM4 |
+|-----|:------------:|:--:|:--:|:--:|
+| `exports` | ✅ | ✓ | ✓ |   |
+| `module` | ✅ | ✓ | ✓ |   |
+| `define` | ✅ | ✓ | ✓ |   |
+
+These are defined as `undefined`, so that libraries loaded with
+`@require` set their global variables.
+
+```js
+exports    // undefined
+module     // undefined
+define     // undefined
+```
 
 `exports`, `module` and `define` are names that module systems (such
 as Node.js and RequireJS) provide. Many JavaScript libraries check for
@@ -135,20 +305,30 @@ Tampermonkey's `@grant` accepts these names outside the `GM_*` /
 `GM.*` pattern. TM rejects any other (`window.open`, `window.alert`,
 …). GM4 has none of the `window.*` grants.
 
-| Grant | Status | TM | VM | GM4 | Notes |
-|-------|:------:|:--:|:--:|:--:|-------|
-| `none` | ✅ | ✓ | ✓ | ✓ | No GM APIs, and the script's `window` is the page's own. Any other `@grant` lines on the script are ignored, with a warning on its Log tab. `GM_info` still works. |
-| `unsafeWindow` | ✅ | ✓ | ✓ |   | Optional: see [`unsafeWindow`](#unsafewindow) above. |
-| `window.onurlchange` | ✅ | ✓ |   |   | Reports URL changes in a single-page app. VM doesn't support it. See [`window.onurlchange`](#windowonurlchange) below. |
-| `window.close` | ✅ | ✓ | ✓ (2.6.2+) |   | Closes the tab the script runs in. See [`window.close` / `window.focus`](#windowclose--windowfocus) below. |
-| `window.focus` | ✅ | ✓ | ✓ (2.12.10+) |   | Brings the tab the script runs in to the front. See [`window.close` / `window.focus`](#windowclose--windowfocus) below. |
-
-Any other name is ignored, like any other unrecognized `@grant`.
+- `@grant none` gives the script no `GM_*` APIs, and makes its
+  `window` the page's own. See [Granting access to GM APIs](#granting-access-to-gm-apis).
+- `@grant unsafeWindow` is optional: see [`unsafeWindow`](#unsafewindow).
+- Any other name is ignored, like any other unrecognized `@grant`.
 
 ### `window.close` / `window.focus`
 
-Both give the script its own `window.close` and `window.focus`, which
-SourceMonkey carries out. The browser restricts the page's versions.
+| API | SourceMonkey | TM | VM | GM4 |
+|-----|:------------:|:--:|:--:|:--:|
+| `window.close` | ✅ | ✓ | ✓ (2.6.2+) |   |
+| `window.focus` | ✅ | ✓ | ✓ (2.12.10+) |   |
+
+Let the script close its tab, or bring its tab to the front.
+
+```js
+// @grant window.close
+// @grant window.focus
+window.close()    // → undefined
+window.focus()    // → undefined
+```
+
+Both give the script its own `window.close` and `window.focus`.
+SourceMonkey closes or focuses the tab itself, where the browser would
+refuse the page's own call.
 
 - `window.close()` closes **this** tab. The page's own call works only
   for a tab that page code opened with `window.open`.
@@ -167,14 +347,31 @@ SourceMonkey carries out. The browser restricts the page's versions.
   (`window.close()`, `self.close()`, bare `close()`). The page's own
   `window.close` and `window.focus` don't change, so a site can't tell
   that a script has the grant.
-- **Scripts in the isolated world share the grant.** All of them share one
-  isolated world, so if one script there grants `window.close`, the
-  others on the same page can call it too. TM keeps the grant to the
+- **Scripts in the isolated world share the grant.** Scripts with
+  `@inject-into content` or `@sandbox DOM` all share one isolated
+  world, so if one script there grants `window.close`, the others on
+  the same page can call it too. TM keeps the grant to the
   one script. In the page's world, each script has its own.
 - A refused close or focus is logged to the page console and to the
   script's Log tab.
+- In a frame, `window.close()` stays the page's own, which does
+  nothing there.
 
 ### `window.onurlchange`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ |   |   |
+
+Tells the script when the page's URL changes in a single-page app.
+
+```js
+// @grant window.onurlchange
+window.onurlchange                              // null when granted
+window.addEventListener('urlchange', handler)   // handler({ url })
+window.onurlchange = handler
+window.removeEventListener('urlchange', handler)
+```
 
 How a script uses it:
 
@@ -208,6 +405,9 @@ Differences from TM:
   to the one script.
 - The event arrives shortly after the URL changes, not during the
   `pushState` call. TM's is delayed too.
+- In the page's world, `window.onurlchange` is on the page's own
+  `window`, so a site can tell that a script has the grant. The page
+  can't send `urlchange` events or see the handlers.
 
 See [GM-APIs.md](../GM-APIs.md#windowonurlchange) for details.
 
@@ -215,9 +415,22 @@ See [GM-APIs.md](../GM-APIs.md#windowonurlchange) for details.
 
 ## Logging
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_log` | ✅ | ✓ | ✓ | ✓ | Logs to the page console like `console.log`, prefixed with `[SourceMonkey:<id>]`, where `<id>` is `GM_info.uuid`, and to the script's Log tab as text. In the console, `%c` / `%o` formatting and DevTools object inspection still work. |
+### `GM_log`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Logs a message to the page console and to the script's Log tab.
+
+```js
+GM_log(...args)    // → undefined
+```
+
+- Logs `args` to the page console like `console.log`, prefixed with
+  `[SourceMonkey:<id>]`, where `<id>` is `GM_info.uuid`. In the console,
+  `%c` / `%o` formatting and DevTools object inspection still work.
+- Also adds `args` to the script's Log tab, as text.
 
 ---
 
@@ -226,7 +439,7 @@ See [GM-APIs.md](../GM-APIs.md#windowonurlchange) for details.
 Each script has its own stored values: `GM_listValues` from one script
 never returns another script's keys.
 
-**Stored values keep their type.** TM and VM accept only values JSON
+**Stored values keep their type.** Values aren't limited to what JSON
 can represent. SourceMonkey also stores these, and they come back as
 themselves on the next page load:
 
@@ -238,35 +451,165 @@ Class prototypes, `Blob` / `File` and shared references aren't kept,
 and a circular reference throws. See
 [GM-APIs-storage.md](../GM-APIs-storage.md) for details.
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_setValue` | ✅ | ✓ | ✓ | ✓ | Saves a value. `getValue` on the same page sees it at once, and it's saved in the background soon after. |
-| `GM_getValue` | ✅ | ✓ | ✓ | ✓ | Returns a value, or `defaultValue` for a key that isn't set. |
-| `GM_deleteValue` | ✅ | ✓ | ✓ | ✓ | Deletes a value. Saved like `setValue`. |
-| `GM_listValues` | ✅ | ✓ | ✓ | ✓ | Returns the keys that are set. |
-| `GM_getValues` | ✅ | ✓ | ✓ |   | Returns multiple values. See [Storage calls](#storage-calls) below. |
-| `GM_setValues` | ✅ | ✓ | ✓ |   | `setValue` for each key of the object. A value that can't be stored throws before any of them is saved. |
-| `GM_deleteValues` | ✅ | ✓ | ✓ |   | `deleteValue` for each key in the array. Anything but an array is ignored, as in TM. |
-| `GM_addValueChangeListener` | ✅ | ✓ | ✓ |   | Calls `cb(key, oldValue, newValue, remote)` when a value changes. See [Storage calls](#storage-calls) below. |
-| `GM_removeValueChangeListener` | ✅ | ✓ | ✓ |   | Removes a listener, given the id `add…` returned. |
+### `GM_setValue`
 
-### Storage calls
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
 
-`GM_getValues` takes one of:
+Saves a value for the script.
 
-- An array of keys. It returns an object with the ones that are set.
-- An object of `{ key: default }`. It returns every key, with the
-  default for one that isn't set.
-- Nothing. It returns all values, as in TM.
+```js
+GM_setValue(key, value)    // → undefined
+```
 
-`GM_addValueChangeListener` calls its listener:
+- Saves `value` under the string `key`.
+- `value` can be any of the types above. One that can't be stored,
+  such as an object with a circular reference, throws, and nothing is
+  saved.
+- `GM_getValue` on the same page sees the new value at once. It's
+  saved in the background soon after, and the script's other tabs
+  see it shortly after that.
+- Calls the [value-change listeners](#gm_addvaluechangelistener) for
+  `key`, if the value changed.
+- Changing an object after passing it to `GM_setValue`, or one that
+  `GM_getValue` returned, isn't supported. Call `GM_setValue` with the
+  changed object instead.
 
-- For a change in the same tab, with `remote` set to `false`.
-- For a change from another tab, with `remote` set to `true`.
-- Not for a write that changes nothing, such as setting the same
-  number again or deleting a key that isn't set, as in TM.
-- For every `setValue` of an object, even one equal to the old value.
-  TM and VM skip that call.
+### `GM_getValue`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
+
+Reads a value the script saved.
+
+```js
+GM_getValue(key, defaultValue?)    // → the value, or defaultValue
+```
+
+- Returns the value saved under `key`, or `defaultValue` when `key`
+  isn't set (`undefined` if no default is given).
+
+### `GM_deleteValue`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
+
+Deletes a value the script saved.
+
+```js
+GM_deleteValue(key)    // → undefined
+```
+
+- Deletes the value saved under `key`. It's saved like `GM_setValue`.
+- Calls the value-change listeners for `key`, if it was set.
+
+### `GM_listValues`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
+
+Lists the keys of the values the script saved.
+
+```js
+GM_listValues()    // → an array of keys
+```
+
+### `GM_getValues`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Reads multiple saved values at once.
+
+```js
+GM_getValues(keys)        // → { key: value }
+GM_getValues(defaults)    // → { key: value }
+GM_getValues()            // → { key: value }
+```
+
+- Given an array of keys, it returns an object with the ones that are
+  set.
+- Given an object of `{ key: default }`, it returns every key, with
+  its default for one that isn't set.
+- Given nothing, it returns all values, as in TM.
+
+### `GM_setValues`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Saves multiple values at once.
+
+```js
+GM_setValues(values)    // → undefined
+```
+
+- Calls `GM_setValue` for each key of the object `values`.
+- If any value can't be stored, it throws before saving any of them.
+- Anything but an object is ignored.
+
+### `GM_deleteValues`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Deletes multiple saved values at once.
+
+```js
+GM_deleteValues(keys)    // → undefined
+```
+
+- Calls `GM_deleteValue` for each key in the array `keys`.
+- Anything but an array is ignored, as in TM.
+
+### `GM_addValueChangeListener`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Calls a function when one of the script's saved values changes, in this
+tab or another.
+
+```js
+GM_addValueChangeListener(key, listener)    // → the listener's id
+listener(key, oldValue, newValue, remote)
+```
+
+- Calls `listener` when the value saved under `key` changes.
+  `oldValue` or `newValue` is `undefined` when the key wasn't set, or
+  was deleted.
+- Throws if `listener` isn't a function.
+- It calls the listener:
+  - For a change in the same tab, with `remote` set to `false`.
+  - For a change from another tab, with `remote` set to `true`.
+  - Not for a write that changes nothing, such as setting the same
+    number again or deleting a key that isn't set, as in TM.
+  - For every `GM_setValue` of an object, even one equal to the old
+    value. TM and VM skip that call.
+- Returns an id for `GM_removeValueChangeListener`.
+
+### `GM_removeValueChangeListener`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Removes a listener that `GM_addValueChangeListener` added.
+
+```js
+GM_removeValueChangeListener(id)    // → undefined
+```
+
+- `id` is what `GM_addValueChangeListener` returned. An unknown id is
+  ignored.
 
 ### Storage caveats
 
@@ -283,21 +626,48 @@ and a circular reference throws. See
 
 ## DOM injection
 
-The page's Content Security Policy (CSP) doesn't apply to elements
-these calls add, so they work even on pages with a strict
-`script-src 'self'`, as in Tampermonkey. A `<style>` or `<script>` the
-script appends itself (`document.head.appendChild(…)`) belongs to the
-page, and the page's CSP applies to it.
+- The page's Content Security Policy (CSP) doesn't apply to elements
+  these calls add, so they work even on pages with a strict
+  `script-src 'self'`, as in Tampermonkey.
+- A `<style>` or `<script>` the script appends itself
+  (`document.head.appendChild(…)`) belongs to the page, and the page's
+  CSP applies to it.
+- In the page's world, an element added inside a closed shadow root
+  or another frame's document is still under the page's CSP. If the
+  page blocks a style there, the Log tab shows a warning.
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_addStyle` | ✅ | ✓ | ✓ |   | Adds a `<style>` to `document.head` (or to `document.documentElement` before there's a head), and returns it. |
-| `GM_addElement` | ✅ | ✓ | ✓ |   | Creates an element and adds it to the page. See [`GM_addElement`](#gm_addelement) below. |
+### `GM_addStyle`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Adds CSS to the page.
+
+```js
+GM_addStyle(css)    // → the <style> element
+```
+
+- Adds a `<style>` element with the text `css` to `document.head`, or
+  to `document.documentElement` before there's a head.
+- Returns the element.
 
 ### `GM_addElement`
 
-- `GM_addElement(parent, tag, attrs?)` adds the element to `parent`.
-- `GM_addElement(tag, attrs?)` picks the parent by tag, as VM does:
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Creates an element and adds it to the page.
+
+```js
+GM_addElement(tag, attrs?)            // → the element
+GM_addElement(parent, tag, attrs?)    // → the element
+```
+
+- `tag` is the element's tag name.
+- With `parent`, it adds the element to `parent`.
+- Without `parent`, it picks the parent by tag, as VM does:
   - `script`, `style`, `link`, `meta`, `title` and `base` go in
     `<head>`.
   - Every other tag goes in `<body>`.
@@ -307,27 +677,64 @@ page, and the page's CSP applies to it.
   - `textContent` in `attrs` sets the element's text.
   - An attribute set to `false` is left out, and one set to `true` is
     set to `""`.
-  - `innerHTML` isn't read from `attrs`. Set it on the returned
+  - `innerHTML` in `attrs` isn't parsed as HTML: it becomes a plain
+    attribute named `innerhtml`. Set `innerHTML` on the returned
     element instead.
+- `tag` is required. Without it, the call throws.
 - Returns the element.
 
 ---
 
 ## Clipboard
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_setClipboard` | ✅ | ✓ | ✓ |   | Copies text to the clipboard. Returns a Promise, so a script can wait for the copy; TM's `GM_setClipboard` returns `undefined`. Only plain text is supported, so the `type` argument is ignored. The copy can fail when the page doesn't have focus. |
+### `GM_setClipboard`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
+
+Copies text to the clipboard.
+
+```js
+GM_setClipboard(text, type?)    // → Promise<void>
+```
+
+- `type` is ignored, since only plain text is supported.
+- Returns a Promise, so a script can wait for the copy. TM's
+  `GM_setClipboard` returns `undefined`.
+- The Promise rejects when the copy fails, which can happen when the
+  page doesn't have focus.
 
 ---
 
-## XHR
+## HTTP requests
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_xmlhttpRequest`<br>`GM.xmlHttpRequest` (case is different) | ✅ | ✓ | ✓ | ✓ | Sends an HTTP request to the page's own site, or to other sites as `@connect` and the user allow, with the user's cookies. Returns `{ abort }`. The `GM.` form returns a Promise of the response, with `abort` on it. The response comes back in pieces, with progress events, and has no size limit. |
+### `GM_xmlhttpRequest`
 
-### XHR details object
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
+
+Sends an HTTP request to another site, with the user's cookies, and gets
+the response.
+
+```js
+GM_xmlhttpRequest(details)    // → { abort }
+GM.xmlHttpRequest(details)    // → a Promise of the response, with abort on it
+```
+
+- The `GM.` form is spelled `GM.xmlHttpRequest`, with a capital `H`.
+- A request can go to the page's own site, or to other sites as
+  `@connect` and the user allow. See
+  [`@connect` gating](#connect-gating).
+- `details` holds the request and its callbacks: see
+  [Request details](#request-details). Without a `details`
+  object, the call throws.
+- The response comes back in pieces, with progress events, and has no
+  size limit.
+- `abort()` cancels the request, and `onabort` runs.
+
+#### Request details
 
 `GM_xmlhttpRequest(details)` takes these fields:
 
@@ -359,7 +766,7 @@ page, and the page's CSP applies to it.
   rejects with the object that `onerror`, `ontimeout` or `onabort` gets.
   The callbacks in `details` run too.
 
-### XHR response shape
+#### Response object
 
 For `responseType: 'text'` (default) and `'json'`:
 
@@ -392,15 +799,18 @@ Failed requests:
 - After `abort()`, `onreadystatechange` doesn't run, as in TM.
   `onabort` runs after `abort()` returns.
 
-### `@connect` gating
+#### `@connect` gating
 
 A request can go to the page's own site (the same scheme, host and
 port), or to a host its `@connect` lines allow. See
 [`@connect` values](supported-headers.md#connect-values) for how to
 write them.
 
-For any other host, SourceMonkey asks the user in a prompt, as TM
-does:
+For any other `http:` or `https:` host, SourceMonkey asks the user in
+a prompt, as TM does. A request to another kind of URL is refused
+unless the script has `@connect *`.
+
+The prompt's answers:
 
 - **Allow once** or **Cancel** applies only to the requests waiting.
   The next request asks again. Closing the prompt counts as **Cancel**.
@@ -418,7 +828,7 @@ prompt.
 
 See [connect-permissions.md](../connect-permissions.md) for details.
 
-### Credentials
+#### Credentials
 
 - Requests carry the user's cookies for the target site by default, as
   in Tampermonkey and Violentmonkey. Reading another site as the
@@ -433,7 +843,7 @@ See [connect-permissions.md](../connect-permissions.md) for details.
 See [GM-APIs.md](../GM-APIs.md#gm_xmlhttprequest) for details on how
 cookies are handled.
 
-### Forbidden headers
+#### Forbidden headers
 
 The browser normally refuses to let a script set some request headers.
 The web standards call them *forbidden request headers*. They include
@@ -463,18 +873,19 @@ The web standards call them *forbidden request headers*. They include
 See [xhr-header-surgery.md](../xhr-header-surgery.md) for details on
 how SourceMonkey sets these headers, and its limits.
 
-### What `@connect` grants
+#### What `@connect` grants
 
 - `@connect <host>` lets the script act as the signed-in user on that
-  host, not just read pages from it. `@connect *`, or answering the
-  prompt with **Allow**, gives the same for every host. The prompt and
+  host, not just read pages from it. Answering the prompt with
+  **Allow** gives the same for that host. `@connect *`, or answering
+  with **Allow all sites**, gives it for every host. The prompt and
   the **Network access** tooltip on the script's page both explain
   this.
 - A redirect to a host `@connect` doesn't allow still sends that
   request, with the user's cookies. The script can't read the
   response, but the request reaches that host.
 
-### XHR caveats
+#### Request caveats
 
 - An HTTP error status (404, 500, …) calls `onload` with that status,
   as with XMLHttpRequest. Only a failure to reach the server calls
@@ -483,42 +894,56 @@ how SourceMonkey sets these headers, and its limits.
 - There's no upload progress (`upload.onprogress`).
 - Two requests to the same URL at the same time each send only their
   own `headers`.
-- A redirect doesn't carry the headers the script set. A `Cookie` the
-  script set isn't sent there, so the user's own cookies go to the
-  redirect target instead.
+- A redirect doesn't carry the forbidden headers the script set, such
+  as `Cookie` or `Referer`. Its other headers do carry over.
+  - A `Cookie` the script set isn't sent to the redirect target, so
+    the user's own cookies go there instead.
+  - The redirected request can also send
+    `Origin: chrome-extension://<id>`.
 - If SourceMonkey can't set the forbidden headers a request asks for,
   the request fails rather than going out without them.
 - There's no default `timeout`, as in TM and VM. But a request fails
   with `onerror` when the server sends no response headers within 2
-  minutes, or sends nothing at all within 5 minutes. A download that
-  has started can take as long as it needs.
+  minutes, or when no data arrives for 5 minutes. A response that keeps
+  sending data can take as long as it needs.
 - Closing the tab cancels its requests.
 
 ---
 
 ## Notifications
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_notification` | ✅ | ✓ | ✓ |   | Shows a system notification. See [Notification call shape](#notification-call-shape) below. |
+### `GM_notification`
 
-### Notification call shape
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
 
-- `GM_notification(details, ondone?)`: TM's current form.
-- `GM_notification(text, title?, image?, onclick?)`: the older form.
-- Returns a Promise of the notification's id.
+Shows a system notification: a pop-up from Chrome in the corner of the
+screen, outside the page, which also goes to the operating system's
+notification list.
 
-### Details fields
+```js
+GM_notification(details, ondone?)                  // → a Promise of the notification's id
+GM_notification(text, title?, image?, onclick?)    // TM's older form
+```
 
-- `text` (required), `title`, `image`, `timeout` (milliseconds before
-  the notification closes), `silent` and `tag`.
-- `details.onclick` runs when the user clicks the notification. It can
-  run before `ondone`.
-- `details.ondone` (or the `ondone` argument) runs when the
-  notification closes.
-- Without `image`, the notification shows SourceMonkey's icon.
+- `details` has these fields:
+  - `text` (required), `title`, `image`, `timeout` (milliseconds before
+    the notification closes) and `silent`.
+  - `tag` is accepted but ignored. In TM, a notification replaces an
+    earlier one with the same `tag`.
+  - `onclick`: runs when the user clicks the notification. It can run
+    before `ondone`.
+  - `ondone`: runs when the notification closes. The `ondone`
+    argument does the same.
+  - `onclick` and `ondone` get no arguments.
+- Without an `image` that's an `http:`, `https:` or `data:` URL, the
+  notification shows SourceMonkey's icon. Without `title`, the title is
+  "SourceMonkey".
+- The Promise resolves once the notification shows. Without `text`,
+  or if the notification can't be shown, it rejects.
 
-### Notification caveats
+#### Notification caveats
 
 - The operating system has to allow Chrome's notifications.
 - If the tab that showed the notification closes before the user
@@ -528,75 +953,139 @@ how SourceMonkey sets these headers, and its limits.
 
 ## Tabs
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_openInTab` | ✅ | ✓ | ✓ |   | Opens a URL in a new tab, and returns an object for controlling it. See [Open-in-tab call shape](#open-in-tab-call-shape) below. |
-| `GM_getTab` | ✅ | ✓ |   |   | Gets this script's data for the current tab. See [Per-tab data](#per-tab-data) below. |
-| `GM_saveTab` | ✅ | ✓ |   |   | Saves this script's data for the current tab. |
-| `GM_getTabs` | ✅ | ✓ |   |   | Gets this script's data for every tab that has some, by tab id. |
+### `GM_openInTab`
 
-### Open-in-tab call shape
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
 
-- `GM_openInTab(url, options?)` takes these options:
-  - `active`: `true` switches to the new tab.
+Opens a URL in a new tab, and lets the script close that tab or find out
+when it closes.
+
+```js
+GM_openInTab(url, options?)             // → { close(), closed, onclose }
+GM_openInTab(url, loadInBackground)     // TM's older form
+```
+
+- Opens `url` in a new tab. `url` has to be an absolute `http:` or
+  `https:` URL. A `URL` object works too.
+  - Without `url`, the call throws.
+  - For any other URL, no tab opens: the returned object reports the
+    tab closed, and the page console shows why.
+- `options` has these fields:
+  - `active`: `true` switches to the new tab. This is the default.
   - `loadInBackground`: the opposite of `active`.
   - `insert`: `true` puts the new tab next to the current one. Chrome
     treats this as a hint, so the exact position isn't guaranteed.
-- `GM_openInTab(url, loadInBackground)` is TM's older form.
+  - TM's other options, such as `setParent`, are ignored.
 - The returned object has `close()`, `closed` and `onclose`.
+  - `close()` closes the tab.
+  - `closed` is `true` once the tab has closed.
   - `onclose` runs when the tab closes, whether the user closed it,
     the script called `close()`, or something else closed it.
-  - `GM.openInTab` returns the same object, which also works as a
-    Promise of itself.
 - If the tab that opened them closes, the new tabs stay open (as in
   TM and VM), and their `onclose` doesn't run.
 
+### `GM_getTab`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ |   |   |
+
+Reads the data the script saved for the current tab.
+
+```js
+GM_getTab(callback)    // → undefined; calls callback(tab)
+GM_getTab()            // → a Promise of tab
+```
+
+- Gets this script's object for the tab it runs in, or `{}` if
+  nothing was saved there. See [Per-tab data](#per-tab-data).
+
+### `GM_saveTab`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ |   |   |
+
+Saves data for the current tab, which the script can read again on later
+pages in that tab.
+
+```js
+GM_saveTab(tab, callback)    // → undefined; calls callback() once saved
+GM_saveTab(tab)              // → a Promise, resolved once saved
+```
+
+- Saves a shallow copy of `tab` as this script's object for the tab
+  it runs in.
+
+### `GM_getTabs`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ |   |   |
+
+Reads the data the script saved for each of its tabs.
+
+```js
+GM_getTabs(callback)    // → undefined; calls callback(tabs)
+GM_getTabs()            // → a Promise of tabs
+```
+
+- Gets `tabs`, an object of `{ [tabId]: tab }`, with this script's
+  object for each tab where it called `GM_getTab` or `GM_saveTab`.
+
 ### Per-tab data
 
-- `GM_getTab(callback)` calls `callback(tab)` with this script's
-  object for the tab it runs in, or `{}` if nothing was saved there.
-- `GM_saveTab(tab, callback?)` saves a shallow copy of `tab`, and calls
-  `callback()` once it's saved.
-- `GM_getTabs(callback)` calls `callback(tabs)`, where `tabs` is
-  `{ [tabId]: tab }` for each tab where the script called `GM_getTab`
-  or `GM_saveTab`.
-- Without a callback, each returns a Promise of the same value. That's
-  what the `GM.` forms do.
 - The data stays through navigation and reloads in the tab. It's
   deleted when the tab closes or the browser quits.
 - Frames share their tab's data.
 - The data is saved as JSON, so values JSON can't hold, such as
   functions and `undefined`, are dropped.
+- If a call fails, the page console shows why, and the Promise
+  rejects.
 
 ---
 
 ## Downloads
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_download` | ✅ | ✓ | ✓ |   | Saves a file to the browser's download folder. See [Download call shape](#download-call-shape) below. |
+### `GM_download`
 
-### Download call shape
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
 
-- `GM_download(details)`, where `details` has
-  `{ url, name, headers, saveAs, timeout, onload, onerror, onprogress, ontimeout, onabort }`.
-- `GM_download(url, name)` is TM's short form.
-- `url` is required; without one, the call throws. A relative URL is
-  read relative to the page, as in TM.
-- `name` is optional (TM requires it). Without it, the browser picks
-  the file name from the URL or the server's response.
-- `name` can include folders (`pics/cat.png`), under the download
-  folder. An absolute path or a `..` is refused.
+Saves a file to the browser's download folder.
+
+```js
+GM_download(details)       // → { abort }
+GM_download(url, name)     // TM's short form
+GM.download(details)       // → a Promise, with abort on it
+```
+
+- `details` has these fields:
+  - `url`: required; without it, the call throws. A `URL` object works
+    too, and a relative URL is read relative to the page, as in TM.
+  - `name`: the file name. It's optional (TM requires it). Without it,
+    the browser picks the name from the URL or the server's response.
+    - It can include folders (`pics/cat.png`), under the download
+      folder. An absolute path or a `..` is refused.
+  - `headers`: an object of headers to send (`http:` and `https:`
+    URLs only).
+  - `saveAs`: `true` asks the user where to save the file.
+  - `timeout`: milliseconds before the download is cancelled.
+  - `onload`, `onerror`, `onprogress`, `ontimeout` and `onabort`: see
+    [Download callbacks](#download-callbacks).
 - `onabort` is SourceMonkey's own addition: see
   [Download callbacks](#download-callbacks).
-- `GM_download` returns `{ abort() }`.
-- `GM.download` returns a Promise, with `abort` on it, as in TM.
+- `abort()` cancels the download.
+- The `GM.download` Promise has `abort` on it, as in TM.
   - It resolves with what `onload` gets.
   - On a failure, including `abort()`, it rejects with what `onerror`
     or `ontimeout` gets. If the script passed that callback, the
     Promise resolves with the callback's argument instead, as in TM.
 
-### Download transports
+#### Download transports
 
 | URL | How it's downloaded | What works |
 |-----|---------------------|------------|
@@ -608,7 +1097,7 @@ Most scripts that save media build the file in the page and pass a
 `blob:` URL from `URL.createObjectURL(...)`. Only the page can read
 that URL, so the download has to start there.
 
-### Download callbacks
+#### Download callbacks
 
 | Callback | Runs when | Argument |
 |----------|-----------|----------|
@@ -618,24 +1107,27 @@ that URL, so the download has to start there.
 | `ontimeout` | `details.timeout` passed. The download is cancelled. | `{}` |
 | `onabort` | The script called `abort()`. TM doesn't have this callback. | `{ error: 'download_canceled', details }` |
 
-### Download error values
+#### Download error values
 
-These are TM's documented values. For an interrupted download,
-`details` has `current` and `previous`, as in TM: `current` holds
-Chrome's reason, such as `USER_CANCELED`. Some scripts check it, for
-example to stop retrying after the user cancels. Failures that never
-reached Chrome's download manager have `details.message` instead.
+These are TM's documented values.
+
+- For an interrupted download, `details` has `current` and `previous`,
+  as in TM. `current` holds Chrome's reason, such as `USER_CANCELED`.
+  - Some scripts check it, for example to stop retrying after the user
+    cancels.
+- A failure that never reached Chrome's download manager has
+  `details.message` instead.
 
 | `error` | When SourceMonkey gives it |
 |---------|----------------------------|
 | `not_permitted` | The URL isn't `http(s)`, `blob:` or `data:`, the `name` leaves the download folder, or SourceMonkey doesn't have the `downloads` permission. |
 | `not_succeeded` | Chrome's download manager refused the download, or it was interrupted. `details.current` gives Chrome's reason, such as `NETWORK_FAILED`, `USER_CANCELED` or `FILE_ACCESS_DENIED`. |
-| `not_supported` | SourceMonkey couldn't handle the download (an internal error). |
+| `not_supported` | SourceMonkey couldn't start the download. |
 | `download_canceled` | The script called `abort()`. |
 | `not_enabled` | Never given. In TM, it means downloads are turned off; SourceMonkey has no such setting. |
 | `not_whitelisted` | Never given. In TM, it means the file type isn't on TM's allowed list; SourceMonkey relies on Chrome's warnings for dangerous files instead. |
 
-### `@connect` does not gate downloads
+#### `@connect` does not gate downloads
 
 `GM_download` can download from any host, whatever the script's
 `@connect` lines say. TM doesn't check `@connect` for downloads either.
@@ -652,11 +1144,12 @@ A download still sends a request with the user's cookies, and with
 any headers the script chooses. So a script with `GM_download` can
 send a request to any site, even though it can't read the response.
 
-### Download caveats
+#### Download caveats
 
 - `abort()` ends the call in the page at once, then cancels the
   download. For `blob:` and `data:` URLs, the browser already has the
-  download, so `abort()` only stops `onload` from running.
+  download, and `abort()` can't cancel it. `onabort` (or `onerror`)
+  runs instead of `onload`.
 - For `blob:` and `data:` URLs, `onload` doesn't mean the file is on
   disk. It runs a quarter second after the browser takes the download,
   so a script can safely call `URL.revokeObjectURL` in `onload`.
@@ -664,38 +1157,63 @@ send a request to any site, even though it can't read the response.
   don't run any more.
 - After a browser restart or crash, the callbacks don't run either,
   even if the file finishes downloading.
-- Failed downloads show as warnings on the script's Log tab.
-  Successful ones aren't logged.
+- Failed `http:` and `https:` downloads show as warnings on the
+  script's Log tab. Successful ones aren't logged.
 
 ---
 
 ## Menu commands
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_registerMenuCommand` | ✅ | ✓ | ✓ |   | Adds a command under the script's row in the **Active scripts** popup. See [Menu-command call shape](#menu-command-call-shape) below. |
-| `GM_unregisterMenuCommand` | ✅ | ✓ | ✓ |   | Removes a command. An unknown id is ignored. |
+A script can add its own commands to SourceMonkey's **Active scripts**
+popup, which opens from the SourceMonkey toolbar icon. The commands
+show under the script's row, and the user can click one to run it.
 
-TM and VM show these commands in their own toolbar popups.
+### `GM_registerMenuCommand`
 
-### Menu-command call shape
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
 
-- `GM_registerMenuCommand(name, callback, accessKeyOrOpts?)`:
-  - `name`: the command's label.
-  - `callback`: required. Runs when the user chooses the command.
-  - `accessKeyOrOpts.id`: an id of your own. Registering the same id
-    again updates that command instead of adding another, as in TM
-    and VM.
-- Returns the command's id. Pass it to `GM_unregisterMenuCommand` to
-  remove the command.
-- A label the script registers more than once in a tab (without the
+Adds a command the user can run from the toolbar popup.
+
+```js
+GM_registerMenuCommand(name, callback, options?)    // → the command's id
+```
+
+- `name` is the command's label in the popup. TM and VM show these
+  commands in their own toolbar popups.
+- `callback` runs when the user chooses the command. It's required:
+  without a function, the call throws.
+  - `callback` gets no arguments. TM and VM pass it the click or key
+    event.
+- `options.id` sets the command's id. Registering the same id again
+  updates that command instead of adding another, as in TM and VM.
+  - TM's other options (`accessKey`, `autoClose`, `title`) are
+    ignored, and so is an access key given as a string.
+- Returns the command's id, for `GM_unregisterMenuCommand`.
+- A name the script registers more than once in a tab (without the
   same `id`) shows once. Choosing it runs every registration, in the
   order they were made, as in TM.
-  - The same goes for frames: a script that registers a label in the
+  - The same goes for frames: a script that registers a name in the
     top frame and in its iframes shows it once, and choosing it runs
     it in each frame.
   - Each registration still has its own id. Removing one keeps the
     command for the rest.
+
+### `GM_unregisterMenuCommand`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Removes a menu command.
+
+```js
+GM_unregisterMenuCommand(id)    // → undefined
+```
+
+- `id` is what `GM_registerMenuCommand` returned. An unknown id is
+  ignored.
 
 ### Menu lifecycle
 
@@ -713,10 +1231,45 @@ TM and VM show these commands in their own toolbar popups.
 These read the files a script lists with `@resource`. See
 [`@resource`](supported-headers.md#resource) for how to declare them.
 
-| API | Status | TM | VM | GM4 | Notes |
-|-----|:------:|:--:|:--:|:--:|-------|
-| `GM_getResourceText` | ✅ | ✓ | ✓ | ✓ | Returns the file's text, decoded as UTF-8. For binary files, use `GM_getResourceURL`. Returns `undefined` for an unknown name, as VM does (TM returns `null`). |
-| `GM_getResourceURL`<br>`GM.getResourceUrl` (case is different) | ✅ | ✓ | ✓ | ✓ | Returns a `blob:` URL for the file, as VM does (TM returns a `data:` URL). `GM_getResourceURL(name, false)` returns a `data:` URL, for pages that block `blob:` URLs. Repeat calls give the same URL. Returns `undefined` for an unknown name (TM returns `null`). |
+### `GM_getResourceText`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ |   |
+
+Reads the text of a file the script declared with `@resource`.
+
+```js
+GM_getResourceText(name)    // → a string
+```
+
+- Returns the text of the resource named `name`, decoded as UTF-8.
+  For binary files, use `GM_getResourceURL`.
+- Returns `undefined` for an unknown name, as VM does, and `""` for a
+  resource that failed to download.
+
+### `GM_getResourceURL`
+
+| SourceMonkey | TM | VM | GM4 |
+|:------------:|:--:|:--:|:--:|
+| ✅ | ✓ | ✓ | ✓ |
+
+Gives a URL for a file the script declared with `@resource`, such as for
+an `<img>`.
+
+```js
+GM_getResourceURL(name)           // → a blob: URL
+GM_getResourceURL(name, false)    // → a data: URL
+```
+
+- The `GM.` form is spelled `GM.getResourceUrl`, with `Url` in place
+  of `URL`.
+- Returns a `blob:` URL for the resource named `name`, as VM does.
+- With `false` as the second argument, it returns a `data:` URL, for
+  pages that block `blob:` URLs.
+- Repeat calls give the same URL.
+- Returns `undefined` for an unknown name, and `""` for a resource
+  that failed to download.
 
 ---
 
