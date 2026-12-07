@@ -149,6 +149,14 @@ export async function createFixtureServer(pagesDir: string, examplesDir: string)
           // tag (a fragment) really stayed inside the browser.
           res.end(JSON.stringify({ method: req.method, url: req.url, headers: req.headers }, null, 2));
         };
+        // `?redirect307` answers with a 307 to the same route without
+        // the param, so the method and body carry over to a new URL.
+        if (url.searchParams.has('redirect307')) {
+          url.searchParams.delete('redirect307');
+          res.writeHead(307, { Location: url.pathname + url.search, 'Cache-Control': 'no-store' });
+          res.end();
+          return;
+        }
         // `?delay=N` holds the whole response — headers included — so a
         // test can keep one request in flight while another runs. The
         // param rides in the URL on purpose: same-URL overlap tests

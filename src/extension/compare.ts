@@ -58,8 +58,8 @@ import {
   scriptLabel,
   viewerUrl,
 } from '../script-display.js';
-import { collectionCell, declaredHomepage } from './script-details.js';
-import { getValue, getValues, type ParsedHeader } from '../userscript-header.js';
+import { collectionCell } from './script-details.js';
+import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../userscript-header.js';
 import {
   headingPrefixEl,
   HEADING_SEPARATOR,

@@ -234,6 +234,24 @@ export function getValue(header: ParsedHeader, tag: string): string | undefined 
   return undefined;
 }
 
+// The script's homepage, as the header declares it. TM treats
+// `@homepageURL`, `@website` and `@source` as other names for
+// `@homepage`, and the first one present wins.
+//
+// Read here by `GM_info.script.homepage`, the Homepage row on the script
+// and compare pages, and the hosting-site row's duplicate check. They
+// have to agree on what counts, or the duplicate check silently stops
+// matching a homepage the row shows.
+const HOMEPAGE_TAGS = ['homepage', 'homepageURL', 'website', 'source'];
+
+export function declaredHomepage(header: ParsedHeader): string | undefined {
+  for (const tag of HOMEPAGE_TAGS) {
+    const v = getValue(header, tag);
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
 // All non-localized values for `tag`, in source order.
 export function getValues(header: ParsedHeader, tag: string): string[] {
   const t = tag.toLowerCase();

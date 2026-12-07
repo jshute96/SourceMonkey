@@ -152,6 +152,15 @@ export function splitHeaders(headers: Record<string, string> | undefined): Split
 // a site's cross-origin check, and that is a thing a script should have
 // to ask for rather than something every request quietly does. A script
 // that needs it passes it in `headers` like any other.
+//
+// Redirects need a second rule. A per-request rule matches its
+// request's tagged URL, so a 307/308 that keeps the POST and moves it
+// to another URL leaves that rule behind and our `Origin` goes out on
+// the new hop. `ORIGIN_RULE_ID` is a standing rule that removes
+// `Origin` from every XHR-type request this extension starts outside a
+// tab, whatever the URL.
+// The per-request removal stays too, so the first hop doesn't depend
+// on the standing rule having been installed.
 const ORIGIN_LESS_METHODS = new Set(['GET', 'HEAD']);
 
 function defaultRemovedHeaders(method: string): string[] {
@@ -243,7 +252,8 @@ export interface HeaderRuleSpec {
 //
 // Everything from XHR_RULE_ID_MIN up is this module's band —
 // `clearStaleHeaderRules` deletes any session rule in it at startup, so
-// a future subsystem that wants its own session rule must stay below.
+// a future subsystem that wants its own session rule must stay below,
+// and clear of `ORIGIN_RULE_ID` (XHR_RULE_ID_MIN - 1).
 //
 // Ids only have to be unique among *live* rules and each is released
 // when its request settles, so the counter wraps. A collision needs
@@ -295,6 +305,59 @@ async function runStaleSweep(): Promise<void> {
   }
 }
 
+// The standing rule that removes our `Origin` from every request this
+// extension starts, redirect hops included (see `defaultRemovedHeaders`).
+// It sits just below the XHR band, so the startup sweep leaves it alone.
+const ORIGIN_RULE_ID = XHR_RULE_ID_MIN - 1;
+
+// Per-request rules sit above the standing `Origin` rule, so a
+// caller-supplied `Origin` wins over that rule's removal: DNR leaves a
+// header alone in lower-priority rules once a higher one has set it.
+// Per-request rules never have to arbitrate among themselves, since
+// the URL tag means at most one of them matches a request.
+const ORIGIN_RULE_PRIORITY = 1;
+const HEADER_RULE_PRIORITY = ORIGIN_RULE_PRIORITY + 1;
+
+export function buildOriginRule(): chrome.declarativeNetRequest.Rule | null {
+  const initiator = selfInitiatorDomain();
+  // Without an initiator the rule would reach other extensions'
+  // requests, so it isn't built at all.
+  if (!initiator) return null;
+  return {
+    id: ORIGIN_RULE_ID,
+    priority: ORIGIN_RULE_PRIORITY,
+    action: {
+      type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
+      requestHeaders: [{
+        header: 'origin',
+        operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation,
+      }],
+    },
+    condition: {
+      tabIds: [-1],
+      initiatorDomains: [initiator],
+      resourceTypes: ['xmlhttprequest' as chrome.declarativeNetRequest.ResourceType],
+    },
+  };
+}
+
+// Install (or replace) the standing `Origin` rule. Session rules
+// outlive the worker, so this runs at every startup and replaces the
+// previous worker's copy. Callers don't wait on it: a later worker
+// finds the previous copy still live, and a request in the first
+// worker's first moments still has its per-request removal on the
+// first hop.
+export async function installOriginRule(): Promise<void> {
+  const dnr = chrome.declarativeNetRequest;
+  const rule = buildOriginRule();
+  if (!dnr || !rule) return;
+  try {
+    await dnr.updateSessionRules({ removeRuleIds: [rule.id], addRules: [rule] });
+  } catch (err) {
+    console.info('[SourceMonkey] could not install the Origin removal rule', err);
+  }
+}
+
 // Build the session rule that applies `surgical` to the request for
 // `url`. Returns null when there's nothing to do — no overrides and
 // nothing to remove — so the common request costs no rule at all.
@@ -332,10 +395,7 @@ export function buildHeaderRule(
     target,
     rule: {
       id,
-      // Constant. Priority never has to arbitrate between our own
-      // rules: the URL tag means at most one of them matches any given
-      // request.
-      priority: 1,
+      priority: HEADER_RULE_PRIORITY,
       action: {
         type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
         requestHeaders,

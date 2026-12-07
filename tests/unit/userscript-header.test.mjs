@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import {
   parseHeader,
+  declaredHomepage,
   getValue,
   getValues,
   getLocalized,
@@ -402,4 +403,13 @@ test('a BOM does not shift the line numbering', () => {
   const h = parseHeader('﻿// ==UserScript==\n// @name B\n// @match https://e/*\n// ==/UserScript==\n');
   assert.equal(h.startLine, 1);
   assert.deepEqual(h.tags.map((t) => t.line), [2, 3]);
+});
+
+test('declaredHomepage: @homepage first, then @homepageURL, @website and @source', () => {
+  const header = (lines) => parseHeader(`// ==UserScript==\n${lines.map((l) => `// ${l}\n`).join('')}// ==/UserScript==\n`);
+  assert.equal(declaredHomepage(header(['@source https://s', '@homepage https://h'])), 'https://h');
+  assert.equal(declaredHomepage(header(['@website https://w', '@homepageURL https://u'])), 'https://u');
+  assert.equal(declaredHomepage(header(['@source https://s', '@website https://w'])), 'https://w');
+  assert.equal(declaredHomepage(header(['@source https://s'])), 'https://s');
+  assert.equal(declaredHomepage(header(['@name x'])), undefined);
 });

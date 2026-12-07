@@ -15,6 +15,7 @@ import {
   isForbiddenHeader,
   splitHeaders,
   buildHeaderRule,
+  buildOriginRule,
   taggedRequestUrl,
 } from '../../dist/extension/gm-xhr-headers.js';
 
@@ -176,4 +177,20 @@ test('buildHeaderRule: hands back the URL to fetch', () => {
   const spec = buildHeaderRule('https://example.com/a?q=a b', { referer: 'https://a.test/' });
   assert.equal(spec.target, taggedRequestUrl('https://example.com/a?q=a b', spec.id));
   assert.equal(spec.rule.condition.urlFilter, `|${spec.target}|`);
+});
+
+test('buildOriginRule: removes Origin from our own requests, below the per-request rules', () => {
+  const rule = buildOriginRule();
+  assert.deepEqual(rule.action.requestHeaders, [{ header: 'origin', operation: 'remove' }]);
+  // No URL condition: it has to match redirect hops, whatever their URL.
+  assert.equal(rule.condition.urlFilter, undefined);
+  assert.equal(rule.condition.regexFilter, undefined);
+  assert.deepEqual(rule.condition.initiatorDomains, ['test-extension-id']);
+  assert.deepEqual(rule.condition.tabIds, [-1]);
+  // A caller-supplied Origin is set by the per-request rule, which has
+  // to outrank this one for the value to survive.
+  const spec = buildHeaderRule('https://example.com/api', { origin: 'https://example.com' }, 'POST');
+  assert.ok(spec.rule.priority > rule.priority);
+  // Below the XHR band, so the startup sweep doesn't delete it.
+  assert.ok(rule.id < spec.id);
 });

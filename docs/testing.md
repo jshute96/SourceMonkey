@@ -164,6 +164,8 @@ It runs against real headless Chromium with `chrome.userScripts`,
       tag stayed inside the browser). `delay` holds the whole response,
       which is how the header-surgery tests keep two same-URL requests
       overlapping.
+      `?redirect307` answers with a 307 to the same route without that
+      param, so a POST arrives at a second URL.
   - `getServiceWorker` — re-resolves a live SW handle each call (MV3
     workers idle out).
   - `extensionId` — the deterministic ID of the unpacked extension.

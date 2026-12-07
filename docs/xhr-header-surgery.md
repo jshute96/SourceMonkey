@@ -182,6 +182,20 @@ Only one header is touched without being asked:
   should act on and advertises that the user runs SourceMonkey.
   Measured: a SW `fetch` sends it on POST, not on GET or HEAD.
 - A caller-supplied `Origin` wins over the removal.
+- A standing session rule (`ORIGIN_RULE_ID`, just below the XHR band)
+  also removes `Origin` from every `xmlhttprequest`-type request the
+  extension starts outside a tab, whatever the URL.
+  - It covers redirect hops the per-request rule doesn't match: a
+    307/308 keeps the POST and would otherwise carry our `Origin` to
+    the new URL.
+  - It also reaches the worker's own fetches (collection refreshes,
+    update checks, GitHub API calls). Those are all GETs, which carry
+    no `Origin`, and host permissions mean CORS doesn't depend on it.
+  - It is installed at each worker startup, without waiting. Session
+    rules outlive the worker, so only the first worker of a browser
+    session has a short window before it is in place.
+  - Its priority is below the per-request rules, so a caller-supplied
+    `Origin` still wins on the first hop.
 
 **`Sec-Fetch-Site` is deliberately not defaulted.** Claiming
 `same-origin` defeats a cross-origin check the site put there on
@@ -295,8 +309,10 @@ nothing ordinary happens.
 ## Blind spots
 
 - **Redirects.** The rule matches the original URL, so a 30x hop goes
-  out without the overrides and without the `Origin` removal. A
-  `Cookie` override doesn't follow; the user's own cookies do.
+  out without the overrides. A `Cookie` override doesn't follow; the
+  user's own cookies do. A caller-supplied `Origin` doesn't follow
+  either; the hop goes out with no `Origin`, since the standing rule
+  in [Defaults](#defaults) still removes ours.
   - The tag *does* follow — a redirect target with no fragment of its
     own inherits the request's — so a hop that lands back on the
     original URL re-matches the still-live rule and does get the

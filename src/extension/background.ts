@@ -278,7 +278,7 @@ import {
   runXhr,
 } from './gm-xhr.js';
 import type { GmXhrEvent, GmXhrRequestPayload, GmXhrStreamEvent } from '../gm-xhr-types.js';
-import { clearStaleHeaderRules } from './gm-xhr-headers.js';
+import { clearStaleHeaderRules, installOriginRule } from './gm-xhr-headers.js';
 import {
   connectBlockedMessage,
   connectCancelledMessage,
@@ -6307,6 +6307,9 @@ installStallMonitor();
 // event that woke this worker may itself be an XHR, so the sweep isn't
 // alone here — `installHeaderRule` waits on it rather than racing it.
 void clearStaleHeaderRules();
+// Removes our `Origin` from redirect hops that the per-request rules
+// don't match.
+void installOriginRule();
 installScriptMessageListener();
 installPageFetchListener();
 installPageLogWriteListener();

@@ -52,7 +52,7 @@ import {
   collectionAnchorId,
 } from './collection-display.js';
 import { wireNamedTabLink } from './page-links.js';
-import { getValue, getValues, type ParsedHeader } from '../userscript-header.js';
+import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../userscript-header.js';
 import { versionRelation, type VersionRelation } from '../version-compare.js';
 import { probeLabel, type VersionProbe } from '../version-probe.js';
 
@@ -381,15 +381,6 @@ function addSitePage(dl: HTMLDListElement, locationUrl: string, homepage: string
   const row = sitePageRow(locationUrl, homepage);
   if (!row) return;
   appendRow(dl, row.label, openInNewTabAnchor(row.url, row.url));
-}
-
-// The header's own claim about where the script lives: the two
-// spellings of the tag, first one wins. Read in three places — the
-// Homepage row here and on the compare page, and the hosting-site
-// row's duplicate check — which have to agree on what counts, or the
-// check silently stops matching when this grows a tag.
-export function declaredHomepage(h: ParsedHeader): string | undefined {
-  return getValue(h, 'homepage') ?? getValue(h, 'homepageURL');
 }
 
 function addText(dl: HTMLDListElement, label: string, value: string | undefined): void {

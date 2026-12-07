@@ -84,7 +84,7 @@ the Notes column mentions it.
 | `@author` | ⚪ | ✓ |   |   | The script's author. |
 | `@copyright` | ⚪ | ✓ |   |   | The script's copyright notice. |
 | `@homepageURL` / `@homepage` | 👁 | ✓ | ✓ |   | The script's home page. SourceMonkey shows it as the **Homepage** link on the script page. TM and VM link it from their script lists. |
-| `@website` / `@source` | ⚪ | ✓ |   |   | TM's aliases of `@homepageURL`. |
+| `@website` / `@source` | 👁 | ✓ |   |   | TM's aliases of `@homepageURL`, also shown as the **Homepage** link. When a script has more than one of these tags, `@homepage` comes first, then `@homepageURL`, `@website` and `@source`. |
 | `@supportURL` | ⚪ | ✓ | ✓ |   | A page for support requests. TM and VM link it from their script lists. |
 | `@icon` | ✅ | ✓ | ✓ | ✓ | The icon shown beside the script in SourceMonkey's pages, in place of the site's favicon. Takes the same URLs as `@require`: see [`@require`, `@resource` and `@icon` URLs](#require-resource-and-icon-urls). |
 | `@iconURL` / `@defaulticon` | ✅ | ✓ |   |   | TM's aliases of `@icon`. When a script has more than one, SourceMonkey uses `@icon` first, then `@iconURL`, then `@defaulticon`. |

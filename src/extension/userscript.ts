@@ -133,6 +133,7 @@ import {
   type ScriptStatusView,
 } from '../script-display.js';
 import {
+  declaredHomepage,
   getValue,
   parseHeader,
   splitHeaderBody,
@@ -210,7 +211,7 @@ import {
 import { CodeTabsView, type CodeTab } from './code-tabs.js';
 import { makeCopyButton } from './copy-button.js';
 import { markFileChanges, missingFiles, scriptFileTag } from './file-changes.js';
-import { declaredHomepage, renderDetails, renderRemovedDetails, type RemovedDetails } from './script-details.js';
+import { renderDetails, renderRemovedDetails, type RemovedDetails } from './script-details.js';
 import {
   connectGrantsKey,
   getConnectGrants,

@@ -354,9 +354,11 @@ Both name the script the same way, pivoted for where they're read.
          second row called `Homepage` would collide with the
          `@homepage` row directly beneath it.
        - Omitted when the row would only repeat what's already on
-         screen: the script's own `@homepage` / `@homepageURL` names
-         the same script, or the Location is itself the page URL.
-     - `Homepage` (`@homepage` / `@homepageURL`) — straight after the
+         screen: the script's own homepage names the same script, or
+         the Location is itself the page URL.
+     - `Homepage` (`@homepage`, or its aliases `@homepageURL`,
+       `@website` and `@source`, the first present winning; the same
+       value as `GM_info.script.homepage`) — straight after the
        hosting-site row: both name a page about this script, one
        derived from where it lives and one claimed by the file itself,
        so reading them together is what shows when they disagree. An

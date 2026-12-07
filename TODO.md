@@ -605,9 +605,9 @@ extension `Origin` is removed by default. What's still open:
   reports as a test attachment under the `tampermonkey` project
   (`SM_PRINT_WIRE_HEADERS=1` prints it; see `docs/testing.md`).
 - **Redirects skip the surgery.** The rule matches the original URL,
-  so a 30x hop goes out without the overrides and without the `Origin`
-  removal. Fixing it means predicting the target (can't) or rewriting
-  on `onBeforeRedirect`, which MV3 doesn't offer for this.
+  so a 30x hop goes out without the overrides (a caller-supplied
+  `Origin` included). Fixing it means predicting the target (can't) or
+  rewriting on `onBeforeRedirect`, which MV3 doesn't offer for this.
 - **`finalUrl` across redirects** is still `res.url`, which is right
   for what fetch reports but doesn't expose the intermediate hops.
 - **The header-stall backstop has no test.** `XHR_HEADER_STALL_MS` is a

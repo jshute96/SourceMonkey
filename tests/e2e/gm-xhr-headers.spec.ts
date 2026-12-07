@@ -51,6 +51,13 @@ test.describe('GM_xmlhttpRequest header surgery', () => {
       urlSuffix?: string;
     },
   ): Promise<Record<string, string>> {
+    return (await echo(opts)).headers;
+  }
+
+  // Like `echoHeaders`, but also gives the request target the server saw.
+  async function echo(
+    opts: Parameters<typeof echoHeaders>[0],
+  ): Promise<{ url: string; headers: Record<string, string> }> {
     scriptsDir.write({
       relativePath: 'a.user.js',
       meta: {
@@ -79,7 +86,7 @@ test.describe('GM_xmlhttpRequest header surgery', () => {
     await expect(page.locator('body')).toHaveAttribute('data-sm-echo', /sec-fetch-site/);
     const body = await page.locator('body').getAttribute('data-sm-echo');
     await page.close();
-    return (JSON.parse(body ?? '{}') as { headers: Record<string, string> }).headers;
+    return JSON.parse(body ?? '{}') as { url: string; headers: Record<string, string> };
   }
 
   test('a Sec-Fetch-* override reaches the server', async ({
@@ -241,6 +248,25 @@ test.describe('GM_xmlhttpRequest header surgery', () => {
       method: 'POST',
     });
     // Unremoved this reads chrome-extension://<id>.
+    expect(headers['origin']).toBeUndefined();
+  });
+
+  test('a POST redirected with 307 drops our Origin on the new hop too', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    // The per-request rule matches only the original URL, so this hop
+    // relies on the standing Origin rule.
+    const { url, headers } = await echo({
+      extensionContext,
+      fixtureServerUrl: fixtureServer.baseUrl,
+      sm,
+      headers: {},
+      method: 'POST',
+      urlSuffix: '?redirect307',
+    });
+    // The echo came from the redirect target, and the POST body followed.
+    expect(url).toBe('/__echo');
+    expect(headers['content-length']).toBe('6');
     expect(headers['origin']).toBeUndefined();
   });
 

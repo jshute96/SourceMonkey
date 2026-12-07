@@ -84,7 +84,7 @@ import {
   type StoredScript,
   type StoredCollection,
 } from './script-store.js';
-import { CONTEXT_MENU_RUN_AT, SUPPORTED_RUN_AT, getValue, getValues, hasTag, type ParsedHeader } from '../userscript-header.js';
+import { CONTEXT_MENU_RUN_AT, SUPPORTED_RUN_AT, declaredHomepage, getValue, getValues, hasTag, type ParsedHeader } from '../userscript-header.js';
 import { isManualScript } from '../script-build.js';
 import { distillResources, resourceProblemMessage } from '../external-files.js';
 import {
@@ -717,7 +717,7 @@ function buildGmInfoInput(
   }
   // TM folds its aliases into the canonical key; do the same so
   // GM_info agrees with what the viewer shows for the icon.
-  passthrough.homepage ??= firstValue(header, ['homepageURL', 'website', 'source']);
+  passthrough.homepage = declaredHomepage(header) ?? null;
   passthrough.icon = iconRefFromHeader(header);
   passthrough.icon64 ??= getValue(header, 'icon64URL') ?? null;
   return {
@@ -747,14 +747,6 @@ function buildGmInfoInput(
     noframes: hasTag(header, 'noframes'),
     userAgentData: readUserAgentData(),
   };
-}
-
-function firstValue(header: ParsedHeader, tags: readonly string[]): string | null {
-  for (const tag of tags) {
-    const v = getValue(header, tag);
-    if (v !== undefined) return v;
-  }
-  return null;
 }
 
 // Snapshot `navigator.userAgentData` once per SW lifetime. It
