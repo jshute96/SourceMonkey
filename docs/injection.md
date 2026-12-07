@@ -2252,7 +2252,7 @@ Rules it lives by:
   full-namespace storage scan was holding the worker thread across the
   whole window. With that gone, joiners cost 12–14ms against the
   owner's 44ms. See
-  [diagnostics.md](diagnostics.md#read-collection-is-still-slow) — the
+  [diagnostics.md](diagnostics.md#case-study-what-made-read-collection-slow) — the
   false starts are recorded there on purpose.
 
 ### Parse check off the critical path

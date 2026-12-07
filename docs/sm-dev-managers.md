@@ -2,7 +2,7 @@
 
 Status: proposal, partly built. Built so far:
 
-- `--json` on the existing commands (see [sm-dev-json.md](sm-dev-json.md));
+- `--json` on the existing commands (see [sm-dev-json.md](user-guide/sm-dev-json.md));
 - script and collection numbers;
 - for SourceMonkey: `collection list|show|enable|disable|refresh|rename`
   and `script list|show|print|save|enable|disable|refresh|install|uninstall|move`;
@@ -485,7 +485,7 @@ What `script show` shows, where the manager has it:
 - **`--json`**: a global option that puts every command with a JSON
   form into JSON mode. `--json` / `--nojson` on one command override it.
   The full spec, with schemas and examples, is in
-  [sm-dev-json.md](sm-dev-json.md).
+  [sm-dev-json.md](user-guide/sm-dev-json.md).
 - **Why a flag rather than always:** text stays readable for people and
   for agents reading a terminal, and the tables can change wording
   freely. JSON is the stable form scripts can parse.

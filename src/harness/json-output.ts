@@ -1,7 +1,7 @@
 // `--json` output: the shapes each command's result takes, and how a
 // result travels from the run to the client that prints it.
 //
-// The types here are the spec's (docs/sm-dev-json.md): change them
+// The types here are the spec's (docs/user-guide/sm-dev-json.md): change them
 // together. Field names and enum meanings are fixed once released;
 // fields and enum values can be added.
 //

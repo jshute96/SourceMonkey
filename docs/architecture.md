@@ -532,7 +532,8 @@ takes effect:
 - [harness-design.md](harness-design.md) — the development and testing
   harness other repos install: `sm-dev` and the Playwright fixture,
   which push scripts into the real extension and record what they do.
-  User-facing side in [harness-guide.md](harness-guide.md).
+  User-facing side in [sm-dev-reference.md](user-guide/sm-dev-reference.md)
+  and [writing-tests.md](user-guide/writing-tests.md).
 - [sm-dev-design.md](sm-dev-design.md) — internals of the harness's
   `sm-dev` command-line tool: runs and clients, tabs, page commands,
   tab claims, test collections, the extension's event stream.

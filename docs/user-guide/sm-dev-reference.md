@@ -1,32 +1,19 @@
-# Testing userscripts with the SourceMonkey harness
+# sm-dev reference
 
-The harness lets you probe sites, run a script under development, and
-write regression tests from a repo of userscripts, with the script
-running in the real SourceMonkey extension.
+This page covers all of `sm-dev`'s commands and options.
 
-It has two parts:
-
-- **`sm-dev`**, a command-line tool for interactive work: open a site
-  with your script running, watch what it does, poke at the page, edit,
-  repeat.
-- **A Playwright fixture** for writing specs once the script works.
-
-For how it works inside, see [harness-design.md](harness-design.md)
-and [sm-dev-design.md](sm-dev-design.md).
-
-For coding agents, the
-[SourceMonkey-dev skill](../skills/SourceMonkey-dev/SKILL.md) is a
-shorter, task-focused version of this guide. The
-[SourceMonkey-userscripts skill](../skills/SourceMonkey-userscripts/SKILL.md)
-covers writing the scripts themselves, and the
-[SourceMonkey-friction skill](../skills/SourceMonkey-friction/SKILL.md)
-has agents log where the tools got in the way.
+- To get started, see [Testing userscripts with sm-dev](sm-dev.md).
+- To write Playwright tests for scripts, see
+  [Writing tests for userscripts](writing-tests.md).
+- For how it works inside, see [harness-design.md](../harness-design.md)
+  and [sm-dev-design.md](../sm-dev-design.md).
+- For coding agents, the
+  [SourceMonkey-dev skill](../../skills/SourceMonkey-dev/SKILL.md) is a
+  shorter, task-focused version of this guide.
 
 ## Contents
 
-- [What you get](#what-you-get)
-- [Setup](#setup)
-- [Quick start](#quick-start)
+- [Installing and running sm-dev](#installing-and-running-sm-dev)
 - [How sm-dev works](#how-sm-dev-works)
 - [A browser to work in](#a-browser-to-work-in)
 - [How scripts run](#how-scripts-run)
@@ -39,75 +26,55 @@ has agents log where the tools got in the way.
 - [Logs](#logs)
 - [Waiting](#waiting)
 - [Background runs and logs](#background-runs-and-logs)
-- [Writing specs: the Playwright fixture](#writing-specs-the-playwright-fixture)
 - [Known limitations](#known-limitations)
 - [Troubleshooting](#troubleshooting)
 
-## What you get
+## Installing and running sm-dev
 
-- **The real manager.** Your script runs in the SourceMonkey extension,
-  in the browser sm-dev drives:
-  - the header is validated;
-  - `@match` / `@include` / `@exclude` decide whether it runs;
-  - `@run-at` is honored;
-  - `@require` files load, with local copies overriding GitHub URLs the
-    way the extension does;
-  - `@grant` decides which `GM_*` names exist;
-  - the script lands in the world (page or isolated) Chrome gives it.
-- **Real `GM_*` behavior.** Storage with cross-tab broadcast,
-  `GM_xmlhttpRequest` with the extension's own request identity, menu
-  commands you can fire, tab opens, downloads and notifications you can
-  inspect.
-- **Nothing left behind.** The run's scripts live in a test collection
-  of its own, removed when it ends, and only they run in the run's tabs
-  (see [How scripts run](#how-scripts-run)).
-- **The script's own reports.** sm-dev reports whether the script
-  started, was skipped because the URL didn't match, or threw. It
-  attributes each report the same way the extension's Log tab does.
+[Getting sm-dev](sm-dev.md#getting-sm-dev) covers the usual ways to
+install and run `sm-dev`. This section covers the details.
 
-## Setup
-
-### Requirements
-
-- Node 22+ and pnpm (or npm).
-- A browser to work in. By default each run launches its own, with
-  SourceMonkey loaded. See [A browser to work in](#a-browser-to-work-in).
-- `@playwright/test` in the repo (`pnpm add -D @playwright/test`), for
-  the fixture and the `playwright` command below.
-- Playwright's Chromium, for that browser. `pnpm install` doesn't fetch
-  it. Run `pnpm exec playwright install chromium`, and run it again
-  after each Playwright update. Each Playwright version needs its own
-  Chromium build.
+- `sm-dev` requires Node 22+ and pnpm (or npm).
+- Commands that start a browser need Playwright's Chromium.
+  `pnpm install` doesn't fetch it. Run
+  `pnpm exec playwright install chromium`, and run it again after each
+  Playwright update. Each Playwright version needs its own Chromium
+  build.
   - Under `npx sm-dev@latest` or a global install, `@playwright/test`
     isn't installed beside sm-dev, so sm-dev uses its own copy of
     Playwright. When that copy's Chromium is missing, sm-dev prints the
     command that installs it.
-- For a lasting browser of your own, SourceMonkey must be loaded in
-  that browser with "Allow User Scripts" enabled. See
-  [Setting it up](#setting-it-up).
-
-### Install
-
-In a repo of userscripts, install the `sourcemonkey` package from npm:
-
-```sh
-pnpm add -D sourcemonkey     # or: npm install -D sourcemonkey
-```
-
-To use `sm-dev` outside a repo:
-
-- **Without installing anything:** `npx sm-dev@latest --help`. A bare
-  `npx sm-dev` keeps running the version npx cached first.
-- **Installed globally:** `npm install -g sm-dev` (or
-  `pnpm add -g sm-dev`), then run `sm-dev`. Update it with
-  `npm update -g sm-dev` (or `pnpm update -g --latest sm-dev`).
 - The `sm-dev` package only runs the command from `sourcemonkey`.
-- `sm-dev --version` shows which copy runs, and where it's installed.
-- `sm-dev --version` and `start` also report when a newer version is
+- `sm-dev --version` and `start` report when a newer version is
   available. When sm-dev can tell how it was installed, they also show
   the command that updates it.
-- sm-dev checks the npm registry for a newer version about once a day.
-  Set `SM_DEV_NO_UPDATE_CHECK=1` to turn off the check.
+  - sm-dev checks the npm registry for a newer version about once a
+    day. Set `SM_DEV_NO_UPDATE_CHECK=1` to turn off the check.
+
+### Running it
+
+- Installing the package puts `sm-dev` on your project's path (pnpm
+  links it into `node_modules/.bin`). Run it as `pnpm sm-dev …` or
+  `pnpm exec sm-dev …` (`npx sm-dev …` with npm).
+- Without installing it, run `npx sm-dev@latest …`.
+- Installed globally, run `sm-dev …`. Inside a project that has its own
+  copy (a `sourcemonkey` or `sm-dev` dependency, or a SourceMonkey
+  checkout), the global `sm-dev` runs that copy. That way the global
+  command runs the same version the project's specs use.
+  - In a project that lists one but hasn't installed it, sm-dev reports
+    an error with the install command.
+  - Set `SM_DEV_NO_LOCAL=1` to run the global copy anyway.
+  - `npx sm-dev@latest` always runs the version it downloaded.
+- In a SourceMonkey checkout, run `scripts/sm-dev`, or `pnpm sm-dev`
+  (a `package.json` script that runs it).
+  - `pnpm exec sm-dev` finds only a copy on your PATH there, if any.
+    It skips package scripts, and pnpm never links a package's own bin
+    into itself.
+  - Both forms run what `lib/` holds and never build it. Use
+    `pnpm run build` to build it.
+- The examples below write it as plain `sm-dev`.
+
+### Installing from a SourceMonkey checkout
 
 When you install from a checkout on disk (`file:../SourceMonkey`, while
 working on both), also add this to `package.json`:
@@ -125,137 +92,6 @@ working on both), also add this to `package.json`:
   copy at install time.
   - pnpm copies SourceMonkey's `lib/` as it is and doesn't build it.
     Build in the SourceMonkey checkout first (`pnpm run build`).
-
-### Running `sm-dev`
-
-- Installing the package puts `sm-dev` on your project's path (pnpm
-  links it into `node_modules/.bin`). Run it as `pnpm sm-dev …` or
-  `pnpm exec sm-dev …` (`npx sm-dev …` with npm).
-- Without installing it, run `npx sm-dev@latest …`.
-- Installed globally, run `sm-dev …`. Inside a project that has its own
-  copy (a `sourcemonkey` or `sm-dev` dependency, or a SourceMonkey
-  checkout), the global `sm-dev` runs that copy. That way the global command
-  runs the same version the project's specs use.
-  - In a project that lists one but hasn't installed it, sm-dev reports
-    an error with the install command.
-  - Set `SM_DEV_NO_LOCAL=1` to run the global copy anyway.
-  - `npx sm-dev@latest` always runs the version it downloaded.
-- In a SourceMonkey checkout, run `scripts/sm-dev`, or `pnpm sm-dev`
-  (a `package.json` script that runs it).
-  - `pnpm exec sm-dev` finds only a copy on your PATH there, if any.
-    It skips package scripts, and pnpm never links a package's own bin
-    into itself.
-  - Both forms run what `lib/` holds and never build it. Use
-    `pnpm run build` to build it.
-- The examples below write it as plain `sm-dev`.
-
-### Writing specs as ES modules
-
-- The package is written as ES modules (ESM: files that use `import` /
-  `export`, rather than CommonJS's `require()` / `module.exports`).
-- A CommonJS spec can't `require()` it reliably, so write specs and
-  fixtures as ESM. Name them `.mjs`, or set `"type": "module"` in
-  `package.json` to make plain `.js` files ESM. Playwright runs either.
-- Type declarations ship with the package, so a TypeScript spec gets
-  types without extra setup. Keep `skipLibCheck` enabled. Some
-  declarations mention Chrome's extension types.
-
-## Quick start
-
-### 1. Pick a browser
-
-- By default, each run launches a temp browser of its own, with
-  SourceMonkey loaded, and closes it when the run ends. It needs no
-  setup.
-- For sites that need a login, open a lasting browser instead, and add
-  `--open-browser` to the commands below:
-
-```sh
-sm-dev --open-browser
-```
-
-- A Chrome window opens, listening for sm-dev on port 9233.
-- The browser stays open across runs and keeps its profile. Sign in
-  there once to the sites your scripts need.
-- The first time, load SourceMonkey into it (see
-  [Setting it up](#setting-it-up)). The profile keeps the extension.
-
-### 2. Start a run
-
-```sh
-sm-dev --interactive start sites/example.com/add-button.user.js --watch
-```
-
-- `start` pushes the script into SourceMonkey and opens its page (the
-  first URL its `@match` implies) in tab `T1`, where the script runs.
-- The run then streams the script's console output and errors, and
-  reports whether the script started.
-- `--watch` pushes the script again and reloads the page on each save.
-- `--interactive` then shows a `> ` prompt for more commands. When the
-  run shows a prompt, the temp browser has a visible window.
-
-### 3. Work at the prompt
-
-```
-> status              # the run, its tabs, and each script's state
-> snapshot --visible  # what's on screen, with element refs (e12)
-> click e12           # click one, and wait for the page to settle
-> menu                # the script's menu commands
-> menu M1             # fire one
-> values              # what the script stored
-> exit                # end the run (or Ctrl-D)
-```
-
-### From an agent or a script
-
-The same session works without a prompt. `--detach` leaves the run in
-the background, and each later `sm-dev` command connects to that run.
-
-```sh
-sm-dev start sites/example.com/add-button.user.js --watch --detach
-sm-dev snapshot --visible
-sm-dev click e12
-sm-dev menu Bump -- values    # fire a menu command, then show stored values
-sm-dev stop
-```
-
-A run prints what happens as it goes:
-
-```
-[sm-dev] Pushed to SourceMonkey: sites/example.com/add-button.user.js
-[sm-dev] Opening https://example.com/items/42 in T1 [targetId=61023580282B1D684FAF4072C201AB51]
-[event] Add button started on https://example.com/items/42
-[script log] [add-button] toolbar found, button inserted
-[event] GM_setValue lastItem = "42"
-```
-
-- On a page the header does not cover, nothing runs and no `started`
-  line is shown. `sm-dev match <script> <url>` shows which rule keeps
-  the script from running there.
-- For a header problem, sm-dev prints the same message the extension's
-  viewer shows, and doesn't push the script.
-- A long stored value is cut after 100 characters in its `GM_setValue`
-  line; `get` and `values` show it whole.
-- A DOM node logged to the console, at any level, prints as its opening
-  tag (`<main id="target">`), cut at 120 characters.
-- Stack references to a script's own `sourcemonkey://SourceMonkey/...`
-  URLs print decoded once, as in the viewer's Log tab. A file named
-  `a%20b.user.js` shows as that, not `a%2520b.user.js`.
-
-Once the script works, capture it in a spec (see
-[Writing specs](#writing-specs-the-playwright-fixture)):
-
-```js
-import { test, expect } from 'sourcemonkey/harness';
-
-test('adds the button', async ({ page, loadUserscript, reports }) => {
-  await loadUserscript('sites/example.com/add-button.user.js');
-  await page.goto('https://example.com/items/42');
-  await reports.waitForStart();
-  await expect(page.locator('#add-button')).toBeVisible();
-  expect(reports.errors()).toEqual([]);
-});
-```
 
 ## How sm-dev works
 
@@ -500,7 +336,7 @@ SourceMonkey installed works too, given that port.
   refuses the run and reports which one to update and how. When one is
   older but still compatible, the run starts with a note naming the
   older one and how to update it.
-- How it works: [sm-dev-design.md](sm-dev-design.md#tab-claims).
+- How it works: [sm-dev-design.md](../sm-dev-design.md#tab-claims).
 
 ### Setting it up
 
@@ -604,9 +440,9 @@ sm-dev --existing-browser manager disable          # turn SourceMonkey off there
     is never replaced: `start` refuses, naming it.
   - The `collection` and `script` commands work on its scripts, in one
     collection, `C0`.
-  - Details: [sm-dev-violentmonkey.md](sm-dev-violentmonkey.md), and
+  - Details: [sm-dev-violentmonkey.md](../sm-dev-violentmonkey.md), and
     for Tampermonkey's differences,
-    [sm-dev-tampermonkey.md](sm-dev-tampermonkey.md).
+    [sm-dev-tampermonkey.md](../sm-dev-tampermonkey.md).
 - A browser can hold multiple managers. Each one enabled beside the
   chosen one runs its scripts too. sm-dev warns about it when it
   connects and in `status`, with the command that turns it off.
@@ -649,7 +485,7 @@ sm-dev --existing-browser manager disable          # turn SourceMonkey off there
   run ends.
 - In the run's tabs, SourceMonkey's toolbar icon shows a cyan **T** at
   its top left. Your own tabs don't show it.
-- See [sm-dev-design.md](sm-dev-design.md#tab-claims) for how this
+- See [sm-dev-design.md](../sm-dev-design.md#tab-claims) for how this
   works.
 
 ### What the run reports
@@ -744,7 +580,7 @@ Details on each are in [`start` options in detail](#start-options-in-detail).
   - a `script_manifest.json`, as a path or URL. It stands for the
     scripts it lists, whose paths resolve against the manifest as in a
     manifest collection in the extension (see
-    [http-collections.md](http-collections.md)). Entries that don't
+    [http-collections.md](../http-collections.md)). Entries that don't
     end in `.user.js` are skipped.
 - When a manifest lists an invalid script, `start` skips it, as it
   does an invalid script in a directory.
@@ -915,6 +751,13 @@ requests) to bury the script's lines.
     script could have thrown, in its own isolated context or in the
     page's context when a script runs there (`@grant none`).
 - A line from a tab after T1 starts with its tab: `[T2] [script log] ...`.
+- A long stored value is cut after 100 characters in its `GM_setValue`
+  line; `get` and `values` show it whole.
+- A DOM node logged to the console, at any level, prints as its opening
+  tag (`<main id="target">`), cut at 120 characters.
+- Stack references to a script's own `sourcemonkey://SourceMonkey/...`
+  URLs print decoded once, as in the viewer's Log tab. A file named
+  `a%20b.user.js` shows as that, not `a%2520b.user.js`.
 - A script's own throw prints once, as `<name> threw:`.
 - Stack lines name the file and line the code was written on, as the
   extension's Log tab does.
@@ -1385,7 +1228,7 @@ These come from SourceMonkey only, not Tampermonkey or Violentmonkey.
 - **The `@icon`** is one of the script's files:
   - `script show` lists it, with the local file read instead when one
     stands in for its URL
-    ([local-file-overrides.md](local-file-overrides.md)).
+    ([local-file-overrides.md](../local-file-overrides.md)).
   - `script print --file icon --out logo.png` writes it to a file.
   - `script save <dir>` saves it with the other files, by default.
 - **Site icons** are the ones a page heading shows for the script's
@@ -1422,7 +1265,7 @@ On their own, with files:
   with `match` in its place.
   - Its `Rules` column names each rule that matched or excluded the
     URL, by an ID (`M1`, `I2`, `X3`) that the `Rules:` list under the
-    table spells out. See [match](sm-dev-design.md#match-output).
+    table spells out. See [match](../sm-dev-design.md#match-output).
 - `sm-dev validate <path>...` checks script validity (header,
   `@require`, syntax) for files, directories, globs or script URLs.
   - It shows the message the extension would show, plus all warnings,
@@ -1461,7 +1304,7 @@ In a run, not given files, they act on the run's scripts and tabs:
 ### Making a manifest: `manifest`
 
 `sm-dev manifest` adds scripts to a `script_manifest.json` (see
-[http-collections.md](http-collections.md#manifest-format)). It works
+[http-collections.md](../http-collections.md#manifest-format)). It works
 on files only, with no run or browser.
 
 - `sm-dev manifest <dir>` adds each `.user.js` under `<dir>` (skipping
@@ -1589,7 +1432,7 @@ on files only, with no run or browser.
 ### Frames
 
 A script runs in each iframe whose URL it matches (see
-[docs/frames.md](frames.md)). sm-dev gives each iframe an ID, `F1`,
+[docs/frames.md](../frames.md)). sm-dev gives each iframe an ID, `F1`,
 `F2`, ... across the run; the top frame goes by its tab's id.
 
 - An iframe keeps its id when it reloads or navigates, and when the tab
@@ -1673,7 +1516,7 @@ alongside the run to name the same tab:
 A dialog box blocks the page, or the script's request, until it's
 answered. sm-dev leaves it open and shows it in the run's output as it
 opens, rather than answering it automatically. The design is in
-[sm-dev-dialogs.md](sm-dev-dialogs.md).
+[sm-dev-dialogs.md](../sm-dev-dialogs.md).
 
 - Kinds of dialogs:
   - the page's `alert`, `confirm` and `prompt`;
@@ -1851,7 +1694,7 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
     too, and reports it. With `--script`, or `--script=<script>`, that's
     an error instead.
   - How it works: sm-dev's scripts carry a small eval hook in their
-    wrapper (see [injection.md](injection.md#sm-devs-eval-hook)).
+    wrapper (see [injection.md](../injection.md#sm-devs-eval-hook)).
 
 ### Snapshots and refs
 
@@ -2049,7 +1892,7 @@ sm-dev logs --tab all --log-source all --find /error/i --tail 5m
 - The run keeps the last 5000 lines. A `--since` from before them
   reports that the earlier lines are no longer kept.
 
-The design: [sm-dev-logs.md](sm-dev-logs.md).
+The design: [sm-dev-logs.md](../sm-dev-logs.md).
 
 ## Waiting
 
@@ -2349,163 +2192,6 @@ The file records what the page and scripts do, not all the replies:
 - Commands that only look (`status`, `snapshot`) and their replies are
   left out.
 
-## Writing specs: the Playwright fixture
-
-```js
-import { test, expect } from 'sourcemonkey/harness';
-
-test('adds the button to the toolbar', async ({ page, loadUserscript, gm, reports }) => {
-  await loadUserscript('sites/example.com/add-button.user.js', {
-    values: { units: 'metric' },
-  });
-  await page.goto('https://example.com/items/42');
-  await reports.waitForStart();
-  await expect(page.locator('#add-button')).toBeVisible();
-  expect(reports.errors()).toEqual([]);
-  expect(await gm.get('lastItem')).toBe('42');
-});
-```
-
-### How it runs the scripts
-
-- The fixture runs scripts in the real SourceMonkey, as `sm-dev`'s
-  runs do. Each test's scripts go into their own test collection,
-  which is removed when the test ends.
-- The test's `page` is claimed for the test. Only the test's scripts
-  run there, not SourceMonkey-managed ones.
-- By default, each Playwright worker process launches one hidden
-  Chromium with the package's built extension (its `dist/`), and that
-  worker's tests share it.
-  - Starting the browser takes a few seconds, once per worker.
-  - `--headed` shows the browser window.
-- A worker's tests share the browser's own context. Cookies and
-  storage carry over between them, and Playwright's context options
-  (`baseURL`, `viewport`, `locale`) don't apply. Each test's tabs are
-  closed at its end.
-- A repo that drives its own browser (a logged-in one, over CDP)
-  overrides `browser`, `context` and `page` in its fixture file, and
-  re-exports the harness `test` extended with them. That browser needs
-  SourceMonkey loaded with "Allow User Scripts" on (see
-  [Setting it up](#setting-it-up)).
-
-### What the fixture provides
-
-| Name | Purpose |
-| --- | --- |
-| `loadUserscript(path, options?)` | Checks the file with the real pipeline and pushes it into SourceMonkey, before the navigation that should see it |
-| `gm` | The scripts' storage, menu commands, and recorded `GM_*` side effects |
-| `reports` | `started()`, `skipped()` (with the rule that missed), `errors()` (message and stack, its lines mapped to the `@require` or script file as in the run's output) |
-| `serveHtml(file, url?, { block? })` | Routes a saved HTML file at its URL, so `@match` and relative URLs behave as on the live site |
-| `saveHtml(file)` | Writes the page's current DOM to `file`, for `serveHtml` to replay later |
-| `host`, `attachment` | The underlying objects, for anything the others don't cover: the reports' host, and the page's watcher |
-
-`loadUserscript`:
-
-- A relative path is taken from the Playwright config's root.
-- Throws with the extension's own message if the script is invalid.
-- Call it twice for two scripts on one page.
-- Options:
-  - `values` seeds storage.
-  - `url` checks the match now, and throws if it misses.
-  - `copy` loads the same file again as a second installed copy, with
-    its own id and storage.
-  - `collectionRoot` and `localRoots` set the `@require` lookups
-    (default: the config's root). Files read from disk are pushed with
-    the script.
-    - A script outside `collectionRoot` uses its own collection's root,
-      as `sm-dev`'s `--root` does.
-
-`gm`:
-
-- Storage: `get(key)`, `set(key, value)` (reaches a running script like
-  another tab's write), `list()`.
-- Menus: `menuCommands()`, `fireMenu(label)`.
-- Manual scripts (`@run-at context-menu`): `runScript()` runs one, as
-  the popup's "Run this script" does; `fireMenu('Run this script')`
-  does too, and `menuCommands()` lists it first.
-- Side effects: `openedTabs()`, `downloads()`, `requests()`,
-  `notifications()`, `clickNotification(requestId)`,
-  `closeNotification(requestId)`.
-  - SourceMonkey reports each one a moment after the script's call, so
-    check them with `expect.poll`, not once.
-- Connection prompts: `connectPrompts()`, and
-  `answerConnectPrompt(promptId, choice)` with `once`, `cancel`,
-  `allow`, `deny` or `allow-all`. A request to a host that the
-  script's `@connect` lines don't cover waits for an answer to its
-  prompt.
-- Network control: `failHosts(...hosts)` gives a synthetic 503 for
-  those hosts, to force a fallback path. `interceptRequests(fn)`
-  answers any request from the test. Await either call before the
-  script sends the request.
-  - A `load` answer's status, headers, `responseText` and `finalUrl`
-    are what the script sees. A `finalUrl` other than the request's
-    URL reaches the script through a redirect to it.
-  - An `error`, `timeout` or `abort` answer reaches the script as a
-    network failure, with the extension's own message.
-  - The interceptor gets a script id only when one script is loaded.
-  - In a browser of your own, requests from other tabs' scripts are
-    also intercepted while the interceptor is set.
-- `downloads()` lists the downloads the extension handles, which are
-  http(s) URLs. A `data:` or `blob:` download happens in the page, and
-  isn't listed.
-- Values and commands are per script. When multiple scripts are
-  loaded, name one by the path it was loaded from, its basename, or its
-  `@name`.
-
-`reports`:
-
-- `await reports.waitForStart()` is the usual gate before interacting.
-  When nothing starts, it reports which script was skipped where, and
-  why.
-
-`serveHtml`:
-
-- `url` is matched exactly, query string included. Without it, the URL
-  the file records is used.
-- `serveHtml` resolves to the URL, to pass to `page.goto`.
-- A `<name>_files` folder beside the file is served too.
-- Other requests fall through to the page's other routes and the
-  network, unless `block` is set.
-  - `block` aborts `file:` loads too (`page.goto('file://...')` fails
-    with `net::ERR_FAILED`). To test a local page in the same spec,
-    serve its contents at a made-up URL (`https://launcher.test/`).
-- Pair it with Playwright's `routeFromHAR` for pages that fetch data.
-- `saveHtml` writes the same file the `savehtml` run command writes.
-
-Other notes:
-
-- `sourcemonkey/harness` loads Playwright when imported. A Node-only
-  tool that wants just `prepareScript` can import
-  `sourcemonkey/harness/prepare` instead.
-
-### From `sm-dev` to a spec
-
-What `sm-dev` does by hand, a spec does through the fixture:
-
-| `sm-dev` | In a spec |
-| --- | --- |
-| `start <script>` | `loadUserscript(path)` |
-| `--values '{…}'` | `loadUserscript(path, { values })` |
-| `menu`, `menu <label>` | `gm.menuCommands()`, `gm.fireMenu(label)` |
-| `menu 'Run this script'` | `gm.runScript()` |
-| `values`, `get <key>` | `gm.list()`, `gm.get(key)` |
-| `set <key> <json>` | `gm.set(key, value)` |
-| `reload`, `open <url>` | `page.reload()`, `page.goto(url)` |
-| `savehtml <file>` | `saveHtml(file)` |
-| `open <file> --from-saved` | `page.goto(await serveHtml(file))` |
-| `click`, `type`, `key`, `eval`, `screenshot` | Playwright's own `page` and locator methods |
-| `probe <selector>` | `page.locator(selector).count()` |
-| `snapshot` | `locator.ariaSnapshot({ mode: 'ai' })` |
-| `logs` | `page.on('console', …)` |
-| `match <script> <url>` | `loadUserscript(path, { url })`, which throws on a miss |
-| `validate <path>` | `loadUserscript(path)`, which throws with the same message |
-| the streamed reports | `reports.started()`, `skipped()`, `errors()` |
-| the streamed `GM_*` lines | `gm.requests()`, `gm.openedTabs()`, `gm.downloads()`, `gm.notifications()` |
-
-A spec can also answer the script's network requests itself
-(`gm.interceptRequests`, `gm.failHosts`). `sm-dev` has no command for
-that, since the answer is a function.
-
 ## Known limitations
 
 - A `document-start` script may run after the page's first inline
@@ -2514,7 +2200,7 @@ that, since the answer is a function.
   - In the tabs the run opens itself, the run's scripts run as they
     would alone. In the tabs those open, every script waits for the
     extension's check before running (see
-    [sm-dev-design.md](sm-dev-design.md#making-wrappers-ask)).
+    [sm-dev-design.md](../sm-dev-design.md#making-wrappers-ask)).
   - A script whose early change a page script then overwrites (a class
     on `<html>`) can work there and not in the run's own tab, or the
     reverse.
@@ -2530,8 +2216,6 @@ that, since the answer is a function.
   logged before sm-dev connected to the frame's process.
 - `--lang` doesn't reach `GM_xmlhttpRequest` and `GM_download` in a
   connected browser (see [`start` options in detail](#start-options-in-detail)).
-- In specs, a worker's tests share the browser's context (see
-  [How it runs the scripts](#how-it-runs-the-scripts)).
 
 ## Troubleshooting
 

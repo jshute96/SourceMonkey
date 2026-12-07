@@ -19,7 +19,7 @@
 //   `ExtensionHost` filled from the extension's events. The test
 //   collection goes when the test ends.
 //
-// See docs/harness-guide.md for the user-facing description.
+// See docs/user-guide/writing-tests.md for the user-facing description.
 
 import { test as base, chromium, type BrowserContext, type CDPSession, type Worker } from '@playwright/test';
 import { readFile } from 'node:fs/promises';

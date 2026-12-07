@@ -349,7 +349,7 @@ Both name the script the same way, pivoted for where they're read.
        script was published on, derived from the Location URL. Shown in
        both modes, whenever the location matches a known hosting site;
        the sites and their rewrites are tabulated in
-       [Hosting-site pages](#hosting-site-pages-srcscript-sitests).
+       [Hosting-site pages](#hosting-site-pages-srcextensionscript-sitests).
        - Labeled with the site's own name (`Greasy Fork page`) — a
          second row called `Homepage` would collide with the
          `@homepage` row directly beneath it.

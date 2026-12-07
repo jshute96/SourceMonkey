@@ -326,7 +326,7 @@ checks that search:
   read's `Last-Modified`, which Chrome sets to what the folder's
   listing would report, so it costs no listing.
 
-### Page-load checks {#page-load-checks}
+### Page-load checks
 
 The checks a committed navigation starts (the reload fast path and the
 opportunistic sweep) don't search. Their batch carries

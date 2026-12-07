@@ -115,4 +115,4 @@ To link the skills from a global install of `sm-dev` instead, use
     Chrome's **Save Page As**, or `sm-dev savehtml`.
   - The agent then builds and tests the script against the saved page,
     without logging in.
-  - See [Saved pages](../harness-guide.md#saved-pages) in the harness guide.
+  - See [Saved pages](sm-dev-reference.md#saved-pages) in the sm-dev reference.

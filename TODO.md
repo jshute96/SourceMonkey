@@ -66,7 +66,7 @@ A backlog of **candidates**, not a list of obligations.
     parser can run the page's early `<head>` scripts. The extension
     usually wins (~1-5ms reply). In a browser sm-dev is connected to,
     every script asks outside the run's own tabs, and often loses (a
-    documented caveat in harness-guide.md).
+    documented caveat in user-guide/sm-dev-reference.md).
   - Tampermonkey users expect it to run first: scripts that hook
     `fetch`, `XMLHttpRequest` or `addEventListener` miss page code
     otherwise.
@@ -84,7 +84,7 @@ A backlog of **candidates**, not a list of obligations.
       `document-start`. Check subframes (other origins have their own
       `sessionStorage`) and pages that block storage.
     - The sm-dev markers (sm-dev-design.md, Making wrappers ask) would
-      go too, so update harness-guide.md, sm-dev-design.md and
+      go too, so update user-guide/sm-dev-reference.md, sm-dev-design.md and
       injection.md (Concurrent gates).
 - Make an icon that works
 
@@ -2054,9 +2054,6 @@ The user guides are in `docs/user-guide/`, linked from the README.
   editor (local copies, or a directory collection).
 - README landing page: tighten the intro and tours, shorten the Greasy
   Fork corpus section, and remove the TODO notes.
-- `harness-guide.md`: trim its Setup and Quick start, which overlap
-  [sm-dev.md](docs/user-guide/sm-dev.md). Maybe split the Playwright
-  fixture section into its own guide.
 - New guides: a "Your first script" walkthrough, troubleshooting (a
   script doesn't run, what each badge color means), differences from
   Tampermonkey that users notice, and the trust and update model in one

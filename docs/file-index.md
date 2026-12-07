@@ -803,13 +803,15 @@ For userscript repos to install, so their coding agents know how to write script
 | `docs/sm-dev-dialogs.md` | The `dialog` command: page, Chrome and SourceMonkey dialogs and file choosers, their ids and output; what's known of pickers |
 | `docs/sm-dev-frames.md` | Design: how sm-dev shows a tab's iframes, frame ids, and which scripts run in which frame |
 | `docs/sm-dev-logs.md` | A run's logs: the sources, what the stream, `logs` and `wait log` show, positions, and attributing lines |
-| `docs/sm-dev-json.md` | sm-dev's `--json` output: how it prints, each command's result type, and examples |
-| `docs/harness-guide.md` | User-facing: what a userscript repo installs, the `sm-dev` commands, the Playwright fixture API, known limitations |
+| `docs/sm-dev-json-design.md` | Design: sm-dev's `--json` output beyond the spec: where the types live, planned events and schema file, decisions |
 | `docs/releasing.md` | How to cut a release: the GitHub release, the npm packages and the Chrome Web Store upload |
 | `docs/development.md` | Building and testing SourceMonkey from a checkout: setup, build, unpacked install, tests, code layout |
 | `docs/user-guide/using-sourcemonkey.md` | User guide: adding and installing scripts, the collections and script pages, the popup, backups, options |
 | `docs/user-guide/local-development.md` | User guide: developing scripts on local disk, when edits are picked up, local file overrides, manifests |
-| `docs/user-guide/sm-dev.md` | User guide: getting `sm-dev`, running scripts in a test browser, `validate`, and a first test |
+| `docs/user-guide/sm-dev.md` | User guide: what a run gives you, getting `sm-dev`, running scripts in a test browser, `validate`, a first test |
+| `docs/user-guide/sm-dev-reference.md` | User reference: all `sm-dev` commands and options, browsers, runs, tabs, logs, waiting, limitations |
+| `docs/user-guide/sm-dev-json.md` | User reference: sm-dev's `--json` output, how it prints, and each command's result type with examples |
+| `docs/user-guide/writing-tests.md` | User guide: the Playwright test fixture: setup, what it provides, and `sm-dev` commands mapped to it |
 | `docs/user-guide/agentic-development.md` | User guide: building scripts with a coding agent, and setting up SourceMonkey's skills |
 | `docs/user-guide/supported-GM-APIs.md` | User reference: each `GM_*` API's signatures and behavior, and how it compares with TM, VM and GM4 |
 | `docs/user-guide/supported-headers.md` | User reference: each header tag SourceMonkey reads or ignores, and how it compares with TM, VM and GM4 |

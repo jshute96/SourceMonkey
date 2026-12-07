@@ -96,7 +96,7 @@ Tabs:
   more. `frames`, `--frames` and JSON list them all.
 
 In the status lines under each script in `status` and `scripts`
-([What `tabs` and `status` show](harness-guide.md#what-tabs-and-status-show)),
+([What `tabs` and `status` show](user-guide/sm-dev-reference.md#what-tabs-and-status-show)),
 `Running` takes the same frame list:
 
 - `T1: Running`: in the top frame only.
@@ -304,7 +304,7 @@ inside a tab's iframes.
 
 ## JSON
 
-Types are in [sm-dev-json.md](sm-dev-json.md).
+Types are in [sm-dev-json.md](user-guide/sm-dev-json.md).
 
 - A tab gets `frames`, each after its parent, absent for none:
 

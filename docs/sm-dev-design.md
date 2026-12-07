@@ -2,7 +2,7 @@
 
 `sm-dev` is the harness's interactive command-line tool. It builds on
 the harness core described in [harness-design.md](harness-design.md);
-the commands themselves are in [harness-guide.md](harness-guide.md).
+the commands themselves are in [sm-dev-reference.md](user-guide/sm-dev-reference.md).
 
 ## Overview
 
@@ -42,7 +42,7 @@ flowchart LR
 
 | Module | Role |
 | --- | --- |
-| `launcher.ts` | The `sm-dev` bin: hands off to the project's own copy when there is one ([harness-guide.md](harness-guide.md#running-sm-dev)), else runs `cli.ts` |
+| `launcher.ts` | The `sm-dev` bin: hands off to the project's own copy when there is one ([sm-dev-reference.md](user-guide/sm-dev-reference.md#running-it)), else runs `cli.ts` |
 | `project-copy.ts` | Finds the copies of sourcemonkey around a directory, and the update command when it can tell how this one was installed |
 | `cli.ts` | The client: global options, sm-dev's own commands, the `Client` connection, starting runs |
 | `update-check.ts` | Notices a newer published sm-dev ([The update check](#the-update-check)) |
@@ -324,7 +324,8 @@ instead wait out what they set off that has a known end:
 
 #### JSON output (`json-output.ts`)
 
-The format is in [sm-dev-json.md](sm-dev-json.md). How it gets there:
+The format is in [sm-dev-json.md](user-guide/sm-dev-json.md), and its
+design in [sm-dev-json-design.md](sm-dev-json-design.md). How it gets there:
 
 - **Which commands:** `hasJsonForm` says, from `JSON_COMMANDS` and
   `onlyInspects`. So every JSON result answers its sender alone.
@@ -1515,7 +1516,7 @@ A run's scripts run in the real SourceMonkey in its browser:
 - It claims its tabs, so only its scripts run there.
 - It hears what they do from the extension's event stream.
 
-User-facing behavior is in [harness-guide.md](harness-guide.md).
+User-facing behavior is in [sm-dev-reference.md](user-guide/sm-dev-reference.md).
 
 ### Shared commands
 
@@ -2349,7 +2350,7 @@ comes with its refs.
 
 The `wait` command, and when a tab has settled, for it and the waits
 after `start`, loads and actions. The guide's
-[Waiting](harness-guide.md#waiting) section lists the signals; here is
+[Waiting](user-guide/sm-dev-reference.md#waiting) section lists the signals; here is
 where each comes from.
 
 - The quiet window counts from the later of the last change and when

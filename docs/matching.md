@@ -431,7 +431,7 @@ Its per-script menus have two narrower forms:
 - **Mechanism** — on a reload, every wrapper asks the SW
   `sm:check-pending` before running its body, and `skip` is an answer
   it already honours (see
-  [injection.md](injection.md#sm-check-pending-handler)). A skip
+  [injection.md](injection.md#smcheck-pending-handler)). A skip
   reload is a per-tab marker that handler consults first, ahead of
   the reload fast path (which isn't set up for a skip reload).
 - **Lifecycle**, keyed on main-frame commits, in `src/extension/background.ts`:

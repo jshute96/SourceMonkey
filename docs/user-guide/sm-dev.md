@@ -18,14 +18,16 @@ in the real SourceMonkey extension, with the real `GM_*` APIs:
   testing library.
 
 Both come in the `sourcemonkey` npm package. This page covers getting
-started. The [harness guide](../harness-guide.md) covers all commands
-and options.
+started. The [sm-dev reference](sm-dev-reference.md) covers all
+commands and options, and
+[Writing tests for userscripts](writing-tests.md) covers the fixture.
 
 Coding agents use these tools while developing and testing scripts.
 See [Agentic development](agentic-development.md).
 
 ## Contents
 
+- [How sm-dev runs your scripts](#how-sm-dev-runs-your-scripts)
 - [Getting sm-dev](#getting-sm-dev)
 - [Starting a browser](#starting-a-browser)
 - [Working with a run](#working-with-a-run)
@@ -33,6 +35,30 @@ See [Agentic development](agentic-development.md).
 - [Checking scripts without a browser](#checking-scripts-without-a-browser)
 - [Writing tests](#writing-tests)
 - [Design details](#design-details)
+
+## How sm-dev runs your scripts
+
+- **The real manager.** Your script runs in the SourceMonkey extension,
+  in the browser sm-dev drives:
+  - the header is validated;
+  - `@match` / `@include` / `@exclude` decide whether it runs;
+  - `@run-at` is honored;
+  - `@require` files load, with local copies overriding GitHub URLs the
+    way the extension does;
+  - `@grant` decides which `GM_*` names exist;
+  - the script lands in the world (page or isolated) Chrome gives it.
+- **Real `GM_*` behavior.** Storage with cross-tab broadcast,
+  `GM_xmlhttpRequest` with the extension's own request identity, menu
+  commands you can fire, tab opens, downloads and notifications you can
+  inspect.
+- **Nothing left behind.** sm-dev loads your scripts into a test
+  collection of their own, and removes it when you're done. Only those
+  scripts run in the tabs sm-dev opens (see
+  [How scripts run](sm-dev-reference.md#how-scripts-run)).
+- **Each script's status.** sm-dev shows whether each script started
+  on a page, was skipped because its header doesn't match the page's
+  URL, or threw an error. These are the same results the extension's
+  Log tab shows.
 
 ## Getting sm-dev
 
@@ -78,7 +104,9 @@ missing, `sm-dev` shows the command to install it.
 ## Starting a browser
 
 `sm-dev start` starts a browser with SourceMonkey, loads the scripts
-given, and opens a page:
+given, and opens a page. This is called a **run**: the browser, the
+scripts loaded into it, and the tabs it opens. Other `sm-dev` commands
+act on the run until it ends.
 
 ```sh
 # Load a script, and open the page its @match names, or the page given.
@@ -95,7 +123,7 @@ sm-dev start https://example.com/scripts/my-script.user.js
 ```
 
 - By default, each run starts a new browser with a new profile, and
-  closes it when the run ends.
+  closes the browser when the run ends.
 - Use `--watch` to load a script again and reload the page each time
   the script file is updated.
 - Use `--manager tm` or `--manager vm` to start the browser with
@@ -126,7 +154,7 @@ sm-dev --existing-browser start my-script.user.js       # run scripts in it
 - Use `--browser <port>` to run more than one such browser, each on its
   own port.
 
-See [A browser to work in](../harness-guide.md#a-browser-to-work-in) for
+See [A browser to work in](sm-dev-reference.md#a-browser-to-work-in) for
 the other choices.
 
 ## Working with a run
@@ -144,6 +172,30 @@ more commands:
 > exit                # end the run (or Ctrl-D)
 ```
 
+As the run goes, it prints what happens:
+
+```
+[sm-dev] Pushed to SourceMonkey: sites/example.com/add-button.user.js
+[sm-dev] Opening https://example.com/items/42 in T1 [targetId=61023580282B1D684FAF4072C201AB51]
+[event] Add button started on https://example.com/items/42
+[script log] [add-button] toolbar found, button inserted
+[event] GM_setValue lastItem = "42"
+```
+
+- Each line's prefix shows where it came from:
+  - `[sm-dev]`: what sm-dev did, such as loading a script or opening a
+    page.
+  - `[event]`: what a script did, such as starting, throwing an error
+    or calling a `GM_*` API.
+  - `[script log]`: a script's console output.
+  - See [What the stream shows](sm-dev-reference.md#what-the-stream-shows)
+    for the others.
+- On a page the header doesn't cover, nothing runs and no `started`
+  line is shown. `sm-dev match <script> <url>` shows which rule keeps
+  the script from running there.
+- For a header problem, sm-dev prints the same message the extension's
+  viewer shows, and doesn't load the script.
+
 To keep the browser running after `sm-dev` exits, use `--detach`. Later
 `sm-dev` commands then act on that run:
 
@@ -158,7 +210,7 @@ sm-dev stop
 browser has no window.
 
 For all commands, use `sm-dev help` or see the
-[harness guide](../harness-guide.md).
+[sm-dev reference](sm-dev-reference.md).
 
 ## More things to try
 
@@ -198,7 +250,7 @@ sm-dev --browser 9301 --existing-browser --manager tm manager install
 sm-dev --browser 9301 --existing-browser --manager tm start my-script.user.js
 ```
 
-- See [Saved pages](../harness-guide.md#saved-pages) for more on
+- See [Saved pages](sm-dev-reference.md#saved-pages) for more on
   working from saved pages.
 - The `script` commands also work in Tampermonkey and Violentmonkey, to list or
   update installed scripts.
@@ -239,9 +291,8 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
 });
 ```
 
-Run it with `pnpm exec playwright test`. See
-[Writing specs](../harness-guide.md#writing-specs-the-playwright-fixture)
-for more details.
+Run the tests with `pnpm exec playwright test`. See
+[Writing tests for userscripts](writing-tests.md) for more details.
 
 ## Design details
 

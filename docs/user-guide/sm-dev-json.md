@@ -1,59 +1,96 @@
-# sm-dev: JSON output
+# sm-dev JSON output
 
-Status: built for the existing commands, and SourceMonkey's
-`collection` and `script` commands. The
-[planned commands](#planned-commands), events and the schema file are
-not built yet; they come with [sm-dev-managers.md](sm-dev-managers.md).
+The `--json` option makes sm-dev print each command's result as JSON instead of
+text, for other programs to read. This page is the spec for that
+output: how sm-dev prints it, and the fields of each command's result.
 
-`--json` makes sm-dev print each command's result as JSON instead of
-text, for other programs to read.
+- For the commands themselves, see the
+  [sm-dev reference](sm-dev-reference.md).
+- For how sm-dev produces the output, see
+  [sm-dev-json-design.md](../sm-dev-json-design.md).
+
+## Contents
+
+- [Turning it on](#turning-it-on)
+- [Layout](#layout)
+- [stdout and stderr](#stdout-and-stderr)
+- [Result objects](#result-objects)
+- [Schemas](#schemas)
+  - [Stability](#stability)
+  - [Shared types](#shared-types)
+- [Commands](#commands)
+  - [`status`](#status)
+  - [`--version`](#--version)
+  - [`list`](#list)
+  - [`tabs`](#tabs)
+  - [`frames`](#frames)
+  - [`scripts`](#scripts)
+  - [`values`](#values)
+  - [`get`](#get)
+  - [`match`](#match)
+  - [`validate`](#validate)
+  - [`menu`](#menu)
+  - [`logs`](#logs)
+  - [`probe`](#probe)
+  - [`dialog show`](#dialog-show)
+  - [`collection list`](#collection-list)
+  - [`script list`](#script-list)
+  - [`script show`](#script-show)
+  - [`script print`](#script-print)
+  - [`script save`](#script-save)
+  - [`collection show`](#collection-show)
+  - [Commands that change things](#commands-that-change-things)
+  - [What a result covers](#what-a-result-covers)
+  - [Commands without a JSON form](#commands-without-a-json-form)
 
 ## Turning it on
 
-- **`--json` as a global option** (before the first command): every
-  command that has a JSON form prints JSON. The rest print text as
-  usual (see [Commands without a JSON form](#commands-without-a-json-form)).
-- **`--json` / `--nojson` on one command** (`scripts --json`): turn it
-  on or off for just that command, overriding the global option.
-  Mostly for testing.
-- **Both take a layout:** `--json=single` or `--json=multi` (see
-  [Lines](#lines)). A command's own `--json` with none keeps the global
-  option's.
+- **`--json` as a global option** (before the first command) turns on
+  JSON for every command that has a JSON form. The other commands print
+  text as usual (see
+  [Commands without a JSON form](#commands-without-a-json-form)).
+- **`--json` or `--nojson` on one command** (`scripts --json`) turns
+  JSON on or off for that command only, overriding the global option.
+  This is mostly for testing.
+- **Both take an optional layout:** `--json=single` or `--json=multi`
+  (see [Layout](#layout)). A command's own `--json` with no layout uses
+  the global option's layout.
 
-## Lines
+## Layout
 
-- **Each command prints one JSON object.**
-  - At a terminal, multi-line, as in the examples below, so people can
-    read it.
-  - Piped, on one line each (JSON Lines), so a program can split the
-    output on newlines. `gh --json` does the same.
-  - `--json=single` or `--json=multi` picks one of these either way.
-  - Programs that use a streaming JSON parser, or `jq`, can read either
-    form.
-- **What each object is:**
-  - A command's result has no `type`. It has `command`, the command's
-    name, then the command's own fields.
-  - `"type": "event"` (not built yet): something that happened in the
-    run, between commands. See [Events](#events).
-  - So no command's result has a field named `type` or `command` of its
-    own.
-- **Other log messages** go to stderr as text under the global
-  `--json`: the `[sm-dev] ...` lines and the `arg > ...` echoes.
-  - So a line of JSON commands to a detached run puts only JSON on
+Each command prints one JSON object: its result.
+
+- At a terminal, each object is spread over multiple lines, as in the
+  examples below, so people can read it.
+- When the output is piped, each object is on one line (JSON Lines), so
+  a program can split the output on newlines. `gh --json` does the
+  same.
+- `--json=single` or `--json=multi` picks one layout either way.
+- Programs that use a streaming JSON parser, or `jq`, can read either
+  layout.
+
+## stdout and stderr
+
+- **Results go to stdout.** With the global `--json`, sm-dev's own
+  messages go to stderr as text. These are the `[sm-dev] ...` lines,
+  and the `arg > ...` echoes of the commands sm-dev runs.
+  - Sending JSON commands to a detached run therefore puts only JSON on
     stdout.
-  - A line that starts a run and follows its stream also shows the
-    page's console lines on stdout.
-- **A JSON command's other lines** go to stderr too, whichever way
-  `--json` was given: a warning beside its result, or its failure.
-- **A failure is text, not JSON.** It prints on stderr as it would
-  without `--json`, in place of a result.
-  - Many failures are formatted text (a table of runs), which a JSON
-    string would only make harder to read.
-  - A program tells a failure by the exit code, or by finding no
-    result on stdout.
+  - A command line that starts a run and follows its output also
+    prints the page's console lines on stdout.
+- **Warnings go to stderr.** A warning about a command's result prints
+  on stderr as text, however `--json` was given.
+- **Errors are reported as text messages, not JSON objects.** They're
+  always printed on stderr, in place of a result.
+  - Many error messages are formatted text, such as a table of runs,
+    which a JSON string would only make harder to read.
+  - A program can tell that a command failed by its exit code, or by
+    finding no result on stdout.
 - **Exit codes** are the same as in text mode.
 
-### Results
+## Result objects
+
+Every result object has the same top-level shape:
 
 ```json
 {
@@ -62,24 +99,18 @@ text, for other programs to read.
 }
 ```
 
-- `command`: the command's name, with a two-level command's verb
-  (`script list`). Not its arguments.
-- The rest are the command's own fields, below.
+- `command` is the name of the command that produced the result. For a
+  two-level command, it includes the verb (`script list`). It doesn't
+  include the command's arguments.
+- The other fields are the command's own, as listed for each command
+  [below](#commands). No command has its own field named `command` or
+  `type`.
 
 ## Schemas
 
-Written here as TypeScript types, which are shorter to read than JSON
-Schema. `?` marks a field that can be left out. The source is
-`src/harness/json-output.ts`; change the two together.
-
-### Schema file (not built yet)
-
-- The build generates a JSON Schema file from the types into `lib/`.
-  The package ships it, for programs in any language to validate output
-  or generate types from.
-- The package also exports the TypeScript types.
-- Tests check sm-dev's real `--json` output against the schema, so the
-  two can't drift apart.
+This page writes the result types as TypeScript types, which are
+shorter to read than JSON Schema. A `?` after a field name means the
+field can be left out.
 
 ### Stability
 
@@ -211,9 +242,10 @@ type TabState =
 
 ## Commands
 
-Each command's type (`StatusData`, ...) lists the fields that follow
-`command` in its result. Each example shows the text form, then the
-JSON for the same state.
+Each command's section gives a TypeScript type for its result, such as
+`StatusData` for `status`. The result object has `command`, plus the
+fields of that type. Each example shows the command's text output, then
+its JSON result for the same state.
 
 ### `status`
 
@@ -512,7 +544,9 @@ JSON:
 }
 ```
 
-### `frames [tab|frame|all]`
+### `frames`
+
+Syntax: `frames [tab|frame|all]`
 
 ```ts
 interface FramesData {
@@ -633,7 +667,9 @@ JSON:
 }
 ```
 
-### `values [what]`
+### `values`
+
+Syntax: `values [what]`
 
 ```ts
 interface ValuesData {
@@ -676,7 +712,9 @@ JSON:
 }
 ```
 
-### `get <key>`
+### `get`
+
+Syntax: `get <key>`
 
 ```ts
 interface GetData {
@@ -817,7 +855,9 @@ JSON:
 }
 ```
 
-### `menu [what]`
+### `menu`
+
+Syntax: `menu [what]`
 
 Listing only: `menu`, `menu T2`, `menu all`. Firing one prints text.
 
@@ -871,7 +911,9 @@ JSON:
 }
 ```
 
-### `logs [--tab <tab>|all] [--script <script>]`
+### `logs`
+
+Syntax: `logs [--tab <tab>|all] [--script <script>]`
 
 ```ts
 interface LogsData {
@@ -894,7 +936,7 @@ interface LogLine {
 }
 ```
 
-See [sm-dev-logs.md](sm-dev-logs.md) for the sources and positions.
+See [sm-dev-logs.md](../sm-dev-logs.md) for the sources and positions.
 The `[sm-dev] Logs up to ...` line goes to stderr.
 
 Text:
@@ -944,7 +986,9 @@ JSON:
 }
 ```
 
-### `probe <selector>...`
+### `probe`
+
+Syntax: `probe <selector>...`
 
 ```ts
 interface ProbeData {
@@ -989,7 +1033,7 @@ JSON:
 
 ### `dialog show`
 
-The dialogs waiting on one tab (see [sm-dev-dialogs.md](sm-dev-dialogs.md)).
+The dialogs waiting on one tab (see [sm-dev-dialogs.md](../sm-dev-dialogs.md)).
 
 ```ts
 interface DialogShowData {
@@ -1106,7 +1150,9 @@ JSON:
 
 (`C2` left out here.)
 
-### `script list [collection]`
+### `script list`
+
+Syntax: `script list [collection]`
 
 ```ts
 interface ScriptListData {
@@ -1179,7 +1225,9 @@ JSON:
 }
 ```
 
-### `script [script] show`
+### `script show`
+
+Syntax: `script [script] show`
 
 ```ts
 interface ScriptShowData {
@@ -1299,7 +1347,9 @@ JSON:
   run's tabs.
 - The text leaves out a row with nothing in it.
 
-### `script [script] print`
+### `script print`
+
+Syntax: `script [script] print`
 
 ```ts
 interface ScriptPrintData {
@@ -1322,7 +1372,9 @@ interface ScriptPrintData {
 - The text form is the text alone, or with `--out`, `Wrote <file> (N
   bytes)`.
 
-### `script [script] save <dir>`
+### `script save`
+
+Syntax: `script [script] save <dir>`
 
 ```ts
 interface ScriptSaveData {
@@ -1352,7 +1404,9 @@ Site icons, in page order:
   No icon                                example.org
 ```
 
-### `collection <collection> show`
+### `collection show`
+
+Syntax: `collection <collection> show`
 
 ```ts
 interface CollectionShowData {
@@ -1399,7 +1453,7 @@ interface ScriptInstallData {
 - The text form starts with one line: `Disabled E4: Dark mode`,
   `Installed E6: Solo in C1: Scripts from local disk`.
   - Then a line for each copy turned off, and one when its collection
-    is disabled (see [sm-dev-managers.md](sm-dev-managers.md)).
+    is disabled (see [sm-dev-managers.md](../sm-dev-managers.md)).
 - `turnedOff` and `collectionDisabled` are left out when they don't
   apply.
 - A change sm-dev or SourceMonkey refuses is a failure, as text on
@@ -1459,55 +1513,3 @@ Refreshed C3: My scripts: 1 updated, 4 unchanged, 1 removed
   now.
 - A program mixing these with JSON commands reads each command's output
   knowing which command it sent.
-
-## Planned commands
-
-These come with [sm-dev-managers.md](sm-dev-managers.md).
-
-- `collection add` gives the collection after, as the
-  [commands that change things](#commands-that-change-things) do.
-- `collection drop` gives the collection as it was, with
-  `removed: true`.
-
-## Events
-
-A run reports things as they happen, between and during commands. In
-text mode these are the `[event] ... started on ...` lines and the
-console lines.
-
-```ts
-interface Event {
-  type: "event";
-  time: string;          // ISO 8601
-  event:
-    | "script-started" | "script-skipped" | "script-error"
-    | "console" | "tab-opened" | "tab-closed" | "dialog"
-    | "request" | "download" | "notification";
-  tab?: string;
-  script?: string;
-  // ...fields for each event, matching the extension's event stream
-}
-```
-
-```json
-{
-  "type": "event",
-  "time": "2026-10-03T08:33:37.112Z",
-  "event": "script-started",
-  "tab": "T1",
-  "script": "1",
-  "url": "file:///home/me/gm-menu/gm-menu.html"
-}
-```
-
-## Decisions
-
-- **`--json=single` and `--json=multi` choose the layout**, over the
-  terminal-or-pipe default, on the global option or one command.
-- **Other log messages stay text on stderr.** Results already carry what a
-  program needs. Revisit if a consumer wants them as events.
-- **Event fields are settled when events are built**, from the
-  extension's sm-dev event stream
-  ([sm-dev-design.md](sm-dev-design.md#the-event-stream)).
-- **A JSON Schema file ships with the package** (see
-  [Schema file](#schema-file-not-built-yet)).

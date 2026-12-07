@@ -659,7 +659,7 @@ timing: reload fast-path cumulative: parse-check 448ms/3, build 2.8ms/1, deps 0.
   because the split was the diagnosis: `read-collection` *used to* run
   3–4× `read-script` despite reading a far smaller row. The cause was
   an unrelated full-namespace scan on the same thread — see
-  [the case study](#read-collection-is-still-slow).
+  [the case study](#case-study-what-made-read-collection-slow).
   - **`gets: script Xms, collection Yms`** is what settled that, and
     what to check first if either phase looks wrong again. Printed by
     whichever check performed the read; sharers print `collection row
@@ -764,7 +764,7 @@ The same line for a read that is deliberately *not* a scan.
 - A plain **`gm snapshot`** line means the browser had no `getKeys()`
   and it fell back to the scan.
 
-### Case study: what made `read-collection` slow {#read-collection-is-still-slow}
+### Case study: what made `read-collection` slow
 
 Worth reading before optimising anything else here, because the first
 two diagnoses were both wrong and the log said so each time. Measured on

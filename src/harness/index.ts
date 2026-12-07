@@ -1,6 +1,6 @@
 // Public entry point of the development harness: what another repo
 // gets from `import … from 'sourcemonkey/harness'`. See
-// docs/harness-guide.md for the user-facing description and
+// docs/user-guide/writing-tests.md for the user-facing description and
 // docs/harness-design.md for the design.
 
 export {

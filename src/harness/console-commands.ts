@@ -3425,7 +3425,7 @@ const BLOCK_PROMPT = '... ';
 export function writeOutputLine(line: string): void {
   const marked = markedLine(line, jsonLayout ?? (process.stdout.isTTY ? 'multi' : 'single'));
   // In JSON mode, other log messages go to stderr, keeping stdout for
-  // the results (see docs/sm-dev-json.md).
+  // the results (see docs/user-guide/sm-dev-json.md).
   const out = marked?.stderr || (!marked && jsonLogs && line.startsWith(S.SM_DEV_PREFIX)) ? process.stderr : process.stdout;
   if (marked) line = marked.text;
   line = paintOutput(line, streamHasColor(out));

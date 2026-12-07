@@ -29,4 +29,4 @@ skills for working with them:
 pnpm add -D sourcemonkey     # or: npm install -D sourcemonkey
 ```
 
-See the [harness guide](https://github.com/jshute96/SourceMonkey/blob/main/docs/harness-guide.md).
+See the [sm-dev reference](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev-reference.md).

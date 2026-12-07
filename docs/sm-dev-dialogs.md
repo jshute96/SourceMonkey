@@ -119,7 +119,7 @@ All but `dialog select` take `--tab` and `--dialog`.
   `dismiss`, `connect`, `alert`, `confirm`, `upload`) suggests `dialog`
   (`GUESSED_NAMES`).
 - `dialog show --json` gives each dialog as an object, as other
-  commands' `--json` does ([sm-dev-json.md](sm-dev-json.md)).
+  commands' `--json` does ([sm-dev-json.md](user-guide/sm-dev-json.md)).
 
 ## `dialog show` output
 
@@ -356,7 +356,7 @@ Not built. What's known, from the dialogs example
     include `--dialog`.
   - In a visible browser, it ends by saying the dialog can also be
     answered there.
-  - JSON events aren't built yet ([sm-dev-json.md](sm-dev-json.md#events)).
+  - JSON events aren't built yet ([sm-dev-json-design.md](sm-dev-json-design.md#events)).
     When they are, a dialog's should carry the same object as
     `dialog show --json`.
 - In a run that takes no commands, a dialog gets one line instead:

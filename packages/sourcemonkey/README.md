@@ -103,5 +103,7 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
   how to get started.
 - [Agentic development](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development.md):
   how to set up the agent skills.
-- [Harness guide](https://github.com/jshute96/SourceMonkey/blob/main/docs/harness-guide.md):
-  all `sm-dev` commands and options, and the test fixture.
+- [sm-dev reference](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev-reference.md):
+  all `sm-dev` commands and options.
+- [Writing tests for userscripts](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/writing-tests.md):
+  the Playwright test fixture.

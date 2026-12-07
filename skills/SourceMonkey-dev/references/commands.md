@@ -38,7 +38,7 @@ sm-dev [global options] <command> [args] [-- <command> ...]
     doesn't match), `changed` (changed since it started) and `unknown`
     (the page loaded before SourceMonkey started).
   - Every field:
-    https://github.com/jshute96/SourceMonkey/blob/main/docs/sm-dev-json.md
+    https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev-json.md
 - `--` separates commands. They run in order and stop at the first
   failure (a `match` or `validate` miss excepted).
 - Exit codes: 0 success, 1 a command failed (a check missed, no

@@ -58,5 +58,5 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
   `window.scrollY`. On pages that lazy-load content above the target,
   `scrollY` can sit still while the element is still moving.
 - Fixture reference:
-  [harness-guide.md](https://github.com/jshute96/SourceMonkey/blob/main/docs/harness-guide.md#writing-specs-the-playwright-fixture)
+  [writing-tests.md](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/writing-tests.md)
   has the rest: `serveHtml` options, `saveHtml`.

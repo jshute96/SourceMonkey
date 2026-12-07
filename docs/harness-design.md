@@ -5,7 +5,8 @@ scripts in the real SourceMonkey: the `sourcemonkey` package, with
 `sm-dev`, the `sourcemonkey/harness` Playwright fixture, and the Node
 checks behind `validate` and `match`.
 
-- User-facing side: [harness-guide.md](harness-guide.md).
+- User-facing side: [sm-dev-reference.md](user-guide/sm-dev-reference.md)
+  and [writing-tests.md](user-guide/writing-tests.md).
 - The `sm-dev` command-line tool's internals, and how the extension
   serves a run: [sm-dev-design.md](sm-dev-design.md).
 

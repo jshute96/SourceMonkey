@@ -306,7 +306,7 @@ the first one discovered for the host.
     belongs to that other host and is discarded as `null`.
   - Same-host redirects (including scheme upgrades and `www.` differences)
     are allowed, and relative hrefs resolve against `finalUrl`.
-  - The best candidate is selected by [pickBestIconCandidate](#scoring-link-rel-icon-candidates).
+  - The best candidate is selected by [pickBestIconCandidate](#scoring-link-relicon-candidates).
     A non-empty `data:` URL declared inline is used verbatim.
 - **`/favicon.ico` fallback**: conventional path (`fetchIconAt` with
   `rejectCrossHostRedirect: true`). Origin-layer only.

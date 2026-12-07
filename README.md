@@ -209,8 +209,10 @@ Reference:
 - [Supported GM APIs](docs/user-guide/supported-GM-APIs.md) and
   [supported headers](docs/user-guide/supported-headers.md), compared with other
   managers.
-- [Harness guide](docs/harness-guide.md): all `sm-dev` commands and
-  options, and the Playwright fixture.
+- [sm-dev reference](docs/user-guide/sm-dev-reference.md): all `sm-dev`
+  commands and options.
+- [Writing tests for userscripts](docs/user-guide/writing-tests.md):
+  the Playwright test fixture.
 
 ## Greasy Fork test corpus
 

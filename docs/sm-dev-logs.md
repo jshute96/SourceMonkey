@@ -209,7 +209,7 @@ next call can pass it to `--since`:
 
 `logs --json` gives records rather than strings. It replaced the
 earlier `LogsData` (lines grouped by page load). See
-[sm-dev-json.md](sm-dev-json.md#logs).
+[sm-dev-json.md](user-guide/sm-dev-json.md#logs).
 
 ```ts
 interface LogsData {
