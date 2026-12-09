@@ -95,7 +95,7 @@ test('computeLogIds: two URLs that decode to the same filename still dedup', () 
 // their own above and in script-source-url.test.mjs — these pin the
 // composition, which is where the round-trip can silently rot.
 
-test('a GreasyFork URL survives the log-ID → sourceURL round trip', () => {
+test('a Greasy Fork URL survives the log-ID → sourceURL round trip', () => {
   const url = 'https://update.greasyfork.org/scripts/34613/My%20Script%20%F0%9F%9A%80.user.js';
   const label = computeLogIds([{ id: 'a', relativePath: url }]).get('a');
   assert.equal(label, 'My Script 🚀.user.js');

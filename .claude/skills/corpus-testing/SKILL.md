@@ -1,12 +1,12 @@
 ---
 name: corpus-testing
-description: Test GreasyFork corpus scripts (greasyfork-testing/) on their live sites and record the results in corpus.json. Covers testing one script, running a batch with parallel agents, pulling their results together, and re-testing earlier failures after a fix. Use when asked to test corpus scripts, re-test failures, or tidy corpus test results.
+description: Test Greasy Fork corpus scripts (greasyfork-testing/) on their live sites and record the results in corpus.json. Covers testing one script, running a batch with parallel agents, pulling their results together, and re-testing earlier failures after a fix. Use when asked to test corpus scripts, re-test failures, or tidy corpus test results.
 ---
 
-# Testing the GreasyFork corpus
+# Testing the Greasy Fork corpus
 
 The corpus (`greasyfork-testing/`) is the 2000 most-installed
-GreasyFork scripts plus others added since, downloaded, with a record per
+Greasy Fork scripts plus others added since, downloaded, with a record per
 script in `corpus.json`.
 Testing a script means running the downloaded copy on its target site with
 `sm-dev`, judging whether it does what it promises, and recording that. The
@@ -45,8 +45,8 @@ unknown, and would test SourceMonkey as it was, not as it is.
 
 ## Adding scripts to test
 
-To test scripts not in the corpus yet (GreasyFork IDs or script URLs, a
-GreasyFork search or listing page, or any page that links to scripts), add
+To test scripts not in the corpus yet (Greasy Fork IDs or script URLs, a
+Greasy Fork search or listing page, or any page that links to scripts), add
 them first. The README's "Adding scripts" section has the source types and
 options.
 
@@ -76,7 +76,7 @@ node $R list --label L --untested --valid ok  # one collection, in its rank orde
 untested, sort by Updated) or in `corpus.db` (`Scripts.updated_date`, after
 `build-db.mjs`).
 
-`list` marks scripts GreasyFork no longer has with `(gone as of DATE)`, and
+`list` marks scripts Greasy Fork no longer has with `(gone as of DATE)`, and
 `list --gone` shows only those. Their downloaded copies still run. Add
 `--not-gone` to any `list` to leave them out, as when picking scripts to test.
 

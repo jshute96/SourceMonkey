@@ -77,7 +77,7 @@ test.describe('@grant unsafeWindow', () => {
     extensionContext, fixtureServer, sm,
   }) => {
     // The motivating combination: 96 of the 213 unsafeWindow-granting
-    // scripts in the top-2000 GreasyFork corpus also @grant GM_getValue.
+    // scripts in the top-2000 Greasy Fork corpus also @grant GM_getValue.
     // Moving them to MAIN world would be a net loss if storage broke.
     // In MAIN the initial snapshot arrives over the bridge and writes
     // flush back over it too.

@@ -404,7 +404,7 @@ writes in, and every document must end up agreeing with it.
 - Without the hold, a tab's own delete could be undone in its
   cache by another tab's older write arriving later, and the tabs
   stayed apart for good.
-  - Seen on A.C.A.S (GreasyFork 459137), which writes and deletes
+  - Seen on A.C.A.S (Greasy Fork 459137), which writes and deletes
     a packet per message: one tab's `GM_listValues()` reached 657
     keys while storage held 8.
   - `tests/e2e/gm-value-ordering.spec.ts` churns the same keys from

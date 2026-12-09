@@ -1,7 +1,7 @@
 # Corpus validation
 
 `greasyfork-testing/validate-corpus.mjs` runs SourceMonkey's
-install-time checks over the downloaded GreasyFork corpus, with no
+install-time checks over the downloaded Greasy Fork corpus, with no
 browser and no network, and groups the failures into a survey.
 
 ```sh

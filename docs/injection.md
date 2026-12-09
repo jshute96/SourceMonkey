@@ -937,7 +937,7 @@ the same binding here.
   grant, and both TM 5.5.0 and VM 2.49.0 hand over the page's own
   object; see
   [cross-manager-test-results.md](cross-manager-test-results.md).
-- Over the GreasyFork top 2000, 313 scripts mention the name and 187
+- Over the Greasy Fork top 2000, 313 scripts mention the name and 187
   grant it; 112 of the rest are real references.
 - **`GM_info.script.grant` is unchanged.** A script reading its own
   metadata sees its own metadata, and the name buys nothing at the SW

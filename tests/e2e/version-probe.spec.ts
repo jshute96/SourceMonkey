@@ -144,7 +144,7 @@ test.describe('update probes', () => {
   });
 
   test('a URL we already load from is not probed', async ({ sm }) => {
-    // The common GreasyFork shape: @downloadURL is exactly where we
+    // The common Greasy Fork shape: @downloadURL is exactly where we
     // installed from. Probing it would re-download the script we just
     // fetched to learn what we already know.
     const own = `${server.baseUrl}/thing.user.js`;

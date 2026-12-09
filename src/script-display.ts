@@ -48,7 +48,7 @@ export function leafName(path: string): string {
 }
 
 // Readable form of a stored location — the string a heading, tooltip,
-// or title shows. Scripts installed from the web (GreasyFork above
+// or title shows. Scripts installed from the web (Greasy Fork above
 // all) carry their human name inside the URL path, so the stored URL
 // is a wall of `%20` / `%F0%9F…`; Chrome's own omnibox shows those
 // decoded and so do we.

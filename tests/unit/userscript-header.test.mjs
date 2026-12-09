@@ -164,7 +164,7 @@ test('parseHeader tolerates extra whitespace around the markers', () => {
   assert.equal(getValue(h, 'name'), 'Padded');
 });
 
-// Shapes GreasyFork serves and TM and VM install.
+// Shapes Greasy Fork serves and TM and VM install.
 test('markers can have other text before or after them on the line', () => {
   const src = `/// ==UserScript==
 // @name Loose

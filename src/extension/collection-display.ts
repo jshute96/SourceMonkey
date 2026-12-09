@@ -229,7 +229,7 @@ export function inferDisplayName(path: string): string {
 
   // Strip the fragment + query first so trailing noise can't leak into
   // any downstream substitution (e.g. `?token=...` on a manifest URL,
-  // or `#install-section` on a GreasyFork link).
+  // or `#install-section` on a Greasy Fork link).
   const h = s.indexOf('#');
   if (h >= 0) s = s.slice(0, h);
   const q = s.indexOf('?');
@@ -266,7 +266,7 @@ export function inferDisplayName(path: string): string {
   // Trim trailing slashes so e.g. `…/dir/` reads as `…/dir`.
   s = s.replace(/\/+$/, '');
 
-  // Decode percent-encoded characters so e.g. a GreasyFork URL with
+  // Decode percent-encoded characters so e.g. a Greasy Fork URL with
   // `OnePelotoncom%20Cycle...` reads as `OnePelotoncom Cycle...`.
   // Same decode-for-display rule the rest of the UI follows — see
   // docs/names-and-paths.md.

@@ -133,7 +133,7 @@ test.describe('.user.js link capture', () => {
   test('a percent-encoded script name reads as plain text everywhere it is shown', async ({
     extensionContext, sm,
   }) => {
-    // GreasyFork puts the script's human name in the URL path, so the
+    // Greasy Fork puts the script's human name in the URL path, so the
     // stored location is a wall of escapes. Every surface that shows
     // it to a human decodes; the stored value and the links do not.
     // See docs/names-and-paths.md.

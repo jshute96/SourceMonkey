@@ -21,7 +21,7 @@ A marker line is `//`, optional spaces or tabs, then `==UserScript==`
 or `==/UserScript==`. Anything else can come before or after on the
 line, as VM matches it.
 
-- GreasyFork serves scripts opening with `/// ==UserScript==` or
+- Greasy Fork serves scripts opening with `/// ==UserScript==` or
   closing with `// ==/UserScript==////`, and TM and VM install both.
 - Each marker takes its whole line, so text after the closing marker
   stays in the header (it's part of that comment) and the body starts

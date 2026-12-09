@@ -8,7 +8,7 @@
 //   https://update.greasyfork.org/scripts/25253/ZOOM%20HACK%20for%20Blobleio%21.user.js
 //   → greasyfork-testing/files/update.greasyfork.org/scripts/25253/ZOOM%20HACK%20for%20Blobleio%21.user.js
 //
-// The raw `.user.js` URLs aren't behind GreasyFork's Cloudflare bot check
+// The raw `.user.js` URLs aren't behind Greasy Fork's Cloudflare bot check
 // (see README.md), so a plain fetch works.
 //
 // Usage:
@@ -20,14 +20,14 @@
 //   --delay MS         pause between requests (default 200)
 //   --concurrency N    parallel requests (default 1 — be polite)
 //   --force            re-download files that already exist on disk
-//   --update           ask GreasyFork which scripts changed, and re-download only
+//   --update           ask Greasy Fork which scripts changed, and re-download only
 //                      those, with all their @require, @resource and @icon files,
 //                      refreshing their `listing` blocks but for `name` and
 //                      `script_url`. It lists what changed, marks scripts
-//                      GreasyFork no longer has with `gone_as_of`, and takes
+//                      Greasy Fork no longer has with `gone_as_of`, and takes
 //                      neither --force nor --include. Run
 //                      `record-results.mjs validate` afterwards
-//   --api-origin URL   the GreasyFork API server --update reads each script's
+//   --api-origin URL   the Greasy Fork API server --update reads each script's
 //                      current version and listing data from (default
 //                      https://api.greasyfork.org; the tests point it at a
 //                      local server)
@@ -383,7 +383,7 @@ const API_FAILURE_LIMIT = 10;
 
 /**
  * Ask the API about one script. Returns its row, `{ gone: true }` when
- * GreasyFork no longer has it, or `{ error }`. Throws AbortRun on a 429.
+ * Greasy Fork no longer has it, or `{ error }`. Throws AbortRun on a 429.
  */
 async function fetchScriptRow(id, opts, { attempts = 3 } = {}) {
   const url = new URL(`/en/scripts/${id}.json`, opts.apiOrigin);
@@ -459,7 +459,7 @@ async function checkScripts(rows, opts) {
         if (answer.gone) {
           check.gone.push({ id: old.id, name: old.name });
         } else {
-          // `script_url` stays as it was: GreasyFork finds a script's code by
+          // `script_url` stays as it was: Greasy Fork finds a script's code by
           // ID whatever name the URL has, so a renamed script keeps its path
           // in files/, and `file` in corpus.json. `name` stays too: for one
           // script, the API gives the author's language even under /en/, where

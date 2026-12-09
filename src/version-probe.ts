@@ -76,7 +76,7 @@ function canonicalProbeUrl(raw: string | undefined): string | null {
 }
 
 // The distinct upstream URLs worth asking about, in `update`-first
-// order. Deduped by canonical URL, so the common GreasyFork shape
+// order. Deduped by canonical URL, so the common Greasy Fork shape
 // (`@downloadURL` = the `.user.js` we installed from, `@updateURL` =
 // the sibling `.meta.js`) yields one target, not two.
 export function probeTargets(

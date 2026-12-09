@@ -26,7 +26,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GreasyFork corpus results</title>
+<title>Greasy Fork corpus results</title>
 <base target="_blank">
 <style>
 :root { color-scheme: light dark; --fg:#1a1a1a; --bg:#fff; --muted:#5c5c5c; --line:#e0e0e0; --head:#f5f5f5; --accent:#0b5fff;
@@ -113,7 +113,7 @@ code { font-size:.9em; background:var(--head); padding:0 .25rem; border-radius:3
 </head>
 <body>
 <div class="title-row">
-  <h1>GreasyFork corpus results</h1>
+  <h1>Greasy Fork corpus results</h1>
   <a class="button" id="switch-view" href="?summary" target="_self" data-nav hidden></a>
 </div>
 <p class="sub" id="summary">Findings from <code>corpus.json</code>, recorded with <code>record-results.mjs</code>.</p>
@@ -141,8 +141,8 @@ code { font-size:.9em; background:var(--head); padding:0 .25rem; border-radius:3
   <label>Validation <select id="valid" data-kind="valid" autocomplete="off"><option value="">all</option><option>ok</option><option value="(messages)">warnings or errors</option><option value="invalid">errors (invalid)</option><option>tool error</option></select></label>
   <label>Testing <select id="test" data-kind="test" autocomplete="off"></select></label>
   <label>Tag <select id="tag" data-kind="tag" autocomplete="off"></select></label>
-  <label title="Only scripts last updated on GreasyFork in this year or later">Min year <select id="minYear" data-kind="minYear" autocomplete="off"></select></label>
-  <label title="Only scripts last updated on GreasyFork in this year or earlier">Max year <select id="maxYear" data-kind="maxYear" autocomplete="off"></select></label>
+  <label title="Only scripts last updated on Greasy Fork in this year or later">Min year <select id="minYear" data-kind="minYear" autocomplete="off"></select></label>
+  <label title="Only scripts last updated on Greasy Fork in this year or earlier">Max year <select id="maxYear" data-kind="maxYear" autocomplete="off"></select></label>
   <label id="notes-label" title="How every row's notes show. Full lets the browser's find (Ctrl+F) see all of them.">Notes
     <select id="notes-mode" autocomplete="off"><option value="hidden">hidden</option><option value="short" selected>short</option><option value="full">full</option></select></label>
   <button id="reload" title="Read corpus.json again">Reload</button>
@@ -275,7 +275,7 @@ function notesHtml(entries) {
   }).join('');
 }
 
-// The tag for a script GreasyFork no longer has, derived from `gone_as_of` as
+// The tag for a script Greasy Fork no longer has, derived from `gone_as_of` as
 // recordTags does in corpus.mjs, which a page can't import.
 const GONE_TAG = 'script-gone';
 
@@ -372,7 +372,7 @@ const noteView = new Map();
 // A search for one script's ID shows its notes in full.
 const viewOf = (id) => noteView.get(id) ?? (searchedId() === id ? 'full' : $('notes-mode').value);
 const blank = (v) => v === '' || v === null || v === undefined;
-/** The year of a script's last GreasyFork update, or '' when it has none. */
+/** The year of a script's last Greasy Fork update, or '' when it has none. */
 const yearOf = (d) => (d.updated ?? '').slice(0, 4);
 
 /** Replace a select's options, keeping the current choice when it still exists. */

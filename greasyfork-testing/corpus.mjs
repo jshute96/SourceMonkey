@@ -1,4 +1,4 @@
-// Shared helpers for the GreasyFork corpus: reading and updating corpus.json
+// Shared helpers for the Greasy Fork corpus: reading and updating corpus.json
 // (the listing plus test findings), and mapping URLs to their place in the
 // downloaded file tree.
 //
@@ -11,7 +11,7 @@ import { access, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The corpus record file: the GreasyFork listing plus every test finding. */
+/** The corpus record file: the Greasy Fork listing plus every test finding. */
 export const CORPUS_JSON = fileURLToPath(new URL('./corpus.json', import.meta.url));
 
 /** Descriptions of the statuses and built-in tags the tools produce. */
@@ -86,7 +86,7 @@ export function today() {
   return new Date().toLocaleDateString('en-CA');
 }
 
-/** GreasyFork's JSON API, which isn't behind its bot check. */
+/** Greasy Fork's JSON API, which isn't behind its bot check. */
 export const API_ORIGIN = 'https://api.greasyfork.org';
 
 /** A script's API row as a corpus `listing` block, laid out as README.md describes. */
@@ -109,7 +109,7 @@ export function listingBlock(row) {
   };
 }
 
-/** The label for GreasyFork's top-installs listing, ranked by installs when last read. */
+/** The label for Greasy Fork's top-installs listing, ranked by installs when last read. */
 export const TOP_LABEL = 'top2000';
 
 /** A record's rank under `label`, or undefined when it lacks the label or a rank. */
@@ -155,7 +155,7 @@ export function hasStaleTest(record) {
   return Boolean(record.test?.version && record.version && record.test.version !== record.version);
 }
 
-/** The built-in tag for a script GreasyFork no longer has, derived from `listing.gone_as_of`. */
+/** The built-in tag for a script Greasy Fork no longer has, derived from `listing.gone_as_of`. */
 export const GONE_TAG = 'script-gone';
 
 /**

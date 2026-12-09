@@ -515,7 +515,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/parse-location.test.mjs` | Unit tests for probe selection and line mapping, driven by positions Chromium really reported |
 | `tests/unit/parse-check-node.test.mjs` | Unit tests for the Node parse checker: verdict, both probes' positions, and the two probe-selection routes |
 | `tests/unit/playwright-chromium.test.mjs` | The message for a missing Playwright Chromium build: the build wanted, those installed, the fix |
-| `tests/unit/download-update.test.mjs` | Drives `download-scripts.mjs --update` and `list --stale`, `--gone` and `--not-gone` as subprocesses against a local stand-in for GreasyFork |
+| `tests/unit/download-update.test.mjs` | Drives `download-scripts.mjs --update` and `list --stale`, `--gone` and `--not-gone` as subprocesses against a local stand-in for Greasy Fork |
 | `tests/unit/validate-corpus.test.mjs` | Drives the corpus validator as a subprocess over a hand-built offline dependency tree |
 | `tests/unit/diagnostic-location.test.mjs` | Unit tests for the diagnostic label + validator, especially what they do with a partial location |
 | `tests/unit/file-loader.test.mjs` | Unit tests for ref resolution (schemes, relative paths, traversal) and for the reason each resolve/fetch failure reports |
@@ -692,15 +692,15 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/all-managers/install-capture.spec.ts` | `test:all-managers`: the capture beside TM and VM, across ways of opening, server speeds and VM file modes |
 | `tests/harness/fixture.spec.ts` | The consumer fixture from `lib/`: a script against a served page, `gm` and `reports`, the up-front URL check, the explained miss |
 
-## GreasyFork Corpus Tooling (`greasyfork-testing/`)
+## Greasy Fork Corpus Tooling (`greasyfork-testing/`)
 
 Standalone tooling, not a test suite — see `docs/testing.md`.
 
 | File | Description |
 |------|-------------|
 | `greasyfork-testing/README.md` | Full pipeline docs: adding scripts and labels, downloading, the database schema, and the reports |
-| `greasyfork-testing/add-scripts.mjs` | CLI that finds GreasyFork script IDs from IDs, URLs or linking pages, and compares or adds them to `corpus.json` |
-| `greasyfork-testing/corpus.json` | Corpus GreasyFork scripts with their listing data, labels, and validation and test findings, plus hand-added tag definitions; the source of truth |
+| `greasyfork-testing/add-scripts.mjs` | CLI that finds Greasy Fork script IDs from IDs, URLs or linking pages, and compares or adds them to `corpus.json` |
+| `greasyfork-testing/corpus.json` | Corpus Greasy Fork scripts with their listing data, labels, and validation and test findings, plus hand-added tag definitions; the source of truth |
 | `greasyfork-testing/validate-corpus.mjs` | CLI that runs the install-time checks over the corpus offline and groups failures, with JSON output |
 | `greasyfork-testing/record-results.mjs` | CLI that records findings in `corpus.json`: imports offline validation and test results files, sets results, tags and notes, defines tags |
 | `greasyfork-testing/serve-results.mjs` | Serves `results.html`, `corpus.json`, `corpus-help.js` and the downloaded scripts on localhost, for the results page |
@@ -750,70 +750,11 @@ For userscript repos to install, so their coding agents know how to write script
 
 ## Docs (`docs/`)
 
+The docs themselves are listed in the two indexes below, not here.
+
 | File | Description |
 |------|-------------|
-| `docs/file-index.md` | This file |
-| `docs/architecture.md` | High-level component map and pointers to topic-specific docs |
-| `docs/suggestions.md` | The collections page's suggestion box: what it lists, closing it, and the Options checkbox |
-| `docs/storage.md` | `chrome.storage.local` schema, status model, load/refresh pipeline, collections-page render |
-| `docs/updates.md` | How scripts update from their install source, the focus-triggered local check, and why `@updateURL`/`@downloadURL` are probed but never followed |
-| `docs/file-access.md` | `file://` access, FSA rationale, directory enumeration, listing-format caveat |
-| `docs/http-collections.md` | `http(s)://` script and manifest collections, container routing, GitHub handling, conditional GETs |
-| `docs/script-viewer.md` | Userscript viewer page + header parser (`splitHeaderBody`, `parseHeader`, …) |
-| `docs/worker-restart.md` | Which worker state survives Chrome stopping the idle worker, and the session-storage mirror that keeps it |
-| `docs/matching.md` | How rules are matched and registered, in-memory match index, per-tab badge |
-| `docs/match-rules.md` | What `@match`/`@include`/`@exclude` rules mean, compared with Chrome, Tampermonkey and Violentmonkey |
-| `docs/injection.md` | `chrome.userScripts` registration lifecycle, activation/error wrapper, opt-in requirements |
-| `docs/injection-modes.md` | Three possible per-script `js[]` arrangements (separate entries vs concat vs eval-per-require); why we ship separate entries |
-| `docs/logging.md` | SW console-message catalog: log IDs (basename + `#E<number>`), the debug-logging gate, and which lines it gates |
-| `docs/names-and-paths.md` | Decode-for-display rule for names/URLs: what gets percent-decoded, what stays encoded, and why |
-| `docs/script-log.md` | Per-script event log: schema, storage layout, what gets logged, viewer Log tab behavior |
-| `docs/diagnostics.md` | The shared location every content-derived verdict carries, who produces one, and how surfaces make it clickable |
-| `docs/site-icons.md` | Favicon fetch+cache + the icon slot rendered beside each script name; URL extraction lives in `match-targets.ts` |
-| `docs/status-popup.md` | The toolbar "Active scripts" popup: clicks, layout, rows by collection, statuses, banners, reload modes |
-| `docs/manual-scripts.md` | Manual scripts (`@run-at context-menu`): never registered, run from the popup or sm-dev, re-run rules |
-| `docs/requires.md` | `@require` pipeline: resolution, storage, refresh policy, cross-script dedup, failure handling, injection composition |
-| `docs/local-file-overrides.md` | Loading `@require` / `@resource` / `@icon` from local disk instead of the declared URL: suffix rule, safety gate, refresh + cache policy, UI |
-| `docs/resources.md` | `@resource` pipeline + GM_getResourceText / GM_getResourceURL plumbing: prefetch, base64 storage, blob URL minting, shared infra with @require |
-| `docs/industry-research.md` | Survey of existing userscript managers and AI-assisted "vibe-coding" tools in the same space |
-| `docs/GM-API-strategy.md` | Decision doc comparing VM-embed vs own-impl for `GM_*` APIs; recommends own-impl with VM as reference |
-| `docs/GM-APIs.md` | `GM_*` / `GM.*` implementation status: catalog, bindings emitter, world gating, `@grant` resolution, GM4 alias namespace |
-| `docs/connect-permissions.md` | `@connect` gating for `GM_xmlhttpRequest`: rules, own origin, the connection prompt and its stored answers |
-| `docs/xhr-header-surgery.md` | How `GM_xmlhttpRequest` sets forbidden request headers via short-lived DNR rules — URL-tag targeting, defaults, blind spots |
-| `docs/GM-APIs-storage.md` | Storage subsystem in depth: why values live in-document, how the cache is seeded, freshness mechanisms after `GM_setValue`, wire format |
-| `docs/corpus-validation.md` | The corpus validator: offline dependency roots, how the report groups failures, JSON records |
-| `docs/corpus-validation-results.md` | Snapshot of the validator's findings over the example suites and the GreasyFork top-2000 |
-| `docs/testing.md` | Unit + e2e test harness layout, the SW test surface, and the Chrome-flags workaround for headless user-scripts |
-| `docs/cross-manager-testing.md` | How the examples suite runs against Tampermonkey and Violentmonkey: the fresh test browser, the two install mechanisms, fragile bits |
-| `docs/cross-manager-test-results.md` | Snapshot of what passes / skips / fails under Tampermonkey and Violentmonkey today, with triage notes for each divergence |
-| `docs/install-capture.md` | How `.user.js` link clicks become installs: what Chrome does on its own, the capture, the prompt, the bypass |
-| `docs/script-identity.md` | How two rows are recognised as the same script, and the "Other versions" panel built on it |
-| `docs/script-enablement.md` | Keeping one copy of each script active: exclusive toggles, active times, restores, preference order |
-| `docs/file-changes.md` | Files changed behind SourceMonkey's back: the drop-on-refresh rule per collection kind, the paint-time chips, the collection's "refresh pending" chip |
-| `docs/local-delete.md` | Deleting a local copy: what can be deleted and why, the dialog, dependency files, order and failure |
-| `docs/local-copy.md` | Local copies of a script: the Downloads collection, why `chrome.downloads`, the dialog, header rewriting, dependency layout, what's next |
-| `docs/export.md` | Exporting collections to a zip: the ⋯ menus, the dialog, where the data comes from, the zip writer |
-| `docs/export-format.md` | Userscript managers' backup formats (Tampermonkey JSON and zip, Violentmonkey zip, SourceMonkey's), field by field, compared |
-| `docs/import.md` | Importing scripts from a backup: reading each format, imported scripts, matching, the preview dialog, testing |
-| `docs/harness-design.md` | The harness other repos install: `sm-dev` and the Playwright fixture, running scripts in the real extension |
-| `docs/sm-dev-design.md` | Internals of `sm-dev`: runs and clients, command input, tabs and claims, page commands, waiting, the extension's events |
-| `docs/sm-dev-violentmonkey.md` | Design: sm-dev's run scripts and collection/script commands under Violentmonkey, and what other managers share |
-| `docs/sm-dev-tampermonkey.md` | Design: sm-dev under Tampermonkey, as differences from Violentmonkey (dashboard messages, ids, `@require`s, line numbers) |
-| `docs/sm-dev-managers.md` | Design draft: sm-dev commands for managing installed scripts, collections and managers (SM, TM, VM) |
-| `docs/sm-dev-dialogs.md` | The `dialog` command: page, Chrome and SourceMonkey dialogs and file choosers, their ids and output; what's known of pickers |
-| `docs/sm-dev-frames.md` | Design: how sm-dev shows a tab's iframes, frame ids, and which scripts run in which frame |
-| `docs/sm-dev-logs.md` | A run's logs: the sources, what the stream, `logs` and `wait log` show, positions, and attributing lines |
-| `docs/sm-dev-json-design.md` | Design: sm-dev's `--json` output beyond the spec: where the types live, planned events and schema file, decisions |
-| `docs/releasing.md` | How to cut a release: the GitHub release, the npm packages and the Chrome Web Store upload |
-| `docs/development.md` | Building and testing SourceMonkey from a checkout: setup, build, unpacked install, tests, code layout |
-| `docs/user-guide/README.md` | Index of the user guide pages, grouped into using SourceMonkey, developer tools and reference |
-| `docs/user-guide/using-sourcemonkey.md` | User guide: adding and installing scripts, the collections and script pages, the popup, backups, options |
-| `docs/user-guide/local-development.md` | User guide: developing scripts on local disk, when edits are picked up, local file overrides, manifests |
-| `docs/user-guide/sm-dev.md` | User guide: how sm-dev runs your scripts, getting `sm-dev`, running scripts in a test browser, `validate` |
-| `docs/user-guide/sm-dev-reference.md` | User reference: all `sm-dev` commands and options, browsers, runs, tabs, logs, waiting, limitations |
-| `docs/user-guide/sm-dev-json.md` | User reference: sm-dev's `--json` output, how it prints, and each command's result type with examples |
-| `docs/user-guide/writing-tests.md` | User guide: the Playwright test fixture: setup, what it provides, and `sm-dev` commands mapped to it |
-| `docs/user-guide/agentic-development.md` | User guide: building scripts with a coding agent, and setting up SourceMonkey's skills |
-| `docs/user-guide/supported-GM-APIs.md` | User reference: each `GM_*` API's signatures and behavior, and how it compares with TM, VM and GM4 |
-| `docs/user-guide/supported-headers.md` | User reference: each header tag SourceMonkey reads or ignores, and how it compares with TM, VM and GM4 |
+| `docs/` | Design docs for working on SourceMonkey itself, as `docs/*.md` |
+| `docs/README.md` | Index of the design docs (`docs/*.md`), grouped by topic, with a line on each |
+| `docs/user-guide/` | The user guides, with an index of the pages in its `README.md` |
 | `docs/chrome-web-store/` | Files for the Chrome Web Store listing: the description, screenshots, and the promo tile with the source that renders it |

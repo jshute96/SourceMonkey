@@ -2,7 +2,7 @@
 //
 // Tampermonkey and Violentmonkey both expose `unsafeWindow` with no
 // grant line, so a script written against either has no reason to
-// declare one — 112 of the GreasyFork top 2000 don't. Honoring only the
+// declare one — 112 of the Greasy Fork top 2000 don't. Honoring only the
 // grant left those scripts throwing a ReferenceError on the very name
 // that was supposed to reach the page.
 //

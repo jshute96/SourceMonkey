@@ -54,7 +54,7 @@ function countLineBreaks(text: string): number {
 }
 
 // A marker line is `//`, optional spaces or tabs, then the marker, with
-// anything before or after it on the line, as VM matches it. GreasyFork
+// anything before or after it on the line, as VM matches it. Greasy Fork
 // serves scripts opening with `/// ==UserScript==` or closing with
 // `// ==/UserScript==////`, and TM and VM both install them. Each match
 // takes the whole line, so text after a closing marker (part of that
@@ -99,7 +99,7 @@ export const UNTERMINATED_METADATA_BLOCK =
 
 // A file with no userscript block but a `/* ==UserStyle==` one is a
 // user style (CSS for a style manager extension, not a userscript).
-// GreasyFork lists them alongside userscripts, so naming what the file
+// Greasy Fork lists them alongside userscripts, so naming what the file
 // is beats calling it "not a userscript".
 export const USERSTYLE_NOT_SUPPORTED =
   'This is a user style (a /* ==UserStyle== block), not a userscript. User styles need a user style manager extension.';

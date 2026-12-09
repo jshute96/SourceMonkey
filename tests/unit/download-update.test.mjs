@@ -1,5 +1,5 @@
 // `download-scripts.mjs --update` and `record-results.mjs list --stale`, `--gone`
-// and `--not-gone`, run as the real CLIs against a local stand-in for GreasyFork's API and file host.
+// and `--not-gone`, run as the real CLIs against a local stand-in for Greasy Fork's API and file host.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

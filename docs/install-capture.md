@@ -1,7 +1,7 @@
 # Installing From a `.user.js` URL (Link Capture)
 
 Opening a `.user.js` URL should land on a SourceMonkey preview of the
-script, with an Install button — whether it came from GreasyFork,
+script, with an Install button — whether it came from Greasy Fork,
 GitHub, or a file on the user's own disk. Chrome never does that on its
 own, so the extension intercepts the navigation.
 
@@ -193,7 +193,7 @@ between them is a bug, not a nuance:
       preview closed itself for a web page, and this tab is all that's
       left.
     - Going back restores the page from Chrome's back/forward cache, so
-      its own timers keep running. GreasyFork's 2s redirect to its
+      its own timers keep running. Greasy Fork's 2s redirect to its
       post-install page still happens, for example.
   - **Commits to a web page** (an HTML document, or text starting with
     `<`): the tab stays there, and the preview closes itself (see

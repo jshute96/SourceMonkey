@@ -31,7 +31,7 @@ test.describe('user program scope', () => {
   test('a top-level `const window = unsafeWindow` runs', async ({
     extensionContext, fixtureServer, sm,
   }) => {
-    // Smart Auto Redirect & Scroll (GreasyFork 531756) does exactly
+    // Smart Auto Redirect & Scroll (Greasy Fork 531756) does exactly
     // this. With our binding in the same scope, reading `window` for
     // `const unsafeWindow = window;` hit the script's `window` before
     // its initializer ran, and the whole script died with a
@@ -136,7 +136,7 @@ test.describe('user program scope', () => {
   }) => {
     // Every shape here was a SyntaxError (or TDZ error) against a
     // same-scope wrap. The polyfill and own-`GM_addStyle` shapes are
-    // from real GreasyFork scripts that run under Tampermonkey.
+    // from real Greasy Fork scripts that run under Tampermonkey.
     scriptsDir.write({
       relativePath: 'a.user.js',
       meta: {

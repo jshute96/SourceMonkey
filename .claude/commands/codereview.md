@@ -16,7 +16,7 @@ The subagent should:
 While the review agent runs in the background, also do your own review:
 - Review current changes against CLAUDE.md project conventions.
 - Check if any docs in `docs/*.md` or elsewhere need updating for this change.
-- Update docs if necessary, including `docs/file-index.md`.
+- Update docs if necessary, including `docs/file-index.md` for source files, and `docs/README.md` or `docs/user-guide/README.md` for docs.
 
 $ARGUMENTS
 

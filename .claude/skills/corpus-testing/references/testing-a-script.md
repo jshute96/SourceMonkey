@@ -1,6 +1,6 @@
 # Testing corpus scripts
 
-How to test GreasyFork corpus scripts and record the results. Written so it
+How to test Greasy Fork corpus scripts and record the results. Written so it
 can be handed to an agent as its whole brief, along with its script IDs and a
 run name prefix.
 

@@ -198,7 +198,7 @@ test('label encoding: emitted URLs contain nothing the ref parser drops', () => 
 test('label encoding: an emoji in the name encodes as a whole code point', () => {
   // Regression: a per-code-unit encoder hands encodeURIComponent half
   // a surrogate pair, which throws URIError — and the throw escapes
-  // into the viewer's render, blanking the page. GreasyFork names are
+  // into the viewer's render, blanking the page. Greasy Fork names are
   // full of emoji, so this is the common case, not the exotic one.
   assert.equal(
     buildSourceUrl('Downloader 🚀.user.js'),

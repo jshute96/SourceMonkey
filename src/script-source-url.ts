@@ -68,7 +68,7 @@ function sanitizeLabel(label: string): string {
 // the `.user.js` / `#N` surgery below has matched against the literal
 // characters.
 // The `u` flag matters: without it the character class matches single
-// UTF-16 code units, so an emoji (surrogate pair — GreasyFork names
+// UTF-16 code units, so an emoji (surrogate pair — Greasy Fork names
 // are full of them) would be handed to encodeURIComponent half at a
 // time and throw URIError on the lone surrogate.
 function encodeSegment(segment: string): string {

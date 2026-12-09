@@ -18,7 +18,7 @@ Userscripts for Greasy Fork pages.
 
 - `show-test-results.user.js` shows the results of testing each script
   with SourceMonkey. See the
-  [GreasyFork corpus README](../greasyfork-testing/README.md#on-greasy-fork-pages).
+  [Greasy Fork corpus README](../greasyfork-testing/README.md#on-greasy-fork-pages).
 - `prefill-forms-from-hash.user.js` fills the posting forms from URL
   parameters. The
   [publish-on-GreasyFork](../skills/publish-on-GreasyFork/SKILL.md)

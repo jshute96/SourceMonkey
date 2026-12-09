@@ -169,7 +169,7 @@ test('inferDisplayName: plain http URL just loses its scheme', () => {
 });
 
 test('inferDisplayName: decodes percent-encoded characters (e.g. %20 → space)', () => {
-  // GreasyFork URLs commonly include %20 in the script title segment.
+  // Greasy Fork URLs commonly include %20 in the script title segment.
   assert.equal(
     inferDisplayName('https://update.greasyfork.org/scripts/36834/OnePelotoncom%20Cycle%20Infinite%20Scroll.user.js'),
     'update.greasyfork.org/scripts/36834/OnePelotoncom Cycle Infinite Scroll.user.js',

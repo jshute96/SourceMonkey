@@ -526,8 +526,8 @@ takes effect:
   syntax errors): which file and line it names, who produces one, and
   how each surface turns it into a click through to the code.
 - [corpus-validation.md](corpus-validation.md) — the install-time
-  checks over the GreasyFork corpus: the offline dependency root, and
-  what the report groups. Findings over the GreasyFork corpus are in
+  checks over the Greasy Fork corpus: the offline dependency root, and
+  what the report groups. Findings over the Greasy Fork corpus are in
   [corpus-validation-results.md](corpus-validation-results.md).
 - [harness-design.md](harness-design.md) — the development and testing
   harness other repos install: `sm-dev` and the Playwright fixture,

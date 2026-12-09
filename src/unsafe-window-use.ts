@@ -8,7 +8,7 @@
 // 5.5.0 and VM 2.49.0 by `userscripts/examples/unsafe-window/ungranted.user.js`
 // — so an author who only ever tested there has no reason to add one.
 //
-// Measured over the GreasyFork top 2000: 112 scripts use `unsafeWindow`
+// Measured over the Greasy Fork top 2000: 112 scripts use `unsafeWindow`
 // with no grant for it. Without the binding, the identifier is a
 // `ReferenceError`, so honoring the reference is what makes those
 // scripts run at all.

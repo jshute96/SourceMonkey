@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Load the GreasyFork corpus into a SQLite database for analysis: corpus.json's
+// Load the Greasy Fork corpus into a SQLite database for analysis: corpus.json's
 // listing metadata and test findings, plus everything parsed out of the
 // downloaded script bodies (header lines, @require and @resource dependencies,
 // file sizes).

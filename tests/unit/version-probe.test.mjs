@@ -30,7 +30,7 @@ test('probeTargets: nothing declared → nothing to probe', () => {
 });
 
 test('probeTargets: a URL we already load from is not a target', () => {
-  // The GreasyFork shape: @downloadURL is exactly where we installed
+  // The Greasy Fork shape: @downloadURL is exactly where we installed
   // from, so the only question left is the sibling .meta.js.
   const targets = probeTargets(
     header(`@downloadURL ${OWN}`, '@updateURL https://example.com/scripts/thing.meta.js'),

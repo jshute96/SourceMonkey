@@ -20,7 +20,7 @@
 //                              --untested  no test result yet
 //                              --stale     tested on a different version than the copy
 //                                          downloaded now, as of the last `validate`
-//                              --gone      GreasyFork no longer has it, as of the
+//                              --gone      Greasy Fork no longer has it, as of the
 //                                          last `download-scripts.mjs --update`
 //                              --not-gone  leaves out the scripts --gone shows
 //                              --test S    test status S

@@ -380,7 +380,7 @@ test('extractStartupLogs: silent for the combinations that do work', () => {
 //
 // TM and VM both hand out `unsafeWindow` with no `@grant` line, so a
 // script written against either may never declare it — 112 of the
-// GreasyFork top 2000 don't. `StoredScript.usesUnsafeWindow` (from the
+// Greasy Fork top 2000 don't. `StoredScript.usesUnsafeWindow` (from the
 // load-time body scan) makes those scripts behave as though they had.
 
 test('resolveScriptWorld: @inject-into content beats the reference', () => {

@@ -34,7 +34,7 @@ lib/
 /blob-report/
 /.playwright/
 
-# GreasyFork corpus: bulky or machine-specific inputs and derived data.
+# Greasy Fork corpus: bulky or machine-specific inputs and derived data.
 # The checked-in corpus.json is the artifact these reproduce from.
 greasyfork-testing/greasyfork-dump
 greasyfork-testing/files

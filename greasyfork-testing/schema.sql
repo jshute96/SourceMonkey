@@ -14,7 +14,7 @@ CREATE TABLE Scripts (
   ratings_bad    INTEGER,
   created_date   TEXT,
   updated_date   TEXT,
-  gone_as_of     TEXT,     -- when GreasyFork was found to no longer have it; NULL when it does
+  gone_as_of     TEXT,     -- when Greasy Fork was found to no longer have it; NULL when it does
   size           INTEGER,  -- bytes on disk; NULL when the body wasn't downloaded
   local_filename TEXT      -- relative to the download root; NULL when absent
 );

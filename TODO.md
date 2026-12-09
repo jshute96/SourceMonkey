@@ -282,9 +282,9 @@ The compile-only check is in (see
   caches (or handing the preview's typed entries to the install) would
   halve the third-party traffic that eager fetching introduced.
 
-## GreasyFork corpus findings
+## Greasy Fork corpus findings
 
-Running the install-time checks over the top-2000 GreasyFork scripts
+Running the install-time checks over the top-2000 Greasy Fork scripts
 (`validate-corpus.mjs`, see
 [docs/corpus-validation.md](docs/corpus-validation.md)) turns
 "scripts SourceMonkey would refuse" into a measured list. Full results,
@@ -322,7 +322,7 @@ gates, or the emitted wrap — the rate is the regression signal.
   - Deletion only happens when a file is re-fetched. To find dead links already
     hiding, run `--force --include requires,resources,icons` once, which
     re-downloads all the dependency files.
-  - Not urgent: on 2026-11-05, none of the 18 pinned GreasyFork URLs that answer
+  - Not urgent: on 2026-11-05, none of the 18 pinned Greasy Fork URLs that answer
     404 or 410 had a copy on disk. Other URLs weren't checked.
 
 ## Corpus test findings — compatibility gaps
@@ -2052,11 +2052,17 @@ The user guides are in `docs/user-guide/`, linked from the README.
 - A getting-started guide on moving from Tampermonkey or Violentmonkey:
   importing their backups, and editing scripts without an in-browser
   editor (local copies, or a directory collection).
-- README landing page: tighten the intro and tours, shorten the Greasy
-  Fork corpus section, and remove the TODO notes.
-- New guides: a "Your first script" walkthrough, troubleshooting (a
-  script doesn't run, what each badge color means), differences from
-  Tampermonkey that users notice, and the trust and update model in one
-  place.
+- A user guide on agentic testing: working out what a script is meant
+  to do, running it on its live site, and fixing a script that a site
+  change broke. The README's "Agentic userscript testing" section links
+  to nothing yet.
+- New guides:
+  - A "Your first script" walkthrough of building a script with
+    SourceMonkey and the agent skills: creating it, testing it, then
+    editing it. Link it from the README.
+  - Troubleshooting: a script doesn't run, and what each badge color
+    means.
+  - Differences from Tampermonkey that users notice.
+  - The trust and update model in one place.
 - Maybe a `sm-dev skills install` command, to replace the `ln -s`
   commands in [agentic-development.md](docs/user-guide/agentic-development.md).

@@ -346,7 +346,7 @@ export function wrapPreludeEntry(): string {
 //   - `const window = unsafeWindow;` put our `const unsafeWindow =
 //     window;` in the temporal dead zone (TDZ: a `let`/`const` read
 //     before its declaration runs) of the script's `window`, a
-//     ReferenceError that killed the script (GreasyFork 531756).
+//     ReferenceError that killed the script (Greasy Fork 531756).
 //   - `const unsafeWindow = …`, `let GM_info`, a `var GM_setValue`
 //     polyfill or an own `function GM_addStyle` were duplicate-
 //     declaration SyntaxErrors, so the script never ran. All of these

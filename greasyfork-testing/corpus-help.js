@@ -36,7 +36,7 @@ var CORPUS_HELP = {
     "unknown": "Not yet known whose fault it is."
   },
   "tag": {
-    "script-gone": "GreasyFork no longer has this script.",
+    "script-gone": "Greasy Fork no longer has this script.",
     "unsupported-grant:*": "Grants {name}, which SourceMonkey doesn't provide, so it is undefined at runtime. (Validation warning)",
     "ignored-header:*": "Uses {name}, which another manager acts on and SourceMonkey ignores. (Validation warning)",
     "malformed-grant": "A @grant line that isn't an API name (some scripts use them as comments). (Validation warning)",

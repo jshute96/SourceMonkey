@@ -2,7 +2,7 @@
 
 A snapshot of what SourceMonkey's install-time checks find over the
 scripts we have: the repo's own example suites, then the top-2000
-GreasyFork scripts.
+Greasy Fork scripts.
 
 See [corpus-validation.md](corpus-validation.md) for the tool, and
 [greasyfork-testing/README.md](../greasyfork-testing/README.md)
@@ -34,7 +34,7 @@ scripts/sm-dev validate userscripts/examples userscripts/bad-examples
 - Both suites are asserted automatically by
   `tests/unit/harness/validate.test.mjs`.
 
-## The GreasyFork corpus
+## The Greasy Fork corpus
 
 Command, Node 22.22 (V8's verdict is the tool's verdict, so the version
 is part of the result):
@@ -156,7 +156,7 @@ the program was ours, not theirs. Rate: 3 in 2000 (0.15%).
 
 The header cases are parser strictness: Tampermonkey's markers are
 matched loosely, ours are anchored (`BLOCK_START` / `BLOCK_END` in
-`userscript-header.ts`). GreasyFork accepted all three, so something in
+`userscript-header.ts`). Greasy Fork accepted all three, so something in
 the ecosystem parses them.
 
 Every one of the 96 failures is now accounted for: 60 snapshot
@@ -165,5 +165,5 @@ artifacts, 29 real-and-ours, 7 here.
 ## Follow-ups
 
 The fix list these findings imply lives in
-[TODO.md](../TODO.md#greasyfork-corpus-findings), so there is one place
+[TODO.md](../TODO.md#greasy-fork-corpus-findings), so there is one place
 to work from rather than two. This page is the evidence behind it.

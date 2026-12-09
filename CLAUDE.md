@@ -8,6 +8,7 @@ repository. See `docs/development.md` for build and test commands.
 - **Documentation**:
   - Keep `docs/*.md` design documents in sync with behavioral changes.
   - Update `docs/file-index.md` when adding, renaming, or removing source files, or when their description should change. The index is a navigation aid meant to describe what the files are now.
+  - **Docs are indexed separately, not in `docs/file-index.md`.** Design docs (`docs/*.md`) are listed in `docs/README.md`, grouped by topic. User guide pages are listed in `docs/user-guide/README.md`. Update the right index when adding, renaming, or removing a doc, or when its description should change, and search those indexes to find a doc.
   - **`docs/file-index.md` is a one-line-per-file index, NOT a place for design summaries.** Each row gets a single short sentence (≈ 80–120 chars). If you find yourself wanting to explain *how* a file works, that belongs in `architecture.md` or other docs, not the index.
   - **`docs/architecture.md`** is a high-level overview of the system and components, not details on all the parts. Make separate docs about specific components where there are details worth describing.
   - **No prose blobs in design docs.** Hard rule: any block of text longer than ~4 lines must be broken up into bullets, sub-sections, or smaller paragraphs. Reviewers should be able to scan the page without reading any single chunk top-to-bottom.
@@ -25,7 +26,7 @@ repository. See `docs/development.md` for build and test commands.
     - README should be concise and easy to read, without excessive details. It shouldn't list every feature or behavior, or implementation details of how things work.
   - **User guides** live in `docs/user-guide/`. Keep them in sync with user-visible changes, and follow the user-facing writing rules: describe what users can do and how, not how it works inside. Design details go in the other `docs/*.md` files.
   - **Developer instructions** (setup, build, tests, code layout) live in `docs/development.md`; releases in `docs/releasing.md`.
-  - Always update `docs/file-index.md` when the file set changes or file descriptions become stale.
+  - Always update `docs/file-index.md` when the file set changes or file descriptions become stale, and `docs/README.md` or `docs/user-guide/README.md` when the set of docs changes.
   - When changing `sm-dev` or the harness (commands, flags, output, behavior), update the `skills/SourceMonkey-dev/` instructions (`SKILL.md`, `references/*.md`) to match, where they cover it.
   - Include all significant changes in the commit message.
 

@@ -5,7 +5,7 @@
 // broadcast for a key it has a write of its own out for until that
 // write is answered. Without that, a tab's own delete could be undone
 // in its cache by another tab's older write arriving later, and the
-// tabs drifted apart for good (seen on A.C.A.S, GreasyFork 459137).
+// tabs drifted apart for good (seen on A.C.A.S, Greasy Fork 459137).
 
 import { expect, test } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';

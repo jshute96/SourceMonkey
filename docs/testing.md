@@ -45,7 +45,7 @@ real-browser end-to-end suite for everything that touches the
   beside SourceMonkey. See
   [install-capture.md](install-capture.md#when-other-script-managers-are-installed).
 - `greasyfork-testing/` — not a test suite: tooling that builds a
-  corpus of real-world GreasyFork scripts (the top 2000 and more),
+  corpus of real-world Greasy Fork scripts (the top 2000 and more),
   analyses it, and records per-script validation and test results in
   `corpus.json` (see its own `README.md`).
 

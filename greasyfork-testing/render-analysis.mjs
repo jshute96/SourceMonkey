@@ -213,12 +213,12 @@ async function main() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GreasyFork corpus analysis</title>
+<title>Greasy Fork corpus analysis</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
-<h1>GreasyFork corpus analysis</h1>
+<h1>Greasy Fork corpus analysis</h1>
 <p class="sub">${scriptCount.toLocaleString('en-US')} scripts from <code>${escapeHtml(path.basename(opts.db))}</code>
  · queries in <code>${escapeHtml(path.basename(opts.sql))}</code></p>
 <ul class="toc">

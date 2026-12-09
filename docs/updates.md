@@ -177,7 +177,7 @@ script's own `fileUrl`:
   into a host-file read.
 - Compared canonically, so `https://h:443/x` and `https://h/x` are the
   same URL.
-- Deduped, so the common GreasyFork shape (`@downloadURL` = the
+- Deduped, so the common Greasy Fork shape (`@downloadURL` = the
   `.user.js` we installed from, `@updateURL` = its sibling `.meta.js`)
   yields one target, not two.
 

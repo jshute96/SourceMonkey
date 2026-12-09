@@ -136,7 +136,8 @@ pnpm run test:e2e:vm:headed
   `sourcemonkey` package's CLI so `npx sm-dev` works.
 - `packages/sourcemonkey/`: the `sourcemonkey` package's npm page.
 
-[file-index.md](file-index.md) has a one-line description of each file.
+[file-index.md](file-index.md) has a one-line description of each source
+file, and [docs/README.md](README.md) lists the design docs.
 
 ## Releases
 

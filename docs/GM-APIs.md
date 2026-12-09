@@ -165,7 +165,7 @@ output ships whether the script lands in USER_SCRIPT or MAIN.
   `warning`-level startup log rather than letting that be silent.
 - **A reference with no grant line gets the binding.** Neither TM nor
   VM keys `unsafeWindow` off `@grant`, so a script written against
-  either may use it and never declare it; 112 of the GreasyFork top
+  either may use it and never declare it; 112 of the Greasy Fork top
   2000 do exactly that. SourceMonkey scans the body at load time and
   emits the same binding.
   - `GM_info.script.grant` still reports the `@grant` lines the file

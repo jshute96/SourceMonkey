@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Find GreasyFork script IDs from IDs, URLs or pages that link to scripts, and
+// Find Greasy Fork script IDs from IDs, URLs or pages that link to scripts, and
 // compare them against corpus.json or add the new ones to it.
 //
 // Usage:
@@ -7,15 +7,15 @@
 //
 // Each SOURCE is one of:
 //   - a script ID: 12345
-//   - a GreasyFork script URL: https://greasyfork.org/en/scripts/12345-name
+//   - a Greasy Fork script URL: https://greasyfork.org/en/scripts/12345-name
 //     (any page under it, or its update.greasyfork.org code URL, works too)
-//   - a GreasyFork listing or search URL:
+//   - a Greasy Fork listing or search URL:
 //     https://greasyfork.org/en/scripts?q=youtube&sort=total_installs
 //     https://greasyfork.org/en/scripts/by-site/youtube.com
-//   - a GreasyFork user page: https://greasyfork.org/en/users/1234-name
+//   - a Greasy Fork user page: https://greasyfork.org/en/users/1234-name
 //   - any other URL (a GitHub README, a forum post, ...): every link
-//     on it to a GreasyFork script is taken
-//   - a saved HTML file: every link in it to a GreasyFork script, as for a URL.
+//     on it to a Greasy Fork script is taken
+//   - a saved HTML file: every link in it to a Greasy Fork script, as for a URL.
 //     Relative links resolve against the page's URL, from the comment a
 //     browser's Save As writes (`<!-- saved from url=... -->`), `<base href>`
 //     or `<link rel="canonical">`
@@ -47,7 +47,7 @@
 //                      sources). With --label-new, only the new scripts are
 //                      ranked, so their ranks have gaps
 //
-// Listing and script data comes from GreasyFork's JSON API (api.greasyfork.org).
+// Listing and script data comes from Greasy Fork's JSON API (api.greasyfork.org).
 // After `--add`, run download-scripts.mjs and `record-results.mjs validate`.
 
 import { readFile } from 'node:fs/promises';
@@ -125,7 +125,7 @@ function isGreasyFork(url) {
   return url.hostname === 'greasyfork.org' || url.hostname === 'www.greasyfork.org';
 }
 
-/** The script ID a URL points at, or null when it isn't a GreasyFork script URL. */
+/** The script ID a URL points at, or null when it isn't a Greasy Fork script URL. */
 function scriptIdOf(url) {
   if (isGreasyFork(url)) return SCRIPT_PATH.exec(url.pathname)?.[1] ?? null;
   if (url.hostname === 'update.greasyfork.org') return CODE_PATH.exec(url.pathname)?.[1] ?? null;
@@ -194,7 +194,7 @@ function linkedIds(html, base) {
 
 /**
  * The URL a saved page came from, for resolving its relative links. Falls back
- * to the file's own URL, where a relative link can't reach GreasyFork.
+ * to the file's own URL, where a relative link can't reach Greasy Fork.
  */
 function savedPageBase(html, file) {
   const found =
@@ -309,7 +309,7 @@ async function compare(ids, corpus, known) {
 /**
  * The IDs not in the corpus, each with its API row: from a listing source when
  * it gave one, otherwise fetched one at a time. `skip` says why one can't be
- * added (deleted, unknown, no code); `row` is still set when GreasyFork gave one.
+ * added (deleted, unknown, no code); `row` is still set when Greasy Fork gave one.
  */
 async function newScripts(ids, corpus, known) {
   const out = [];
@@ -321,12 +321,12 @@ async function newScripts(ids, corpus, known) {
       try {
         row = await (await fetchOk(`${API_ORIGIN}/scripts/${id}.json`)).json();
       } catch (err) {
-        out.push({ id, skip: err.status === 404 ? 'GreasyFork has no script with this ID' : err.message });
+        out.push({ id, skip: err.status === 404 ? 'Greasy Fork has no script with this ID' : err.message });
         continue;
       }
     }
     const skip = row.deleted ? 'The script is deleted'
-      : !row.code_url ? 'GreasyFork gives no code URL for it'
+      : !row.code_url ? 'Greasy Fork gives no code URL for it'
       : undefined;
     out.push({ id, row, skip });
   }

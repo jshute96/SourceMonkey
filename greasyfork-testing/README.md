@@ -1,15 +1,17 @@
-# GreasyFork corpus
+# Greasy Fork corpus
 
 Tools and data for testing SourceMonkey against real-world userscripts: the
-2000 most-installed scripts on [GreasyFork](https://greasyfork.org) plus
+2000 most-installed scripts on [Greasy Fork](https://greasyfork.org) plus
 others added since, downloaded with their dependencies, and a record of what
 testing each one found.
 
-The most recent results are published on GitHub Pages:
+The current results are published on GitHub Pages:
 
 - [Test results](https://jshute96.github.io/SourceMonkey/greasyfork-testing/results.html): every script's validation and test status.
-- [Corpus analysis](https://jshute96.github.io/SourceMonkey/greasyfork-testing/analysis.html): statistics on the scripts and what they use.
-- [Greasy Fork: Show SourceMonkey's userscript test results](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/show-test-results.user.js): a userscript that shows each script's results beside its stats on Greasy Fork's pages (see [On Greasy Fork pages](#on-greasy-fork-pages)).
+- [`Greasy Fork: Show SourceMonkey's userscript test results`](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/show-test-results.user.js): a userscript that
+  **shows these test results inline on Greasy Fork**, on script pages and search pages.
+  See [On Greasy Fork pages](#on-greasy-fork-pages).
+- [API analysis](https://jshute96.github.io/SourceMonkey/greasyfork-testing/analysis.html): statistics on which headers and `GM_*` APIs the scripts use most.
 
 This README covers the tools and data. For how to test scripts on their
 live sites and record results (also for agents), see the `corpus-testing`
@@ -21,7 +23,7 @@ skill in [`.claude/skills/corpus-testing/`](../.claude/skills/corpus-testing/SKI
 
 | File | In git | Contents | Written by | Read by |
 |------|:------:|----------|------------|---------|
-| `corpus.json` | yes | One record per script (its GreasyFork `listing` stats, plus test findings), and the hand-added tag definitions | `add-scripts.mjs` and `download-scripts.mjs --update` (listings), `record-results.mjs` (findings, tag definitions) | every tool |
+| `corpus.json` | yes | One record per script (its Greasy Fork `listing` stats, plus test findings), and the hand-added tag definitions | `add-scripts.mjs` and `download-scripts.mjs --update` (listings), `record-results.mjs` (findings, tag definitions) | every tool |
 | `files/` | no | Downloaded scripts and their `@require` / `@resource` files (~270 MB) | `download-scripts.mjs` | `build-db.mjs`, `record-results.mjs` |
 | `download-report.json` | no | Last download run's counts and failures, and what `--update` changed | `download-scripts.mjs` | you |
 | `corpus.db` | no | SQLite database of listings, parsed headers, dependencies and findings; rebuilt from scratch each run | `build-db.mjs` | `render-analysis.mjs`, `build-db.mjs --query`, ad hoc SQL |
@@ -38,8 +40,8 @@ from it.
 
 | Script | Reads | Writes | Does |
 |--------|-------|--------|------|
-| `add-scripts.mjs` | GreasyFork, `corpus.json` | `corpus.json` listings | [Finds script IDs](#adding-scripts) from IDs, URLs or pages, and compares or adds them |
-| `download-scripts.mjs` | `corpus.json`, GreasyFork | `files/`, `download-report.json`, `corpus.json` listings (`--update`) | [Downloads](#downloading-the-scripts-themselves) each script, then its dependencies, or [updates](#updating-the-scripts) those that changed |
+| `add-scripts.mjs` | Greasy Fork, `corpus.json` | `corpus.json` listings | [Finds script IDs](#adding-scripts) from IDs, URLs or pages, and compares or adds them |
+| `download-scripts.mjs` | `corpus.json`, Greasy Fork | `files/`, `download-report.json`, `corpus.json` listings (`--update`) | [Downloads](#downloading-the-scripts-themselves) each script, then its dependencies, or [updates](#updating-the-scripts) those that changed |
 | `record-results.mjs` | `corpus.json`, `files/` | `corpus.json` findings | **Records individual facts about one script at a time** (a test result, tag or note) as you learn them. [More](#test-results). Its `validate` subcommand is the one bulk step |
 | `build-db.mjs` | `corpus.json`, `files/`, `schema.sql` | `corpus.db`, stdout (`--query`) | [Loads everything into SQLite](#analysis-database), and [runs a query](#querying) on it |
 | `validate-corpus.mjs` | `files/` | stdout, `--json` file | [Validates](#validating-the-corpus) every downloaded script offline; `record-results.mjs validate` runs it |
@@ -68,21 +70,21 @@ node greasyfork-testing/render-analysis.mjs   # → analysis.html
 A=greasyfork-testing/add-scripts.mjs
 node $A 14178 https://greasyfork.org/en/scripts/4391-name   # IDs and script URLs
 node $A "https://greasyfork.org/en/scripts?q=youtube&sort=total_installs" --pages 3
-node $A https://github.com/someone/awesome-userscripts      # every GreasyFork script link on the page
+node $A https://github.com/someone/awesome-userscripts      # every Greasy Fork script link on the page
 node $A ~/Downloads/some-page.html                          # the same, from a saved page
 node $A --add <sources>                                     # add the new ones
 ```
 
 Sources:
 
-- A script ID, or a GreasyFork script URL (any page under it, or its
+- A script ID, or a Greasy Fork script URL (any page under it, or its
   `update.greasyfork.org` code URL).
-- A GreasyFork listing or search URL (`/scripts?...`,
+- A Greasy Fork listing or search URL (`/scripts?...`,
   `/scripts/by-site/<domain>`). `--pages N` reads N pages from the one given,
   and `--all-pages` reads them all from page 1.
-- A GreasyFork user page (`/users/<id>-<name>`): all that user's scripts.
-- Any other URL: every link on it to a GreasyFork script is taken.
-- A saved HTML file: every GreasyFork script link in it, as for a URL.
+- A Greasy Fork user page (`/users/<id>-<name>`): all that user's scripts.
+- Any other URL: every link on it to a Greasy Fork script is taken.
+- A saved HTML file: every Greasy Fork script link in it, as for a URL.
   Relative links resolve against the URL the browser recorded when saving
   (or `<base href>`, or the canonical link).
 
@@ -116,13 +118,13 @@ Then test them as the `corpus-testing` skill
 
 Where the data comes from:
 
-- GreasyFork's JSON API (`api.greasyfork.org`). A listing URL becomes the
+- Greasy Fork's JSON API (`api.greasyfork.org`). A listing URL becomes the
   same path with `format=json`, and one script is `/scripts/<id>.json`.
 - Listing and user results already carry each script's data, so `--add` fetches
   only the IDs that came from plain IDs or scraped links.
-- GreasyFork's HTML pages have at times been behind a Cloudflare bot check
+- Greasy Fork's HTML pages have at times been behind a Cloudflare bot check
   (an anti-scraping filter) that blocks scripted fetches. The API hasn't.
-  Scraping links from a GreasyFork page, such as a user's favorites, reads its
+  Scraping links from a Greasy Fork page, such as a user's favorites, reads its
   HTML, and so does `--all-pages` to count the pages. Both fail while the
   check is on; `--pages N` doesn't.
 
@@ -140,7 +142,7 @@ A label marks a collection of scripts, like the ones from one listing:
     gaps where existing scripts were found.
   - With `--label-all`, existing scripts that already had the label take
     their new rank. Ones that had it but weren't found keep their old rank.
-- `top2000` marks scripts from GreasyFork's top-installs listing, ranked by
+- `top2000` marks scripts from Greasy Fork's top-installs listing, ranked by
   installs when the listing was last read. Scripts that have dropped out
   keep their older rank, so ranks can repeat. `results.html` shows that
   rank in its `#` column, and the other tools process scripts in that
@@ -154,7 +156,7 @@ node $A --add --label-all wiki --label-with-rank --all-pages \
 ## Listing fields
 
 `corpus.json` holds `tags`, the [hand-added tag](#hand-added-tags)
-definitions, and `scripts`, a record per script keyed by GreasyFork's
+definitions, and `scripts`, a record per script keyed by Greasy Fork's
 integer script ID. Each record's `listing` block holds:
 
 | Field | Source in the API's script data |
@@ -168,14 +170,14 @@ integer script ID. Each record's `listing` block holds:
 | `created_date` | `created_at`, as YYYY-MM-DD |
 | `updated_date` | `code_updated_at`, as YYYY-MM-DD |
 | `as_of` | The date these were read, as YYYY-MM-DD. Absent on listings older than this field |
-| `gone_as_of` | Not from the API: the date `--update` first found GreasyFork no longer has the script. Absent while it does |
+| `gone_as_of` | Not from the API: the date `--update` first found Greasy Fork no longer has the script. Absent while it does |
 
 Notes:
 
-- Counts are JSON numbers, or `null` when GreasyFork gives none.
+- Counts are JSON numbers, or `null` when Greasy Fork gives none.
 - A listing is read when its script is added and when `--update` downloads it,
   so counts in different records can be from different dates.
-- GreasyFork listings show English-language results only by default. To
+- Greasy Fork listings show English-language results only by default. To
   include the rest, add `&filter_locale=0` to the listing URL.
 
 ## Downloading the scripts themselves
@@ -215,14 +217,14 @@ node greasyfork-testing/record-results.mjs validate
 node greasyfork-testing/record-results.mjs list --stale        # the tests to repeat
 ```
 
-`--update` asks the GreasyFork API about every script, and acts on those that
+`--update` asks the Greasy Fork API about every script, and acts on those that
 changed:
 
 - **Scripts:** it downloads one whose version or last-update date differs. A copy
   with no version to compare goes by the date alone.
 - **Listing:** it refreshes the `listing` block of each script it downloads, so
   the counts match the copy and `as_of` gives their date. It keeps two fields:
-  - `script_url`: GreasyFork finds the code by ID whatever name the URL has, so
+  - `script_url`: Greasy Fork finds the code by ID whatever name the URL has, so
     a renamed script keeps its path in `files/`.
   - `name`: for one script, the API gives the author's language, where the
     listings that added it gave the English name.
@@ -234,7 +236,7 @@ changed:
     stale when its script changes. To refresh them all, use
     `--force --include requires,resources,icons`.
 - **Failures:** a failed download keeps the copy on disk.
-  - A script GreasyFork no longer has is listed as gone and marked with
+  - A script Greasy Fork no longer has is listed as gone and marked with
     `gone_as_of` in its `listing`, and its record and copy are kept. `--update`
     keeps checking it, and removes the mark if the script comes back.
   - `list --gone` shows these scripts, and `list --not-gone` leaves them out.
@@ -418,7 +420,7 @@ R=greasyfork-testing/record-results.mjs
 node $R validate                       # offline-validate every downloaded script, import verdicts
 node $R list --untested --valid ok --limit 20
 node $R list --label awesome-userscripts --untested   # one collection, in its rank order
-node $R list --gone                    # scripts GreasyFork no longer has
+node $R list --gone                    # scripts Greasy Fork no longer has
 node $R list --untested --not-gone     # leave those out; works with any other filter
 node $R show 14178                     # one record as JSON; its path under files/ on stderr
 node $R set 14178 --test pass --note "Redirect links rewritten on a bing.com search"
@@ -517,7 +519,7 @@ never needs regenerating.
 - The search box matches names, IDs, sites, tags and notes. A number on its
   own finds only the script with that ID, with its notes shown in full, or
   a "Script N not in test corpus." row (`results.html?q=<id>` links to one).
-- Min year and Max year limit the scripts to those last updated on GreasyFork
+- Min year and Max year limit the scripts to those last updated on Greasy Fork
   in that range; "none" leaves that end open.
 - Summary shows each filter's choices (Validation, Testing, Tag) with how many
   scripts are in each; tags are listed most common first, over the whole corpus.
