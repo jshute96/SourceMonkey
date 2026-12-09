@@ -56,7 +56,7 @@ A caller's brief can add:
 - the managers to test under;
 - a run name prefix;
 - the results path;
-- global `sm-dev` flags to use (`--local <dir>`);
+- global `sm-dev` flags to use (`--root <dir>`, `--local <dir>`);
 - tags to reuse.
 
 ## Steps
@@ -74,10 +74,15 @@ download their `@require` and `@resource` files.
   Fork's additional info.
 - It downloads each script's `@require` and `@resource` files (`dependencies` in
   its output), so repeated runs don't fetch them again, and you can read them.
-  - A downloaded script's run finds them with no flag.
-  - A local script's copies are under its `localRoot`. Give `--local <localRoot>`
-    before the `validate` and `start` commands. Later commands to the run don't
-    take it.
+  - For a downloaded script, give `--root <out>` before the `validate` and `start`
+    commands, where `<out>` is the `out` field of `gather-scripts.mjs`'s output.
+    Without it, the run also searches the current directory for stand-ins, and a
+    file there whose path ends the same way, such as a repo's `LICENSE`, can
+    replace a dependency.
+  - For a local script, the downloaded dependencies are in the folder that the
+    `localRoot` field of the script's entry names. Give `--local <localRoot>`
+    before the `validate` and `start` commands.
+  - Later commands to the run don't take these flags.
 - Check its `errors`, and report any. A remote dependency that failed to download
   is fetched by the run as usual.
 

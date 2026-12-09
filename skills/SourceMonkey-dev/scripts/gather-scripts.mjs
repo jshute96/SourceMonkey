@@ -58,10 +58,11 @@
 //
 // Dependencies are saved where sm-dev looks for a stand-in for a URL, as
 // <dir>/<host>/<path>, so a run uses them instead of fetching. A downloaded
-// script's own folder is searched anyway. A local script's folder isn't written
-// to, so its copies go under --out, and a run needs --local for them. A file
-// that fails to download is listed in "errors"; a run then fetches it as usual,
-// if it's a remote one.
+// script's own folder is searched anyway. Give a downloaded script's run
+// --root <out>, so that sm-dev doesn't also search the current directory for
+// stand-ins. A local script's folder isn't written to, so its copies go under
+// --out, and a run needs --local for them. A file that fails to download is
+// listed in "errors"; a run then fetches it as usual, if it's a remote one.
 //
 // Pages, manifests and script headers are untrusted, and this runs before anyone
 // has read the scripts. So nothing is fetched from this machine or its local
