@@ -5,7 +5,7 @@
 // Kept apart from cli.ts so the Node-only commands (`validate`,
 // `match`) never load Playwright, which is an optional peer dependency.
 
-import { watch, type FSWatcher } from 'node:fs';
+import { statSync, watch } from 'node:fs';
 import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -2415,11 +2415,19 @@ class ConsoleStacks {
 //
 // `onChange` does the re-preparing. `watch` starts over on a new set
 // of scripts, after `load` adds one or a save changes its @requires.
+//
+// When the system's limit on file watches is used up (Linux allows 128
+// inotify instances per user by default, and each Chrome takes some),
+// `fs.watch` throws. The files are then polled instead, which follows
+// a path across a rename as well.
 interface FileWatcher {
   /** Returns how many files are watched now. */
   watch(scripts: PreparedScript[]): number;
   stop(): void;
 }
+
+/** How often polled files are checked, when they can't be watched. */
+const POLL_MS = 500;
 
 function watchFiles(
   opts: RunOptions,
@@ -2428,7 +2436,8 @@ function watchFiles(
 ): FileWatcher {
   let timer: NodeJS.Timeout | null = null;
   let stopped = false;
-  let watchers: FSWatcher[] = [];
+  let closers: (() => void)[] = [];
+  let toldPolling = false;
   // One change at a time: a save landing while the last is still being
   // applied waits for it.
   let running: Promise<void> = Promise.resolve();
@@ -2445,7 +2454,8 @@ function watchFiles(
       // Not again once stopped, or its handles would keep the process
       // alive.
       if (stopped) return 0;
-      for (const w of watchers) w.close();
+      for (const close of closers) close();
+      closers = [];
       const files = new Set<string>();
       for (const p of scripts) {
         if (p.script.fileUrl.startsWith('file:')) files.add(fileURLToPath(p.script.fileUrl));
@@ -2459,15 +2469,50 @@ function watchFiles(
         if (!dirs.has(dir)) dirs.set(dir, new Set());
         dirs.get(dir)!.add(path.basename(file));
       }
-      watchers = [...dirs].map(([dir, names]) => watch(dir, (_event, name) => {
-        if (typeof name === 'string' && names.has(name)) trigger();
-      }));
+      try {
+        for (const [dir, names] of dirs) {
+          const w = watch(dir, (_event, name) => {
+            if (typeof name === 'string' && names.has(name)) trigger();
+          });
+          closers.push(() => w.close());
+        }
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code !== 'EMFILE' && code !== 'ENOSPC') throw err;
+        for (const close of closers) close();
+        closers = [];
+        // Each file's state is taken now, so a save right after this
+        // counts (`fs.watchFile` takes its first look later).
+        const stamp = (file: string): string => {
+          try {
+            const st = statSync(file);
+            return `${st.mtimeMs}:${st.size}`;
+          } catch {
+            return 'missing';
+          }
+        };
+        const seen = new Map([...files].map((file) => [file, stamp(file)]));
+        const poll = setInterval(() => {
+          for (const [file, was] of seen) {
+            const now = stamp(file);
+            if (now !== was) {
+              seen.set(file, now);
+              trigger();
+            }
+          }
+        }, POLL_MS);
+        closers.push(() => clearInterval(poll));
+        if (!toldPolling) {
+          toldPolling = true;
+          opts.out('[sm-dev] The system\'s limit on file watches is reached, so the files are checked for changes every half second instead.');
+        }
+      }
       return files.size;
     },
     stop() {
       stopped = true;
       if (timer) clearTimeout(timer);
-      for (const w of watchers) w.close();
+      for (const close of closers) close();
     },
   };
   const count = watcher.watch(prepared);

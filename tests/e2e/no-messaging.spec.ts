@@ -86,16 +86,19 @@ test.describe('a tab with no messaging', () => {
       await expect(popup.locator('.banner-row.reload')).toHaveCount(0);
 
       // Open in new tab: the same URL, just to the right of the page.
+      // The copy is the tab that wasn't there before the click: the
+      // worker's browser can hold another test's tab at the same URL.
+      const before = await sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.id!));
       const opened = extensionContext.waitForEvent('page');
       await bar.locator('button', { hasText: 'Open in new tab' }).click();
       const copy = await opened;
       await copy.waitForURL(url);
-      const [pageAt, copyAt] = await sw.evaluate(async ({ id, u }) => {
+      const [pageAt, copyAt] = await sw.evaluate(async ({ id, u, old }) => {
         const tabs = await chrome.tabs.query({});
         const at = tabs.find((t) => t.id === id)!;
-        const other = tabs.find((t) => t.id !== id && t.url === u)!;
+        const other = tabs.find((t) => !old.includes(t.id!) && t.url === u)!;
         return [[at.windowId, at.index], [other.windowId, other.index]];
-      }, { id: tabId, u: url });
+      }, { id: tabId, u: url, old: before });
       expect(copyAt).toEqual([pageAt[0], pageAt[1] + 1]);
       await copy.close();
       await popup.close();

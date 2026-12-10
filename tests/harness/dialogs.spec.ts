@@ -240,6 +240,10 @@ test('a dialog from a cross-site iframe stays listed while the rest of the page 
   expect(await page.evaluate(() => 1)).toBe(1);
   await dialogs.verify();
   expect(dialogs.waiting.map((d) => d.title)).toEqual(['Alert']);
+  // Answered before the page closes: closing a page while a cross-site
+  // frame's dialog waits drops the connection to the browser, which the
+  // worker's later tests share.
+  await dialogs.take()!.dismiss();
   void host;
   void attachment;
 });
