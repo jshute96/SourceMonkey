@@ -24,6 +24,16 @@ things sites do that break scripts.
 - **`publish-on-GreasyFork`** (optional): publishing and updating
   scripts on Greasy Fork. Use it only when the person asks to publish
   there.
+- **SourceMonkey's reference pages** list what it supports, and how that
+  compares with other managers:
+  - [supported-GM-APIs.md](https://jshute96.github.io/SourceMonkey/docs/user-guide/supported-GM-APIs.md):
+    each `GM_*` / `GM.*` API, with its arguments, results and caveats.
+    Search for the `GM_` name (`GM_setValue`, not `GM.setValue`).
+  - [supported-headers.md](https://jshute96.github.io/SourceMonkey/docs/user-guide/supported-headers.md):
+    each header, its values, and URL pattern rules.
+  - Check them before using an API or header you're unsure of, rather
+    than working from memory. They're long: download and search them
+    rather than reading them through.
 - **The `tampermonkey` plugin skill**, when installed, has general
   references on userscript syntax, in its own `references/` directory:
   `common-pitfalls.md`
@@ -31,7 +41,9 @@ things sites do that break scripts.
   (waiting for elements, debounced observers, keyboard shortcuts),
   `url-matching.md`, and on demand `header-reference.md`,
   `sandbox-modes.md` and `browser-compatibility.md`. Use them rather
-  than working from memory.
+  than working from memory. Where they differ from SourceMonkey's
+  reference pages, go by SourceMonkey's pages for how a script behaves in
+  SourceMonkey.
 - **The repo's own instructions win** (`CLAUDE.md`, `AGENTS.md`): where
   scripts live, how they're named, documented, listed and published.
 

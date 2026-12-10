@@ -3,7 +3,13 @@
 Scripts should work in SourceMonkey, Tampermonkey (TM) and
 Violentmonkey (VM) when that's easy to achieve. Check with
 `sm-dev --manager tm` / `--manager vm` (see the `SourceMonkey-dev`
-skill). Differences that bite:
+skill).
+
+To see which managers document an API or header, search SourceMonkey's
+[supported-GM-APIs.md](https://jshute96.github.io/SourceMonkey/docs/user-guide/supported-GM-APIs.md)
+and [supported-headers.md](https://jshute96.github.io/SourceMonkey/docs/user-guide/supported-headers.md).
+
+Differences that bite:
 
 - **`window.onurlchange`: VM doesn't support it.** `@grant
   window.onurlchange` defines `window.onurlchange` as `null` in

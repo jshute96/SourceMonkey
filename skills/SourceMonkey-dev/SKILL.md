@@ -260,7 +260,9 @@ ok       sites/x/y.user.js
   (it would never run).
 - `warn:` lines don't make it invalid, but read them. An unsupported
   or misspelled `@grant` is ignored, so that `GM_*` name won't exist
-  at runtime.
+  at runtime. To see whether an API is supported, search for its
+  `GM_` name (`GM_setValue`, not `GM.setValue`) in
+  [supported-GM-APIs.md](https://jshute96.github.io/SourceMonkey/docs/user-guide/supported-GM-APIs.md).
 - `UNCHECKED` means the syntax check couldn't finish (e.g. very deep
   nesting). The script still loads and the exit code is 0, but its
   syntax wasn't verified.
