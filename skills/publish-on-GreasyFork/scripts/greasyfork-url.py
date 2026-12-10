@@ -518,7 +518,7 @@ def main() -> int:
     sub.add_argument("--print", dest="print_only", action="store_true", default=argparse.SUPPRESS, help=visible("print the URL, don't launch a browser"))
     sub.add_argument("--direct", action=argparse.BooleanOptionalAction, default=argparse.SUPPRESS, help=visible("open the form itself, skipping the status page that shows what to fix first (default: on with --print)"))
     sub.add_argument("--opener-page", metavar="URL", default=argparse.SUPPRESS, help=visible("the page to open first, as a URL or a local file, such as a changed copy to test (default: the one on GitHub Pages)"))
-    sub.add_argument("--browser", default=argparse.SUPPRESS, help=visible("browser command (default google-chrome)"))
+    sub.add_argument("--browser", default=argparse.SUPPRESS, help=visible('browser to open the URL with, as a command name or path, with no arguments (default: google-chrome on Linux, `open -a "Google Chrome"` on macOS)'))
 
   COMMON_DEFAULTS = {
     "base": DEFAULT_BASE,
@@ -527,7 +527,7 @@ def main() -> int:
     "print_only": False,
     "direct": None,
     "opener_page": OPENER_URL,
-    "browser": "google-chrome",
+    "browser": None,
   }
 
   add_common_options(parser)
@@ -664,25 +664,38 @@ BROWSER_URL_ARG_LIMIT = 8000
 # browser that has to start up first.
 LAUNCHER_KEEP_SECONDS = 30
 
+BROWSER_ADVICE = "Install Google Chrome, or give another browser's command name or path with --browser."
+
 
 def open_in_browser(url, browser):
   """Open `url`, routing over-long URLs through a local launcher page.
 
   Chrome accepts any length once it is *running*, so for a long URL we write a
   tiny file:// page that redirects itself, and pass that short path instead.
+
+  `browser` is the command to run. None runs google-chrome, or on macOS
+  `open -a "Google Chrome"`.
   """
   target = url
   if len(url) > BROWSER_URL_ARG_LIMIT:
     target = write_launcher(url)
+  if browser is None and sys.platform == "darwin":
+    # `open` hands the URL to Chrome and exits, with an error if there's no
+    # Chrome. So unlike a browser command, it can be waited for.
+    opened = subprocess.run(["open", "-a", "Google Chrome", target], capture_output=True, text=True)
+    if opened.returncode != 0:
+      raise SystemExit(f"error: Google Chrome could not be opened: {opened.stderr.strip()}\n{BROWSER_ADVICE}")
+    return
+  command = browser or "google-chrome"
   try:
     subprocess.Popen(
-      [browser, target],
+      [command, target],
       stdout=subprocess.DEVNULL,
       stderr=subprocess.DEVNULL,
       start_new_session=True,
     )
   except FileNotFoundError:
-    raise SystemExit(f"error: browser command not found: {browser}")
+    raise SystemExit(f"error: browser command not found: {command}\n{BROWSER_ADVICE}")
 
 
 def write_launcher(url):

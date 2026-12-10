@@ -128,6 +128,8 @@ script, or changing its `@icon` or `@match` lines, then run
   more are deleted.
 * It needs `pnpm sm-dev` working in the checkout it's run from (the
   `sourcemonkey` dev dependency), and Pillow (the Python imaging
-  library, `python3-pil`) to scale icons down.
+  library) to scale icons down. If Pillow is missing, ask the person to
+  install it: `python3-pil` on Debian or Ubuntu, `brew install pillow`
+  with Homebrew's Python, else `pip install pillow`.
 * `--run <id>` uses an `sm-dev` run that already has the scripts
   loaded, instead of starting one.

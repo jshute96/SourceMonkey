@@ -178,6 +178,8 @@ $R status                                            # tabs, scripts, what's act
 $R stop
 ```
 
+- In zsh, the default shell on macOS, run `setopt sh_word_split` first,
+  in the same shell. Otherwise zsh takes all of `$R` as one command name.
 - `start --detach` returns once the page has settled, printing the
   run's startup output: whether the script started, and what it
   logged.

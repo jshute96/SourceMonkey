@@ -33,6 +33,10 @@ real-browser end-to-end suite for everything that touches the
   - `violentmonkey.spec.ts` and `tampermonkey.spec.ts` run against the
     copy `sm-dev --manager vm manager fetch` (or `tm`) put in the
     cache, and are skipped without one.
+  - `install-in-*.spec.ts` run the commands in the `install-in-*`
+    skills' `SKILL.md` files, one spec for each skill
+    ([below](#skill-commands)). `install-in-tampermonkey.spec.ts` needs
+    the fetched copy too.
 - `tests/vm-api/vm-api.spec.ts` and `tests/tm-api/tm-api.spec.ts` — the
   `vm-api` and `tm-api` projects, run on demand (`pnpm run
   test:vm-api`, `test:tm-api`): whether the fetched Violentmonkey or
@@ -213,6 +217,36 @@ It runs against real headless Chromium with `chrome.userScripts`,
   over the SW's test surface; `waitFor(read, predicate)` polls a
   SW-side query until a condition is met (or throws with the last
   observed value).
+
+### Skill commands
+
+`tests/fixtures/skill-commands.ts` takes commands from a skill's
+`SKILL.md`, fills in their placeholders, and runs them in a shell. A
+wrong URL or extension ID in the skill therefore fails a test.
+
+- **`<control-page>`, `<open>` and `<copy>` are filled in with what the
+  skill gives for them**: the manager's URL, and each system's commands.
+- **`google-chrome` is a stand-in on `PATH`.** It starts Chromium on the
+  test browser's profile. Chromium passes the URL to the browser already
+  running there and exits, as Chrome does for a person.
+- **The browser is launched headed, with `--ozone-platform=headless`.**
+  - A `--headless=new` browser refuses URLs passed to it this way.
+  - Ozone is Chromium's display layer on Linux. Its `headless` platform
+    draws no windows and needs no display.
+  - That platform's screen is 1x1 by default, so the launch also sets
+    the screen and window sizes.
+- **`xclip` is a stand-in that writes a file**, which the test pastes
+  into Tampermonkey's editor.
+- **`open` and `pbcopy` are stand-ins too**, so a few tests also run the
+  macOS commands. They check the commands as the skill gives them, not
+  how a Mac runs them.
+- **`sm-dev script list` reads what is installed**, the same way for
+  both managers.
+- These tests run only on Linux.
+
+For another `install-in-*` skill, add a spec that gets its `test` from
+`skillTest(skill, manager)`. The skill's `SKILL.md` needs the same
+layout, described at the top of the fixture file.
 
 ### Chrome flags / Preferences
 

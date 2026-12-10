@@ -373,6 +373,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/fixtures/userscript-files.mjs` | Finds `*.user.js` files on disk and reads their `@name`/`@version`, shared by both manager drivers |
 | `tests/fixtures/sourcemonkey-launch.ts` | Launch (through sm-dev's launcher), SW-handle and HTTP-fixture-server helpers shared by `extension.ts` and `manager.ts` |
 | `tests/fixtures/manager-launch.ts` | Launches a new browser and temp profile with TM or VM from sm-dev's cache, with its grants pre-written |
+| `tests/fixtures/skill-commands.ts` | `skillTest` for the `install-in-*` specs: runs the shell commands a `SKILL.md` gives against a test's own browser |
 | `tests/fixtures/all-managers-launch.ts` | Launches a browser with SourceMonkey plus TM, VM or both, and VM's file-access and help-page modes |
 | `tests/fixtures/slow-route.mjs` | `/__slow/?ms=N` delay route, static content-types, and the shared static-file server used by the fixture server and `scripts/serve-examples.mjs` |
 | `tests/fixtures/tampermonkey-driver.mjs` | TM dashboard driver: lists installed scripts, installs via import-from-file, auto-OKs TM permission prompts |
@@ -548,6 +549,8 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/suggestions.test.mjs` | Which suggestions count as installed, by collection path and by `@namespace` + `@name` |
 | `tests/unit/page-writes.test.mjs` | No page-only module imports a store writer directly or writes storage itself |
 | `tests/unit/userscripts-collection.test.mjs` | `userscripts/script_manifest.json` lists every userscript by directory, and the README tables are current |
+| `tests/unit/greasyfork-url-browser.test.mjs` | The browser command `greasyfork-url.py` runs on Linux and macOS, and its errors when there's no Chrome |
+| `tests/unit/convert-to-file-pointer.test.mjs` | install-in-Tampermonkey's pointer script: the header it keeps, the local `@require` it adds, and scripts it refuses |
 | `tests/unit/examples.test.mjs` | Example pages keep the footer, scripts are named `SourceMonkey example: <dir>: …`, each dir is linked from the index |
 | `tests/unit/eval-hook.test.mjs` | Where the eval hook goes in a program, and the keys it's kept under |
 | `tests/unit/phase-timing.test.mjs` | The debug-gated phase timers: what they report, and that they never throw into what they time |
@@ -689,6 +692,8 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/harness/managers.spec.ts` | Managers in a browser: `manager install`/`enable`/`disable`, the warnings, and a run under another manager |
 | `tests/harness/violentmonkey.spec.ts` | sm-dev under the fetched Violentmonkey: the collection and script commands, and a run's scripts in it |
 | `tests/harness/tampermonkey.spec.ts` | sm-dev under the fetched Tampermonkey: the collection and script commands, a run's scripts, and their stack lines |
+| `tests/harness/install-in-sourcemonkey.spec.ts` | The install-in-SourceMonkey skill's commands: the page each opens, and what it installs or refreshes |
+| `tests/harness/install-in-tampermonkey.spec.ts` | The install-in-Tampermonkey skill's commands: the page each opens, and installing by pasting what they copy |
 | `tests/vm-api/vm-api.spec.ts` | `test:vm-api`: whether the fetched Violentmonkey still answers each call sm-dev makes |
 | `tests/tm-api/tm-api.spec.ts` | `test:tm-api`: whether the fetched Tampermonkey still answers each call sm-dev makes |
 | `tests/all-managers/install-capture.spec.ts` | `test:all-managers`: the capture beside TM and VM, across ways of opening, server speeds and VM file modes |

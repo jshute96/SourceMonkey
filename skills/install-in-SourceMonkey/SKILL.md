@@ -3,21 +3,26 @@ name: install-in-sourcemonkey
 description: Interact with the SourceMonkey chrome extension for installing or editing userscripts.
 ---
 
-## Target page
+## Setup for the commands
 
-SourceMonkey's control page is at the URL below. Every command in this
-skill is written against `$SM`, so set it first in the same shell:
+In the commands below, replace these placeholders:
 
-```sh
-SM=chrome-extension://cgeoigcimmclmhiamjicgccmojfdgkkd/collections.html
-```
+- `<control-page>`: SourceMonkey's control page,
+  `chrome-extension://cgeoigcimmclmhiamjicgccmojfdgkkd/collections.html`.
+  The host is the extension ID. It's the same for the Chrome Web Store
+  install and for unpacked builds, which set a fixed key.
+- `<open>`: this system's command to open a page in Chrome, from the
+  table.
 
-The host is the extension ID. It's the same for the Chrome Web Store
-install and for unpacked builds, which set a fixed key. If it ever
-changes, this one line is the only place to update.
+| | Linux | macOS |
+|---|---|---|
+| `<open>` | `google-chrome` | `open -a "Google Chrome"` |
 
-The commands below open the page with `google-chrome`, the Linux
-command. On macOS, use `open -a "Google Chrome" "<url>"`.
+In a file or directory path, write a space as `%20`, and percent-encode
+`%`, `&`, `#` and `+`.
+
+If Chrome isn't found, ask the person to install it or to name the
+browser that has SourceMonkey.
 
 ## Pushing a script for a quick try
 
@@ -31,15 +36,15 @@ refresh command applies.
 ## Available actions
 
 * `dashboard`: List existing scripts
-  - Run `google-chrome "$SM"`
+  - Run `<open> "<control-page>"`
 
 * `install`: Add a new script, pointing at an individual script's file.
-  - Run `google-chrome "$SM?add=/path/file.user.js"`
+  - Run `<open> "<control-page>?add=/path/file.user.js"`
   - Point the filename at the absolute path.
   - Update the manifest file if it exists (see below).
 
 * `install-directory`: Add a directory source. SourceMonkey will add all scripts under that directory (up to two levels down).
-  - Run `google-chrome "$SM?add=/path/directory"`
+  - Run `<open> "<control-page>?add=/path/directory"`
   - Point the filename at the absolute path.
   - Typically run once, for the directory holding the repo's scripts.
   - After adding or removing scripts under this directory, use the
@@ -48,7 +53,7 @@ refresh command applies.
 
 * `refresh-file`: Re-scan only what covers one file or directory:
   **the default refresh.**
-  - Run `google-chrome "$SM?refresh_file=/abs/path"`
+  - Run `<open> "<control-page>?refresh_file=/abs/path"`
   - The path is a file or a directory, as an absolute path.
   - It refreshes every local collection whose scanned directory overlaps
     the path, plus any individually-added local script pointing at it.
@@ -56,13 +61,13 @@ refresh command applies.
     added, renamed, or deleted.
 
 * `refresh-local`: Re-scan every local collection, skipping the web ones.
-  - Run `google-chrome "$SM?refresh_local"`
+  - Run `<open> "<control-page>?refresh_local"`
   - Use when the change spans several unrelated local directories and
     naming one path wouldn't cover it.
 
 * `refresh`: Re-scan **everything**, including every http(s) and GitHub
   collection.
-  - Run `google-chrome "$SM?refresh"`
+  - Run `<open> "<control-page>?refresh"`
   - Only when you actually want remote collections re-fetched.
 
 All three open a browser tab, so don't fire them speculatively: one

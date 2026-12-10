@@ -49,6 +49,18 @@ to that root, the way the manifest spells them. File options
 ordinary paths, read relative to the working directory, so the examples
 below assume you're at the repo root.
 
+### The browser
+
+`greasyfork-url.py` opens pages in Google Chrome, on Linux and macOS.
+If it reports that it can't, ask the person to install Chrome, or to
+name the browser that has their userscript manager. Pass that browser's
+program with `--browser <program>`:
+
+- On Linux, its command, such as `brave-browser`.
+- On macOS, the program inside the app, such as
+  `"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"`.
+  `--browser` doesn't take an `open -a` command.
+
 ### The prefill userscript
 
 `greasyfork-url.py` puts the form values in the URL hash, for the

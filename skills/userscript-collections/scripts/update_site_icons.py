@@ -39,8 +39,8 @@ Usage:
 sm-dev is SourceMonkey's development tool. It runs as `pnpm sm-dev` in
 the git checkout holding the working directory, which needs the
 `sourcemonkey` dev dependency installed; --root can then name another
-collection that has none of its own. Needs Pillow (`python3-pil`), to
-scale the icons.
+collection that has none of its own. Needs Pillow to scale
+the icons (`python3-pil` on Debian or Ubuntu, else `pip install pillow`).
 """
 
 import argparse
