@@ -1191,6 +1191,19 @@ Might do later:
 - A `start` flag to grant or deny site permissions.
 - Catch file choosers in cross-site iframes.
 
+## Global switch: one script while script injection is off
+
+- With the global switch off ([docs/script-enablement.md](docs/script-enablement.md#the-global-switch)),
+  "Reload page with only this script" is greyed: the script isn't
+  registered, so the reload has nothing to let run.
+- Making it work would take a temporary registration for that one
+  script whose wrapper always asks the worker (as an sm-dev scratch
+  script's does, with no `canSkipDecision` shortcut). The worker would
+  answer `skip` everywhere but the reloaded document, and drop the
+  registration once that document goes.
+- Worth it only if people turn everything off and then want to test
+  one script at a time.
+
 ## Tabs that predate the first script install
 
 - In a fresh profile (headless Chromium 153), a tab opened before

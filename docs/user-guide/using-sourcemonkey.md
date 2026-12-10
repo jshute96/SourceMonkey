@@ -110,6 +110,7 @@ it, double-click the SourceMonkey toolbar icon, or click the
 SourceMonkey title in the toolbar popup.
 
 - The header at the top of the page has:
+  - A switch that turns [script injection off](#turning-script-injection-off).
   - **Help**, which opens this guide.
   - **Options**, which opens the [Options](#options) page.
   - **Refresh All**, which checks all collections for updates.
@@ -150,6 +151,16 @@ For scripts from local disk:
 - To uninstall a script, use the trash can on its script page.
   - Scripts from a directory, GitHub or manifest collection can't be
     uninstalled individually. Remove the collection instead.
+
+### Turning script injection off
+
+The switch in the header of the collections page and the toolbar popup
+turns script injection off, so no scripts run on pages you load.
+
+- Collections and scripts keep their own settings. Turn the switch back
+  on to run the same scripts as before.
+- Scripts already running on a page keep running until you reload it.
+- Manual scripts can still be run from the popup.
 
 ## The script page
 
@@ -215,7 +226,7 @@ The colors mean:
 | **Orange** | Scripts are missing, unexpected, or still loading. |
 | **Purple** | Scripts were updated, enabled or disabled. Reload the page to apply the change. |
 | **Red** | A script had an error, Chrome refused to register a script, or user scripts are disabled in Chrome. |
-| **Grey** | No scripts ran, because the page was reloaded with **Reload page with no userscripts**. |
+| **Grey** | No scripts ran, because script injection is off, or the page was reloaded with **Reload page with no userscripts**. |
 
 Hover over the icon for a more detailed summary. Double-click it to
 open the collections page.
@@ -224,6 +235,7 @@ Click the icon to open the **Active scripts** popup, which shows more
 detailed status for the scripts matching the page, grouped by collection. From
 there you can:
 
+- Turn script injection off or on.
 - Enable or disable scripts and collections.
 - Click a script to open its script page, or click its status to open
   its log.

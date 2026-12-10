@@ -977,11 +977,8 @@ Banner (`#banner-slot`) states what this file is; the action row
   and the toggle doesn't explain it. Told apart by whether the message
   names the file's own URL — every fetch helper in `directories.ts`
   does, and no parse or validation message does.
-- The banner's closing instruction differs by caller, because what
-  actually retries the read does:
-  - Collections page and preview read on load → *reload this page*.
-  - Installed mode renders a stored row → *click Refresh*. A reload
-    would replay the same cached copy and the same error.
+- The banner gives no step after turning the setting on: changing it
+  restarts the extension, which closes the page.
 - The toggle is probed **once per page**, not per failure: it lives on
   `chrome://extensions` and flipping it can't reach an already-open
   page, so the answer can't change under us. The probe is fired at

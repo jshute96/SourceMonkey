@@ -332,8 +332,9 @@ Click for details. Double-click for collections.
 
 | Status line | Shown when | Badge color |
 |---|---|---|
-| `SourceMonkey can't run scripts on this page.` | The scheme isn't one scripts run on. Only line. | none |
-| `No scripts match this page.` | No script has a status here. Only line. | none |
+| `Script injection is off.` | The [global switch](script-enablement.md#the-global-switch) is off. First, on every page. | none |
+| `SourceMonkey can't run scripts on this page.` | The scheme isn't one scripts run on. The only line, after `Script injection is off.` when that shows. | none |
+| `No scripts match this page.` | No script has a status here. The only line, after `Script injection is off.` when that shows. | none |
 | `N scripts running.` | Scripts that reported here, errored ones included | green `#2e7d32`, if no line below has a color |
 | `N scripts have errors.` | `ERROR` | red `#d32f2f` |
 | `Chrome rejected N scripts.` | `REJECTED` | red |
@@ -346,9 +347,9 @@ Click for details. Double-click for collections.
 | `N expected scripts are not running.` | `MISSING` | orange `#f57c00` |
 | `N unexpected scripts are running.` | `UNEXPECTED` | orange |
 | `N scripts have warnings.` | Running with a warning (see [status-popup.md](status-popup.md#warnings)) | none |
-| `N scripts skipped on this load.` | `NOT_LOADED` | grey `#757575`, if no script is running |
-| `User scripts are not allowed yet.` (alone) | A page loaded while user scripts were disabled, while they still are | red |
-| `SourceMonkey can't reach this tab's scripts.` (alone) | The tab's isolated world can't message SourceMonkey (`noMessaging`; see "A tab with no messaging" in [injection.md](injection.md#no-decision)) | red |
+| `N scripts skipped on this load.` | `NOT_LOADED`, including scripts the global switch keeps out | grey `#757575`, if no script is running |
+| `User scripts are not allowed.` (alone, or after `Script injection is off.`) | A page loaded while user scripts were disabled, while they still are | red |
+| `SourceMonkey can't reach this tab's scripts.` (alone, or after `Script injection is off.`) | The tab's isolated world can't message SourceMonkey (`noMessaging`; see "A tab with no messaging" in [injection.md](injection.md#no-decision)) | red |
 
 - Lines use the singular for one (`1 script has errors.`).
 - Warnings take no color: a header warning shows on every load, so
@@ -402,7 +403,7 @@ Click for details. Double-click for collections.
   scripts are disabled now (asked only for such a page):
   - Still disabled: its matching scripts are `NOT_LOADED` ("Not run:
     user scripts are disabled"), and the badge is red. Its tooltip
-    reads `User scripts are not allowed yet.` and nothing else: a
+    reads `User scripts are not allowed.` and nothing else: a
     reload wouldn't help yet.
   - Enabled since: `UNTRACKED`, as on a page that loaded before the
     extension started, purple, with its own wording.

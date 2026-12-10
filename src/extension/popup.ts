@@ -11,8 +11,6 @@
 // a popup would.
 
 import {
-  COLLECTION_OFF_LABEL,
-  COLLECTION_OFF_TOOLTIP,
   POPUP_CHANGED_MESSAGE,
   POPUP_CLOSE_MESSAGE,
   POPUP_CLOSING_MESSAGE,
@@ -29,6 +27,9 @@ import {
   POPUP_VIEW_MESSAGE,
   RELOAD_NO_SCRIPTS_LABEL,
   REMOVED_GROUP_ID,
+  SCRIPTS_OFF_HEADING,
+  TURN_OFF_ALL_TITLE,
+  TURN_ON_ALL_TITLE,
   type PopupChangedMessage,
   type PopupClosingMessage,
   type PopupCommandRequest,
@@ -60,9 +61,15 @@ import { probeUserScriptsApi, USER_SCRIPTS_OFF_HEADING, userScriptsFixLine } fro
 // The checkbox tooltip's second line under a disabled collection: the
 // box still sets the script's own flag, which has no effect for now.
 const SCRIPT_COLLECTION_OFF_HINT = 'Script will not run because its collection is disabled';
+// The same, while the global switch is off.
+const SCRIPT_ALL_OFF_HINT = 'Script will not run because script injection is off';
+
+const COLLECTION_SWITCH_TITLE = 'Enable scripts under this collection';
+const COLLECTION_ALL_OFF_HINT = 'This collection\'s scripts will not run because script injection is off';
 
 // Why a disabled script's per-script reloads are greyed.
 const INACTIVE_RELOAD_TITLE = 'This script is disabled, so it isn\'t running on this page';
+const ALL_OFF_RELOAD_TITLE = 'Script injection is off, so this script isn\'t running on this page';
 
 // More menu commands than this start collapsed behind a disclosure row.
 const COMMANDS_SHOWN_OPEN = 4;
@@ -77,6 +84,14 @@ const inPopup = tabParam === null || params.has('close');
 const bannersEl = document.getElementById('banners') as HTMLElement;
 const scriptsEl = document.getElementById('scripts') as HTMLElement;
 const pageMenuBtn = document.getElementById('page-menu') as HTMLButtonElement;
+// The global switch, left of the ⋯ button. Hidden until a view says
+// which way it is.
+const scriptsSwitch = makeSwitch(true, { title: TURN_OFF_ALL_TITLE });
+scriptsSwitch.id = 'scripts-switch';
+scriptsSwitch.hidden = true;
+scriptsSwitch.setAttribute('aria-label', 'Script injection');
+pageMenuBtn.before(scriptsSwitch);
+scriptsSwitch.addEventListener('change', () => quietly(setEnabled('all', '', scriptsSwitch.checked)));
 
 let tabId: number | null = null;
 // The current port to the worker (`connectToWorker`).
@@ -91,8 +106,8 @@ let userScriptsOff = false;
 // a toggle until the next view brings it back.
 const commandsOpen = new Map<string, boolean>();
 
-// The Open button and the header's home links (icon, product name).
-for (const home of document.querySelectorAll<HTMLElement>('#open-collections, a.page-home')) {
+// The header's home links (icon, product name).
+for (const home of document.querySelectorAll<HTMLElement>('a.page-home')) {
   onOpenClick(home, namedPageUrl('collections'), () => openNamedTab('collections').then(closeSoon));
 }
 pageMenuBtn.addEventListener('click', () => {
@@ -107,6 +122,7 @@ pageMenuBtn.addEventListener('click', () => {
       hidden: !view?.perScriptReload
         || (view.enabled.length === 0 && view.frames.length === 0 && view.disabled.length === 0),
     },
+    namedPageItem('Collections page', 'collections'),
     namedPageItem('SourceMonkey options', 'options'),
   ]);
 });
@@ -231,6 +247,11 @@ function quietly(work: Promise<unknown>): void {
 // Whether script rows are on screen, so a banner coming or going now
 // does so under the pointer, rather than as part of the first draw.
 let listShown = false;
+// Whether a banner coming or going holds the rows where they are on
+// screen (`keepListInPlace`). Not for a redraw after the header's
+// switch: the click was above the list, so the banners just push it
+// down or pull it up, and the list keeps its own scroll position.
+let holdRows = true;
 
 function render(v: PopupView | null): void {
   // A redraw while a menu is open would leave it pointing at a button
@@ -247,7 +268,9 @@ function render(v: PopupView | null): void {
   } finally {
     scriptsEl.scrollTop = scrollTop;
     const grew = bannersEl.offsetHeight - bannersHeight;
-    if (grew !== 0 && listShown) keepListInPlace(grew, scrollTop, listHeight, scrolling);
+    if (grew !== 0 && listShown && holdRows) keepListInPlace(grew, scrollTop, listHeight, scrolling);
+    // The anchor is kept in place in the list, which moved by `grew`.
+    if (anchor && !holdRows) anchor.top += grew;
     if (anchor) restoreAnchor(anchor);
     listShown = scriptsEl.querySelector('.row') !== null;
   }
@@ -310,6 +333,11 @@ function keepListInPlace(grew: number, scrollTop: number, listHeight: number, sc
   } else if (!scrolling) {
     return;
   }
+  // The new height can bring a scrollbar in or take it away. Fit the
+  // gutter to it now, not when the observer below runs: until then the
+  // rows lay out with both, a heading can rewrap a line taller, and
+  // `growPinnedList` would keep that height.
+  fitGutter();
   scriptsEl.scrollTop = scrollTop + grew;
   growPinnedList();
 }
@@ -346,10 +374,11 @@ document.body.style.setProperty('--scrollbar-width', `${scrollbarWidth}px`);
 // Errors panel.
 scriptsEl.style.setProperty('--gutter', `${scrollbarWidth}px`);
 ignoreResizeObserverLoopErrors();
-new ResizeObserver(() => {
+function fitGutter(): void {
   const scrolling = scriptsEl.offsetWidth > scriptsEl.clientWidth;
   scriptsEl.style.setProperty('--gutter', scrolling ? '0px' : `${scrollbarWidth}px`);
-}).observe(scriptsEl);
+}
+new ResizeObserver(fitGutter).observe(scriptsEl);
 
 // At a fractional scale (`devicePixelRatio` 1.359375, say), a popup
 // of whole CSS px can end partway through a screen pixel: 223px is
@@ -388,6 +417,17 @@ function draw(v: PopupView | null): void {
   bannersEl.replaceChildren();
   scriptsEl.replaceChildren();
   document.body.dataset.ready = 'true';
+  const scriptsOff = v?.scriptsOff === true;
+  document.body.classList.toggle('scripts-off', scriptsOff);
+  scriptsSwitch.hidden = v === null;
+  scriptsSwitch.checked = !scriptsOff;
+  scriptsSwitch.title = scriptsOff ? TURN_ON_ALL_TITLE : TURN_OFF_ALL_TITLE;
+  // On every page, as the switch is.
+  if (scriptsOff) {
+    const turnOn = el('button', { type: 'button' }, 'Turn on');
+    turnOn.addEventListener('click', () => quietly(setEnabled('all', '', true)));
+    bannersEl.append(el('div', { class: 'banner-row scripts-off' }, el('span', {}, SCRIPTS_OFF_HEADING), turnOn));
+  }
   // On every page: it's why no page runs scripts.
   if (userScriptsOff) {
     bannersEl.append(el('div', { class: 'banner-row user-scripts-off' },
@@ -544,19 +584,25 @@ function groupHead(group: PopupGroup): HTMLElement {
     title: 'Show this collection on the collections page',
   }, c.name);
   onOpenClick(name, namedPageUrl('collections', hash), () => openNamedTab('collections', { hash }).then(closeSoon));
-  const off = !c.enabled;
+  const off = !c.enabled || c.switchedOff === true;
   const menuBtn = moreMenuButton('Collection actions');
   menuBtn.addEventListener('click', () => openMenu(menuBtn, [
     namedPageItem('Collection details', 'collections', hash),
-    {
-      label: off ? 'Enable collection' : 'Disable collection',
-      run: () => setEnabled('collection', c.id, off),
-    },
     namedPageItem('Collection options', 'collections', EDIT_COLLECTION_HASH_PREFIX + c.id),
   ]));
+  // The collection's own switch. It stays usable while the global
+  // switch is off, and shows what the collection will do once that is
+  // back on. Exclusive, as the collections page's (Ctrl/Cmd-click opts
+  // out).
+  const toggle = makeSwitch(c.enabled, {
+    small: true,
+    title: c.switchedOff ? `${COLLECTION_SWITCH_TITLE}\n${COLLECTION_ALL_OFF_HINT}` : COLLECTION_SWITCH_TITLE,
+  });
+  toggle.classList.add('collection-switch');
+  const takeSolo = watchSoloModifier(toggle);
+  toggle.addEventListener('change', () => quietly(setEnabled('collection', c.id, toggle.checked, takeSolo())));
   const head = el('div', { class: 'group-head' + (off ? ' off' : ''), 'data-collection-id': c.id },
-    name, makeCollectionTypeBubble(c.path));
-  if (off) head.append(el('span', { class: 'collection-off', title: COLLECTION_OFF_TOOLTIP }, COLLECTION_OFF_LABEL));
+    toggle, name, makeCollectionTypeBubble(c.path));
   head.append(el('span', { class: 'spacer' }), menuBtn);
   return head;
 }
@@ -569,9 +615,11 @@ const PILL_CLASSES: Record<PopupStatus, string> = {
 
 function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
   if (group.collection.id === REMOVED_GROUP_ID) return removedRow(row);
-  const boxTitle = group.collection.enabled
-    ? enableTitle(row.otherCopies)
-    : `${ENABLE_TITLE}\n${SCRIPT_COLLECTION_OFF_HINT}`;
+  const boxTitle = !group.collection.enabled
+    ? `${ENABLE_TITLE}\n${SCRIPT_COLLECTION_OFF_HINT}`
+    : group.collection.switchedOff && !row.manual
+      ? `${ENABLE_TITLE}\n${SCRIPT_ALL_OFF_HINT}`
+      : enableTitle(row.otherCopies);
   const box = el('input', { type: 'checkbox', title: boxTitle }) as HTMLInputElement;
   box.checked = row.checked;
   // Exclusive, as everywhere: turning it on turns the script's other
@@ -598,6 +646,8 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
     main.append(pill);
   }
   const menuBtn = moreMenuButton('Script actions');
+  const inactiveTitle = row.checked && group.collection.enabled && group.collection.switchedOff
+    ? ALL_OFF_RELOAD_TITLE : INACTIVE_RELOAD_TITLE;
   // Not for a manual script: no reload runs it, so running it alone or
   // keeping it out is nothing.
   const perScriptReload = view?.perScriptReload === true && !row.manual;
@@ -605,20 +655,22 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
     scriptPageItem('Script details', row.id),
     scriptPageItem('Script log', row.id, 'log'),
     { separator: true, hidden: !perScriptReload },
-    // Greyed for a script that won't run (its box or its collection is
-    // off): running it alone or keeping it out would do nothing.
+    // Greyed for a script that won't run (its box, its collection or
+    // script injection is off): running it alone or keeping it out would
+    // do nothing.
     {
       label: 'Reload page with only this script', run: () => reloadTab({ kind: 'only', scriptId: row.id }),
-      hidden: !perScriptReload, disabled: !row.active, title: row.active ? undefined : INACTIVE_RELOAD_TITLE,
+      hidden: !perScriptReload, disabled: !row.active, title: row.active ? undefined : inactiveTitle,
     },
     {
       label: 'Reload page without this script', run: () => reloadTab({ kind: 'without', scriptId: row.id }),
-      hidden: !perScriptReload, disabled: !row.active, title: row.active ? undefined : INACTIVE_RELOAD_TITLE,
+      hidden: !perScriptReload, disabled: !row.active, title: row.active ? undefined : inactiveTitle,
     },
   ]));
   main.append(menuBtn);
 
-  const cls = 'row' + (row.active ? '' : ' off') + (row.checked && !group.collection.enabled ? ' muted' : '');
+  const held = !group.collection.enabled || (group.collection.switchedOff === true && !row.manual);
+  const cls = 'row' + (row.active ? '' : ' off') + (row.checked && held ? ' muted' : '');
   const out = el('div', { class: cls, 'data-script-id': row.id }, main);
   if (row.versionLine) out.append(el('div', { class: 'version-line' }, row.versionLine));
   if (row.commands.length > 0 || row.runnable) out.append(commandList(row));
@@ -759,7 +811,25 @@ async function setEnabled(
   if (reply?.ok !== true) {
     drawnJson = null;
     await refresh();
+  } else if (target === 'all') {
+    // The switch, banner and row statuses all change: drawn now,
+    // rather than when the worker's change report arrives.
+    holdRows = false;
+    try {
+      await refresh();
+    } finally {
+      holdRows = true;
+    }
   }
+}
+
+// An on/off switch: a checkbox with role="switch", drawn by `.switch`
+// in styles.css. The collections page draws its own the same way.
+function makeSwitch(checked: boolean, opts: { small?: boolean; title?: string } = {}): HTMLInputElement {
+  const box = el('input', { type: 'checkbox', class: opts.small ? 'switch small' : 'switch', role: 'switch' }) as HTMLInputElement;
+  box.checked = checked;
+  if (opts.title) box.title = opts.title;
+  return box;
 }
 
 // ---------- Menus ----------

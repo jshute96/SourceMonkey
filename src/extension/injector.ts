@@ -97,6 +97,7 @@ import { resolveScriptWorld, runsSandboxed, type InjectionWorld } from '../scrip
 import { scanStorageRows } from './storage-scan.js';
 import { cachedRows, sharedRows } from './row-cache.js';
 import { isScratchUrl, scratchRunOf } from './directories.js';
+import { readScriptsOn } from './scripts-switch.js';
 import { evalHookKey, withEvalHook } from '../eval-hook.js';
 import { canonicalMatchPatterns, chromeIncludeGlob, hostEndsInTld, matchPatternProblem, pageMatcher, tldCoarseGlob } from '../url-match.js';
 import type { PageMatcher } from '../url-match.js';
@@ -1730,6 +1731,7 @@ export async function forgetRegistrationStateAsNewWorkerForTests(): Promise<void
   }
   syncState = null;
   lastSyncKind = null;
+  syncedScriptsOn = null;
   mayRestoreRecord = true;
   recordMarkedStale = false;
   recordUnsaved = false;
@@ -2357,8 +2359,27 @@ function scriptFingerprint(row: ScriptMeta): string {
 
 // What a sync reads of a collection row: whether it is enabled. A
 // refresh rewrites the rest without a sync.
+//
+// Taken through the global switch (`asSynced`), so turning it over
+// changes the fingerprint of every collection it applies to.
 function collectionFingerprint(row: StoredCollection): string {
-  return isCollectionEnabled(row) ? 'on' : 'off';
+  return isCollectionEnabled(asSynced(row)) ? 'on' : 'off';
+}
+
+// The global switch as the current sync read it (scripts-switch.ts).
+let scriptsOn = true;
+// The value the record's collections were taken with, or null with no
+// record. A sync that reads another value reconsiders every collection.
+let syncedScriptsOn: boolean | null = null;
+
+// A collection row as the sync takes it: turned off when the global
+// switch is off. The registration path asks only
+// `isCollectionEnabled` of a collection, so this is the one place the
+// switch enters it. Manual runs read the stored rows, so they ignore
+// the switch.
+function asSynced(row: StoredCollection): StoredCollection {
+  if (!isCollectionEnabled(row) || scriptsOn) return row;
+  return { ...row, enabled: false };
 }
 
 // Two 32-bit FNV-1a-style hashes and the length: not for security, only
@@ -2549,6 +2570,7 @@ async function runSync(scope: SyncScope | undefined): Promise<void> {
   try {
     const numbers = (await beforeSync?.()) ?? null;
     await ensureWorldConfigured();
+    scriptsOn = await readScriptsOn();
     // A worker's first sync: the last worker's record, if this one can
     // take it, stands in for a full reconcile.
     if (!syncState && mayRestoreRecord) {
@@ -2560,7 +2582,16 @@ async function runSync(scope: SyncScope | undefined): Promise<void> {
       if (restored) {
         state = syncState = restored.state;
         scope = mergeScopes(scope, restored.scope);
+        // Its fingerprints were compared through the switch as read
+        // now, so the collections it changed are in its scope.
+        syncedScriptsOn = scriptsOn;
       }
+    }
+    // The global switch turned over since the last sync: every
+    // collection may have moved. The match index reports them too, but
+    // this doesn't depend on that report arriving first.
+    if (scope && state && syncedScriptsOn !== null && syncedScriptsOn !== scriptsOn) {
+      scope = mergeScopes(scope, { scriptIds: [], collectionIds: [...state.collections.keys()] });
     }
     // A scope is only actionable against a record of what we last left
     // registered. Without one — a fresh service worker, or a sync that
@@ -2576,6 +2607,7 @@ async function runSync(scope: SyncScope | undefined): Promise<void> {
       // worker after a browser start would never find one.
       recordUnsaved = true;
     }
+    syncedScriptsOn = scriptsOn;
     // Saved when this sync changed something (`applyPlan` marks the
     // record stale first), built it afresh, or an earlier one did.
     if (generation !== stateGeneration) {
@@ -2609,7 +2641,8 @@ async function runFullSync(assigned: ReadonlyMap<string, number> | null): Promis
   const timer = startPhaseTimer('registration sync');
   const all = await readAll();
   timer.mark('read rows');
-  const { scripts, collections } = all;
+  const { scripts } = all;
+  const collections = new Map([...all.collections].map(([id, row]) => [id, asSynced(row)]));
   // As in `runIncrementalSync`: the numbers just assigned, when there are.
   const numbers = assigned ?? all.numbers;
   const candidates = await withBodies(scripts, collections);
@@ -2719,7 +2752,7 @@ async function runIncrementalSync(
   timer.mark('read');
   for (const id of scope.collectionIds) {
     const row = rows[COLLECTION_PREFIX + id] as StoredCollection | undefined;
-    if (row) state.collections.set(id, row);
+    if (row) state.collections.set(id, asSynced(row));
     else state.collections.delete(id);
     noteFingerprint(state, COLLECTION_PREFIX + id, row && collectionFingerprint(row));
   }
@@ -2744,7 +2777,7 @@ async function runIncrementalSync(
     const extra = await readRows([], unseen);
     for (const id of unseen) {
       const row = extra[COLLECTION_PREFIX + id] as StoredCollection | undefined;
-      if (row) state.collections.set(id, row);
+      if (row) state.collections.set(id, asSynced(row));
       noteFingerprint(state, COLLECTION_PREFIX + id, row && collectionFingerprint(row));
     }
   }

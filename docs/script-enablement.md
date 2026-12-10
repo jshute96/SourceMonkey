@@ -16,6 +16,8 @@ it offers when none is.
 - **Active**: the copy's own flag and its collection's flag are both on,
   so it fires on the pages it matches.
   - Whether it loaded (`ok` or `invalid`) doesn't count here.
+  - Nor does [the global switch](#the-global-switch): it stops active
+    copies running without changing which copies are active.
 - **Running**: actually running in a page. A copy can be active without
   running anywhere: no page it matches is open, it failed to load, or
   the page hasn't reloaded since.
@@ -83,6 +85,44 @@ still turns the other copies off, working ones included.
 - **Turning a collection off** brings back what its copies displaced
   (see [Bringing copies back](#bringing-copies-back)).
 - **"Disable all"** turns every script in the collection off.
+
+## The global switch
+
+One switch turns script injection off, from the toolbar popup's header and
+the collections page's (`src/extension/scripts-switch.ts`).
+
+- **Stored** as `smScriptsOn` in `chrome.storage.local`: `false` when
+  off, absent when on. Written by the worker (`setScriptsOn`).
+- **It overrides the other switches without changing them.** Each
+  collection and script keeps its own flag, and turning the switch back
+  on brings back exactly what ran before.
+- **sm-dev's test collections follow it** too, as they follow their own
+  collection switch, so it can be part of testing in a browser a run
+  started.
+- **Manual scripts ignore it**: they run only on request, and Run this
+  script still works.
+- **Where it applies**: the collection rows the registration sync reads
+  (`asSynced` in `injector.ts`) and the match index's page-load matches
+  (`findMatchesForUrl`).
+  - Off, every collection reads as off, so its scripts are
+    unregistered and no page load expects them.
+  - The match index reports every collection as changed
+    when it turns over, and the sync reconsiders them all when it reads
+    a value other than its last.
+  - The collection fingerprints in the registration record are taken
+    through the switch, so a worker that restarts after a change syncs
+    those collections.
+- **Reloads with only or without one script** need that script
+  registered, so they are greyed while the switch is off.
+- **The toolbar popup**: [status-popup.md](status-popup.md#the-global-switch).
+- **The collections page**: the switch sits in the header bar.
+  - While it's off, a yellow banner above the Add field says so, with a
+    **Turn on** button.
+  - Every collection dims, as a collection that's off does, but its
+    switches and checkboxes stay usable.
+- **Collections' own switches** are drawn as switches on both pages
+  (`.switch` in `styles.css`): a checkbox with `role="switch"`. Script
+  rows keep checkboxes.
 
 ## Active times
 

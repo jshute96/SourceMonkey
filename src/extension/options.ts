@@ -367,8 +367,7 @@ function initLocalRootControls(): void {
     }
     // With "Allow access to file URLs" off, every read fails the same
     // way a missing directory does — so say which it is, using the
-    // shared banner rather than a second copy of its wording. Reload is
-    // the right retry here: `exists` is cached for the page's life.
+    // shared banner rather than a second copy of its wording.
     if (!(await isFileSchemeAccessAllowed())) {
       if (!fileAccess!.firstChild) fileAccess!.appendChild(renderFileAccessBanner());
       return;

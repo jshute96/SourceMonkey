@@ -673,6 +673,11 @@ function managerControl(
     label: 'SourceMonkey',
     collections: () => invoke(() => (self as unknown as Sm).SourceMonkey.managedCollections(), undefined),
     scripts: () => invoke(() => (self as unknown as Sm).SourceMonkey.managedScripts(), undefined),
+    // An extension older than 3.3 has no switch that applies to sm-dev.
+    scriptsOn: () => invoke(() => {
+      const sm = (self as unknown as Sm).SourceMonkey;
+      return typeof sm.managedScriptsOn === 'function' ? sm.managedScriptsOn() : true;
+    }, undefined),
     onDisk: () => invoke(() => (self as unknown as Sm).SourceMonkey.managed.onDisk(), undefined),
     setScriptEnabled: (id, enabled) => managed(({ i, e }) => (self as unknown as Sm).SourceMonkey.managed.setScriptEnabled(i, e), { i: id, e: enabled }),
     setCollectionEnabled: (id, enabled) => managed(({ i, e }) => (self as unknown as Sm).SourceMonkey.managed.setCollectionEnabled(i, e), { i: id, e: enabled }),
@@ -712,7 +717,8 @@ interface Api {
   answerConnectPrompt(promptId: string, choice: 'once' | 'cancel' | 'allow' | 'allow-all' | 'deny'): Promise<boolean>;
   managedCollections(): Promise<ManagedCollection[]>;
   managedScripts(): Promise<ManagedScript[]>;
-  managed: Omit<ManagerControl, 'label' | 'collections' | 'scripts' | 'onDisk'> & {
+  managedScriptsOn?(): Promise<boolean>;
+  managed: Omit<ManagerControl, 'label' | 'collections' | 'scripts' | 'scriptsOn' | 'onDisk'> & {
     onDisk(): Promise<ManagedOnDisk>;
     scriptFiles(id: string): Promise<ManagedFileContent[] | null>;
     scriptIcons(id: string, load: ScriptIconsLoad): Promise<ManagedScriptIcons | null>;

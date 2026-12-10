@@ -44,21 +44,10 @@
 
 .banner p { margin: 4px 0; line-height: 16px; }
 
-/* The `chrome://extensions/?id=…` link a permission banner can end
-   with. Styled as inline code because that's what it is — an address
-   the user may prefer to copy rather than click. */
-.banner a.chrome-link {
-  display: inline-block;
-  background: #fef3c7;
-  padding: 0.15em 0.4em;
-  border-radius: 3px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: #92400e;
-  text-decoration: none;
-}
-
-.banner a.chrome-link { cursor: pointer; }
-.banner a.chrome-link:hover { text-decoration: underline; }
+/* The "extension settings" link in a banner's fix line takes the
+   banner's own text color, underlined, so it looks the same in every
+   banner. */
+.banner a.chrome-text-link { color: inherit; cursor: pointer; }
 
 /* A setting's name in a banner sentence: marked, but no bigger or
    louder than the text around it. */
@@ -721,6 +710,64 @@ select.install-target {
   align-items: center;
   gap: 6px;
 }
+
+/* An on/off switch: a checkbox (role="switch") drawn as a track with a
+   sliding knob. Used for the global switch that turns script injection off
+   and for each collection's own switch.
+   Script rows keep plain checkboxes. */
+input[type="checkbox"].switch {
+  appearance: none;
+  flex: 0 0 auto;
+  position: relative;
+  box-sizing: border-box;
+  width: 30px;
+  height: 17px;
+  margin: 0;
+  border-radius: 9px;
+  background: #b5b5b5;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+input[type="checkbox"].switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.12s;
+}
+input[type="checkbox"].switch:checked { background: #2e7d32; }
+input[type="checkbox"].switch:checked::before { transform: translateX(13px); }
+input[type="checkbox"].switch:focus-visible { outline: 2px solid #4a90e2; outline-offset: 2px; }
+input[type="checkbox"].switch:disabled { cursor: not-allowed; opacity: 0.5; }
+/* The smaller size, for a collection heading. */
+input[type="checkbox"].switch.small { width: 24px; height: 14px; border-radius: 7px; }
+input[type="checkbox"].switch.small::before { width: 10px; height: 10px; }
+input[type="checkbox"].switch.small:checked::before { transform: translateX(10px); }
+
+/* The global switch in a page's header bar. */
+.scripts-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.scripts-switch[hidden] { display: none; }
+
+/* The collections page's banner while script injection is off: the
+   yellow of the other warnings, with its message as a heading. */
+.banner.scripts-off-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.banner.scripts-off-banner[hidden] { display: none; }
+.scripts-off-banner span { flex: 1; font-weight: bold; }
 
 /* The page's own content column, under the bar. Content-box sizing so
    `--page-width` means the text column, not the column plus padding —

@@ -260,6 +260,7 @@ interface StatusData {
     sourceMonkey?: "installed" | "disabled" | "absent"; // left out when not known
     managers?: BrowserManager[]; // the managers in the browser; left out when not known
     testCollection?: string; // once a script was pushed
+    managerOff?: true;       // the manager's own switch is off (SourceMonkey's script injection switch, or Tampermonkey's or Violentmonkey's on/off switch), so no scripts run
     log?: string;            // the run's log file
     downloads?: string;      // where a temp browser saves downloads
   };

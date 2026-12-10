@@ -66,8 +66,9 @@ test.describe('file-access banner', () => {
     // The click-through that fixes it. `chrome://` can't be an <a>
     // navigation, so the href is decorative and a handler does the
     // work — but the address still has to be the right one.
-    await expect(banner.locator('a.chrome-link')).toHaveText(
-      `chrome://extensions/?id=${extensionId}`,
+    await expect(banner.locator('a.chrome-text-link')).toHaveText('extension settings');
+    await expect(banner.locator('a.chrome-text-link')).toHaveAttribute(
+      'href', `chrome://extensions/?id=${extensionId}`,
     );
     await page.close();
   });
@@ -122,9 +123,6 @@ test.describe('file-access banner', () => {
 
     await expect(page.locator('#message')).toContainText('Refresh failed');
     await expect(page.locator('#banner-slot')).toContainText(BANNER);
-    // Reload is the wrong advice for a stored row — re-opening the page
-    // replays the same cached copy and the same error.
-    await expect(page.locator('#banner-slot')).toContainText('then click Refresh');
 
     // And it goes away again once the read works, which is what the
     // unconditional clear at the top of render() is for.

@@ -2792,6 +2792,57 @@ test('syncRegistrations: a scoped sync re-registers only the scripts that moved'
   assert.equal(reads.full, 0, 'a scoped sync must not read every row');
 });
 
+test('syncRegistrations: the global switch off unregisters all collections\' scripts, sm-dev\'s too', async (t) => {
+  t.after(resetUserScriptStubs);
+  sessionStore.clear();
+  localStore.clear();
+  forgetRegistrationState();
+  seedStore('a');
+  // `b` in an sm-dev run's test collection, which the switch applies to too.
+  seedStore('b');
+  localStore.set('script:b', { ...localStore.get('script:b'), collectionId: 'dev-1' });
+  localStore.set('collection:dev-1', { id: 'dev-1', path: 'container:sm-dev:run1', enabled: true, scriptIds: ['b'] });
+  const chrome_ = fakeRegistrationSet();
+  await syncRegistrations();
+  assert.deepEqual(chrome_.ids(), ['a', 'b', BRIDGE_SCRIPT_ID].sort());
+
+  // Turned off: a sync with no rows named still sees every collection move.
+  localStore.set('smScriptsOn', false);
+  await syncRegistrations({ scriptIds: [], collectionIds: [] });
+  assert.deepEqual(chrome_.ids(), [], 'nothing stays registered');
+  assert.equal(localStore.get('collection:src-1').enabled, true, 'the collection\'s own switch is unchanged');
+
+  // And back on.
+  localStore.delete('smScriptsOn');
+  await syncRegistrations({ scriptIds: [], collectionIds: [] });
+  assert.deepEqual(chrome_.ids(), ['a', 'b', BRIDGE_SCRIPT_ID].sort());
+});
+
+test('syncRegistrations: a new worker\'s record catches a global switch flipped while no worker ran', async (t) => {
+  t.after(resetUserScriptStubs);
+  sessionStore.clear();
+  localStore.clear();
+  forgetRegistrationState();
+  seedStore('a');
+  const chrome_ = fakeRegistrationSet();
+  await syncRegistrations();
+  assert.deepEqual(chrome_.ids(), ['a', BRIDGE_SCRIPT_ID].sort());
+
+  // Turned off while no worker ran: the record was saved with it on.
+  await forgetRegistrationStateAsNewWorkerForTests();
+  localStore.set('smScriptsOn', false);
+  await syncRegistrations();
+  assert.equal(lastSyncKindForTests(), 'incremental', 'the record was taken');
+  assert.deepEqual(chrome_.ids(), [], 'nothing is left registered');
+
+  // And turned back on before the next worker.
+  await forgetRegistrationStateAsNewWorkerForTests();
+  localStore.delete('smScriptsOn');
+  await syncRegistrations();
+  assert.equal(lastSyncKindForTests(), 'incremental');
+  assert.deepEqual(chrome_.ids(), ['a', BRIDGE_SCRIPT_ID].sort(), 'registered again');
+});
+
 test('syncRegistrations: a scoped sync sends nothing for a row change its registration does not show', async (t) => {
   // A refresh that only moved the file's modified time rewrites the
   // row, but the registration built from it is the same, so Chrome gets

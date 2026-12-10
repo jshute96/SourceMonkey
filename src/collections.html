@@ -50,8 +50,25 @@
       .collection { border: 1px solid #ddd; border-radius: 6px; padding: 11px 14px; margin-bottom: 11px; }
       /* The collection whose Up/Down arrow was clicked, drawn in front
          while its neighbor slides behind it (swapCollectionSections). */
-      .collection.moving { position: relative; z-index: 1; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
-      .collection-header { display: flex; justify-content: flex-start; align-items: center; gap: 0.6em; margin-bottom: 7px; }
+      .collection.moving { position: relative; z-index: 3; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
+      /* Sticky layout. The top part (#page-top) stays at the top of
+         the window. Under it, each collection's header and then its
+         table's column headings stay visible while the rest of that
+         collection scrolls past. collections.ts measures the heights
+         behind `--sticky-top` and `--collection-head-h`. Layers, back
+         to front: column headings, collection headers, a collection
+         being moved, the top part. */
+      .page-top { position: sticky; top: 0; z-index: 4; background: #fff; }
+      .page-top.scrolled { box-shadow: 0 1px 0 #ddd; }
+      /* flow-root keeps the Add field's bottom margin inside the white
+         top part, so rows don't show through the gap. */
+      .page-top-body { display: flow-root; padding-bottom: 0; }
+      .page-list { padding-top: 0; }
+      html { scroll-padding-top: var(--sticky-top, 0px); }
+      .collection-header {
+        display: flex; justify-content: flex-start; align-items: center; gap: 0.6em;
+        position: sticky; top: var(--sticky-top, 0px); z-index: 2; background: #fff; padding-bottom: 7px;
+      }
       .collection-header h2 { flex: 1 1 auto; min-width: 0; }
       .collection-toggle { flex: 0 0 auto; }
       .collection-buttons { display: flex; gap: 0.4em; flex: 0 0 auto; margin-left: auto; align-items: center; }
@@ -77,6 +94,7 @@
       .script-table { width: 100%; border-collapse: separate; border-spacing: 0; }
       .script-table th, .script-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
       .script-table th { font-weight: 600; color: #555; font-size: 0.9em; line-height: 16px; }
+      .script-table thead th { position: sticky; top: calc(var(--sticky-top, 0px) + var(--collection-head-h, 0px)); z-index: 1; background: #fff; }
       .script-table tbody tr:last-child td { border-bottom-color: transparent; }
       .script-table td.size-cell, .script-table td.status-cell, .script-table td.toggle-cell, .script-table td.action-cell, .script-table td.scheme-cell { white-space: nowrap; width: 1%; }
       /* Container-collection action column: the per-row remove button.
@@ -89,6 +107,13 @@
          The toggle itself stays at full opacity so users can flip it back. */
       .collection.disabled .collection-header h2,
       .script-table tr.disabled td:not(.toggle-cell) { opacity: 0.45; }
+      /* While script injection is off, every collection dims the same
+         way. Its controls stay usable. */
+      body.scripts-off .collection .collection-header h2,
+      body.scripts-off .collection .script-table td:not(.toggle-cell) { opacity: 0.45; }
+      /* A collection's switch is wider than a checkbox: its spinner
+         keeps a checkbox's size, centered on it. */
+      .collection-toggle .busy-spinner { inset: auto; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; }
       /* In a script row, centered on the name's capitals: a checkbox's
          baseline is its bottom edge, which left it sitting high. `1cap`
          is the cap height of the font it inherits from the row, 13px the
@@ -175,7 +200,7 @@
          "Allow User Scripts" banner. */
       .banner { margin-bottom: 1em; }
       .banner.banner-error .banner-detail { color: #b71c1c; }
-      .banner .banner-detail { color: #92400e; font-size: 0.85em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin-top: 0.5em; }
+      .banner .banner-detail { color: #92400e; margin-top: 0.5em; }
       /* Inline busy spinner for individual controls (toggles, add form).
          `@keyframes sm-spin` is in styles.css, shared with the dialog
          spinner and the glyph buttons' spin state. */
@@ -272,11 +297,20 @@
   </head>
   <body>
     <!--#include glyph-sprite-->
+    <!-- The header bar, banners and Add field stay at the top while the
+         collections scroll under them. -->
+    <div id="page-top" class="page-top">
     <header class="page-header">
       <div class="page-header-inner">
         <img class="page-icon" src="icons/icon-48.png" alt="" />
         <h1><span class="brand">SourceMonkey |</span> Collections</h1>
         <div class="page-header-actions">
+          <!-- The global switch that turns script injection off
+               (src/extension/scripts-switch.ts). collections.ts sets its
+               state and title, and shows it once that's read. -->
+          <label class="scripts-switch" title="Turn off script injection" hidden>
+            <input id="scripts-switch" type="checkbox" class="switch" role="switch" aria-label="Script injection" checked />
+          </label>
           <button id="open-help" type="button" title="Open the SourceMonkey user guide">Help</button>
           <button id="open-options" type="button" title="Open the options page">Options</button>
           <!-- The label ships in the markup so the button is never blank:
@@ -288,7 +322,11 @@
       </div>
     </header>
 
-    <div class="page-body">
+    <div class="page-body page-top-body">
+      <div id="scripts-off-banner" class="banner scripts-off-banner" hidden>
+        <span>Script injection is off.</span>
+        <button id="scripts-on-button" type="button">Turn on</button>
+      </div>
       <div id="banner-slot"></div>
 
       <form id="add-form" class="add-form">
@@ -296,7 +334,10 @@
         <button type="submit">Add</button>
       </form>
       <p id="add-error" class="error" hidden></p>
+    </div>
+    </div>
 
+    <div class="page-body page-list">
       <div id="suggestions-slot"></div>
       <div id="collections"></div>
     </div>

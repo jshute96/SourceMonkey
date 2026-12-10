@@ -18,6 +18,7 @@ import {
 } from './script-enablement.js';
 import { turnOffOtherCopies } from './script-identity.js';
 import { syncRegistrations } from './injector.js';
+import { writeScriptsOn } from './match-index.js';
 import {
   probeInstalledScript, updateAllCollections, updateCollection, updateScript, type UpdateMode,
 } from './script-updater.js';
@@ -49,6 +50,7 @@ const WORKER_OPS = {
   setScriptEnabledExclusive,
   setCollectionEnabledExclusive,
   setAllScriptsEnabled,
+  setScriptsOn: writeScriptsOn,
   // The viewer's versions table: `scope` is the copies it shows.
   async enableWithin(id: string, scope: string[]): Promise<void> {
     const timer = startPhaseTimer('enable script');

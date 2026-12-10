@@ -500,19 +500,19 @@ test.describe('toolbar popup', () => {
     const popup = await openPopup(extensionContext, extensionId, tabId);
 
     const head = popup.locator(`section[data-section="disabled"] .group-head[data-collection-id="${b}"]`);
-    await expect(head.locator('.collection-off')).toHaveText('Collection off');
+    const toggle = head.getByRole('switch');
+    await expect(toggle).not.toBeChecked();
     const gamma = popup.locator('section[data-section="disabled"] .row', { hasText: 'Gamma' });
     await expect(gamma).toHaveClass(/muted/);
     await expect(gamma.locator('input[type="checkbox"]')).toBeChecked();
     await expect(gamma.locator('input[type="checkbox"]')).toHaveAttribute(
       'title', 'Enable this script\nScript will not run because its collection is disabled');
 
-    // The collection's menu turns it back on.
-    await head.locator('button.more-menu').click();
-    await popup.getByRole('menuitem', { name: 'Enable collection' }).click();
+    // The collection's switch turns it back on.
+    await toggle.check();
     const pill = popup.locator('section[data-section="disabled"] .row', { hasText: 'Gamma' }).locator('.pill');
     await expect(pill).toHaveText('Reload to run');
-    await expect(head.locator('.collection-off')).toHaveCount(0);
+    await expect(toggle).toBeChecked();
 
     // Clicking Reload to run reloads the page, so Gamma runs.
     await expect(pill).toHaveAttribute('title', /\nClick to reload the page\.$/);
@@ -639,7 +639,7 @@ test.describe('toolbar popup', () => {
     const sw = await getServiceWorker();
 
     const collections = extensionContext.waitForEvent('page', (p) => p.url().includes('/collections.html'));
-    await popup.locator('#open-collections').click({ button: 'middle' });
+    await popup.locator('h1 a.page-home').click({ button: 'middle' });
     await collections;
 
     // A link too: Chrome would close a real popup for its own new tab.

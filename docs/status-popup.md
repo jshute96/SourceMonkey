@@ -120,10 +120,13 @@ From top to bottom:
 - **Header bar**, the same brown bar as the other pages
   (`.page-header`): icon, `SourceMonkey | Active scripts`.
   - Icon and product name open the collections page, as on other pages.
-  - An **Open** button on the right does the same, more visibly.
+  - The **global switch** on the right turns script injection off and on
+    (see [The global switch](#the-global-switch)).
   - A **⋯ menu** in the corner for page-wide actions (below).
+- Yellow **scripts off banner**, on every page while the global switch is
+  off: `Script injection is off.`, with a **Turn on** button.
 - Red **user scripts banner**, on every page while "Allow User Scripts"
-  is off: `User scripts are not allowed yet.`, then a line linking to
+  is off: `User scripts are not allowed.`, then a line linking to
   the extension settings to turn it on.
   - The popup probes `chrome.userScripts` itself on each refresh
     (`user-scripts-access.ts`); the worker's view doesn't carry it.
@@ -199,6 +202,7 @@ From top to bottom:
 - Reload page with no userscripts. Not on a page no script matches.
 - Every reload leaves the popup open, and it redraws for the new page
   load.
+- Collections page, the same as the header's icon and name.
 - SourceMonkey options (the Options page).
   - Every "options" item is scoped by what it configures, since
     collections already have their own and scripts may get some
@@ -255,8 +259,8 @@ by shown name (`compareScriptNames`).
 
 ### Opening pages
 
-Anything that opens a page (names, pills, the header's icon, name and
-**Open** button, menu items) takes the browser's link gestures
+Anything that opens a page (names, pills, the header's icon and name,
+menu items) takes the browser's link gestures
 (`onOpenClick` in `popup.ts`):
 
 | Click | Opens | Popup |
@@ -288,8 +292,11 @@ Anything that opens a page (names, pills, the header's icon, name and
 - After either, the scripts kept out stay in the Enabled list with
   status `Not loaded`.
 - Not in a tab an sm-dev run controls.
-- Greyed for a script that isn't active (its box or its collection is
-  off): running it alone or keeping it out would do nothing.
+- Greyed for a script that isn't active (its box, its collection or
+  the global switch is off): running it alone or keeping it out would
+  do nothing.
+  - With the global switch off, the script isn't registered, so a
+    reload has nothing to let run.
 
 ### Status pills
 
@@ -371,16 +378,14 @@ Every pill has a tooltip:
 - What the status means, or the specifics where there are some.
   - `Not loaded` names why: the page was reloaded with no userscripts,
     with only one named script, or without this one; the sm-dev run
-    controlling the tab kept it out; or the page loaded while user
-    scripts were disabled, and they still are.
-  - `Still running` says whether the script or its collection was
-    disabled.
+    controlling the tab kept it out; the page loaded while user
+    scripts were disabled, and they still are; or script injection is off.
+  - `Still running` says whether the script, its collection or script
+    injection was turned off.
 - A last line saying what a click does: `Click to reload the page.` on
   Reload to run and Reload, `Click to open the script log.` on the rest.
   - None on a removed script's row: there is no script page left to
     open, and its pill isn't a link.
-- The heading's `Collection off` badge gets one too: `This collection
-  is disabled, so none of its scripts run`.
 
 ### Menu commands
 
@@ -456,30 +461,68 @@ so the banner covers the top of the list's view instead
     it.
   - Skipped when the banner would hide more of the list than it
     leaves: the popup just grows.
+  - The pin can bring in a scrollbar, which narrows the rows until the
+    gutter gives way to it. The gutter is fitted before the pinned
+    height is measured (`fitGutter`), so a heading that would rewrap
+    for that moment doesn't leave the list a line taller.
 - The banner going (ticking the box back, say) undoes this: the list
   scrolls back by as much, and a pinned one grows into the space.
 - Already up as the popup opens, the banner is just drawn at the top.
+
+## The global switch
+
+The header's switch turns script injection off and on, as the collections
+page's does. What it does to registration:
+[script-enablement.md](script-enablement.md#the-global-switch).
+
+- It sends `POPUP_SET_ENABLED_MESSAGE` with target `all`, then
+  refreshes the view itself rather than waiting for the worker's
+  change report.
+- The banners it adds or removes push the list down or pull it up: the
+  list keeps its own scroll position, rather than holding the rows
+  under the pointer as a row's checkbox does
+  ([A banner that appears under the pointer](#a-banner-that-appears-under-the-pointer)). The click was in the header, so
+  the list just shows what changed.
+- While it's off, the yellow banner shows on every page.
+- The sections stay as the scripts' own switches put them. Scripts that
+  would run otherwise stay under Enabled, greyed with their boxes still
+  ticked, and show `Not loaded` (`Not run: script injection is off`). The badge counts them in grey, as after a reload with no
+  userscripts.
+  - The worker marks each collection the switch holds back
+    (`switchedOff` on the view's collections): one whose own switch is
+    on.
+  - Their box tooltip's second line: `Script will not run because script
+    injection is off`.
+- Manual scripts are unaffected: they still offer Run this script.
+- A script still running from before shows `Still running`, with the
+  reload banner.
 
 ## Collection groups
 
 Within each section, scripts sit under a heading per collection.
 
 - The heading, left to right:
+  - The collection's **switch**, as on the collections page. It shows
+    and sets the collection's own setting, and stays usable while the
+    global switch is off.
+    - Turning it on keeps one copy of each script running, as the
+      collections page's does
+      ([script-enablement.md](script-enablement.md#turning-a-collection-on)).
+      Ctrl/Cmd-click opts out.
   - **Collection name**: a link to that collection on the collections
     page.
   - Its **type bubble**, as on the collections page.
-  - A `Collection off` badge when the collection itself is off.
-  - A **⋯ menu**: Collection details, Enable / Disable collection,
-    Collection options (the edit dialog).
-    - Enable / Disable keeps one copy of each script running, as the
-      collections page's toggle does
-      ([script-enablement.md](script-enablement.md#turning-a-collection-on)).
+  - A **⋯ menu**: Collection details, Collection options (the edit
+    dialog).
 - A collection that's off puts its scripts under Disabled, except any
   still running in the page.
   - Their rows are greyed, ticked boxes included: the box shows the
     script's own setting, which is kept but has no effect.
   - The box's tooltip adds a second line: `Script will not run because
     its collection is disabled`.
+- The global switch off greys every collection's rows the same way, but
+  leaves them in their sections (see
+  [The global switch](#the-global-switch)).
 - Groups follow the collections page's order.
 - Costs:
   - Breaks the single alphabetical order across collections.

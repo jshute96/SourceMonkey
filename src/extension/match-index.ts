@@ -14,8 +14,12 @@
 // separately track the set of disabled collections, so toggling a
 // collection flips every script under it in O(1) without rewalking
 // storage.
+//
+// The global switch (scripts-switch.ts) is tracked the same way: while
+// it is off, only manual scripts match.
 
 import { isFileUrl, scratchRunOf } from './directories.js';
+import { parseScriptsOn, SCRIPTS_ON_KEY, setScriptsOn } from './scripts-switch.js';
 import { compareScriptNames, scriptDisplayName } from '../script-display.js';
 import { scanStorageRows } from './storage-scan.js';
 import { sharedRows } from './row-cache.js';
@@ -76,6 +80,10 @@ let cache = new Map<string, CacheEntry>();
 // targets the page but failed to load. Never injected or registered.
 let invalidMatching = new Map<string, ScriptMatching>();
 let disabledCollections = new Set<string>();
+// Every collection's id, for reporting them all when the global switch
+// turns over.
+let allCollectionIds = new Set<string>();
+let scriptsOn = true;
 let loaded: Promise<void> | null = null;
 
 // While loadAll() is awaiting its full `get(null)` snapshot, any
@@ -100,11 +108,13 @@ async function loadAll(): Promise<void> {
   // spelling would otherwise load an empty cache and inject nothing.
   await ensureCollectionKeysMigrated();
   const isRow = (k: string): boolean => k.startsWith(SCRIPT_PREFIX) || k.startsWith(COLLECTION_PREFIX);
+  const switchRead = await chrome.storage.local.get(SCRIPTS_ON_KEY);
   // From the worker's row cache when it's on (frozen rows, read only).
   const all = (await sharedRows(isRow)) ?? await scanStorageRows('match index', isRow);
   const nextCache = new Map<string, CacheEntry>();
   const nextInvalid = new Map<string, ScriptMatching>();
   const nextDisabled = new Set<string>();
+  const nextIds = new Set<string>();
   for (const [key, value] of Object.entries(all)) {
     if (key.startsWith(SCRIPT_PREFIX)) {
       const script = value as ScriptMeta;
@@ -114,11 +124,14 @@ async function loadAll(): Promise<void> {
     } else if (key.startsWith(COLLECTION_PREFIX)) {
       const collection = value as StoredCollection;
       if (!isCollectionEnabled(collection)) nextDisabled.add(collection.id);
+      nextIds.add(collection.id);
     }
   }
   cache = nextCache;
   invalidMatching = nextInvalid;
   disabledCollections = nextDisabled;
+  allCollectionIds = nextIds;
+  scriptsOn = parseScriptsOn(switchRead[SCRIPTS_ON_KEY]);
   // Replay any changes that landed during the await on top of the
   // fresh snapshot, then stop buffering. A change for a key already in
   // the snapshot just re-applies the same (or newer) value; one for a
@@ -179,7 +192,20 @@ function applyStorageChanges(changes: { [key: string]: chrome.storage.StorageCha
   // would force it back to rebuilding every registration.
   const scriptIds: string[] = [];
   const collectionIds: string[] = [];
+  // Reported even when no collection moved: the toolbar's tooltip says
+  // whether the switch is off on every tab.
+  let switchFlipped = false;
   for (const [key, change] of Object.entries(changes)) {
+    if (key === SCRIPTS_ON_KEY) {
+      const next = parseScriptsOn(change.newValue);
+      // Every collection moved.
+      if (next !== scriptsOn) {
+        switchFlipped = true;
+        collectionIds.push(...allCollectionIds);
+      }
+      scriptsOn = next;
+      continue;
+    }
     if (key.startsWith(SCRIPT_PREFIX)) {
       // A write that only moved an annotation (`versionProbes`, or the
       // parse check's verdict) is not a change to anything downstream
@@ -238,10 +264,12 @@ function applyStorageChanges(changes: { [key: string]: chrome.storage.StorageCha
       // when a script names one — so saying so here would buy nothing
       // and cost an extra sync per collection added.
       const wasDisabled = disabledCollections.has(id);
+      if (next !== undefined) allCollectionIds.add(id);
       if (next === undefined) {
         // Collection was removed entirely — its scripts will be deleted
         // via separate script:* changes; just drop our tracking row.
         disabledCollections.delete(id);
+        allCollectionIds.delete(id);
         collectionIds.push(id);
       } else if (!isCollectionEnabled(next)) {
         disabledCollections.add(id);
@@ -252,7 +280,7 @@ function applyStorageChanges(changes: { [key: string]: chrome.storage.StorageCha
       }
     }
   }
-  if (scriptIds.length > 0 || collectionIds.length > 0) {
+  if (scriptIds.length > 0 || collectionIds.length > 0 || switchFlipped) {
     notifyChange({ scriptIds, collectionIds });
   }
 }
@@ -306,6 +334,22 @@ function notifyChange(change: CacheChange): void {
   }
 }
 
+// The global switch, as the index last read it.
+export function isScriptsOn(): boolean {
+  return scriptsOn;
+}
+
+// Writes the global switch, and takes the change at once rather than
+// when `storage.onChanged` brings it, so a view built just after (the
+// popup's own redraw) shows the new value. The event then finds nothing
+// to change. During the first load the replay takes it instead.
+export async function writeScriptsOn(on: boolean): Promise<void> {
+  await setScriptsOn(on);
+  if (loaded && pendingDuringLoad === null) {
+    applyStorageChanges({ [SCRIPTS_ON_KEY]: { newValue: on ? undefined : false } });
+  }
+}
+
 // The enabled scripts whose rules match `url`. Which kinds:
 //   - 'load' (the default): the ones that run on page load, so what a
 //     page is expected to run. Manual scripts are left out.
@@ -318,6 +362,7 @@ export function findMatchesForUrl(url: string, kind: MatchKind = 'load'): Matche
   for (const entry of cache.values()) {
     if (!entry.enabled) continue;
     if (disabledCollections.has(entry.collectionId)) continue;
+    if (!entry.manual && !scriptsOn) continue;
     if (kind === 'load' && entry.manual) continue;
     if (kind === 'manual' && !entry.manual) continue;
     if (urlMatchesScript(url, entry.matching)) {

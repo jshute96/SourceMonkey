@@ -50,7 +50,7 @@ import {
 import {
   createCollection, updateAllCollections, updateCollection, updateScript,
   backfillCollectionDisplayNames, moveCollection, reconcileScriptMembership, removeCollection, syncAfterUserScriptsAllowed,
-  removeScript, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive,
+  removeScript, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive, setScriptsOn,
   writeSetting,
 } from './worker-client.js';
 import { identityKey } from './script-identity.js';
@@ -159,6 +159,8 @@ import {
   renderFileAccessBanner,
 } from './file-access.js';
 import { probeUserScriptsApi, USER_SCRIPTS_OFF_HEADING, userScriptsFixLine } from './user-scripts-access.js';
+import { readScriptsOn, SCRIPTS_ON_KEY } from './scripts-switch.js';
+import { SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE } from './popup-view.js';
 
 // The page needs its own copy of the cached GitHub token for the reads
 // it still makes itself (the collection dialog's location probe).
@@ -168,6 +170,29 @@ const githubTokenReady = loadGithubAuthToken();
 
 const bannerSlot = document.getElementById('banner-slot')!;
 const collectionsEl = document.getElementById('collections')!;
+
+// The heights the sticky layout needs (see the "Sticky layout" CSS in
+// collections.html): the top part's, as `--sticky-top` on the page, and
+// each collection header's, as `--collection-head-h` on its section, so
+// the table's column headings stick just under it.
+const pageTop = document.getElementById('page-top')!;
+const stickyHeights = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    // A header a repaint replaced: stop watching it, so it can go.
+    if (!target.isConnected) {
+      stickyHeights.unobserve(target);
+      continue;
+    }
+    const height = `${(target as HTMLElement).offsetHeight}px`;
+    if (target === pageTop) document.documentElement.style.setProperty('--sticky-top', height);
+    else target.parentElement?.style.setProperty('--collection-head-h', height);
+  }
+});
+stickyHeights.observe(pageTop);
+// A line under the top part once something has scrolled beneath it.
+const markScrolled = (): void => { pageTop.classList.toggle('scrolled', window.scrollY > 0); };
+window.addEventListener('scroll', markScrolled, { passive: true });
+markScrolled();
 const addForm = document.getElementById('add-form') as HTMLFormElement;
 const addInput = document.getElementById('add-path') as HTMLInputElement;
 const addButton = addForm.querySelector('button[type="submit"]') as HTMLButtonElement;
@@ -212,6 +237,37 @@ window.addEventListener('resize', closeMenu);
 // middle or Shift click opens another, as on a link.
 wireOpenButton(openOptionsBtn, namedPageUrl('options'), () => openNamedTab('options'));
 wireOpenButton(document.getElementById('open-help')!, HELP_URL, () => openTabBeside(HELP_URL));
+
+// ---------- The global switch ----------
+//
+// The header's switch, the banner while it's off, and the
+// page's dimming (`body.scripts-off`). Painted from storage on load and
+// on every change to the setting, wherever it was made.
+const scriptsSwitch = document.getElementById('scripts-switch') as HTMLInputElement;
+const scriptsOffBanner = document.getElementById('scripts-off-banner')!;
+scriptsOffBanner.querySelector('span')!.textContent = SCRIPTS_OFF_HEADING;
+
+function paintScriptsSwitch(on: boolean): void {
+  scriptsSwitch.checked = on;
+  // Shown once its state is known, so it never shows on while off.
+  (scriptsSwitch.closest('label') as HTMLElement).hidden = false;
+  (scriptsSwitch.closest('label') as HTMLElement).title = on ? TURN_OFF_ALL_TITLE : TURN_ON_ALL_TITLE;
+  scriptsOffBanner.hidden = on;
+  document.body.classList.toggle('scripts-off', !on);
+}
+
+async function changeScriptsOn(on: boolean): Promise<void> {
+  try {
+    await setScriptsOn(on);
+  } catch (err) {
+    console.info('[SourceMonkey] could not change the global switch:', describeError(err));
+    paintScriptsSwitch(await readScriptsOn());
+  }
+}
+
+scriptsSwitch.addEventListener('change', () => void changeScriptsOn(scriptsSwitch.checked));
+document.getElementById('scripts-on-button')!.addEventListener('click', () => void changeScriptsOn(true));
+void readScriptsOn().then(paintScriptsSwitch);
 
 // Resolved once the first render has finished painting, which is what
 // repaints wait for. `render()` empties the container and refills it
@@ -337,6 +393,7 @@ if (chrome.storage?.local?.onChanged) {
     if (keys.length > 0) void repaintPage(keys);
     // Closed here, in another tab, or from the Options checkbox.
     if (SHOW_SUGGESTIONS_KEY in changes) void paintSuggestions();
+    if (SCRIPTS_ON_KEY in changes) void readScriptsOn().then(paintScriptsSwitch);
   });
 }
 
@@ -1401,20 +1458,21 @@ async function render(startup = false): Promise<void> {
   currentCopiesSetting = await readCopiesSetting();
   step('copies setting');
 
+  // The User Scripts API requires the user to flip the "Allow User
+  // Scripts" toggle on chrome://extensions. Until they do, every
+  // registration call throws — meaning no scripts actually inject even
+  // though the badge still counts matches. Other failures (revoked permission, etc.)
+  // surface their raw message so the user has something to grep for.
+  // First of the banners: it's the more serious problem.
+  await syncUserScriptsBanner();
+  step('user scripts check');
+
   // Surface the file:// access state up-front. Without the toggle on
   // chrome://extensions, every fetch we try will fail.
   if (!(await isFileSchemeAccessAllowed())) {
     bannerSlot.appendChild(renderFileAccessBanner());
   }
   step('file access');
-
-  // The User Scripts API requires the user to flip the "Allow User
-  // Scripts" toggle on chrome://extensions. Until they do, every
-  // registration call throws — meaning no scripts actually inject even
-  // though the badge still counts matches. Other failures (revoked permission, etc.)
-  // surface their raw message so the user has something to grep for.
-  await syncUserScriptsBanner();
-  step('user scripts check');
 
   let collections = await getCollections();
   step('collections');
@@ -1603,6 +1661,7 @@ async function renderCollectionSection(collection: StoredCollection): Promise<HT
 
   const header = document.createElement('div');
   header.className = 'collection-header';
+  stickyHeights.observe(header);
 
   // Per-collection enable toggle sits left of the path so it visually
   // groups with the directory it controls and aligns with the
@@ -1614,6 +1673,10 @@ async function renderCollectionSection(collection: StoredCollection): Promise<HT
     'Enable scripts under this collection',
   );
   enableLabel.classList.add('collection-toggle');
+  // Drawn as a switch, as in the popup; script rows keep checkboxes.
+  const enableBox = enableLabel.querySelector('input')!;
+  enableBox.classList.add('switch');
+  enableBox.setAttribute('role', 'switch');
   header.appendChild(enableLabel);
 
   const heading = document.createElement('h2');
@@ -2425,12 +2488,13 @@ function swapCollectionSections(
 // What a collection swap can shift on screen: every collection
 // section, plus the page content around the list (each sibling of
 // `collectionsEl` and of its ancestors up to <body>), skipping what
-// has no box.
+// has no box. Not the sticky top part, which stays put: a transform on
+// it would also undo its stickiness while it ran.
 function moveAnimatedElements(): HTMLElement[] {
   const els: HTMLElement[] = [...collectionsEl.querySelectorAll<HTMLElement>('section.collection')];
   for (let el: HTMLElement | null = collectionsEl; el && el !== document.body; el = el.parentElement) {
     for (const sib of el.parentElement?.children ?? []) {
-      if (sib !== el && sib instanceof HTMLElement && !(sib instanceof HTMLScriptElement)
+      if (sib !== el && sib !== pageTop && sib instanceof HTMLElement && !(sib instanceof HTMLScriptElement)
         && sib.getBoundingClientRect().height > 0) {
         els.push(sib);
       }
@@ -3368,8 +3432,10 @@ async function syncUserScriptsBanner(): Promise<void> {
   }
   const banner = renderUserScriptsBanner(state.error);
   banner.id = USER_SCRIPTS_BANNER_ID;
+  // First in the slot, above the file access banner: nothing runs
+  // until it's fixed.
   if (old) old.replaceWith(banner);
-  else bannerSlot.insertBefore(banner, document.getElementById(STORAGE_BANNER_ID));
+  else bannerSlot.prepend(banner);
 }
 
 // Recheck when the person comes back, so the banner goes away once
@@ -3409,7 +3475,10 @@ function renderUserScriptsBanner(error?: string): HTMLElement {
   if (error) {
     const detail = document.createElement('p');
     detail.className = 'banner-detail';
-    detail.textContent = `Chrome reported: ${error}`;
+    // Only Chrome's own message is in code type.
+    const message = document.createElement('code');
+    message.textContent = error;
+    detail.append('Chrome reported: ', message);
     div.appendChild(detail);
   }
 

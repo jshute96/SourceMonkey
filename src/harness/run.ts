@@ -1334,7 +1334,11 @@ async function runInBrowser(
         ...(manager === 'sourcemonkey' ? {
           others: host.otherScripts(!session.launched),
           manager: link.manager,
-          scriptsOff: { refresh: () => host.refreshOff(), has: (script) => script.id !== undefined && host.isOff(script.id) },
+          scriptsOff: {
+            refresh: () => host.refreshOff(),
+            has: (script) => script.id !== undefined && host.isOff(script.id),
+            managerOff: () => host.injectionOff,
+          },
         }
           : external ? {
             others: externalOthers(external.manager, () => new Set(scripts.flatMap((p) => (p.id ? [host.extensionIdOf(p.id)] : []))), !session.launched),

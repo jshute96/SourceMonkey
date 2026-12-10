@@ -528,3 +528,42 @@ test('a tab that can\'t message SourceMonkey: flagged for its own banner, in pla
   // The rows keep their own statuses.
   assert.deepEqual(names(v.enabled), ['A: a=MISSING']);
 });
+
+// The worker marks the collections the global switch holds back.
+const SWITCHED_OFF = COLLS.map((c) => ({ ...c, switchedOff: true }));
+
+test('with script injection off, the scripts that are on stay in Enabled, Not loaded and still ticked', () => {
+  const v = view({
+    st: state(),
+    collections: SWITCHED_OFF,
+    scripts: [script('a', 'A'), script('off', 'A', { enabled: false })],
+  });
+  assert.deepEqual(names(v.enabled), ['A: a=NOT_LOADED']);
+  assert.deepEqual(names(v.disabled), ['A: off=null']);
+  const a = v.enabled[0].rows.find((r) => r.id === 'a');
+  assert.equal(a.checked, true);
+  assert.equal(a.active, false);
+  assert.match(a.tooltip, /^Not run: script injection is off\n/);
+  assert.equal(v.banner, null);
+});
+
+test('with all scripts off, one still running from before says so, with the banner', () => {
+  const v = view({
+    st: state({ matches: [m('a')], actual: { a: { state: 'started', name: 'a' } }, loadMatchIds: ['a'] }),
+    collections: SWITCHED_OFF,
+    scripts: [script('a', 'A')],
+  });
+  assert.deepEqual(names(v.enabled), ['A: a=STILL_RUNNING']);
+  assert.match(v.enabled[0].rows[0].tooltip, /^Script injection was turned off since this page loaded/);
+  assert.equal(v.banner, 'Reload required: Scripts disabled');
+});
+
+test('with all scripts off, a manual script can still be run', () => {
+  const v = view({
+    st: state(),
+    collections: SWITCHED_OFF,
+    scripts: [script('man', 'A', { manual: true })],
+  });
+  assert.deepEqual(names(v.manual), ['A: man=NOT_RUN']);
+  assert.equal(v.manual[0].rows[0].runnable, true);
+});

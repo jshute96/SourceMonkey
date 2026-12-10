@@ -33,8 +33,11 @@ import {
   scriptGrantsSubsystem,
   scriptWorld,
   indexedScript,
+  isScriptsOn,
+  writeScriptsOn,
   type MatchedScript,
 } from './match-index.js';
+import { readScriptsOn } from './scripts-switch.js';
 import { BRIDGE_DENIED, STORAGE_SUBSYSTEMS, type ApiSubsystem } from '../gm-api-catalog.js';
 import {
   dlog,
@@ -409,6 +412,9 @@ interface SourceMonkeyApi {
   // first so a collection or script added a moment ago has its number.
   managedCollections: () => Promise<ManagedCollection[]>;
   managedScripts: () => Promise<ManagedScript[]>;
+  // Whether the global switch has script injection on (protocol 3.3),
+  // for sm-dev's `status`.
+  managedScriptsOn: () => Promise<boolean>;
   // sm-dev's changes to collections and installed scripts, and `script
   // show` / `script print` (protocol 1.5, managed-changes.ts).
   managed: ReturnType<typeof managedChanges>;
@@ -772,6 +778,7 @@ const api: SourceMonkeyApi = {
     await ensureLoaded();
     return findMatchesForUrl(url);
   },
+  managedScriptsOn: () => readScriptsOn(),
   managedCollections: async () => {
     const numbers = (await assignAllNumbers()).collections.byId;
     return (await getCollections()).map((c) => managedCollection(c, numbers[c.id]));
@@ -2330,10 +2337,12 @@ async function buildTabView(
   // A scratch script runs only in its own run's tabs, so elsewhere it
   // isn't listed, as on the badge (`expectedMatches`).
   const listed = stored.filter((s) => s.run === null || s.run === state?.smDevRun);
+  const scriptsOff = !isScriptsOn();
   const view = buildPopupView({
     url,
     userScriptsDisabled,
     injectable,
+    scriptsOff,
     state,
     badgeRows,
     rejected,
@@ -2348,6 +2357,8 @@ async function buildTabView(
       name: effectiveDisplayName(c),
       path: c.path,
       enabled: isCollectionEnabled(c),
+      // The global switch is off, and the collection's own switch is on.
+      ...(scriptsOff && isCollectionEnabled(c) ? { switchedOff: true } : {}),
     })),
     menuCommands: await getMenuCommandsForTab(tabId),
     manualRunnableIds: new Set(runnable.map((m) => m.id)),
@@ -2630,15 +2641,18 @@ function installPopupListener(): void {
     if (msg.type === POPUP_SET_ENABLED_MESSAGE) {
       const req = msg as Partial<PopupSetEnabledRequest>;
       if (typeof req.id !== 'string' || typeof req.enabled !== 'boolean'
-        || (req.target !== 'script' && req.target !== 'collection')) {
+        || (req.target !== 'script' && req.target !== 'collection' && req.target !== 'all')) {
         sendResponse(null);
         return undefined;
       }
       // Exclusive, as every enable control is (docs/script-enablement.md).
+      // The global switch has no copies to keep apart.
       const solo = req.solo === true;
-      const write = req.target === 'script'
-        ? setScriptEnabledExclusive(req.id, req.enabled, solo)
-        : setCollectionEnabledExclusive(req.id, req.enabled, solo);
+      const write = req.target === 'all'
+        ? writeScriptsOn(req.enabled)
+        : req.target === 'script'
+          ? setScriptEnabledExclusive(req.id, req.enabled, solo)
+          : setCollectionEnabledExclusive(req.id, req.enabled, solo);
       // `ok` tells the popup whether to put the box back.
       write.then(
         () => { try { sendResponse({ ok: true }); } catch { /* popup gone */ } },

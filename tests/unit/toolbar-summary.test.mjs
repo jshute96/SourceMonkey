@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildPopupView } from '../../dist/extension/popup-view.js';
-import { computeBadge, BADGE_GREEN, BADGE_ORANGE, BADGE_PURPLE, BADGE_RED } from '../../dist/extension/tab-status.js';
+import { computeBadge, BADGE_GREEN, BADGE_GREY, BADGE_ORANGE, BADGE_PURPLE, BADGE_RED } from '../../dist/extension/tab-status.js';
 import { summarizeToolbar } from '../../dist/extension/toolbar-summary.js';
 
 const URL_ = 'https://example.com/';
@@ -20,12 +20,13 @@ function script(id, extra = {}) {
   return { id, name: id, collectionId: 'A', enabled: true, identity: null, version: null, headerWarnings: false, ...extra };
 }
 
-function summary({ st, scripts, rejected = {}, injectable = true, deletedIds, userScriptsDisabled }) {
+function summary({ st, scripts, rejected = {}, injectable = true, deletedIds, userScriptsDisabled, scriptsOff }) {
   const badge = st ? computeBadge(st, new Set(Object.keys(rejected)), userScriptsDisabled) : null;
   const view = buildPopupView({
     url: URL_, injectable, state: st, badgeRows: badge?.rows ?? [], rejected, userScriptsDisabled,
     matchingIds: new Set(scripts.map((s) => s.id)),
-    scripts, collections: COLLS, menuCommands: new Map(), deletedIds,
+    scripts, menuCommands: new Map(), deletedIds, scriptsOff,
+    collections: scriptsOff ? COLLS.map((c) => ({ ...c, switchedOff: true })) : COLLS,
     manualRunnableIds: new Set(scripts.filter((s) => s.manual).map((s) => s.id)),
   });
   return summarizeToolbar(view, st);
@@ -192,7 +193,7 @@ test('a page loaded while user scripts are still disabled: red, saying so and no
     scripts: [script('a')],
     userScriptsDisabled: true,
   });
-  assert.deepEqual(lines(s), ['User scripts are not allowed yet.']);
+  assert.deepEqual(lines(s), ['User scripts are not allowed.']);
   assert.equal(s.color, BADGE_RED);
   assert.equal(s.count, 1);
 });
@@ -202,5 +203,16 @@ test('a tab that can\'t message SourceMonkey: red, saying so in place of the scr
   const s = summary({ st, scripts: [script('a'), script('b')] });
   assert.deepEqual(lines(s), ['SourceMonkey can\'t reach this tab\'s scripts.']);
   assert.equal(s.color, BADGE_RED);
+  assert.equal(s.count, 2);
+});
+
+test('with all scripts off: grey, counting the scripts that would run, and says why', () => {
+  const s = summary({
+    st: { documentId: 'd', url: URL_, matches: [], actual: {}, loadMatchIds: [] },
+    scripts: [script('a'), script('b'), script('off', { enabled: false })],
+    scriptsOff: true,
+  });
+  assert.deepEqual(lines(s), ['Script injection is off.', '2 scripts skipped on this load.']);
+  assert.equal(s.color, BADGE_GREY);
   assert.equal(s.count, 2);
 });

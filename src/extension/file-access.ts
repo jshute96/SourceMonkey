@@ -28,11 +28,9 @@ export function isFileSchemeAccessAllowed(): Promise<boolean> {
   });
 }
 
-// The banner itself. `retry` completes "…turn it on, <retry>:" — what
-// the user has to do to make the read actually happen again, which
-// differs by caller: a page that reads on load wants a reload, while
-// the viewer renders a stored row and doesn't re-read until Refresh.
-export function renderFileAccessBanner(retry = 'then reload this page'): HTMLElement {
+// The banner itself. It gives no step after turning the setting on:
+// changing it restarts the extension, which closes this page.
+export function renderFileAccessBanner(): HTMLElement {
   const div = document.createElement('div');
   div.className = 'banner';
 
@@ -41,31 +39,36 @@ export function renderFileAccessBanner(retry = 'then reload this page'): HTMLEle
   div.appendChild(heading);
 
   const explain = document.createElement('p');
-  explain.textContent =
-    'SourceMonkey can\'t read local files until you enable ' +
-    '"Allow access to file URLs". Open the extension\'s details page, ' +
-    `turn it on, ${retry}:`;
+  explain.textContent = 'SourceMonkey can\'t read local files.';
   div.appendChild(explain);
 
-  div.appendChild(extensionDetailsLink());
+  div.appendChild(extensionSettingsFixLine('p', 'Allow access to file URLs'));
 
   return div;
 }
 
-// chrome:// URLs are blocked from <a href> navigation, so we use a
-// click handler that calls chrome.tabs.create — that path is allowed
-// from extension pages. Rendered as an <a> so it looks/behaves like
-// any other link.
-//
-// Exported because the collections page's "Allow User Scripts" banner
-// points at the same details page. With `text`, it reads as a plain link
-// inside a sentence instead of showing the address.
-export function extensionDetailsLink(text?: string): HTMLElement {
+// The fix for a setting on the extension's details page, as a line of
+// the page's own: "Open extension settings and enable "<setting>" for
+// SourceMonkey." The file access banner and the "Allow User Scripts"
+// banners share it, so they read alike.
+export function extensionSettingsFixLine(tag: 'p' | 'span', setting: string): HTMLElement {
+  const line = document.createElement(tag);
+  const name = document.createElement('code');
+  name.textContent = setting;
+  line.append('Open ', extensionDetailsLink('extension settings'), ' and enable "', name, '" for SourceMonkey.');
+  return line;
+}
+
+// A link to the extension's details page, reading `text`. chrome:// URLs
+// are blocked from <a href> navigation, so we use a click handler that
+// calls chrome.tabs.create — that path is allowed from extension pages.
+// Rendered as an <a> so it looks/behaves like any other link.
+function extensionDetailsLink(text: string): HTMLElement {
   const url = `chrome://extensions/?id=${chrome.runtime.id}`;
   const a = document.createElement('a');
   a.href = url;
-  a.textContent = text ?? url;
-  a.className = text ? 'chrome-text-link' : 'chrome-link';
+  a.textContent = text;
+  a.className = 'chrome-text-link';
   a.addEventListener('click', (event) => {
     event.preventDefault();
     // Caught, not dropped: an unhandled rejection in an extension page

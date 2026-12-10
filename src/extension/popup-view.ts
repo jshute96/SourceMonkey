@@ -46,8 +46,13 @@ export const POPUP_PILL_CLICK_HINT = 'Click to open the script log.';
 export const POPUP_PILL_RELOAD_HINT = 'Click to reload the page.';
 // The page menu's item, and the icon's right-click item doing the same.
 export const RELOAD_NO_SCRIPTS_LABEL = 'Reload page with no userscripts';
-export const COLLECTION_OFF_LABEL = 'Collection off';
-export const COLLECTION_OFF_TOOLTIP = 'This collection is disabled, so none of its scripts run';
+// The global switch's tooltips, by what a click does, and the heading
+// of the banners and the toolbar tooltip while it's off. Here rather
+// than in scripts-switch.ts to keep the popup's imports small; the
+// collections page uses them too.
+export const TURN_OFF_ALL_TITLE = 'Turn off script injection';
+export const TURN_ON_ALL_TITLE = 'Turn script injection back on';
+export const SCRIPTS_OFF_HEADING = 'Script injection is off.';
 export const POPUP_NO_SCRIPTS = 'No scripts match this page.';
 export const POPUP_NOT_INJECTABLE = 'SourceMonkey can\'t run scripts on this page.';
 // The group for scripts removed since the page loaded that still run in
@@ -85,7 +90,12 @@ export interface PopupCollectionInput {
   name: string;
   // The collection's location, for its type bubble.
   path: string;
+  // The collection's own switch.
   enabled: boolean;
+  // The collection's own switch is on, but the global switch is off:
+  // its scripts don't run on page loads. Not set on a collection that
+  // is off itself, so the hints name the collection's own switch there.
+  switchedOff?: boolean;
 }
 
 export interface PopupMenuCommand {
@@ -103,6 +113,8 @@ export interface PopupViewInput {
   userScriptsDisabled?: boolean;
   // False for a page no script can run on (chrome://, about:, …).
   injectable: boolean;
+  // The global switch is off (scripts-switch.ts).
+  scriptsOff?: boolean;
   state: TabMatchState | null;
   // `computeBadge(state).rows`, or [] without a state.
   badgeRows: readonly BadgeRow[];
@@ -168,6 +180,8 @@ export interface PopupView {
   injectable: boolean;
   // As in the input. The toolbar says so in place of everything else.
   userScriptsDisabled?: boolean;
+  // As in the input: the global switch is off.
+  scriptsOff?: boolean;
   // The tab can't message SourceMonkey (src/extension/tab-messaging.ts):
   // a page-level error, in place of the reload banner.
   noMessaging?: boolean;
@@ -251,8 +265,9 @@ export interface PopupCommandRequest {
   documentId?: string;
 }
 export interface PopupRunScriptRequest { type: typeof POPUP_RUN_SCRIPT_MESSAGE; tabId: number; scriptId: string }
+// `all` is the global switch, and takes no id.
 export interface PopupSetEnabledRequest {
-  type: typeof POPUP_SET_ENABLED_MESSAGE; target: 'script' | 'collection'; id: string; enabled: boolean;
+  type: typeof POPUP_SET_ENABLED_MESSAGE; target: 'script' | 'collection' | 'all'; id: string; enabled: boolean;
   // Ctrl/Cmd-clicked: change only this, leaving other copies alone.
   solo?: boolean;
 }
@@ -289,7 +304,7 @@ const FRAMES_OK_TOOLTIP = 'Running in frames on this page';
 
 // The heading of every surface that says user scripts are disabled: the
 // collections page's banner, the popup's bar and the toolbar tooltip.
-export const USER_SCRIPTS_OFF_HEADING = 'User scripts are not allowed yet.';
+export const USER_SCRIPTS_OFF_HEADING = 'User scripts are not allowed.';
 
 // NOT_LOADED's tooltip on such a page while they still are.
 const NOT_RUN_USERSCRIPTS_DISABLED = 'Not run: user scripts are disabled';
@@ -309,6 +324,9 @@ const MOVED_ONLY_TOOLTIP =
 // Why a NOT_LOADED script didn't run: which kind of reload, or the
 // sm-dev claim, kept it out.
 const SM_DEV_KEPT_OUT = 'Not run: the sm-dev run controlling this tab kept it out';
+
+// NOT_LOADED's tooltip for a script the global switch keeps out.
+const SCRIPTS_OFF_NOT_RUN = 'Not run: script injection is off';
 
 function notLoadedReason(state: TabMatchState, nameOf: (id: string) => string): string {
   if (state.loadedWithoutUserscripts) return NOT_RUN_USERSCRIPTS_DISABLED;
@@ -362,6 +380,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
   const view: PopupView = {
     url: input.url,
     ...(input.userScriptsDisabled ? { userScriptsDisabled: true } : {}),
+    ...(input.scriptsOff ? { scriptsOff: true } : {}),
     ...(input.injectable && state?.noMessaging ? { noMessaging: true } : {}),
     injectable: input.injectable,
     smDev,
@@ -380,13 +399,21 @@ export function buildPopupView(input: PopupViewInput): PopupView {
   const scripts = new Map(input.scripts.map((s) => [s.id, s]));
   const badgeById = new Map(input.badgeRows.map((r) => [r.id, r]));
   const nameOf = (id: string) => scripts.get(id)?.name ?? badgeById.get(id)?.name ?? id;
-  const isActive = (s: PopupScriptInput) => s.enabled && (collections.get(s.collectionId)?.enabled ?? false);
+  // Its own switch and its collection's are on: it would run if the
+  // global switch let it.
+  const isOn = (s: PopupScriptInput) => s.enabled && (collections.get(s.collectionId)?.enabled ?? false);
+  // The global switch doesn't apply to a manual script, which runs only
+  // on request.
+  const heldBySwitch = (s: PopupScriptInput) =>
+    !s.manual && (collections.get(s.collectionId)?.switchedOff ?? false);
+  const isActive = (s: PopupScriptInput) => isOn(s) && !heldBySwitch(s);
   const isRunning = (id: string) => state != null && runsHere(state, id);
   const settling = state != null && isSettling(state, input.now ?? Date.now());
 
   // Every candidate, then one identity at a time: the copies that are
-  // active or running here all show; with none of those, one copy
-  // stands for the script in Disabled.
+  // on or running here all show; with none of those, one copy stands
+  // for the script in Disabled. "On" rather than active, so the global
+  // switch keeps the sections as they are.
   const keep = input.keepIds ?? new Set<string>();
   const candidates = new Set<string>([...input.matchingIds, ...badgeById.keys(), ...keep]);
   const byIdentity = new Map<string, PopupScriptInput[]>();
@@ -406,11 +433,11 @@ export function buildPopupView(input: PopupViewInput): PopupView {
   const shown: { script: PopupScriptInput; dup: boolean; otherCopies: boolean }[] = [];
   for (const copies of byIdentity.values()) {
     const otherCopies = copies.length > 1;
-    const live = copies.filter((s) => isActive(s) || isRunning(s.id));
+    const live = copies.filter((s) => isOn(s) || isRunning(s.id));
     const kept = copies.filter((s) => keep.has(s.id) && !live.includes(s));
     if (live.length > 0 || kept.length > 0) {
-      const activeCount = live.filter(isActive).length;
-      for (const s of [...live, ...kept]) shown.push({ script: s, dup: activeCount > 1 && isActive(s), otherCopies });
+      const onCount = live.filter(isOn).length;
+      for (const s of [...live, ...kept]) shown.push({ script: s, dup: onCount > 1 && isOn(s), otherCopies });
       continue;
     }
     // The representative: the copy closest to running and most likely
@@ -473,6 +500,10 @@ export function buildPopupView(input: PopupViewInput): PopupView {
       }
     } else if (isRunning(s.id)) {
       status = 'STILL_RUNNING';
+    } else if (isOn(s) && state) {
+      // Kept out by the global switch: counted on a grey badge, as a
+      // reload with no userscripts is.
+      status = 'NOT_LOADED';
     }
     const warned = isRunning(s.id) && (s.headerWarnings || (state?.warnedIds?.includes(s.id) ?? false));
     if (status === 'OK' && warned) status = 'WARNING';
@@ -500,12 +531,14 @@ export function buildPopupView(input: PopupViewInput): PopupView {
       if (status === 'REJECTED' && input.rejected[s.id]) text = input.rejected[s.id]!;
       if (status === 'NOT_LOADED' && state) {
         // A manual script isn't kept out by a reload mode, only by the claim.
-        text = s.manual ? SM_DEV_KEPT_OUT : notLoadedReason(state, nameOf);
+        text = s.manual ? SM_DEV_KEPT_OUT : !active ? SCRIPTS_OFF_NOT_RUN : notLoadedReason(state, nameOf);
       }
       if (status === 'UNTRACKED' && state?.loadedWithoutUserscripts && !state.loadedBefore) text = LOADED_WITHOUT_USERSCRIPTS_TOOLTIP;
       if (status === 'INVALID' && s.invalid) text = `${DEFAULT_TOOLTIPS.INVALID}: ${s.invalid}`;
       if (movedOnly) text = MOVED_ONLY_TOOLTIP;
-      if (status === 'STILL_RUNNING' && s.enabled) {
+      if (status === 'STILL_RUNNING' && isOn(s)) {
+        text = 'Script injection was turned off since this page loaded. This script keeps running until a reload.';
+      } else if (status === 'STILL_RUNNING' && s.enabled) {
         text = 'Its collection was disabled since this page loaded. It keeps running until a reload.';
       }
       const runs = state?.manualRuns?.[s.id];
@@ -530,8 +563,9 @@ export function buildPopupView(input: PopupViewInput): PopupView {
     // Anything running in the page is listed with the active scripts,
     // even when it's disabled now (Still running) or unexpected. Manual
     // scripts have their own section, by the same rule, and so do
-    // scripts running only in frames.
-    const into = !(active || isRunning(s.id))
+    // scripts running only in frames. One the global switch holds back
+    // stays with the scripts that are on, greyed (Not loaded).
+    const into = !(isOn(s) || isRunning(s.id))
       ? rowsByCollection.disabled
       : s.manual ? rowsByCollection.manual
       : badge?.framesOnly ? rowsByCollection.frames : rowsByCollection.enabled;

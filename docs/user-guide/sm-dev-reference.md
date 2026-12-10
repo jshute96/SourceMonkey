@@ -320,6 +320,11 @@ SourceMonkey installed works too, given that port.
   - Another manager enabled in that browser runs its own scripts in the
     run's tabs too. The run's first lines and `status` warn about it,
     and show how to turn it off.
+  - SourceMonkey's script injection switch (in its toolbar popup and
+    collections page) applies to the run's scripts too. While it's off,
+    `status` warns about it, and `scripts` shows each matching script as
+    `Not expected`. `status` warns the same way when Tampermonkey's or
+    Violentmonkey's own switch is off.
 - The run's tabs (the ones it opens, and the tabs those open) run only
   the run's scripts. SourceMonkey keeps your installed scripts out of
   them.
@@ -1392,6 +1397,9 @@ on files only, with no run or browser.
     - `Not expected (matches page URL, but disabled)`: the manager
       has the script or its collection disabled.
     - `Not expected (matches page URL, but the tab has --noscript)`.
+    - `Not expected (matches page URL, but script injection is off in
+      SourceMonkey)`, or under another manager, `but Violentmonkey is
+      off` (or Tampermonkey): the manager's own switch is off.
   - Then whether it runs on the tab's current page load: `Running` or
     `Not running`. Frames follow `Running` as in `tabs`.
     - `Not running (skipped: <reason>)` when the manager reported

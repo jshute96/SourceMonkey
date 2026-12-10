@@ -41,6 +41,12 @@ export interface ManagerControl {
   readonly label: string;
   collections(): Promise<ManagedCollection[]>;
   scripts(): Promise<ManagedScript[]>;
+  /**
+   * Whether the manager's own switch has script injection on. Absent
+   * when the manager doesn't give it; true from an extension older than
+   * protocol 3.3.
+   */
+  scriptsOn?(): Promise<boolean>;
   /** What the disk says of local scripts and collections; null for an extension older than 1.5. */
   onDisk(): Promise<ManagedOnDisk | null>;
   setScriptEnabled(id: string, enabled: boolean): Promise<ScriptEnable>;

@@ -516,7 +516,7 @@ function runDialog(
     }
     paintDependencies(ui, deps, ctx.collection);
     if (!ctx.fileAccess) {
-      ui.banner.replaceChildren(renderFileAccessBanner('then open this dialog again'));
+      ui.banner.replaceChildren(renderFileAccessBanner());
     }
     void runCheck();
   }, (err: unknown) => {

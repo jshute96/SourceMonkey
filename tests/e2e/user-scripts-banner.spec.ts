@@ -1,4 +1,4 @@
-// Coverage for the "User scripts are not allowed yet." banner on the
+// Coverage for the "User scripts are not allowed." banner on the
 // collections page, and the popup's bar of the same name, driven by the real "Allow User Scripts" toggle on
 // chrome://extensions.
 //
@@ -13,7 +13,7 @@ import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { activeTabId, hasBadgeColor } from '../fixtures/sw-api';
 
-const BANNER = 'User scripts are not allowed yet';
+const BANNER = 'User scripts are not allowed';
 
 // The details page's switch. Playwright's CSS locators reach into its
 // shadow roots.
@@ -62,9 +62,9 @@ test.describe('user-scripts banner', () => {
 
       const banner = page.locator('#user-scripts-banner');
       await expect(banner).toContainText(BANNER);
-      await expect(banner.locator('.banner-detail')).toHaveText(
-        'Chrome reported: chrome.userScripts is not available',
-      );
+      // The routine case: no "Chrome reported" line, since Chrome gave
+      // no error, only a missing API.
+      await expect(banner.locator('.banner-detail')).toHaveCount(0);
       await expect(banner.locator('p').last()).toHaveText(
         'Open extension settings and enable "Allow User Scripts" for SourceMonkey.',
       );
@@ -153,7 +153,7 @@ test.describe('user-scripts banner', () => {
       await expect.poll(async () => (await sm.getTabState(tabId)).rows).toContain('Alpha | NOT_LOADED');
       let snap = await sm.getTabState(tabId);
       expect(hasBadgeColor(snap, '#d32f2f')).toBe(true);
-      expect(snap.title).toContain('SourceMonkey\nUser scripts are not allowed yet.\nClick');
+      expect(snap.title).toContain('SourceMonkey\nUser scripts are not allowed.\nClick');
       let popup = await openPopup(tabId);
       expect(await popup.evaluate((req) => chrome.runtime.sendMessage(req)
         .then((v: { banner: string | null }) => v.banner), { type: 'sm:popup-view', tabId })).toBeNull();
@@ -162,7 +162,7 @@ test.describe('user-scripts banner', () => {
       await expect(pill).toHaveAttribute('title', /^Not run: user scripts are disabled\n/);
       const bar = popup.locator('.banner-row.user-scripts-off');
       await expect(bar).toHaveText(
-        'User scripts are not allowed yet.Open extension settings and enable "Allow User Scripts" for SourceMonkey.',
+        'User scripts are not allowed.Open extension settings and enable "Allow User Scripts" for SourceMonkey.',
       );
       await expect(bar.locator('a.chrome-text-link')).toHaveAttribute('href', `chrome://extensions/?id=${extensionId}`);
       await expect(popup.locator('.banner-row.reload')).toHaveCount(0);

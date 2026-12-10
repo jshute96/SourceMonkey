@@ -271,6 +271,7 @@ export interface PopupViewLike {
   smDev: boolean;
   banner: string | null;
   perScriptReload: boolean;
+  scriptsOff?: boolean;
   enabled: PopupGroupLike[];
   frames: PopupGroupLike[];
   manual: PopupGroupLike[];

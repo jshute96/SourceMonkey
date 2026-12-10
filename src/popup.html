@@ -72,6 +72,9 @@
       }
       .banner-row.reload button { background: var(--purple-deep); border-color: var(--purple-deep); color: #fff; }
       .banner-row.reload button:hover { background: #7b1fa2; }
+      /* Script injection is off: the yellow of the collections page's
+         banner for it. */
+      .banner-row.scripts-off { background: #fffbeb; color: #222; border-bottom: 1px solid #f0c674; }
       .banner-row.sm-dev { background: var(--cyan-tint); color: var(--cyan); border-bottom: 1px solid #a5dde3; }
       .banner-row.user-scripts-off { background: #fdecea; color: #b71c1c; border-bottom: 1px solid #f5c2c0; font-weight: 400; }
       .banner-row.user-scripts-off strong { display: block; font-weight: 600; }
@@ -116,10 +119,6 @@
          lift that lines it up with text on a shared baseline. */
       .group-head .collection-type-bubble { --bubble-height: 14px; font-size: 9.5px; padding-inline: 6px; top: 0; }
       .group-head .spacer { flex: 1; }
-      .collection-off {
-        font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 7px; border-radius: 8px;
-        color: var(--muted); border: 1px solid #c8c8c8; white-space: nowrap;
-      }
       .group-head.off .collection-name, .group-head.off .collection-type-bubble { opacity: 0.6; }
 
       .row { padding: 4px calc(4px + var(--gutter, 0px)) 4px 8px; border-bottom: 1px solid #f1ede7; }
@@ -137,7 +136,7 @@
          first line. */
       .row-main { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; }
       .row input[type="checkbox"] { margin: 5px 0 0; width: 14px; height: 14px; flex: none; cursor: pointer; }
-      /* Ticked but not running: its collection is off. */
+      /* Ticked but not running: its collection is off, or script injection is. */
       .row.muted input[type="checkbox"] { opacity: 0.45; }
       .row .script-name {
         flex: 1; min-width: 0; color: inherit; text-decoration: none;
@@ -193,7 +192,6 @@
         <h1><a class="page-home brand" href="collections.html" target="_blank" rel="noopener"
              title="Open the collections page">SourceMonkey</a><span class="brand"> |</span> Active scripts</h1>
         <div class="page-header-actions">
-          <button id="open-collections" type="button" title="Open the collections page">Open</button>
           <button id="page-menu" class="more-menu" type="button" aria-label="Page actions"
                   aria-haspopup="menu" aria-expanded="false">⋯</button>
         </div>

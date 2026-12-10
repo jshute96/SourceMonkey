@@ -308,9 +308,11 @@ test.describe('sm-dev typed commands', () => {
     const tabs = [{ n: 1, page, link: attachment }];
     // Stands in for the manager's switches.
     let disabled = false;
+    let injectionOff = false;
     const ctx: ConsoleContext = {
       host, tabs: () => tabs, scripts: [a, b], out: (l) => lines.push(plainLine(l)), stop: () => undefined,
-      json: false, scriptsOff: { refresh: async () => undefined, has: (s) => disabled && s === a },
+      json: false,
+      scriptsOff: { refresh: async () => undefined, has: (s) => injectionOff || (disabled && s === a), managerOff: () => injectionOff },
     };
     const run = async (line: string) => {
       lines.length = 0;
@@ -336,6 +338,20 @@ test.describe('sm-dev typed commands', () => {
     expect((await run('scripts')).slice(0, 3)).toEqual(['Loaded scripts:', rows[0], '     T1: Not expected (matches page URL, but disabled), Running']);
     expect((await run('tabs')).slice(2, 3)).toEqual(['   * 1: A (not expected: disabled)']);
     expect((await tabsJson())[0]).toMatchObject({ state: 'running', expected: false, notExpected: 'disabled' });
+
+    // SourceMonkey's script injection switch off: none are expected.
+    disabled = false;
+    injectionOff = true;
+    expect(await run('scripts')).toEqual([
+      'Loaded scripts:',
+      rows[0], '     T1: Not expected (matches page URL, but script injection is off in SourceMonkey), Running',
+      rows[1], '     T1: Not expected (matches page URL, but script injection is off in SourceMonkey)',
+    ]);
+    expect(await run('status')).toContain(
+      'Warning: Script injection is off in SourceMonkey, so no scripts run. '
+      + 'Turn it on with the switch in SourceMonkey\'s toolbar popup or collections page.',
+    );
+    expect((await tabsJson())[1]).toMatchObject({ expected: false, notExpected: 'manager-off' });
   });
 
   test('with several tabs, commands act on the picked one, or on all', async ({ page, fixtureServer, host, attachment, loadScript, scriptsDir, watchPage }) => {

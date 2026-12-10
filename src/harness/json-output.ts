@@ -338,6 +338,11 @@ export interface StatusData {
     managers?: BrowserManager[];
     /** The run's test collection, once a script was pushed. */
     testCollection?: string;
+    /**
+     * The manager's own switch is off, so no scripts run: SourceMonkey's
+     * script injection switch, or another manager's on/off switch.
+     */
+    managerOff?: true;
     /** The run's log file. */
     log?: string;
     /** Where a temp browser saves downloads. */

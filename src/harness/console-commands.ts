@@ -51,7 +51,7 @@ import { runLogLabel } from './run-log.js';
 import {
   DEFAULT_LOG_SOURCES, isoTime, linesLost, logsLines, logsUpTo, inSources, noLogLines, nowMicros, parseLogSources, parsePosition, parseTail, streamText, textMatcher, type LogRecord, type RunLog,
 } from './run-logs.js';
-import { err as errorLine, message, MISTAKE_PREFIX, paintAs, paintOutput, plainLine, quoted, streamHasColor, ui } from './output-style.js';
+import { err as errorLine, message, MISTAKE_PREFIX, paintAs, paintOutput, plainLine, quoted, streamHasColor, ui, WARNING_PREFIX } from './output-style.js';
 // The roles for marked-up output, as S.id(...): their names are common locals here.
 import * as S from './output-style.js';
 import { budgeted, deadlineIn, inBudget, inLimit, LOAD_TIMEOUT_MS, notLoadedMessage, notSettledMessage, SETTLE_TIMEOUT_MS, settleTab, shownMs, loadPage, PageNotLoaded, seconds, timeoutFlagMs, waitFor, within } from './wait.js';
@@ -975,6 +975,7 @@ export async function runConsoleCommand(
         }
       }
       if (ctx.backend) ctx.out(ui`${S.heading('Backend')}: ${ctx.backend()}`);
+      if (ctx.scriptsOff?.managerOff?.()) ctx.out(managerOffWarning(ctx));
       if (ctx.log) ctx.out(ui`${S.heading('Log')}: ${runLogLabelUi(ctx.log, ctx.runId)}`);
       // Chrome makes the folder with the first download, so it's only
       // worth a line once there is one.
@@ -2437,6 +2438,7 @@ async function statusJson(ctx: ConsoleContext, tab: ControlledTab | undefined): 
         managers: managers.map((m) => ({ manager: m.manager, name: m.name, version: m.version, id: m.id, enabled: m.enabled, userScripts: m.userScripts })),
       } : {}),
       ...(collection ? { testCollection: collection } : {}),
+      ...(ctx.scriptsOff?.managerOff?.() ? { managerOff: true as const } : {}),
       ...(ctx.log ? { log: ctx.log } : {}),
       ...(ctx.downloadsDir ? { downloads: ctx.downloadsDir } : {}),
     };
@@ -3152,7 +3154,25 @@ function tabStanding(ctx: ConsoleContext, tab: ControlledTab, script: PreparedSc
 function offReason(ctx: ConsoleContext, off: NonNullable<TabStanding['off']>): string {
   if (off === 'disabled') return 'matches page URL, but disabled';
   if (off === 'noscript') return 'matches page URL, but the tab has --noscript';
-  return `matches page URL, but ${MANAGERS[ctx.managerName ?? DEFAULT_MANAGER].label} is off`;
+  return `matches page URL, but ${managerOffText(ctx)}`;
+}
+
+// The manager's own switch being off, in words: SourceMonkey's is its
+// script injection switch.
+function managerOffText(ctx: ConsoleContext): string {
+  const manager = ctx.managerName ?? DEFAULT_MANAGER;
+  return manager === 'sourcemonkey' ? 'script injection is off in SourceMonkey' : `${MANAGERS[manager].label} is off`;
+}
+
+// `status`'s line when the manager's own switch is off, with how to
+// turn it back on.
+function managerOffWarning(ctx: ConsoleContext): string {
+  const manager = ctx.managerName ?? DEFAULT_MANAGER;
+  const fix = manager === 'sourcemonkey'
+    ? 'Turn it on with the switch in SourceMonkey\'s toolbar popup or collections page.'
+    : `Turn it on with ${quoted('collection C0 enable')}.`;
+  const text = managerOffText(ctx);
+  return `${WARNING_PREFIX}${text[0].toUpperCase()}${text.slice(1)}, so no scripts run. ${fix}`;
 }
 
 // A script's status on one tab: whether it should be running there,

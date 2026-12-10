@@ -1,7 +1,8 @@
 // The rules that keep one copy of a script running, through the
 // collections page's toggles (src/extension/script-enablement.ts,
-// docs/script-enablement.md). The viewer's checkboxes are covered in
-// other-versions.spec.ts; the popup's order in tests/unit/popup-view.
+// docs/script-enablement.md), and the toolbar popup's collection
+// switch. The viewer's checkboxes are covered in other-versions.spec.ts;
+// the popup's order in tests/unit/popup-view.
 //
 // Every test takes the `sm` fixture even when it never calls it: `sm`
 // is what runs `resetAllState()` around each test.
@@ -9,7 +10,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
-import { allScripts, type SmApi, type StoredScriptLike } from '../fixtures/sw-api';
+import { activeTabId, allScripts, type SmApi, type StoredScriptLike } from '../fixtures/sw-api';
 
 test.describe('script enablement', () => {
   let dirs: ScriptsDir[];
@@ -274,6 +275,51 @@ test.describe('script enablement', () => {
     }), [a.id, b.id]);
     await scriptBox(page, b.id).check();
     expect(await seen).toBe(false);
+    await page.close();
+  });
+
+  test('the popup\'s collection switch displaces copies elsewhere; Ctrl-click leaves them on', async ({
+    extensionContext, extensionId, fixtureServer, getServiceWorker, sm,
+  }) => {
+    // Two folders with a copy of one script that matches the fixture's
+    // pages. The popup shows copies as one row, so the second folder has
+    // a script of its own too, which gives it a heading there.
+    const copies = [0, 1].map(() => {
+      const dir = ScriptsDir.create();
+      dirs.push(dir);
+      dir.write({ relativePath: 'a.user.js', meta: { name: 'Shared Script', match: [`${fixtureServer.baseUrl}/*`] }, body: '' });
+      return dir;
+    });
+    copies[1].write({ relativePath: 'b.user.js', meta: { name: 'Own Script', match: [`${fixtureServer.baseUrl}/*`] }, body: '' });
+    const one = await addFolder(sm, copies[0]);
+    const two = await addFolder(sm, copies[1]);
+    // Only the first copy is active to start with.
+    await sm.setCollectionEnabled(two, false);
+    await sm.setScriptEnabled((await row(sm, one)).id, true);
+    await sm.syncNow();
+
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    const tabId = await activeTabId(getServiceWorker);
+    const popup = await extensionContext.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html?tab=${tabId}`);
+    await expect(popup.locator('body[data-ready="true"]')).toBeAttached();
+    const popupSwitch = (id: string) => popup.locator(`.group-head[data-collection-id="${id}"]`).getByRole('switch');
+
+    // Ctrl-click: the second collection goes on, and the first copy stays on.
+    await popupSwitch(two).click({ modifiers: ['Control'] });
+    await expect.poll(async () => (await row(sm, two)).enabled && (await sm.getCollections()).find((c) => c.id === two)!.enabled).toBe(true);
+    expect((await row(sm, one)).enabled).toBe(true);
+
+    // Off, then a plain click: the second goes on and turns the first copy off.
+    await sm.setCollectionEnabled(two, false);
+    await sm.syncNow();
+    await popup.reload();
+    await expect(popup.locator('body[data-ready="true"]')).toBeAttached();
+    await popupSwitch(two).click();
+    await expect.poll(async () => (await row(sm, one)).enabled).toBe(false);
+    expect((await row(sm, two)).enabled).toBe(true);
+    await popup.close();
     await page.close();
   });
 

@@ -7,7 +7,7 @@
 // turning it on or off changes `chrome.userScripts` in open pages at
 // once, with no event.
 
-import { extensionDetailsLink } from './file-access.js';
+import { extensionSettingsFixLine } from './file-access.js';
 import { USER_SCRIPTS_OFF_HEADING } from './popup-view.js';
 
 export { USER_SCRIPTS_OFF_HEADING };
@@ -18,16 +18,13 @@ export type UserScriptsState = { usable: true } | { usable: false; error?: strin
 // confirms the permission is in the manifest; the toggle still has to be
 // on before a call works.
 //
-// Returns the raw error message so a page can show anything that isn't
-// the routine "toggle is off" case. Asks for no scripts by id, so the
+// Returns Chrome's error message so a page can show anything that isn't
+// the routine "toggle is off" case. That case has no error: with the
+// toggle off, Chrome leaves `chrome.userScripts` out, and the banner's
+// fix line already says what to do. Asks for no scripts by id, so the
 // call returns none: the popup probes on every redraw.
 export async function probeUserScriptsApi(): Promise<UserScriptsState> {
-  // Deliberately NOT recased to a message of ours. This value shares a
-  // slot with Chrome's verbatim `err.message` below and renders as
-  // `Chrome reported: <it>`, so it is written to read as Chrome's own
-  // report rather than as SourceMonkey's sentence — the API-flavoured
-  // wording is the point. See docs/diagnostics.md#wording.
-  if (!chrome.userScripts) return { usable: false, error: 'chrome.userScripts is not available' };
+  if (!chrome.userScripts) return { usable: false };
   try {
     await chrome.userScripts.getScripts({ ids: [] });
     return { usable: true };
@@ -39,15 +36,5 @@ export async function probeUserScriptsApi(): Promise<UserScriptsState> {
 // The fix, as a line of the page's own: "Open extension settings and
 // enable "Allow User Scripts" for SourceMonkey."
 export function userScriptsFixLine(tag: 'p' | 'span'): HTMLElement {
-  const line = document.createElement(tag);
-  const toggle = document.createElement('code');
-  toggle.textContent = 'Allow User Scripts';
-  line.append(
-    'Open ',
-    extensionDetailsLink('extension settings'),
-    ' and enable "',
-    toggle,
-    '" for SourceMonkey.',
-  );
-  return line;
+  return extensionSettingsFixLine(tag, 'Allow User Scripts');
 }

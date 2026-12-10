@@ -6,6 +6,7 @@
 import {
   POPUP_NO_SCRIPTS,
   POPUP_NOT_INJECTABLE,
+  SCRIPTS_OFF_HEADING,
   type PopupRow,
   type PopupView,
   USER_SCRIPTS_OFF_HEADING,
@@ -73,6 +74,9 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
   const anyBadged = rows.some((r) => r.status !== null && r.status !== 'NOT_RUN');
 
   const lines: string[] = [];
+  // First on every page: it's why the badge is grey wherever scripts
+  // would have run.
+  if (view.scriptsOff) lines.push(SCRIPTS_OFF_HEADING);
   if (!view.injectable) lines.push(POPUP_NOT_INJECTABLE);
   // Nothing on the page can run until they're enabled, so that is the
   // whole story: no "skipped" line, and no reload to suggest.

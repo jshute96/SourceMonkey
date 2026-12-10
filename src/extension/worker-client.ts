@@ -80,6 +80,7 @@ function op<K extends WorkerOpName>(name: K): (...args: Args<K>) => Promise<Resu
 export const setScriptEnabledExclusive = op('setScriptEnabledExclusive');
 export const setCollectionEnabledExclusive = op('setCollectionEnabledExclusive');
 export const setAllScriptsEnabled = op('setAllScriptsEnabled');
+export const setScriptsOn = op('setScriptsOn');
 export const enableWithin = op('enableWithin');
 export const setScriptsEnabled = op('setScriptsEnabled');
 export const turnOffOtherCopies = op('turnOffOtherCopies');

@@ -95,7 +95,9 @@ export const SKIP_REASON_SM_DEV = 'tab controlled by sm-dev';
 //   `writeRunScript` runs a script with an over-limit `@resource` without it.
 // 3.2: a `managed` change returns only once Chrome's registrations match
 //   it, so a page loaded right after gets the new set.
-export const SM_DEV_PROTOCOL = { major: 3, minor: 2 } as const;
+// 3.3: `managedScriptsOn`, whether the global switch has script
+//   injection on. It now applies to a run's test collection too.
+export const SM_DEV_PROTOCOL = { major: 3, minor: 3 } as const;
 
 export interface ProtocolVersion {
   major: number;

@@ -162,23 +162,35 @@ export class ExtensionHost extends HarnessHost {
 
   /**
    * Reads which of the run's scripts SourceMonkey has off, their own
-   * switch or their collection's (`isOff`). A failed read keeps what
-   * was known before.
+   * switch or their collection's (`isOff`), or all of them while its
+   * script injection switch is off (`injectionOff`). A failed read
+   * keeps what was known before.
    */
   async refreshOff(): Promise<void> {
     // Another manager's scripts aren't SourceMonkey's to read.
-    if (this.runIds.size === 0 || this.external) return;
+    if (this.external) return;
     try {
-      const [scripts, collections] = await Promise.all([this.link.manager.scripts(), this.link.manager.collections()]);
+      // The switch is read with no scripts too: `status` says when it's off.
+      const none = this.runIds.size === 0;
+      const [on, scripts, collections] = await Promise.all([
+        this.link.manager.scriptsOn!(),
+        none ? [] : this.link.manager.scripts(),
+        none ? [] : this.link.manager.collections(),
+      ]);
+      this.injectionOff = !on;
+      if (none) return;
       const offCollections = new Set(collections.filter((c) => !c.enabled).map((c) => c.id));
       this.setOff(scripts.flatMap((s) => {
         const runId = this.runIds.get(s.id);
-        return runId !== undefined && (!s.enabled || offCollections.has(s.collectionId)) ? [runId] : [];
+        return runId !== undefined && (!on || !s.enabled || offCollections.has(s.collectionId)) ? [runId] : [];
       }));
     } catch {
       // The waits and lists then go by what was read last.
     }
   }
+
+  /** SourceMonkey's script injection switch is off, as of the last `refreshOff`. */
+  injectionOff = false;
 
   /** How the extension's script `extensionId` maps back to its files, if known. */
   setLayout(extensionId: string, layout: StackLayout | null): void {

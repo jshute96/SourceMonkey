@@ -914,7 +914,7 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
   // error. Refresh is what re-reads.
   bannerSlotEl.replaceChildren();
   if (readFailed(script)) {
-    showFileAccessBannerIfBlocked(script.fileUrl, 'then click Refresh');
+    showFileAccessBannerIfBlocked(script.fileUrl);
   }
 
   // Resolved location for the script: an absolute filesystem path for
@@ -3441,9 +3441,9 @@ function closeTab(): void {
 // toggle state can. Gated on the URL being `file://` so an http fetch
 // that failed for its own reasons doesn't get blamed on a toggle that
 // wouldn't have helped it.
-function showFileAccessBannerIfBlocked(fileUrl: string, retry?: string): void {
+function showFileAccessBannerIfBlocked(fileUrl: string): void {
   if (fileAccessAllowed || !isFileUrl(fileUrl)) return;
-  replaceBanner(renderFileAccessBanner(retry));
+  replaceBanner(renderFileAccessBanner());
 }
 
 // Whether the error this row is flagged with is about *reading* the

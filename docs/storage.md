@@ -27,6 +27,7 @@ Key spaces in `chrome.storage.local`:
 | `"siteIcon:<orig>"`    | `SiteIconEntry`     | Origin-level favicon fallback for an `https://host` (see [site-icons.md](site-icons.md)). |
 | `"iconUrl:<url>"`      | `SiteIconEntry`     | Cached `@icon`-declared icon, keyed by header URL (see [site-icons.md](site-icons.md)). |
 | `"firstRunComplete"`   | `boolean`           | Set once the SW has opened the collections page on install (see [First run](#first-run)). |
+| `"smScriptsOn"`        | `false`             | The global switch: `false` while script injection is off, absent when on (see [script-enablement.md](script-enablement.md#the-global-switch)). |
 | `"smShowSuggestions"`  | `boolean`           | Whether the collections page's suggestion box shows; absent means on (see [suggestions.md](suggestions.md)). |
 | `"smLocalFileRoots"`   | `string[]`          | Canonical `file://` directory URLs searched for local stand-ins, in order (see [local-file-overrides.md](local-file-overrides.md)). |
 | `"scratch:<url>"`      | `string`            | The text of a scratch or imported script, keyed by its `scratch:///…` or `imported:///…` location (see [Container collections](#container-collections)). |
@@ -1471,8 +1472,8 @@ Covered by `tests/unit/script-store.test.mjs`.
 The collections page reads from the store and renders **one section per
 collection**:
 
-- **Enable** toggle (checkbox) for the collection as a whole, placed to
-  the left of the name.
+- **Enable** switch for the collection as a whole, placed to the left
+  of the name.
 - Heading: the type bubble (`file-dir`, `github-dir`, `file-manifest`,
   `http-manifest`, `github-manifest`, `scripts`, or `sm-dev` for an
   sm-dev test collection — see
@@ -1548,6 +1549,28 @@ collection**:
     (see [Displayed status](#displayed-status-ui-level) for the
     priority rules). The label is a link to the script viewer's Log
     tab; the cell's `title` carries `errorMessage` for hover detail.
+
+### Sticky header while scrolling
+
+Parts of the page stay in view as the collections scroll past (`position:
+sticky`, the "Sticky layout" CSS in `collections.html`):
+
+- **The top part** (`#page-top`): the header bar, the banners and the
+  Add field. It gets a thin line under it once the page has scrolled.
+- **The collection being scrolled past** keeps its header (switch, name
+  and buttons) under the top part, and its table's column headings
+  under that. The next collection's header pushes it away at its end.
+- **Heights come from a `ResizeObserver`** in `collections.ts`: the top
+  part's sets `--sticky-top` on the page, and each collection header's
+  sets `--collection-head-h` on its section.
+- **Links and jumps land below the top part**: `scroll-padding-top` on
+  the page keeps a `#collection-…` target and `scrollIntoView` from
+  putting a collection under it.
+- **Stacking, back to front**: column headings, collection headers, a
+  collection being moved by Up/Down (`.moving`), then the top part.
+  The top part stays put during an Up/Down slide, so the slide leaves
+  it out (`moveAnimatedElements`): a transform on it would also undo its
+  stickiness while it ran.
 
 ### The Add field
 

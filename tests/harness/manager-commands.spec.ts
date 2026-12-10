@@ -333,6 +333,24 @@ test('install, uninstall and move', async ({ scriptsDir }) => {
   expect((await cli('script', 'install', path.join(scriptsDir.path, 'dir'))).stderr).toContain('is not a .user.js file or URL');
 });
 
+test('status says when script injection is off in SourceMonkey', async ({ scriptsDir }) => {
+  const file = scriptsDir.write({ relativePath: 'a.user.js', meta: { name: 'A', match: ['https://example.com/*'] }, body: '' });
+  await worker.evaluate(() => chrome.storage.local.set({ smScriptsOn: false }));
+  const result = await cli('start', '--notab', file, '--', 'status', '--', 'status', '--json');
+  expect(result.stdout).toContain(
+    'Warning: Script injection is off in SourceMonkey, so no scripts run. '
+    + 'Turn it on with the switch in SourceMonkey\'s toolbar popup or collections page.',
+  );
+  const json = JSON.parse(result.stdout.split('\n').find((l) => l.startsWith('{'))!);
+  expect(json.run.managerOff).toBe(true);
+
+  // Back on: no warning.
+  await worker.evaluate(() => chrome.storage.local.remove('smScriptsOn'));
+  const on = await cli('start', '--notab', file, '--', 'status', '--', 'status', '--json');
+  expect(on.stdout).not.toContain('Script injection is off');
+  expect(JSON.parse(on.stdout.split('\n').find((l) => l.startsWith('{'))!).run.managerOff).toBeUndefined();
+});
+
 test('in a run, its own scripts and its test collection', async ({ scriptsDir }) => {
   const file = scriptsDir.write({ relativePath: 'run.user.js', meta: { name: 'Mine', match: ['https://example.com/*'] }, body: '' });
   // With no script named, the selected one.
