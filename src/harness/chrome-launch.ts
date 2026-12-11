@@ -32,6 +32,12 @@ import { loadPlaywright } from './playwright-chromium.js';
 // (780x493), where some sites show their phone layout.
 const HIDDEN_WINDOW_SIZE = '--window-size=1280,807';
 
+// On macOS, Chrome encrypts cookies and passwords with a key from the
+// Keychain, and macOS can ask the person to allow that. A profile that's
+// deleted with the run doesn't need it, so this uses a fixed key, as
+// Playwright does for the browsers it launches.
+const NO_KEYCHAIN = process.platform === 'darwin' ? ['--use-mock-keychain'] : [];
+
 // How long Chrome gets to quit before it's killed.
 const QUIT_TIMEOUT_MS = 5_000;
 
@@ -127,6 +133,7 @@ export async function launchTempChrome(options: TempChromeOptions): Promise<{ en
       args: [
         ...(options.headed ? [] : ['--headless=new', HIDDEN_WINDOW_SIZE, MOUSE_SETTINGS]),
         ...(userAgent ? [`--user-agent=${userAgent}`] : []),
+        ...NO_KEYCHAIN,
         ...(options.muted === false ? [] : ['--mute-audio']),
         ...(options.args ?? []),
       ],

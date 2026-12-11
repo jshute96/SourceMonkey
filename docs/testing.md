@@ -91,9 +91,32 @@ with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
   run. Set
   `SM_PRINT_WIRE_HEADERS=1` to print it to the console as well.
 
+### GitHub Actions
+
+`.github/workflows/tests.yml` runs the unit, e2e and sm-dev suites. Each
+push to `main` and each pull request runs them on Linux. macOS and
+Windows run only when started by hand:
+
+```sh
+gh workflow run tests.yml                            # all systems and suites
+gh workflow run tests.yml -f os=macos-latest -f suite=unit
+gh run watch                                         # follow a run
+```
+
+- The Actions tab on GitHub can start it too.
+- GitHub can start it only once the file is on `main`. Add `--ref` to
+  run it on another branch.
+- Every run also does the typecheck, and on macOS checks that the Greasy
+  Fork scripts start on Apple's Python, whichever suite is picked.
+- A test that passes only on its retry fails the run, so flaky tests get
+  noticed. Local runs only report them.
+- A suite that fails doesn't stop the ones after it. Traces of retried
+  tests are in the run's `test-results-<os>` artifact.
+- Tests that need a fetched Tampermonkey or Violentmonkey are skipped.
+
 ### Retries and traces
 
-`retries: 1` (on the `sourcemonkey` project only) with
+`retries: 1` (on the `sourcemonkey` and `sm-dev` projects) with
 `trace: 'on-first-retry'`.
 
 **Don't switch to `retain-on-failure`.**

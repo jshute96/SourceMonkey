@@ -70,6 +70,10 @@ Local files:
   seconds after the last request (5 minutes if nothing ever asks), so a URL
   from --print with local files only works for that long.
 """
+# Lets `str | None` in annotations work on Python 3.9, the version in Apple's
+# command line tools.
+from __future__ import annotations
+
 import argparse
 import importlib.util
 import json

@@ -1214,6 +1214,9 @@ Chromium. It behaves like a temp browser, but is built like an
   marked done, the warm-up, and one new blank tab.
 - **A window size when hidden**, since hidden Chrome's default gives a 780x493
   page, narrow enough for some sites' phone layouts.
+- **No Keychain on macOS**: `--use-mock-keychain` keeps macOS from asking
+  whether Chrome can use the Keychain. `--open-browser` doesn't pass it, since
+  those profiles keep sign-ins encrypted with the real key.
 - **Closed by the run**, with SIGTERM, then SIGKILL after 5 seconds.
   - Its main process exits while helpers still write to the profile, which
     makes deleting it fail with `ENOTEMPTY`. So the process group is killed

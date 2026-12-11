@@ -25,6 +25,8 @@ One-line descriptions of every source file, grouped by directory.
 | `tsconfig.tests.json` | Typecheck-only config extending the build one to cover `tests/` (`pnpm run typecheck`) |
 | `playwright.config.ts` | Playwright test runner config (e2e suite) |
 | `.gitignore` | Git ignore rules |
+| `.gitattributes` | Checks text files out with LF line endings on every system |
+| `.github/workflows/tests.yml` | GitHub Actions workflow: the test suites on Linux automatically, and on macOS and Windows by hand |
 
 ## Local Claude Config (`.claude/`)
 

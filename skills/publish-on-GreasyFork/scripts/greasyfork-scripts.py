@@ -45,6 +45,10 @@ Examples:
   greasyfork-scripts.py raw-url sites/strava.com/fix-climb-slider.user.js
 """
 
+# Lets `str | None` in annotations work on Python 3.9, the version in Apple's
+# command line tools.
+from __future__ import annotations
+
 import argparse
 import json
 import re

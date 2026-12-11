@@ -1,0 +1,3 @@
+# Check text files out with LF line endings on every system. Git for
+# Windows otherwise converts them to CRLF, which breaks the shell scripts.
+* text=auto eol=lf

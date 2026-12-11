@@ -22,13 +22,14 @@
 //   `--browser-type` isn't given, and $SM_DEV_BROWSER_ARGS adds arguments
 //   (the tests add --headless=new).
 
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, openSync, closeSync, readFileSync, readlinkSync, renameSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { runningBrowserType } from './browser-extensions.js';
+import { processArgs } from './browser-process.js';
 import { loadPlaywright, missingChromium } from './playwright-chromium.js';
 import { processAlive } from './runs.js';
 import { quoted } from './output-style.js';
@@ -180,13 +181,8 @@ function otherProfile(endpoint: URL, dir: string): string | null {
 // command line, or (for --remote-debugging-port=0) the one Chrome writes
 // in the profile.
 function debuggingPort(dir: string, pid: number): string | undefined {
-  try {
-    const args = execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' });
-    const port = /--remote-debugging-port=(\d+)/.exec(args)?.[1];
-    if (port && port !== '0') return port;
-  } catch {
-    // No ps (Windows), or it's gone.
-  }
+  const port = /--remote-debugging-port=(\d+)/.exec(processArgs(pid))?.[1];
+  if (port && port !== '0') return port;
   try {
     return readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim() || undefined;
   } catch {

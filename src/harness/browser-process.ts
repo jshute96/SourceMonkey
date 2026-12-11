@@ -50,6 +50,15 @@ export function alive(pid: number): boolean {
 }
 
 /**
+ * The command line of process `pid`, or '' when it can't be read: it has
+ * gone, or there's no `ps` (Windows). `-ww` because macOS's `ps` can
+ * otherwise cut it short when its output isn't a terminal.
+ */
+export function processArgs(pid: number): string {
+  return spawnSync('ps', ['-ww', '-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '';
+}
+
+/**
  * Kills the browser whose main process is `pid`, and its helpers with
  * it (its process group). Windows has no process groups, so there only
  * the main process is killed.
@@ -77,8 +86,7 @@ export function killBrowser(pid: number): void {
  */
 export function killLeftBrowser(pid: number, profile: string): boolean {
   if (process.platform === 'win32' || !alive(pid)) return false;
-  const args = spawnSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '';
-  if (!args.includes(`--user-data-dir=${profile}`)) return false;
+  if (!processArgs(pid).includes(`--user-data-dir=${profile}`)) return false;
   killBrowser(pid);
   return true;
 }

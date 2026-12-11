@@ -85,7 +85,9 @@ node --test tests/unit/header-parser.test.mjs
 pnpm run test:e2e tests/e2e/injection.spec.ts
 ```
 
-See [testing.md](testing.md) for the test layout and the harness.
+See [testing.md](testing.md) for the test layout and the harness. It also
+covers [running the suites on GitHub](testing.md#github-actions), on
+Linux, macOS and Windows.
 
 ### Running the examples against other managers
 
