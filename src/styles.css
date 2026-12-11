@@ -74,7 +74,9 @@
      centers the label in the pill. The height is set, and the top
      padding rounded so the label's baseline lands on a whole pixel:
      left fractional, either one put the rows below a wrapped name at
-     fractional offsets.
+     fractional offsets. Chrome lays out in 64ths of a pixel and rounds
+     the trimmed label to one, so the cap height is rounded the same way
+     here. Otherwise the two can add up to 1/64px off.
 
      Baseline alignment then centers the pill on its own smaller
      capitals, about 1px below the center of the body-size text beside
@@ -85,7 +87,8 @@
   text-box: trim-both cap alphabetic;
   box-sizing: border-box;
   height: var(--bubble-height);
-  padding: calc(round((var(--bubble-height) + 1cap) / 2, 1px) - 1cap) 8px 0;
+  --cap-height: round(1cap, 0.015625px);
+  padding: calc(round((var(--bubble-height) + var(--cap-height)) / 2, 1px) - var(--cap-height)) 8px 0;
   position: relative;
   top: round(-0.1em, 1px);
   border-radius: 10px;

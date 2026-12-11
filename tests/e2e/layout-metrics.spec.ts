@@ -142,6 +142,33 @@ test.describe('layout metrics', () => {
     await page.close();
   });
 
+  test('a collection pill\'s baseline is at a whole pixel, whatever the font\'s letter height', async ({
+    extensionId,
+    extensionContext,
+    sm,
+  }) => {
+    void sm; // resets state between tests
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/collections.html`);
+    // Many font sizes stand in for the fonts of other systems. A
+    // zero-height inline block beside the pill marks its baseline.
+    const fractional = await page.evaluate(() => {
+      const line = document.createElement('div');
+      line.innerHTML = '<span class="collection-type-bubble" style="top: 0">FILE-DIR</span><span style="display: inline-block; width: 1px"></span>';
+      document.body.append(line);
+      const [pill, mark] = Array.from(line.children) as HTMLElement[];
+      const found: string[] = [];
+      for (let size = 9; size <= 14; size += 0.05) {
+        pill.style.fontSize = `${size}px`;
+        const baseline = mark.getBoundingClientRect().bottom - pill.getBoundingClientRect().top;
+        if (baseline % 1 !== 0) found.push(`${baseline}px at ${size.toFixed(2)}px`);
+      }
+      return found;
+    });
+    expect(fractional).toEqual([]);
+    await page.close();
+  });
+
   test('options: the settings checkboxes sit at a whole-pixel offset', async ({
     extensionId,
     extensionContext,

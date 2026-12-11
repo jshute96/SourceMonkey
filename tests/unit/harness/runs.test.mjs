@@ -16,7 +16,7 @@ const RUNS_DIR = mkdtempSync(path.join(os.tmpdir(), 'sm-test-runs-'));
 process.env.SM_DEV_RUNS_DIR = RUNS_DIR;
 after(() => rmSync(RUNS_DIR, { recursive: true, force: true }));
 
-const { browserSentence, RunClient, RunControl, liveRuns, runIdOf, runTable, sendLine, stopRun } = await import('../../../lib/harness/runs.js');
+const { browserSentence, RunClient, RunControl, liveRuns, runIdOf, runTable, sendLine, socketPath, stopRun } = await import('../../../lib/harness/runs.js');
 const { plainLine } = await import('../../../lib/harness/output-style.js');
 
 // A run's handlers: `command` as given, and nothing to follow.
@@ -180,8 +180,11 @@ test('stop falls back to SIGTERM for a run that drops the connection', async () 
   // Listening, as a stuck run's socket still would, but hanging up
   // without the answer a run gives `quit`.
   const server = net.createServer((socket) => socket.destroy());
-  await new Promise((r) => server.listen(path.join(RUNS_DIR, `${target.id}.sock`), r));
   try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(socketPath(target.id), resolve);
+    });
     const out = [];
     assert.equal(await stopRun(target, (l) => out.push(l)), true);
     assert.match(out[0], /did not answer, so it was sent SIGTERM, and has ended$/);

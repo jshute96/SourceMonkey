@@ -57,8 +57,9 @@ const PAGES = {
 let server;
 let origin;
 let dir;
+let ready;
 
-before(async () => {
+async function setUp() {
   server = createServer((req, res) => {
     const page = PAGES[req.url];
     if (!page) { res.writeHead(404); res.end(); return; }
@@ -68,9 +69,17 @@ before(async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
   dir = await mkdtemp(path.join(tmpdir(), 'sm-gather-test-'));
+}
+
+before(() => {
+  ready = setUp();
+  return ready;
 });
 
 after(async () => {
+  // When a name pattern picks no test in this file, Node calls this without
+  // waiting for `before`.
+  await ready;
   server.closeAllConnections();
   server.close();
   await rm(dir, { recursive: true, force: true });

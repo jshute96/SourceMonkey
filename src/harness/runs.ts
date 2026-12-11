@@ -78,8 +78,8 @@ function recordPath(id: string): string {
   return path.join(runsDir(), `${id}.json`);
 }
 
-// Windows has no socket files; a named pipe stands in.
-function socketPath(id: string): string {
+/** Where run `id` listens. Windows has no socket files; a named pipe stands in. */
+export function socketPath(id: string): string {
   return process.platform === 'win32'
     ? `\\\\.\\pipe\\sm-dev-${owner()}-${id}`
     : path.join(runsDir(), `${id}.sock`);

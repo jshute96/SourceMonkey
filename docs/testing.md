@@ -95,8 +95,8 @@ with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
 ### GitHub Actions
 
 `.github/workflows/tests.yml` runs the unit, e2e and sm-dev suites. Each
-push to `main` and each pull request runs them on Linux. macOS and
-Windows run only when started by hand:
+push to `main` and each pull request runs them on Linux and macOS.
+Windows runs only when started by hand:
 
 ```sh
 gh workflow run tests.yml                            # all systems and suites
@@ -104,10 +104,8 @@ gh workflow run tests.yml -f os=macos-latest -f suite=unit
 gh run watch                                         # follow a run
 ```
 
-- The Actions tab on GitHub can start it too.
-- GitHub can start it only once the file is on `main`. Add `--ref` to
-  run it on another branch.
-- Every run also does the typecheck, and on macOS checks that the Greasy
+- The Actions tab on GitHub can start it too, with the same choices.
+- Every full run also does the typecheck, and on macOS checks that the Greasy
   Fork scripts start on Apple's Python, whichever suite is picked.
 - A test that passes only on its retry fails the run, so flaky tests get
   noticed. Local runs only report them.
@@ -116,6 +114,62 @@ gh run watch                                         # follow a run
 - A suite that fails doesn't stop the ones after it. Traces of retried
   tests are in the run's `test-results-<os>` artifact.
 - Tests that need a fetched Tampermonkey or Violentmonkey are skipped.
+
+#### Running part of the tests
+
+To debug a failure on one system, pick what to run there. Such a run skips
+the typecheck and the rest of the suites, so setup is most of its time.
+
+```sh
+# Some files or directories, of any suite. Add a line number for one test.
+gh workflow run tests.yml -f os=macos-latest -f tests='tests/e2e/popup.spec.ts tests/e2e/smoke.spec.ts:30'
+
+# Every test in a suite whose name matches a regular expression.
+gh workflow run tests.yml -f os=windows-latest -f suite=unit -f grep='path|quote'
+
+# A flaky test, 20 times.
+gh workflow run tests.yml -f os=macos-latest -f tests=tests/harness/wait.spec.ts -f repeat=20
+
+# Any bash command, after the build.
+gh workflow run tests.yml -f os=windows-latest -f command='node --version; ls dist'
+```
+
+- `tests` replaces `suite`. `grep` and `repeat` work with either one.
+  `command` replaces them all, and stops at the first part that fails.
+- A line number has to be the one the test's `test(` is on. Node can't pick
+  a unit test by line, so use `grep` for that.
+- For e2e and sm-dev tests, `grep` also matches file paths and the names of
+  `test.describe` groups.
+- The run fails if a file or the `grep` picks no test.
+- A run's log is public, with its `command` and the output. Don't put a
+  password or token in one.
+- `scripts/ci-selected-tests.mjs` does the picking. It takes its choices
+  from environment variables, so it can be tried locally after a build:
+  `TESTS=tests/e2e/popup.spec.ts REPEAT=3 node scripts/ci-selected-tests.mjs`.
+
+#### Trying a fix on a branch
+
+GitHub runs only what has been pushed. With `--ref`, it takes the code and
+the workflow file from that branch, so a fix for another system can be
+tried there before it goes to `main`:
+
+```sh
+git switch -c fix-mac-layout
+# Commit a fix, then:
+git push -u origin fix-mac-layout
+gh workflow run tests.yml --ref fix-mac-layout -f os=macos-latest -f tests=tests/e2e/layout-metrics.spec.ts
+gh run list --workflow tests.yml --branch fix-mac-layout   # shows the run's ID
+gh run watch <id> --exit-status
+gh run view <id> --log-failed
+```
+
+- Repeat from the commit until it passes, then do a full run on the branch
+  and merge it.
+- Pushing a branch starts no run by itself. Opening a pull request for it
+  starts the automatic ones, as does each later push to it, which also
+  cancels the run before it. Runs on `main` and by hand always finish.
+- Only a new workflow file has to be on `main` before it can be started by
+  hand. New inputs in this one work from the branch.
 
 ### Retries and traces
 

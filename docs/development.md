@@ -79,7 +79,7 @@ To run one file:
 
 ```sh
 # One unit test (run `pnpm run build` first).
-node --test tests/unit/header-parser.test.mjs
+node --test tests/unit/userscript-header.test.mjs
 
 # One e2e test.
 pnpm run test:e2e tests/e2e/injection.spec.ts

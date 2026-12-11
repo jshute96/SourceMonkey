@@ -185,7 +185,9 @@ export async function windowedUserAgent(executable: string): Promise<string | nu
     // the version is the name of a folder beside it.
     ? readdirSync(path.dirname(executable)).find((name) => /^\d+\.\d+\.\d+\.\d+$/.test(name)) ?? ''
     : await new Promise<string>((resolve) => {
-      execFile(executable, ['--version'], { timeout: 5000 }, (err, stdout) => resolve(err ? '' : stdout));
+      // Long enough for a slow machine, where the first start of a browser
+      // can take over 5s.
+      execFile(executable, ['--version'], { timeout: 30_000 }, (err, stdout) => resolve(err ? '' : stdout));
     });
   const major = /(\d+)\.\d+\.\d+\.\d+/.exec(version)?.[1];
   if (!major) return null;

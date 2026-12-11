@@ -26,7 +26,7 @@ One-line descriptions of every source file, grouped by directory.
 | `playwright.config.ts` | Playwright test runner config (e2e suite) |
 | `.gitignore` | Git ignore rules |
 | `.gitattributes` | Checks text files out with LF line endings on every system |
-| `.github/workflows/tests.yml` | GitHub Actions workflow: the test suites on Linux automatically, and on macOS and Windows by hand |
+| `.github/workflows/tests.yml` | GitHub Actions workflow: the test suites on Linux and macOS automatically, and on any system by hand, whole or in part |
 
 ## Local Claude Config (`.claude/`)
 
@@ -59,6 +59,7 @@ One-line descriptions of every source file, grouped by directory.
 | `scripts/serve-examples.mjs` | Local HTTP server for `userscripts/examples/`, including the `/__slow/?ms=N` delay route the `headers-run-at` demo needs |
 | `scripts/update-public-suffixes.mjs` | Regenerates `src/public-suffixes.ts` from the ICANN section of the Public Suffix List (run by hand, output committed) |
 | `scripts/clean-stale-test-profiles.mjs` | Sweep, run before the e2e suites, of `/tmp` profiles and data dirs left by test runs and temp browsers that died early |
+| `scripts/ci-selected-tests.mjs` | Runs the test files, names and repeats picked for a GitHub Actions run started by hand |
 
 ## Source (`src/`)
 
