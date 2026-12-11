@@ -328,10 +328,11 @@ test.describe('toolbar popup', () => {
     await expect(popup.locator('.row')).toHaveCount(40);
 
     // The list scrolls, its scrollbar filling the strip the popup keeps
-    // for one, so the rows are as wide as without.
+    // for one, so the rows are as wide as without. The popup fits them to
+    // the scrollbar just before it paints, so a check can come too early.
+    await expect.poll(async () => (await widths(popup)).rowMain).toBe(368);
     const w = await widths(popup);
     expect(w.scrollbar).toBeGreaterThan(0);
-    expect(w.rowMain).toBe(368);
     expect(w.body).toBe(380 + w.scrollbar);
 
     await popup.locator('#scripts').evaluate((e) => { e.scrollTop = 200; });
