@@ -29,7 +29,7 @@
 // re-run `pnpm run build`.
 
 import { rm, mkdir, cp, readdir, readFile, writeFile, rename, utimes } from 'node:fs/promises';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { constants } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -239,10 +239,15 @@ async function minifyForInjection(source, name) {
 //    is a full `pnpm run build`. Watch mode also carries on past type
 //    errors, as `tsc --watch` does: tsc still writes its output, and
 //    the watcher reports the errors and waits for a fix.
-const compiles = [['exec', 'tsc', '--outDir', dist]];
-if (!watch) compiles.push(['exec', 'tsc', '-p', 'tsconfig.lib.json', '--outDir', lib]);
+//
+//    tsc's own script is run with this Node, not through `pnpm exec`:
+//    on Windows pnpm is a .cmd file, which Node can't start directly.
+const tsc = resolve(root, 'node_modules', 'typescript', 'bin', 'tsc');
+const compiles = [['--outDir', dist]];
+if (!watch) compiles.push(['-p', 'tsconfig.lib.json', '--outDir', lib]);
 for (const args of compiles) {
-  const r = spawnSync('pnpm', args, { stdio: 'inherit', cwd: root });
+  const r = spawnSync(process.execPath, [tsc, ...args], { stdio: 'inherit', cwd: root });
+  if (r.error) throw r.error;
   if (r.status !== 0 && !(watch && r.status === 2)) process.exit(r.status ?? 1);
 }
 // Where lib/ was built from, so sm-dev can say how to rebuild it
@@ -266,9 +271,10 @@ await rm(buildDir, { recursive: true, force: true });
 // of being silently swallowed.
 if (watch) {
   for (const signal of BUILD_SIGNALS) process.off(signal, exitOnSignal);
-  const child = spawn('pnpm', ['exec', 'tsc', '--watch'], { stdio: 'inherit', cwd: root });
+  const child = spawn(process.execPath, [tsc, '--watch'], { stdio: 'inherit', cwd: root });
   const code = await new Promise((res, rej) => {
-    child.on('exit', (c) => res(c ?? 0));
+    // A signal that ends tsc leaves no exit code.
+    child.on('exit', (c, signal) => res(c ?? 128 + constants.signals[signal]));
     child.on('error', rej);
   });
   process.exit(code);
@@ -286,12 +292,17 @@ if (watch) {
 // coming back can't spin forever.
 async function swapIn(from, dest) {
   const aside = resolve(buildDir, `old-${basename(dest)}`);
+  // Windows reports EPERM when `dest` exists, but also when a program has
+  // a file in either directory open. So check that `dest` is there: if
+  // not, another try would delete the old output that was set aside.
+  const destExists = (err) => ['ENOTEMPTY', 'EEXIST'].includes(err.code)
+    || (process.platform === 'win32' && err.code === 'EPERM' && existsSync(dest));
   for (let tries = 1; ; tries++) {
     try {
       await rename(from, dest);
       return;
     } catch (err) {
-      if (!['ENOTEMPTY', 'EEXIST'].includes(err.code) || tries > 5) {
+      if (!destExists(err) || tries > 5) {
         await restore(aside, dest);
         throw err;
       }
