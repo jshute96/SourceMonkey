@@ -77,7 +77,7 @@ test.describe('script enablement', () => {
     expect(times[a.id]?.inactiveSince).toBe(times[b.id]?.activeSince);
     await expect(scriptBox(page, a.id)).not.toBeChecked();
 
-    await scriptBox(page, a.id).click({ modifiers: ['Control'] });
+    await scriptBox(page, a.id).click({ modifiers: ['ControlOrMeta'] });
     await expect.poll(async () => (await row(sm, one)).enabled).toBe(true);
     expect((await row(sm, two)).enabled).toBe(true);
     await page.close();
@@ -117,7 +117,7 @@ test.describe('script enablement', () => {
     await expect.poll(async () => (await row(sm, one)).enabled).toBe(false);
     // The displaced copy is active again for a while and is turned off by hand.
     const a = await row(sm, one);
-    await scriptBox(page, a.id).click({ modifiers: ['Control'] });
+    await scriptBox(page, a.id).click({ modifiers: ['ControlOrMeta'] });
     await expect.poll(async () => (await row(sm, one)).enabled).toBe(true);
     await scriptBox(page, a.id).uncheck();
     await expect.poll(async () => (await row(sm, one)).enabled).toBe(false);
@@ -307,7 +307,7 @@ test.describe('script enablement', () => {
     const popupSwitch = (id: string) => popup.locator(`.group-head[data-collection-id="${id}"]`).getByRole('switch');
 
     // Ctrl-click: the second collection goes on, and the first copy stays on.
-    await popupSwitch(two).click({ modifiers: ['Control'] });
+    await popupSwitch(two).click({ modifiers: ['ControlOrMeta'] });
     await expect.poll(async () => (await row(sm, two)).enabled && (await sm.getCollections()).find((c) => c.id === two)!.enabled).toBe(true);
     expect((await row(sm, one)).enabled).toBe(true);
 

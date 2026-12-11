@@ -521,7 +521,7 @@ test.describe('switching copies from the versions panel', () => {
     // the gesture.
     const opened = extensionContext.waitForEvent('page');
     await page.locator(`${ROWS}[data-script-id="${second.id}"] td.col-version`).click({
-      modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'],
+      modifiers: ['ControlOrMeta'],
     });
     const tab = await opened;
     await expect(tab).toHaveURL(new RegExp(`script=${second.id}`));

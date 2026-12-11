@@ -384,7 +384,7 @@ test.describe('other-versions panel', () => {
 
     await page
       .locator(`${PANEL} tr[data-script-id="${other.id}"] input[type=checkbox]`)
-      .click({ modifiers: ['Control'] });
+      .click({ modifiers: ['ControlOrMeta'] });
 
     await expect.poll(async () =>
       (await allScripts(sm)).find((s) => s.id === other.id)!.enabled,
@@ -491,7 +491,7 @@ test.describe('other-versions panel', () => {
     // on this script's own controls, since the other copy is running.
     // The panel row for the same script reads identically: they are the
     // same control in two places.
-    const hinted = 'Enable this script (Ctrl-click for multi-enable)';
+    const hinted = `Enable this script (${process.platform === 'darwin' ? 'Cmd' : 'Ctrl'}-click for multi-enable)`;
     await expect(page.locator('#enable-label')).toHaveAttribute('title', hinted);
     await expect(page.locator(`${PANEL} tr.is-current label.toggle`))
       .toHaveAttribute('title', hinted);
@@ -527,7 +527,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/${viewer(standalone.id)}`);
-    await page.locator('#enable-checkbox').click({ modifiers: ['Control'] });
+    await page.locator('#enable-checkbox').click({ modifiers: ['ControlOrMeta'] });
 
     await expect.poll(async () =>
       (await allScripts(sm)).find((s) => s.id === standalone.id)!.enabled,

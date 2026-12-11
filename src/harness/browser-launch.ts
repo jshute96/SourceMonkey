@@ -34,8 +34,9 @@ import { loadPlaywright, missingChromium } from './playwright-chromium.js';
 import { processAlive } from './runs.js';
 import { quoted } from './output-style.js';
 
-// How long a started browser has to open its port.
-const START_TIMEOUT_MS = 10_000;
+// How long a started browser has to open its port. Long enough for the
+// first start on a slow, busy machine, which can take over 10s.
+const START_TIMEOUT_MS = 30_000;
 
 /** Where Google Chrome is installed, by platform, most likely first. */
 export function chromeCandidates(): string[] {

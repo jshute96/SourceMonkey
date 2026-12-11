@@ -12,7 +12,7 @@
 // real run.
 
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync, readlinkSync } from 'node:fs';
+import { existsSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -251,7 +251,9 @@ test('a background run is listed, takes sent commands, and stops', async ({ fixt
     expect(logs.at(-1)).toMatch(/^\[sm-dev\] Logs up to \d{16} \(\d\d:\d\d:\d\d\.\d{3}\)$/);
 
     // Files a sent command names are the sender's, from its directory.
-    const elsewhere = scriptsDir.path;
+    // Its real path, which is what a command run there reports: macOS's
+    // temp directory is reached through a symlink.
+    const elsewhere = realpathSync(scriptsDir.path);
     expect((await setup.cliIn(elsewhere, 'savehtml', 'sent.html'))[0]).toMatch(/^\[sm-dev\] Wrote sent\.html /);
     expect(existsSync(path.join(elsewhere, 'sent.html'))).toBe(true);
     scriptsDir.write({ relativePath: 'more.user.js', meta: { name: 'More', match: ['*://*/nowhere.html'] }, body: '' });

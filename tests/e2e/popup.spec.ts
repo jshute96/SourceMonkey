@@ -5,7 +5,7 @@
 
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 
-import { test, expect } from '../fixtures/extension';
+import { closeCollectionsTabs, test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { activeTabId, allScripts, waitFor, waitForTabState, type SmApi } from '../fixtures/sw-api';
 
@@ -97,17 +97,12 @@ async function activePagePath(sw: Worker, windowId: number): Promise<string | nu
   }, windowId);
 }
 
-// Collections-page tabs, closed by `closeCollectionsTabs` so a test can
-// tell whether it opened one. Earlier tests' tabs linger in the window.
+// The collections tabs that are open. Earlier tests can leave some, so a
+// test checking whether it opened one calls `closeCollectionsTabs` first.
 async function collectionsTabIds(sw: Worker): Promise<number[]> {
   return await sw.evaluate(async () => (await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.TAB],
   })).filter((c) => c.documentUrl && new URL(c.documentUrl).pathname === '/collections.html').map((c) => c.tabId));
-}
-
-async function closeCollectionsTabs(sw: Worker): Promise<void> {
-  const ids = await collectionsTabIds(sw);
-  if (ids.length) await sw.evaluate((list) => chrome.tabs.remove(list), ids);
 }
 
 async function expectCollectionsShown(getServiceWorker: () => Promise<Worker>, windowId: number): Promise<void> {
@@ -618,12 +613,16 @@ test.describe('toolbar popup', () => {
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     const tabId = await activeTabId(getServiceWorker);
+    // A collections tab an earlier test left would be used instead.
+    await closeCollectionsTabs(extensionContext);
     // The close ends the page, along with an open still in flight.
     const popup = await openClosablePopup(extensionContext, extensionId, tabId);
     const collections = extensionContext.waitForEvent('page', (p) => p.url().includes('/collections.html'));
     await popup.locator(`.group-head[data-collection-id="${b}"] .collection-name`).click();
-    expect(new URL((await collections).url()).hash).toBe(`#collection-${b}`);
+    const opened = await collections;
+    expect(new URL(opened.url()).hash).toBe(`#collection-${b}`);
     await expect(popup).toHaveURL('about:blank#closed');
+    await opened.close();
     await popup.close();
     await page.close();
   });
@@ -637,7 +636,6 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
     await waitForTabState(sm, tabId, (s) => s.rows.includes('Alpha | OK'), 'scripts ran');
     const popup = await openClosablePopup(extensionContext, extensionId, tabId);
-    const sw = await getServiceWorker();
 
     const collections = extensionContext.waitForEvent('page', (p) => p.url().includes('/collections.html'));
     await popup.locator('h1 a.page-home').click({ button: 'middle' });
@@ -657,7 +655,7 @@ test.describe('toolbar popup', () => {
     expect(await popup.evaluate(async () => (await chrome.tabs.getCurrent())?.active)).toBe(true);
     expect(popup.url()).toContain('popup.html');
     await logTab.close();
-    await closeCollectionsTabs(sw);
+    await closeCollectionsTabs(extensionContext);
     await popup.close();
     await page.close();
   });
@@ -770,7 +768,7 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
     const windowId = await windowOf(getServiceWorker, tabId);
     const sw = await getServiceWorker();
-    await closeCollectionsTabs(sw);
+    await closeCollectionsTabs(extensionContext);
     await sm.clickAction(tabId, windowId);
     // Opens at once, as a real popup, without waiting out the
     // double-click time.
@@ -884,7 +882,7 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
     const windowId = await windowOf(getServiceWorker, tabId);
     const sw = await getServiceWorker();
-    await closeCollectionsTabs(sw);
+    await closeCollectionsTabs(extensionContext);
     await sm.clickAction(tabId, windowId);
     await expect.poll(() => popupContexts(sw)).toBe(1);
     // Left open past the double-click time, then a double click: Chrome
@@ -915,7 +913,7 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
     const windowId = await windowOf(getServiceWorker, tabId);
     const sw = await getServiceWorker();
-    await closeCollectionsTabs(sw);
+    await closeCollectionsTabs(extensionContext);
     await sm.clickAction(tabId, windowId);
     await expect.poll(() => popupContexts(sw)).toBe(1);
     // Ctrl+W: the popup closes with its tab.
@@ -934,7 +932,7 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
     const windowId = await windowOf(getServiceWorker, tabId);
     const sw = await getServiceWorker();
-    await closeCollectionsTabs(sw);
+    await closeCollectionsTabs(extensionContext);
     await sm.clickAction(tabId, windowId);
     await expect.poll(() => popupContexts(sw)).toBe(1);
     // What a link or menu command does: say so, then close. A worker

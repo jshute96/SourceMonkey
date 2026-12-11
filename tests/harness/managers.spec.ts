@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium, test, expect, type BrowserContext } from '@playwright/test';
+import { playwrightBrowsersDir } from '../fixtures/playwright-browsers.js';
 import { installedManagers, managerState, managersIn } from '../../lib/harness/browser-extensions.js';
 
 const CLI = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
@@ -67,10 +68,9 @@ test.afterEach(async () => {
 function cli(...args: (string | { input: string })[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
   const input = args.find((a): a is { input: string } => typeof a !== 'string');
   const words = args.filter((a): a is string => typeof a === 'string');
-  const browsers = path.resolve(chromium.executablePath(), '..', '..', '..');
   const env = {
     ...process.env, SM_DEV_RUNS_DIR: dir, SM_DEV_LOGS_DIR: dir, SM_DEV_BROWSER: endpoint,
-    XDG_CACHE_HOME: path.join(dir, 'cache'), PLAYWRIGHT_BROWSERS_PATH: browsers,
+    XDG_CACHE_HOME: path.join(dir, 'cache'), PLAYWRIGHT_BROWSERS_PATH: playwrightBrowsersDir(),
   };
   return new Promise((resolve) => {
     const child = execFile(process.execPath, [CLI, ...(words.includes('--temp-browser') ? [] : ['--existing-browser']), ...words], { env, timeout: 60_000 }, (_err, stdout, stderr) => {

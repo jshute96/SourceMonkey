@@ -507,7 +507,7 @@ test.describe('compare page', () => {
     await expect(page.locator('table.diff')).toBeVisible();
     // One pane: its lines, and nothing from the page around it — no
     // line numbers, no field labels.
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     let text = await selected();
     expect(text).toContain('@version     1.0.0');
     expect(text).toContain('@version     1.1.0');
@@ -517,14 +517,14 @@ test.describe('compare page', () => {
     // Side by side with focus nowhere in particular: the left pane.
     await page.locator('.seg button[data-value="split"]').click();
     await page.locator('h1').click();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     text = await selected();
     expect(text).toContain('1.1.0');
     expect(text).not.toContain('1.0.0');
 
     // Focus in the right pane: that pane.
     await page.locator('.pane.right').focus();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     text = await selected();
     expect(text).toContain('1.0.0');
     expect(text).not.toContain('1.1.0');

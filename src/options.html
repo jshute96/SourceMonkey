@@ -18,6 +18,9 @@
       /* Odd line-height: centering the 13px checkbox in an even line box
          would put it on a half pixel. */
       .settings-row { display: inline-flex; align-items: center; line-height: 15px; gap: 0.5em; cursor: pointer; }
+      /* The code font's baseline differs from the text's, which would
+         make a row with both taller than its line-height. */
+      .settings-row code { line-height: 0; }
       /* Space each toggle from the hint text of the one above it. */
       .settings-hint + .settings-row { margin-top: 11px; }
       .settings-row input[type="checkbox"] { cursor: pointer; margin: 0; }

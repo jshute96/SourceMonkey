@@ -253,7 +253,7 @@ sm-dev --open-browser --browser 9300            # another one, on port 9300
   has to be a port alone (`9300`), or one on `127.0.0.1` or
   `localhost`.
 - sm-dev closes a browser that can't start, or whose port doesn't open
-  within 10 seconds, and reports the reason.
+  within 30 seconds, and reports the reason.
 - Its output goes to `sm-dev-browser.log` in the profile directory, and
   the log's last line is shown if it fails to start.
 

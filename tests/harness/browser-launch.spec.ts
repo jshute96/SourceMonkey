@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { test, expect } from '../fixtures/harness.js';
+import { playwrightBrowsersDir } from '../fixtures/playwright-browsers.js';
 import { chromeCandidates } from '../../lib/harness/browser-launch.js';
 import { extensionArgs, prepareProfile } from '../../lib/harness/extension-launch.js';
 
@@ -49,7 +50,7 @@ test('--open-browser starts a lasting browser once, on a profile of its port', a
   const profile = path.join(config, 'sm-dev', `browser-profile-${port}`);
   await prepareProfile(profile);
   try {
-    expect(cli('--open-browser', '--browser', String(port))).toEqual({ code: 0, out: `[sm-dev] Launched chrome at 127.0.0.1:${port} (profile ${profile})` });
+    expect(cli('--open-browser', '--browser', String(port))).toEqual({ code: 0, out: `[sm-dev] Launched ${path.basename(chromium.executablePath())} at 127.0.0.1:${port} (profile ${profile})` });
     // Still up once sm-dev has ended, and asked again, used as it is,
     // here by a run that connects to it.
     expect((await fetch(`http://127.0.0.1:${port}/json/version`)).ok).toBe(true);
@@ -114,7 +115,7 @@ test('--open-browser --browser-type picks the browser, its profile, and checks o
   const env = {
     ...process.env, XDG_CONFIG_HOME: config, XDG_CACHE_HOME: path.join(config, 'cache'),
     // Playwright looks for its Chromium under the cache directory otherwise.
-    PLAYWRIGHT_BROWSERS_PATH: path.resolve(chromium.executablePath(), '../../..'),
+    PLAYWRIGHT_BROWSERS_PATH: playwrightBrowsersDir(),
     // It wins over this, so a binary that can't start shows if it doesn't.
     SM_DEV_BROWSER_BINARY: '/no/such/chrome', SM_DEV_BROWSER_ARGS: '--headless=new',
   };
@@ -228,6 +229,41 @@ test('the temp Chrome of a run that was killed outright is killed once the run i
   } finally {
     cli('--run', 'DKilled', 'stop');
     await new Promise((r) => setTimeout(r, 500));
+    cleanUp();
+  }
+});
+
+test('a temp Chrome that fails to launch and is slow to quit still gets its error shown', () => {
+  test.skip(!CHROME_INSTALLED, 'Needs Google Chrome');
+  test.skip(process.platform === 'win32', 'Needs SIGTERM');
+  test.setTimeout(60_000);
+  const { temp, env, cli, cleanUp } = tempChromeSetup();
+  const files = env.SM_DEV_RUNS_DIR!;
+  // Stands in for Chrome: opens its port, has no CDP behind it, and
+  // ignores the request to quit.
+  const fake = path.join(files, 'fake-chrome.cjs');
+  writeFileSync(fake, `
+    process.on('SIGTERM', () => {});
+    const port = process.argv.find((a) => a.startsWith('--remote-debugging-port=')).split('=')[1];
+    require('node:http').createServer((req, res) => res.end('{}')).listen(Number(port), '127.0.0.1');
+  `);
+  // Loaded into sm-dev first, to start that in place of Chrome.
+  const preload = path.join(files, 'preload.cjs');
+  writeFileSync(preload, `
+    const cp = require('node:child_process');
+    const { spawn } = cp;
+    cp.spawn = (file, args, options) => args.some((a) => a.startsWith('--remote-debugging-port='))
+      ? spawn(process.execPath, [${JSON.stringify(fake)}, ...args], { ...options, env: { ...process.env, NODE_OPTIONS: '' } })
+      : spawn(file, args, options);
+    require('node:module').syncBuiltinESMExports();
+  `);
+  env.NODE_OPTIONS = `--require ${preload}`;
+  try {
+    const started = cli('--run', 'DSlowQuit', '--browser-type', 'chrome', 'start', 'about:blank', '--detach');
+    expect(started.out).toContain('Could not launch a browser with SourceMonkey: ');
+    expect(started.code).toBe(1);
+    expect(readdirSync(temp)).toEqual([]);
+  } finally {
     cleanUp();
   }
 });

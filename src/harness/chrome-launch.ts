@@ -174,6 +174,10 @@ async function quit(child: ChildProcess): Promise<void> {
     return;
   }
   const gone = new Promise<void>((resolve) => { child.once('exit', () => resolve()); });
+  // `startBrowser` unrefs it. After a failed launch, nothing else may be
+  // keeping sm-dev running, and Node would exit here once the timer was
+  // done, before the error was shown.
+  child.ref();
   child.kill('SIGTERM');
   const timer = setTimeout(() => child.kill('SIGKILL'), QUIT_TIMEOUT_MS);
   await gone;

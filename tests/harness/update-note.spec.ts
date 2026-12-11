@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { test, expect } from '../fixtures/harness.js';
+import { playwrightBrowsersDir } from '../fixtures/playwright-browsers.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -30,13 +31,11 @@ test('start shows a newer version first, on stderr only', async ({ scriptsDir })
 
     const file = scriptsDir.write({ relativePath: 'noted.user.js', meta: { name: 'Noted', match: ['*://*/none.html'] }, body: '' });
     const { CI, SM_DEV_NO_UPDATE_CHECK, ...rest } = process.env;
-    const browsers = process.env.PLAYWRIGHT_BROWSERS_PATH
-      ?? path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'ms-playwright');
     const sm = (...args: string[]) => spawnSync(process.execPath, [path.join(copy, 'lib', 'harness', 'cli.js'), ...args], {
       cwd: dir,
       encoding: 'utf8',
       // Playwright looks for its browsers under XDG_CACHE_HOME too.
-      env: { ...rest, XDG_CACHE_HOME: cache, PLAYWRIGHT_BROWSERS_PATH: browsers },
+      env: { ...rest, XDG_CACHE_HOME: cache, PLAYWRIGHT_BROWSERS_PATH: playwrightBrowsersDir() },
     });
 
     const note = '[sm-dev] sm-dev 9.9.9 is available (current is 0.0.1). Update it the way you installed it.';

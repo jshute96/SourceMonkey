@@ -66,7 +66,8 @@ with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
 ## Running
 
 - All tests: `pnpm test` (unit, e2e, then `test:sm-dev`)
-- Unit only: `pnpm run test:unit`
+- Unit only: `pnpm run test:unit`. A test file still running after 2
+  minutes fails, so one that hangs can't hold up the rest.
 - E2E only: `pnpm run test:e2e`
 - One unit file: `node --test tests/unit/<name>.test.mjs`
 - One e2e file: `pnpm exec playwright test tests/e2e/<name>.spec.ts`

@@ -155,6 +155,8 @@ test('run takes URLs among its scripts and flags, in any order, one tab each', a
 });
 
 test('start skips an invalid script it found in a directory, and stops on one named outright', async ({ fixtureServer, scriptsDir }) => {
+  // Four runs, which a slow machine can't start in the default 30s.
+  test.setTimeout(90_000);
   const base = fixtureServer.baseUrl;
   scriptsDir.write({
     relativePath: 'good.user.js',

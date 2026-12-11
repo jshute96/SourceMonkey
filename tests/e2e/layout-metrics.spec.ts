@@ -120,7 +120,25 @@ test.describe('layout metrics', () => {
 
     const tops = await offsets(page, '#other-versions tbody input[type=checkbox]');
     expect(tops.length).toBeGreaterThan(3);
-    expect(new Set(tops).size).toBe(1);
+    // Shown on a failure: which part of a row has a fractional height
+    // depends on the system's fonts, so it may not happen elsewhere.
+    const rows = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#other-versions tbody tr')).map((tr) => {
+        const top = tr.getBoundingClientRect().top;
+        const pill = tr.querySelector('.collection-type-bubble')?.getBoundingClientRect();
+        return {
+          height: tr.getBoundingClientRect().height,
+          pill: pill && { top: pill.top - top, height: pill.height },
+          // The height of each cell's content, by the cell's class.
+          content: Object.fromEntries(Array.from(tr.children).map((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            return [cell.className, range.getBoundingClientRect().height];
+          })),
+        };
+      }),
+    );
+    expect(new Set(tops).size, `Checkbox offsets: ${tops.join(', ')}\nRows: ${JSON.stringify(rows, null, 1)}`).toBe(1);
     await page.close();
   });
 
@@ -133,6 +151,13 @@ test.describe('layout metrics', () => {
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/options.html`);
     await page.waitForSelector('.settings-row input[type=checkbox]');
+
+    // One with code-styled text is as tall as the rest. Whether a taller
+    // one moves the checkboxes depends on the system's fonts.
+    const heights = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.settings-row')).map((row) => row.getBoundingClientRect().height),
+    );
+    expect(new Set(heights).size, `Row heights: ${heights.join(', ')}`).toBe(1);
 
     const tops = await offsets(page, '.settings-row input[type=checkbox]');
     expect(tops.length).toBeGreaterThan(1);

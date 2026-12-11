@@ -18,6 +18,7 @@ import argparse
 import json
 import mimetypes
 import secrets
+import socketserver
 import sys
 import threading
 import time
@@ -34,6 +35,16 @@ FIRST_CONTACT_SECONDS = 300
 # userscript pings every 20 seconds, but Chrome can slow timers in a hidden tab
 # to once a minute, so this has to be longer than that.
 IDLE_SECONDS = 90
+
+
+class Server(ThreadingHTTPServer):
+  daemon_threads = True
+
+  def server_bind(self):
+    # HTTPServer also looks up this machine's full name here, which nothing
+    # uses. On macOS that can take half a minute.
+    socketserver.TCPServer.server_bind(self)
+    self.server_name, self.server_port = self.server_address[:2]
 
 
 def main() -> int:
@@ -85,8 +96,7 @@ def main() -> int:
     def log_message(self, format, *log_args):
       pass
 
-  server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-  server.daemon_threads = True
+  server = Server(("127.0.0.1", 0), Handler)
   threading.Thread(target=server.serve_forever, daemon=True).start()
 
   print(json.dumps({"base": f"http://localhost:{server.server_address[1]}{prefix}"}), flush=True)

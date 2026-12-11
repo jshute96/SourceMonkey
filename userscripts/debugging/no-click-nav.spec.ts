@@ -23,6 +23,8 @@ const pageHtml = (title: string) => `<!DOCTYPE html><html><head><title>${title}<
 
 type CdpNode = { nodeName: string; backendNodeId: number; children?: CdpNode[]; shadowRoots?: CdpNode[] };
 
+const NO_LABEL = 'The script\'s label is not on the page';
+
 // Runs `fn` on the script's shadow root and returns its result.
 async function inLabel<T>(page: Page, fn: string): Promise<T> {
   const cdp = await page.context().newCDPSession(page);
@@ -34,7 +36,7 @@ async function inLabel<T>(page: Page, fn: string): Promise<T> {
       return undefined;
     };
     const shadow = find(root);
-    if (!shadow) throw new Error('The script\'s label is not on the page');
+    if (!shadow) throw new Error(NO_LABEL);
     const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: shadow.backendNodeId });
     const { result } = await cdp.send('Runtime.callFunctionOn', {
       objectId: object.objectId!, functionDeclaration: fn, returnByValue: true,
@@ -45,8 +47,10 @@ async function inLabel<T>(page: Page, fn: string): Promise<T> {
   }
 }
 
+// '' until the script has added its label, so a poll goes on waiting.
 const badgeText = (page: Page) =>
-  inLabel<string>(page, 'function () { return this.getElementById("badge").textContent; }');
+  inLabel<string>(page, 'function () { return this.getElementById("badge").textContent; }')
+    .catch((err: Error) => { if (err.message === NO_LABEL) return ''; throw err; });
 
 async function hoverBack(page: Page) {
   const box = await inLabel<{ x: number; y: number }>(page, `function () {
