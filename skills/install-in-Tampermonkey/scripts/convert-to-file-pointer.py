@@ -36,21 +36,13 @@ def convert(path: Path) -> str:
   # for the body sits alongside them and Tampermonkey loads each in order.
   header = [ln for ln in header if not re.match(r"^//\s*@(updateURL|downloadURL)\b", ln)]
 
-  name_idx = next(
-    (i for i, ln in enumerate(header) if re.match(r"^//\s*@name\s+\S", ln)),
-    None,
-  )
-  if name_idx is None:
+  # The name stays as it is, so that Tampermonkey replaces an installed copy
+  # of the script with the pointer, and the other way around.
+  if not any(re.match(r"^//\s*@name\s+\S", ln) for ln in header):
     raise SystemExit(f"error: {path}: did not find @name in header")
 
-  header[name_idx] = re.sub(
-    r"^(//\s*@name\s+)(.*\S)\s*$",
-    r"\1\2 (from local file)",
-    header[name_idx],
-  )
-
-  abs_path = path.resolve()
-  require_line = f"// @require      file://{abs_path}"
+  # as_uri() percent-encodes the path, such as a `#` that would end it.
+  require_line = f"// @require      {path.resolve().as_uri()}"
   header.insert(-1, require_line)
 
   return "\n".join(header) + "\n"

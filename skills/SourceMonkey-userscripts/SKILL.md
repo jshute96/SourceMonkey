@@ -14,9 +14,9 @@ things sites do that break scripts.
 - **The `SourceMonkey-dev` skill:** how to run, drive, inspect and test a
   script with `sm-dev` and the Playwright harness. Load it before
   running a script in a browser or writing a spec.
-- **`install-in-SourceMonkey` and `install-in-Tampermonkey`:** installing
-  a script in the person's own browser, and what it takes for an edit
-  to reach it.
+- **`install-in-SourceMonkey`, `install-in-Tampermonkey` and
+  `install-in-Violentmonkey`:** installing a script in the person's own
+  browser, and what it takes for an edit to reach it.
 - **`userscript-collections`** (optional): a layout for a repo of
   scripts, with a manifest, a doc per script, and generated README
   tables. Use it only in a repo that follows that layout, or asks to
@@ -72,7 +72,8 @@ Links to `references/...` below are relative to this skill's directory
    `stop`. If you get stuck, stop and report exactly where. Don't
    guess.
 5. **Install it** in the person's browser with `install-in-SourceMonkey`
-   (or `install-in-Tampermonkey`), so they can try it.
+   (or `install-in-Tampermonkey` or `install-in-Violentmonkey`), so they
+   can try it.
 6. **Optionally, write a spec**, if the person asks for one or the repo
    keeps specs for its scripts. Wait until the person confirms the
    script works in their own browser, so the spec encodes a known-good

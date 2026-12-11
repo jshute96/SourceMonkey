@@ -35,8 +35,8 @@ real-browser end-to-end suite for everything that touches the
     cache, and are skipped without one.
   - `install-in-*.spec.ts` run the commands in the `install-in-*`
     skills' `SKILL.md` files, one spec for each skill
-    ([below](#skill-commands)). `install-in-tampermonkey.spec.ts` needs
-    the fetched copy too.
+    ([below](#skill-commands)). `install-in-tampermonkey.spec.ts` and
+    `install-in-violentmonkey.spec.ts` need the fetched copies too.
 - `tests/vm-api/vm-api.spec.ts` and `tests/tm-api/tm-api.spec.ts` — the
   `vm-api` and `tm-api` projects, run on demand (`pnpm run
   test:vm-api`, `test:tm-api`): whether the fetched Violentmonkey or
@@ -264,7 +264,10 @@ wrong URL or extension ID in the skill therefore fails a test.
   macOS commands. They check the commands as the skill gives them, not
   how a Mac runs them.
 - **`sm-dev script list` reads what is installed**, the same way for
-  both managers.
+  all managers.
+- **The fixture waits until Violentmonkey opens its install page for a
+  `.user.js` file** before a test starts. Just after the browser launches,
+  Violentmonkey misses these files.
 - These tests run only on Linux.
 
 For another `install-in-*` skill, add a spec that gets its `test` from

@@ -42,12 +42,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { chromium, test as base, type Page } from '@playwright/test';
+import { chromium, expect, test as base, type Page } from '@playwright/test';
 
 import { launchExtensionBrowser, type LaunchedExtensionBrowser } from '../../lib/harness/extension-launch.js';
 import { fetchedVersion } from '../../lib/harness/manager-fetch.js';
 import { MANAGERS, type ManagerName } from '../../lib/harness/managers.js';
 import { renderUserscript } from './scripts-dir.js';
+import { UserscriptServer } from './userscript-server.js';
 
 const SKILLS = fileURLToPath(new URL('../../skills', import.meta.url));
 const CLI = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
@@ -77,6 +78,7 @@ export function skillTest(skill: string, manager: ManagerName) {
       try {
         const browser = await launchExtensionBrowser({ manager, fileAccess: true, headed: true, args: [NO_WINDOWS, ...SIZES] });
         try {
+          if (manager === 'violentmonkey') await violentmonkeyReady(browser, dir);
           await use(new SkillCommands(skill, manager, browser, dir, system));
         } finally {
           await browser.close();
@@ -86,6 +88,38 @@ export function skillTest(skill: string, manager: ManagerName) {
       }
     },
   });
+}
+
+// Serves a page the test's scripts match. `check` gets a function that
+// reloads the page until a script has set its title to the one given.
+export async function withPage(skill: SkillCommands, check: (expectTitle: (title: string) => Promise<void>) => Promise<void>): Promise<void> {
+  const server = await UserscriptServer.start();
+  try {
+    server.setRoute('/page.html', '<title>Page</title>', { contentType: 'text/html' });
+    const page = await skill.browser.context.newPage();
+    await check((title) => expect(async () => {
+      await page.goto(`${server.baseUrl}/page.html`);
+      // TM runs scripts shortly after the page loads.
+      await expect(page).toHaveTitle(title, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 }));
+  } finally {
+    await server.stop();
+  }
+}
+
+// Waits until VM catches `.user.js` files. Just after the browser
+// launches, it misses them, and the tab shows the file's text.
+async function violentmonkeyReady(browser: LaunchedExtensionBrowser, dir: string): Promise<void> {
+  const file = path.join(dir, 'ready.user.js');
+  writeFileSync(file, renderUserscript({ relativePath: '', meta: { name: 'Ready' }, body: '' }));
+  const page = await browser.context.newPage();
+  for (let tries = 0; tries < 15; tries++) {
+    // VM's install page can cut off this navigation.
+    await page.goto(`file://${file}`).catch(() => undefined);
+    const caught = await page.waitForURL(/\/confirm\/index\.html/, { timeout: 1000 }).then(() => true, () => false);
+    if (caught) return page.close();
+  }
+  throw new Error('Violentmonkey did not open its install page for a file');
 }
 
 interface CommandResult {

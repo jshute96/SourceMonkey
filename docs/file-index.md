@@ -39,6 +39,7 @@ One-line descriptions of every source file, grouped by directory.
 | `.claude/skills/SourceMonkey-userscripts` | Symlink to `skills/SourceMonkey-userscripts/`, so agents here load the script-writing skill too |
 | `.claude/skills/install-in-SourceMonkey` | Symlink to `skills/install-in-SourceMonkey/` |
 | `.claude/skills/install-in-Tampermonkey` | Symlink to `skills/install-in-Tampermonkey/` |
+| `.claude/skills/install-in-Violentmonkey` | Symlink to `skills/install-in-Violentmonkey/` |
 | `.claude/skills/publish-on-GreasyFork` | Symlink to `skills/publish-on-GreasyFork/` |
 | `.claude/skills/userscript-collections` | Symlink to `skills/userscript-collections/` |
 | `.claude/skills/corpus-testing/SKILL.md` | Repo-only skill: choosing corpus scripts to test, batches with agents, tidying results, re-testing after fixes |
@@ -695,7 +696,8 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/harness/violentmonkey.spec.ts` | sm-dev under the fetched Violentmonkey: the collection and script commands, and a run's scripts in it |
 | `tests/harness/tampermonkey.spec.ts` | sm-dev under the fetched Tampermonkey: the collection and script commands, a run's scripts, and their stack lines |
 | `tests/harness/install-in-sourcemonkey.spec.ts` | The install-in-SourceMonkey skill's commands: the page each opens, and what it installs or refreshes |
-| `tests/harness/install-in-tampermonkey.spec.ts` | The install-in-Tampermonkey skill's commands: the page each opens, and installing by pasting what they copy |
+| `tests/harness/install-in-tampermonkey.spec.ts` | The install-in-Tampermonkey skill's commands: the page each opens, and installing a copy, a pointer script or pasted text |
+| `tests/harness/install-in-violentmonkey.spec.ts` | The install-in-Violentmonkey skill's commands: the page each opens, installing a copy, and tracking the file |
 | `tests/vm-api/vm-api.spec.ts` | `test:vm-api`: whether the fetched Violentmonkey still answers each call sm-dev makes |
 | `tests/tm-api/tm-api.spec.ts` | `test:tm-api`: whether the fetched Tampermonkey still answers each call sm-dev makes |
 | `tests/all-managers/install-capture.spec.ts` | `test:all-managers`: the capture beside TM and VM, across ways of opening, server speeds and VM file modes |
@@ -745,6 +747,7 @@ For userscript repos to install, so their coding agents know how to write script
 | `skills/install-in-SourceMonkey/SKILL.md` | Installing and refreshing scripts in SourceMonkey from the command line, local `@require` overrides, manifest files |
 | `skills/install-in-Tampermonkey/SKILL.md` | Installing scripts in Tampermonkey: raw copies or pointers that load the local file |
 | `skills/install-in-Tampermonkey/scripts/convert-to-file-pointer.py` | Turns a userscript into a header-only pointer script that `@require`s the local file |
+| `skills/install-in-Violentmonkey/SKILL.md` | Installing scripts in Violentmonkey from a file: copies, or installs that track edits to the file |
 | `skills/userscript-collections/SKILL.md` | Optional repo layout for a collection of scripts: a directory per site, `script_manifest.json`, generated README tables and site icons, a doc per script |
 | `skills/userscript-collections/references/` | The manifest and README tables, script docs and the Summary, screenshot conventions |
 | `skills/userscript-collections/scripts/update_readme.py` | Regenerates a collection's README tables and doc titles from its manifest |

@@ -52,6 +52,7 @@ directory. In a repo of userscripts:
 
    # Optional skills. See details below.
    ln -s $SM_SKILLS/install-in-Tampermonkey $SKILLS_DIR/
+   ln -s $SM_SKILLS/install-in-Violentmonkey $SKILLS_DIR/
    ln -s $SM_SKILLS/userscript-collections $SKILLS_DIR/
    ln -s $SM_SKILLS/publish-on-GreasyFork $SKILLS_DIR/
    ln -s $SM_SKILLS/SourceMonkey-friction $SKILLS_DIR/
@@ -95,6 +96,8 @@ To link the skills from a global install of `sm-dev` instead, use
 
 - [install-in-Tampermonkey](../../skills/install-in-Tampermonkey/SKILL.md):
   how to install a script in Tampermonkey.
+- [install-in-Violentmonkey](../../skills/install-in-Violentmonkey/SKILL.md):
+  how to install a script in Violentmonkey.
 
 **For SourceMonkey development and feedback**:
 
