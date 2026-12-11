@@ -1069,8 +1069,8 @@ for commands without a run, the browser they act on.
   ignores that flag).
   - With `--manager tm` or `vm`, the fetched copy instead (see
     [Other managers](#other-managers)), fetched first if need be. Its
-    Preferences grant "Allow User Scripts" to the id its manifest's key
-    gives, and the SourceMonkey-only steps below are skipped.
+    "Allow User Scripts" is turned on once the browser is up, and the
+    SourceMonkey-only steps below are skipped.
   - Tampermonkey opens its "installed" page in a new tab a second or so
     after each start of a copy loaded with `--load-extension`. Its
     `notification_showUpdate` setting is set to `off` in its storage as
@@ -1099,8 +1099,11 @@ for commands without a run, the browser they act on.
     and its pages keep the size they always had.
 - A persistent context on a temp profile, deleted when the browser is
   closed (for a run, as it ends).
-  - Its Preferences grant "Allow User Scripts" and pin the extension to
-    the toolbar before launch.
+  - Its Preferences pin the extension to the toolbar before launch.
+  - "Allow User Scripts" is turned on through Chrome's extensions page
+    (`allowUserScripts`), in the launch that marks the first run done.
+    Chrome keeps it in the profile for the run's own launch. macOS and
+    Windows ignore it when it's written to the Preferences.
   - It has no Playwright `Browser`, so the run connects over CDP to its
     port, as to any browser. The launch's own client then leaves
     dialogs open (`connectedElsewhere`), so only the run answers them.

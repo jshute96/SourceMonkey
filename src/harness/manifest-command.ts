@@ -16,6 +16,7 @@ import { REMOTE_SCRIPT, SCRIPT_ARG, UsageError, expandPathArg } from './checks.j
 import { isDirectory, isGlob, walkScripts } from './path-args.js';
 import { noSuchFileMessage, shownPath } from './prepare.js';
 import { quoted, ui, url } from './output-style.js';
+import { realpath } from './project-copy.js';
 
 /** The shapes `--format` makes a new manifest in. */
 export const MANIFEST_FORMATS = ['array', 'object'] as const;
@@ -46,6 +47,21 @@ const byteOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 function isUnder(file: string, dir: string): boolean {
   const relative = path.relative(dir, file);
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+// `file` (or a directory) spelled as a path under `dir`, or null when
+// it isn't there. The two can reach the same place by different paths
+// when one goes through a symlink, as macOS's temp directory does, so
+// their real paths are compared too. A script that is itself a symlink
+// keeps its own name, unless only its target is under `dir`.
+function placeUnder(file: string, dir: string): string | null {
+  if (isUnder(file, dir)) return file;
+  const realDir = realpath(dir);
+  const realParent = realpath(path.dirname(file));
+  if (!realDir || !realParent) return null;
+  const real = [path.join(realParent, path.basename(file)), realpath(file)]
+    .find((p) => p !== null && isUnder(p, realDir));
+  return real ? path.resolve(dir, path.relative(realDir, real)) : null;
 }
 
 /** The flag combinations `manifest` refuses, checked before anything runs. */
@@ -132,8 +148,9 @@ function scriptsToAdd(args: string[], dir: string, spelled: string, prune: boole
     const resolved = path.resolve(cwd, word);
     const isDir = !isGlob(word) && isDirectory(resolved);
     if (isDir) {
-      if (!isUnder(resolved, dir)) throw new UsageError(`${quoted(word)} isn't under ${quoted(spelled)}, where the manifest is`);
-      searched.push(resolved);
+      const place = placeUnder(resolved, dir);
+      if (place === null) throw new UsageError(`${quoted(word)} isn't under ${quoted(spelled)}, where the manifest is`);
+      searched.push(place);
     }
     // With --prune, a directory whose scripts were all deleted is fine:
     // it has entries to remove, and none to add.
@@ -145,8 +162,9 @@ function scriptsToAdd(args: string[], dir: string, spelled: string, prune: boole
       if (!existsSync(file)) throw new UsageError(noSuchFileMessage(found));
       if (statSync(file).isDirectory()) continue;
       if (!SCRIPT_ARG.test(file)) throw new UsageError(`${quoted(found)} is not a userscript: Its name doesn't end in .user.js`);
-      if (!isUnder(file, dir)) throw new UsageError(`${quoted(found)} isn't under ${quoted(spelled)}, where the manifest is`);
-      paths.push(path.relative(dir, file).split(path.sep).join('/'));
+      const place = placeUnder(file, dir);
+      if (place === null) throw new UsageError(`${quoted(found)} isn't under ${quoted(spelled)}, where the manifest is`);
+      paths.push(path.relative(dir, place).split(path.sep).join('/'));
     }
   }
   return { paths, searched };

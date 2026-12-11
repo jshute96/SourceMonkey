@@ -5,8 +5,9 @@
 // - TM and VM are the copies `sm-dev --manager tm|vm manager fetch`
 //   keeps in its cache, fetched by manager-launch.ts's `ensureFetched`
 //   when missing.
-// - Each extension gets "Allow User Scripts" in the profile up front, as
-//   the single-manager launches do.
+// - Each extension gets "Allow User Scripts" as the single-manager
+//   launches give it: SourceMonkey with its first run, and TM and VM
+//   once the browser is up.
 // - Chrome grants file access to every `--load-extension` extension,
 //   whatever the profile says, so VM's "Allow access to file URLs" can't
 //   be turned off for real. `vmFileAccess: false` runs a copy of VM whose
@@ -20,7 +21,8 @@ import { chromium, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fetchedId, prepareProfile, EXTENSION_DIR } from '../../lib/harness/extension-launch.js';
+import { allowUserScripts } from '../../lib/harness/browser-extensions.js';
+import { fetchedId, pickedPort, prepareProfile, EXTENSION_DIR } from '../../lib/harness/extension-launch.js';
 import { sourceMonkeyExtensionId } from '../../lib/harness/extension-backend.js';
 import { fetchedDir } from '../../lib/harness/manager-fetch.js';
 import { ensureFetched } from './manager-launch';
@@ -84,14 +86,14 @@ export async function launchAllManagers(options: AllManagersOptions): Promise<Al
   prefs.extensions ??= {};
   prefs.extensions.settings ??= {};
   for (const id of [ids.sm, ids.tm, ids.vm].filter(Boolean)) {
-    prefs.extensions.settings[id] = { ...prefs.extensions.settings[id], user_scripts_enabled: true, newAllowFileAccess: true };
+    prefs.extensions.settings[id] = { ...prefs.extensions.settings[id], newAllowFileAccess: true };
   }
   fs.writeFileSync(prefsPath, JSON.stringify(prefs));
 
   const dirs = [EXTENSION_DIR, ...(withTm ? [tmDir] : []), ...(withVm ? [vmDir] : [])].join(',');
   const ctx = await chromium.launchPersistentContext(profile, {
     headless: false,
-    args: ['--headless=new', `--disable-extensions-except=${dirs}`, `--load-extension=${dirs}`],
+    args: ['--headless=new', '--remote-debugging-port=0', `--disable-extensions-except=${dirs}`, `--load-extension=${dirs}`],
   });
   const close = async (): Promise<void> => {
     await ctx.close().catch(() => undefined);
@@ -102,6 +104,8 @@ export async function launchAllManagers(options: AllManagersOptions): Promise<Al
       const ours = (w: { url(): string }) => w.url().startsWith(`chrome-extension://${id}/`);
       return ctx.serviceWorkers().find(ours) ?? ctx.waitForEvent('serviceworker', { predicate: ours, timeout: 15_000 });
     };
+    const endpoint = `http://127.0.0.1:${pickedPort(profile)}`;
+    for (const id of [ids.tm, ids.vm].filter(Boolean)) await allowUserScripts(endpoint, id);
     // TM opens an "installed" page shortly after each start; its
     // `notification_showUpdate` setting turns that off.
     if (withTm) await (await worker(ids.tm)).evaluate(async () => {

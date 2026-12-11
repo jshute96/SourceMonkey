@@ -11,13 +11,9 @@
 // chars) → map each hex digit `0`–`f` to `a`–`p`. The hash input is
 // the public-key bytes (key-case) or the path bytes (path-case).
 //
-// Needed because Chrome ≥138 gates chrome.userScripts behind a
-// per-extension "Allow User Scripts" toggle. We pre-write that flag in
-// the user-data-dir's Preferences file before launch, keyed by the
-// computed ID, so the API is callable in headless tests. Writing to
-// the wrong ID silently no-ops — the SW boots, runs, never gets the
-// user-scripts API surface, and every test that tries to register a
-// userscript sees an empty registration set.
+// `extension.ts` exports it as `EXTENSION_ID`. The harness works the ID
+// out itself when it turns on "Allow User Scripts"
+// (`sourceMonkeyExtensionId` in extension-backend.ts).
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';

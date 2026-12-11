@@ -233,8 +233,7 @@ one.
     otherwise, so nothing blocks.
   - The test browser's launch (`tests/fixtures/manager-launch.ts`)
     writes the grant into the new profile's `Preferences` before the
-    browser starts. Same shortcut
-    the SM launch uses for `user_scripts_enabled`.
+    browser starts. This has been tested only on Linux.
 - **TM's permission prompts are auto-answered.** The driver clicks OK
   on any `ask.html` permission page — see
   `autoApprovePermissionPrompts` in

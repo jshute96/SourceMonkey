@@ -110,6 +110,8 @@ gh run watch                                         # follow a run
   Fork scripts start on Apple's Python, whichever suite is picked.
 - A test that passes only on its retry fails the run, so flaky tests get
   noticed. Local runs only report them.
+- A browser suite stops after 20 failures, so a system where most tests
+  fail doesn't spend hours on timeouts.
 - A suite that fails doesn't stop the ones after it. Traces of retried
   tests are in the run's `test-results-<os>` artifact.
 - Tests that need a fetched Tampermonkey or Violentmonkey are skipped.
@@ -166,7 +168,7 @@ It runs against real headless Chromium with `chrome.userScripts`,
 
 - `extension.ts` — Playwright `test` extended with:
   - `extensionContext` (worker-scoped) — persistent Chromium with the
-    extension loaded and Preferences pre-seeded, launched by sm-dev's
+    extension loaded and its profile set up, launched by sm-dev's
     own launcher (`src/harness/extension-launch.ts`), so the suites and
     sm-dev's temp browser run the same browser.
     - Tabs a test leaves open stay for the worker's later tests. A
@@ -217,8 +219,8 @@ It runs against real headless Chromium with `chrome.userScripts`,
     `goBack` loses track of a page restored from the cache.
 - `extension-id.ts` — computes Chrome's deterministic
   unpacked-extension ID (SHA-256 of the path, first 16 bytes, mapped
-  `0`–`f` → `a`–`p`). Needed because we have to write Preferences for
-  a specific extension ID before launch.
+  `0`–`f` → `a`–`p`). Needed because the profile's settings are keyed
+  by extension ID.
 - `scripts-dir.ts` — tmp-dir helper. `ScriptsDir.create()` makes one,
   `.write({ relativePath, meta, body })` writes a real `*.user.js`,
   `.rewriteBody(path, body)` simulates an external edit, `.cleanup()`
@@ -291,20 +293,20 @@ Two Chrome capabilities the e2e harness needs:
   unpacked extensions, so no extra setup. Production users still have
   to flip the per-extension toggle.
 - **User scripts** — `chrome.userScripts` is gated behind a
-  per-extension toggle. The harness pre-writes
-  `extensions.settings.<extensionId>.user_scripts_enabled = true`
-  into `<userDataDir>/Default/Preferences` before launch so the API
-  is callable without UI clicks.
+  per-extension toggle. The harness turns it on through Chrome's own
+  extensions page (`allowUserScripts`), in the launch that sets up the
+  profile, so the API is callable without UI clicks.
+  - Writing it to the profile's `Preferences` before launch works on
+    Linux, but macOS and Windows ignore it.
 
 **Pitfall: extension ID must match Chrome's actual ID.** Our
 `src/manifest.json` ships a `"key"` field, which makes Chrome
 derive the extension ID from the key bytes rather than the
 filesystem path. `tests/fixtures/extension-id.ts` reads the manifest
 and computes the ID from the key when present, falling back to the
-path-based derivation when it isn't. Writing the per-extension
-toggle to the wrong ID silently no-ops — `chrome.userScripts` ends
-up undefined, the SW boots fine, and every userscript registration
-is dropped. If you change `src/manifest.json`'s key (or rename the
+path-based derivation when it isn't. The harness has its own
+(`sourceMonkeyExtensionId`, from the key). With the wrong ID, the
+launch fails as it turns on the toggle. If you change `src/manifest.json`'s key (or rename the
 fixture entry point), re-verify both the key-based and path-based
 derivations still resolve correctly.
 

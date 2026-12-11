@@ -2,7 +2,7 @@
 // collections page, and the popup's bar of the same name, driven by the real "Allow User Scripts" toggle on
 // chrome://extensions.
 //
-// The fixture turns the toggle on in Preferences. Each test turns it off
+// The fixture turns the toggle on (see extension-launch.ts). Each test turns it off
 // on the extension's details page, and back on before it ends: the
 // browser is shared by the tests in a worker. Turning it off makes
 // `chrome.userScripts` undefined in open pages too, and turning it on

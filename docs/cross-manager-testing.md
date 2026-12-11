@@ -67,11 +67,12 @@ setting up by hand.
 - **Nothing carries over between runs.** Each worker starts with an
   empty manager, so stale or renamed copies of the examples can't
   build up and run twice.
-- **What a person would click is written into the profile's
+- **"Allow User Scripts" is turned on through Chrome's extensions page**
+  once the browser is up. Chrome requires it before
+  `chrome.userScripts` works.
+- **What else a person would click is written into the profile's
   `Preferences`** before the browser starts, using the keys Chrome
   writes for those clicks:
-  - "Allow User Scripts", which Chrome requires before
-    `chrome.userScripts` works.
   - "Allow access to file URLs", for the specs that load example pages
     over `file://` (see gm-info). VM still won't inject into `file://`
     pages; that case is skipped under VM (see

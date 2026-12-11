@@ -48,7 +48,7 @@
     "test:all-managers": "node scripts/clean-stale-test-profiles.mjs && node scripts/build.mjs && playwright test --project=all-managers",
     "test:vm-api": "node scripts/build.mjs && playwright test --project=vm-api",
     "test:tm-api": "node scripts/build.mjs && playwright test --project=tm-api",
-    "test:unit": "node scripts/build.mjs && node --test 'tests/unit/**/*.test.mjs'",
+    "test:unit": "node scripts/build.mjs && node --test \"tests/unit/**/*.test.mjs\"",
     "clean": "rm -rf dist lib .build-* test-results playwright-report"
   },
   "dependencies": {

@@ -278,9 +278,14 @@ export async function setExtensionEnabled(endpoint: string, id: string, enabled:
 
 /** Turns on an extension's "Allow User Scripts", as its details page does. */
 export async function allowUserScripts(endpoint: string, id: string): Promise<void> {
-  await withExtensionsPage(endpoint, 10_000, (evaluate) => evaluate(
-    `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: ${JSON.stringify(id)}, userScriptsAccess: true })`,
-  ));
+  try {
+    await withExtensionsPage(endpoint, 10_000, (evaluate) => evaluate(
+      `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: ${JSON.stringify(id)}, userScriptsAccess: true })`,
+    ));
+  } catch (err) {
+    // An error Chrome threw starts with `Error: `.
+    throw new Error(`Allow User Scripts could not be turned on: ${(err as Error).message.replace(/^Error: /, '')}`);
+  }
 }
 
 /**

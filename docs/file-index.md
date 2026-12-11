@@ -375,7 +375,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/fixtures/managers.mjs` | Per-manager table (label, headed env var, test-browser setup) for the TM and VM test fixtures |
 | `tests/fixtures/userscript-files.mjs` | Finds `*.user.js` files on disk and reads their `@name`/`@version`, shared by both manager drivers |
 | `tests/fixtures/sourcemonkey-launch.ts` | Launch (through sm-dev's launcher), SW-handle and HTTP-fixture-server helpers shared by `extension.ts` and `manager.ts` |
-| `tests/fixtures/manager-launch.ts` | Launches a new browser and temp profile with TM or VM from sm-dev's cache, with its grants pre-written |
+| `tests/fixtures/manager-launch.ts` | Launches a new browser and temp profile with TM or VM from sm-dev's cache, with its permissions granted |
 | `tests/fixtures/skill-commands.ts` | `skillTest` for the `install-in-*` specs: runs the shell commands a `SKILL.md` gives against a test's own browser |
 | `tests/fixtures/all-managers-launch.ts` | Launches a browser with SourceMonkey plus TM, VM or both, and VM's file-access and help-page modes |
 | `tests/fixtures/slow-route.mjs` | `/__slow/?ms=N` delay route, static content-types, and the shared static-file server used by the fixture server and `scripts/serve-examples.mjs` |

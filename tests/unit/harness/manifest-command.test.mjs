@@ -106,6 +106,24 @@ test('--prune handles a directory whose scripts were all deleted', (t) => {
   assert.deepEqual(read(dir), ['a.user.js']);
 });
 
+test('a script under the directory by another path, through a symlink, is added', { skip: process.platform === 'win32' && 'Symlinks need extra rights there' }, (t) => {
+  const dir = sandbox({ 'a.user.js': '', 'sub/b.user.js': '', 'script_manifest.json': '[]' });
+  const link = `${dir}-link`;
+  fs.symlinkSync(dir, link);
+  t.after(() => { fs.rmSync(link); fs.rmSync(dir, { recursive: true }); });
+  const r = manifest(dir, '--dir', '.', path.join(link, 'a.user.js'), path.join(link, 'sub'));
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(read(dir), ['a.user.js', 'sub/b.user.js']);
+  // So is the directory itself, named by the symlink.
+  fs.writeFileSync(path.join(dir, 'd.user.js'), '');
+  assert.equal(manifest(dir, '--dir', '.', link).code, 0);
+  assert.ok(read(dir).includes('d.user.js'));
+  // Outside both ways is still refused.
+  const other = sandbox({ 'c.user.js': '' });
+  t.after(() => fs.rmSync(other, { recursive: true }));
+  assert.equal(manifest(dir, '--dir', '.', path.join(other, 'c.user.js')).code, 2);
+});
+
 test('a file: URL is taken as a local path', (t) => {
   const dir = sandbox({ 'a.user.js': '', 'script_manifest.json': '[]' });
   t.after(() => fs.rmSync(dir, { recursive: true }));

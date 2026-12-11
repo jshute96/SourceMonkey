@@ -24,7 +24,9 @@ on:
 env:
   # A test that passes only when retried fails the run, so flaky tests get
   # noticed. The `github` reporter also lists them on the run's page.
-  PLAYWRIGHT_FLAGS: --fail-on-flaky-tests --reporter=list,github
+  # A suite stops after 20 failures, since something is then broken for all
+  # of it, and waiting for each test to time out can take hours.
+  PLAYWRIGHT_FLAGS: --fail-on-flaky-tests --max-failures=20 --reporter=list,github
 
 permissions:
   contents: read

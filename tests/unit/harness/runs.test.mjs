@@ -4,8 +4,8 @@
 
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
@@ -117,11 +117,13 @@ test('runs take the lowest free id, and a killed run\'s socket doesn\'t hold one
   try {
     assert.deepEqual([first.id, second.id], ['D1', 'D2']);
     await first.close();
-    // A socket file nothing listens on, as a killed run leaves.
-    const stale = net.createServer();
-    await new Promise((r) => stale.listen(path.join(RUNS_DIR, 'D1.sock'), r));
-    stale.close();
-    await writeFile(path.join(RUNS_DIR, 'D1.sock'), '');
+    // A socket file nothing listens on, left by a process killed while
+    // it listened. (Windows has no socket files.)
+    if (process.platform !== 'win32') {
+      const socket = path.join(RUNS_DIR, 'D1.sock');
+      spawnSync(process.execPath, ['-e', "net.createServer().listen(process.argv[1], () => process.kill(process.pid, 'SIGKILL'))", socket]);
+      assert.ok(existsSync(socket));
+    }
     const third = await RunControl.open(fields(), handle);
     assert.equal(third.id, 'D1');
     await third.close();

@@ -4,8 +4,8 @@
 // mutation actually lands.
 //
 // This is the test that proves the full chrome.userScripts path works
-// in headless mode (file:// access enabled + user_scripts_enabled set
-// in extension Preferences, both done by the fixture).
+// in headless mode (with file:// access, and "Allow User Scripts"
+// turned on by the fixture).
 
 import path from 'node:path';
 

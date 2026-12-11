@@ -9,10 +9,11 @@
 //   extension ID.
 // - Nothing carries over between runs: each worker starts from an empty
 //   manager, so stale or renamed copies of the examples can't build up.
-// - What a person would otherwise click is written into the profile
-//   before the browser starts (see `launchExtensionBrowser`): "Allow
-//   User Scripts", "Allow access to file URLs", and, for TM, Chrome's
-//   `downloads` permission. TM asks for that one at the first
+// - What a person would otherwise click is done for them (see
+//   `launchExtensionBrowser`). "Allow User Scripts" is turned on once
+//   the browser is up. Written into the profile before it starts are
+//   "Allow access to file URLs" and, for TM, Chrome's `downloads`
+//   permission. TM asks for that one at the first
 //   GM_download, through Chrome's own grant bubble, which a headless
 //   browser can't show.
 

@@ -9,9 +9,10 @@
 //   with a windowed Chrome's user agent (see `windowedUserAgent`) and
 //   a mouse (see `MOUSE_SETTINGS`).
 // - A fresh profile in a temp directory, deleted when the browser is
-//   closed. Its Preferences grant "Allow User Scripts" before launch,
-//   which Chrome otherwise leaves to a click (chrome.userScripts is
-//   undefined without it), and pin the extension to the toolbar.
+//   closed. "Allow User Scripts" is turned on through Chrome's own
+//   extensions page, in place of a click (chrome.userScripts is
+//   undefined without it). On macOS and Windows, Chrome ignores it
+//   when it's written to the profile's Preferences.
 // - Launched as a persistent context (a profile directory needs one),
 //   which has no Playwright `Browser`. A caller that needs one (sm-dev's
 //   run, the fixture's `browser`) connects over CDP to the launched
@@ -26,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { BrowserContext } from '@playwright/test';
 
+import { allowUserScripts } from './browser-extensions.js';
 import { leaveDialogsOpen } from './console-commands.js';
 import { ExtensionMissingError, extensionIdFromKey, findExtensionWorker, sourceMonkeyExtensionId } from './extension-backend.js';
 import { fetchedDir } from './manager-fetch.js';
@@ -115,7 +117,9 @@ export async function launchExtensionBrowser(options: ExtensionLaunchOptions = {
     }
     context = await launch(profile, headed, [`--remote-debugging-port=${options.port ?? 0}`, ...(options.muted === false ? [] : ['--mute-audio']), ...(options.args ?? [])], dir, options.backForwardCache === true);
     // Chrome writes the port it picked; one given, it doesn't.
-    const port = options.port ?? readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim();
+    const endpoint = `http://127.0.0.1:${options.port ?? pickedPort(profile)}`;
+    // SourceMonkey's was turned on with its first run (prepareProfile).
+    if (manager !== 'sourcemonkey') await allowUserScripts(endpoint, fetchedId(dir, manager));
     if (options.connectedElsewhere) leaveDialogsOpen(context);
     if (options.downloadsDir) await chromeDownloads(context);
     if (manager === 'sourcemonkey') await warmUp(context);
@@ -126,12 +130,17 @@ export async function launchExtensionBrowser(options: ExtensionLaunchOptions = {
     const stale = context.pages();
     await context.newPage();
     for (const page of stale) await page.close();
-    return { endpoint: `http://127.0.0.1:${port}`, context, profile, close };
+    return { endpoint, context, profile, close };
   } catch (err) {
     await close();
     if (err instanceof ExtensionMissingError) throw new Error(extensionNotLoaded('Chromium', EXTENSION_DIR));
     throw err;
   }
+}
+
+/** The debugging port Chrome picked, which it writes to the profile. */
+export function pickedPort(profile: string): string {
+  return readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim();
 }
 
 /** The folder a temp browser loads the manager from. Throws when it isn't there. */
@@ -287,9 +296,10 @@ interface WarmUpApi {
 }
 
 /**
- * Readies a new profile for SourceMonkey (Preferences, first run done,
- * suggestions off), for a browser started with `extensionArgs`. Also
- * for a test's own browser, launched outside Playwright.
+ * Readies a new profile for SourceMonkey (Preferences, "Allow User
+ * Scripts" on, first run done, suggestions off), for a browser started
+ * with `extensionArgs`. Also for a test's own browser, launched outside
+ * Playwright.
  */
 export async function prepareProfile(profile: string, downloadsDir?: string): Promise<void> {
   writePreferences(profile, await sourceMonkeyExtensionId(), downloadsDir);
@@ -301,13 +311,14 @@ export function extensionArgs(dir = EXTENSION_DIR): string[] {
   return [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`];
 }
 
-// Grants the extension "Allow User Scripts" and pins it to the toolbar,
-// with the keys Chrome writes when those are clicked, and the `grants`
-// asked for ("Allow access to file URLs", optional permissions) the
-// same way. With `downloadsDir`, also the keys Chrome writes when the
-// download location is changed in its settings: `directory_upgrade`
-// marks it user-chosen, so Chrome doesn't fall back to its platform
-// default.
+// Pins the extension to the toolbar, with the key Chrome writes when
+// that is clicked, and makes the `grants` asked for ("Allow access to
+// file URLs", optional permissions) the same way. Those are tested only
+// on Linux: macOS and Windows may ignore them, as they do "Allow User
+// Scripts" (see `allowUserScripts`). With `downloadsDir`, also the keys
+// Chrome writes when the download location is changed in its settings:
+// `directory_upgrade` marks it user-chosen, so Chrome doesn't fall back
+// to its platform default.
 export function writePreferences(
   profile: string, extensionId: string, downloadsDir?: string,
   grants: { fileAccess?: boolean; permissions?: string[] } = {},
@@ -318,7 +329,6 @@ export function writePreferences(
   // what the extension holds now: both, as Chrome writes them.
   const granted = grants.permissions?.length ? { api: grants.permissions } : undefined;
   const settings = {
-    user_scripts_enabled: true,
     ...(grants.fileAccess ? { newAllowFileAccess: true } : {}),
     ...(granted ? { granted_permissions: granted, active_permissions: granted } : {}),
   };
@@ -345,8 +355,8 @@ async function chromeDownloads(context: BrowserContext): Promise<void> {
 }
 
 /**
- * Marks the extension's first run done, in a launch of its own before
- * the run's.
+ * Marks the extension's first run done and turns on its "Allow User
+ * Scripts", in a launch of its own before the run's.
  *
  * - On a first run, the extension opens its collections page, which
  *   would be a stray tab in the run.
@@ -354,14 +364,19 @@ async function chromeDownloads(context: BrowserContext): Promise<void> {
  *   be set in time in the run's own launch. Set here, it's in storage
  *   for the next launch, whose first-run check then does nothing.
  * - Also turns off "Show suggested scripts".
+ * - Chrome keeps "Allow User Scripts" in the profile, so the extension
+ *   has it from the start of the next launch.
  */
 async function primeFirstRun(profile: string): Promise<void> {
-  const context = await launch(profile, false);
+  const context = await launch(profile, false, ['--remote-debugging-port=0']);
   try {
     await markFirstRunDone(context);
+    await allowUserScripts(`http://127.0.0.1:${pickedPort(profile)}`, await sourceMonkeyExtensionId());
   } finally {
     // A clean close is what writes the storage to disk.
     await context.close();
+    // So the next launch's port isn't read from this one's file.
+    rmSync(path.join(profile, 'DevToolsActivePort'), { force: true });
   }
 }
 

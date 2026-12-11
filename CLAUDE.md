@@ -216,9 +216,9 @@ user before elaborating further. Default to action over planning.
   - `tests/fixtures/scripts-dir.ts` builds a tmp directory of real
     `*.user.js` files on disk so `sm.addCollection(dir.path)` runs the
     production file:// scan + fetch pipeline.
-  - The fixture pre-writes `extensions.settings.<id>.user_scripts_enabled
-    = true` into Chrome's Preferences so `chrome.userScripts` is callable
-    in headless mode (Chrome ≥138 normally requires a manual toggle).
+  - The fixture turns on "Allow User Scripts" through Chrome's extensions
+    page so `chrome.userScripts` is callable in headless mode (Chrome
+    ≥138 normally requires a manual toggle).
 - **Always call `sm.syncNow()`** after any state-changing operation
   (addCollection, updateCollection, setCollectionEnabled, setScriptEnabled) and
   BEFORE the navigation that should see the new state. The production
