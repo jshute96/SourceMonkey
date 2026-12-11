@@ -593,7 +593,10 @@ re-check say the same thing:
 - `connectUnansweredMessage`: the prompt had no answer in time.
 - `connectPromptFailedMessage`: the prompt couldn't be opened.
 - `connectBlockedMessage`: the header can't cover it, only for a URL
-  with no host (`file:`, `data:`) under rules other than `@connect *`.
+  with no host (`data:`) or not http(s) (`ws:`), under rules other than
+  `@connect *`.
+- `localFileRefusedMessage`: a `file:` URL. It doesn't mention the
+  rules, since none would allow it.
 
 Two near neighbours deliberately name no rule, because the script's
 header isn't what refused the call:

@@ -1,7 +1,8 @@
 // `@connect` URL gating for `GM_xmlhttpRequest`.
 //
 // @connect grammar (following Tampermonkey's docs):
-//   - `*` — wildcard, allow any host.
+//   - `*` — wildcard, allow any host. Not local files: no rule covers
+//     a `file:` URL.
 //   - `self` — allow same-origin requests (matched against the
 //     script's @match / @include hosts).
 //   - `example.com` — that host OR any subdomain of it
@@ -172,17 +173,20 @@ function extractHostFromPattern(pat: string): string | null {
 //     the requesting page's own origin.
 //   - `ask`: an http(s) host nothing covers. The caller looks up the
 //     user's earlier answer for it, or asks.
-//   - `deny`: a URL with no host to ask about (`file:`, `data:`), or not
-//     http(s) (`ws:`, `ftp:`), which only `@connect *` covers.
+//   - `deny`: a URL with no host to ask about (`data:`), or not http(s)
+//     (`ws:`, `ftp:`), which only `@connect *` covers.
+//   - `local-file`: a `file:` URL, refused whatever the rules say. With
+//     file access on, the extension can read the whole disk, and authors
+//     write `@connect *` to mean any website. See "Local files" in
+//     docs/connect-permissions.md, which also compares TM and VM.
 //   - `invalid`: the URL didn't parse. Not a denial: no rule was even
 //     consulted, so `connectBlockedMessage` must not blame the rules.
 //
 // The page's own origin is allowed whatever the rules say, as
 // Tampermonkey 4 does: the page could already `fetch` it, so refusing
 // it protects nothing and breaks ordinary scripts. It is exact origin
-// equality (scheme, host and port), and http(s) only: Chrome gives every
-// local file the same bare `file://` origin, so for a `file:` page it
-// would mean the whole disk.
+// equality (scheme, host and port), and http(s) only: a `file:`
+// page's requests to local files are refused as `local-file`.
 //
 // `pageOrigin` also joins `self`, which in Tampermonkey means the page
 // the script runs on, as well as the script's @match / @include hosts.
@@ -190,6 +194,7 @@ export type ConnectDecision =
   | { verdict: 'allow' }
   | { verdict: 'ask'; host: string }
   | { verdict: 'deny'; reason: string }
+  | { verdict: 'local-file' }
   | { verdict: 'invalid'; reason: string };
 
 export function decideConnect(
@@ -204,14 +209,17 @@ export function decideConnect(
   } catch {
     return { verdict: 'invalid', reason: `${url} is not a valid URL` };
   }
+  // Before the rules, so neither `*` nor a host rule (`file://server/x`
+  // has a host) can cover it.
+  if (parsed.protocol === 'file:') return { verdict: 'local-file' };
   const web = parsed.protocol === 'http:' || parsed.protocol === 'https:';
   const page = webOrigin(pageOrigin);
   if (web && page && parsed.origin === page.origin) return { verdict: 'allow' };
   const host = parsed.hostname.toLowerCase();
   const selfs = page ? new Set([...selfHosts, page.hostname]) : selfHosts;
   for (const rule of rules) {
-    // A host-less URL has nothing for a host rule to match, but `*`
-    // means any URL at all.
+    // A host-less URL (`data:`) has nothing for a host rule to match,
+    // but `*` covers it.
     if (!host && rule.kind !== 'wildcard') continue;
     if (hostMatchesRule(host, rule, selfs)) return { verdict: 'allow' };
   }
@@ -297,6 +305,12 @@ export function unreachableMessage(host: string): string {
 // `gmXhrError` directly.
 export function connectBlockedMessage(reason: string): string {
   return gmXhrError(`This script's @connect rules don't allow this request. ${reason}`);
+}
+
+// The one phrasing for a request to a `file:` URL. Doesn't mention the
+// `@connect` rules, since no rule would allow it.
+export function localFileRefusedMessage(): string {
+  return gmXhrError('Scripts are not allowed to read local files, so this request to a file: URL was blocked');
 }
 
 // The one phrasing for a host the user refused this script in the

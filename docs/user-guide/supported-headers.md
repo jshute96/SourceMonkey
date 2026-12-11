@@ -296,6 +296,8 @@ How requests are checked:
   - SourceMonkey remembers **Allow**, **Allow all sites** and **Deny**
     for that script. **Allow once** and **Cancel** apply only to the
     requests waiting.
+- A request to a local file (a `file:` URL) is always refused, even
+  with `@connect *`.
 - A request to another kind of URL is refused, unless the script has
   `@connect *`.
 - `@connect` doesn't apply to `GM_download`, which can reach any host,

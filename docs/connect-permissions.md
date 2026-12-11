@@ -26,8 +26,9 @@ A request goes ahead when:
 
 Any other http(s) host gets the **connection prompt**: the user is
 asked, and the answer is kept for the script (or not, for the one-time
-choices). A URL with no host (`file:`, `data:`), or one that isn't
-http(s) (`ws:`), is refused unless `@connect *` covers it.
+choices). A URL with no host (`data:`), or one that isn't http(s)
+(`ws:`), is refused unless `@connect *` covers it. A `file:` URL is
+always refused (see [Local files](#local-files)).
 
 ## Compared with the reference managers
 
@@ -39,13 +40,33 @@ http(s) (`ws:`), is refused unless `@connect *` covers it.
   parse-time info note (`extractStartupLogs` in `script-build.ts`),
   saying SourceMonkey will ask.
 
+## Local files
+
+A request to a `file:` URL is refused whatever the rules say.
+
+- SourceMonkey needs Chrome's "Allow access to file URLs" to load local
+  scripts, so for many users a request could read any file on disk.
+- Authors write `@connect *` to mean any website, and the same rule
+  would let the script send what it read anywhere.
+- VM refuses these by default too. So does TM, except for files the
+  script lists in its own `@require` or `@resource`.
+  - SourceMonkey has no such exception, since the script can read a
+    resource with `GM_getResourceText`.
+  - Both have a setting that allows all local files; SourceMonkey
+    doesn't.
+- The error (`localFileRefusedMessage`) doesn't mention the `@connect`
+  rules, since no rule would allow the request.
+
+A script can still use a file of its own through `@resource` (see
+[resources.md](resources.md)).
+
 ## The page's own origin
 
 - Refusing it protects nothing: the page could `fetch` that URL
   itself. So it's allowed with or without rules, as in TM 4.
-- Exact origin match (scheme, host and port), http(s) only. Chrome
-  gives every local file the same bare `file://` origin, so for a
-  `file:` page it would mean the whole disk.
+- Exact origin match (scheme, host and port), http(s) only. A
+  `file:` page can't request local files either (see
+  [Local files](#local-files)).
 - `self` covers the page's host too (any port), on top of the
   script's `@match` / `@include` hosts.
 - A relative request URL is resolved in the page, against
@@ -116,7 +137,7 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
 
 Grammar (lower-case before matching):
 
-- `*` — wildcard, allow any host.
+- `*` — wildcard, allow any host (but not `file:` URLs).
 - `self` — allow the script's own `@match`/`@include` hosts (and
   `*.host` subdomains in those globs contribute `host`).
 - `example.com` — that host **and** any subdomain, as TM documents
@@ -135,8 +156,8 @@ Grammar (lower-case before matching):
 
 - In `handleXhrStart`, before `fetch`. The SW reads the script's
   stored header once (`loadConnectPolicy`), and `decideConnect`
-  answers `allow`, `ask`, `deny` or `invalid` for a URL. An `ask`
-  goes to the user's standing answer or the prompt.
+  answers `allow`, `ask`, `deny`, `local-file` or `invalid` for a
+  URL. An `ask` goes to the user's standing answer or the prompt.
 - A refused request ships an `error` event back to the page, so the
   userscript's `onerror` catches it.
 - The same check runs on the post-redirect URL. `fetch` follows

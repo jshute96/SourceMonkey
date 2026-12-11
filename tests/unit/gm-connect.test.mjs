@@ -129,7 +129,7 @@ test('decideConnect: no @connect asks about any http(s) host', () => {
   assert.deepEqual(decideConnect('http://API.Example.com:8080/x', [], new Set()), ask('api.example.com'));
 });
 
-test('decideConnect: wildcard allows everything, host-less URLs included', () => {
+test('decideConnect: wildcard allows any host, and host-less URLs like data:', () => {
   assert.deepEqual(decideConnect('https://anything.com/x', [{ kind: 'wildcard' }], new Set()), ALLOW);
   assert.deepEqual(decideConnect('data:text/plain,hi', [{ kind: 'wildcard' }], new Set()), ALLOW);
 });
@@ -151,7 +151,19 @@ test('decideConnect: a host-less URL is denied without a wildcard', () => {
   const r = decideConnect('data:text/plain,hi', [{ kind: 'host', host: 'example.com' }], new Set());
   assert.equal(r.verdict, 'deny');
   assert.equal(r.reason, 'A data: URL has no host to allow, so only @connect * covers it.');
-  assert.equal(decideConnect('file:///etc/passwd', [], new Set()).verdict, 'deny');
+});
+
+test('decideConnect: a file: URL is refused whatever the rules', () => {
+  const refused = { verdict: 'local-file' };
+  const wildcard = [{ kind: 'wildcard' }];
+  assert.deepEqual(decideConnect('file:///etc/passwd', [], new Set()), refused);
+  assert.deepEqual(decideConnect('file:///etc/passwd', wildcard, new Set()), refused);
+  assert.deepEqual(decideConnect('FILE:///etc/passwd', wildcard, new Set()), refused);
+  // One with a host, which a host rule would otherwise match.
+  assert.deepEqual(decideConnect('file://server/x', [{ kind: 'host', host: 'server' }], new Set()), refused);
+  // From a file: page too: Chrome gives every local file the bare
+  // `file://` origin, so "own origin" would be the whole disk.
+  assert.deepEqual(decideConnect('file:///home/me/secret.txt', wildcard, new Set(), 'file://'), refused);
 });
 
 test('decideConnect: a non-http(s) URL with a host is denied, not asked about', () => {
@@ -177,9 +189,4 @@ test('decideConnect: the page\'s own origin is allowed whatever the rules', () =
   // Exact origin: another scheme or port is cross-origin.
   assert.deepEqual(decideConnect('http://site.org/data', [], new Set(), 'https://site.org'), ask('site.org'));
   assert.deepEqual(decideConnect('https://site.org:8443/data', [], new Set(), 'https://site.org'), ask('site.org'));
-});
-
-test('decideConnect: a file: page has no origin to share', () => {
-  // Chrome gives every local file the bare `file://` origin.
-  assert.equal(decideConnect('file:///home/me/secret.txt', [], new Set(), 'file://').verdict, 'deny');
 });

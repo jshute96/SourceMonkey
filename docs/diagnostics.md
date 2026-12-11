@@ -380,7 +380,7 @@ constant, so the copies can't drift:
 | Helper | Covers |
 |--------|--------|
 | `gmXhrError` (`gm-connect.ts`) | every failure `GM_xmlhttpRequest` hands back to a script |
-| `connectBlockedMessage`, `connectDeniedMessage`, `connectCancelledMessage`, `connectUnansweredMessage`, `connectPromptFailedMessage` (`gm-connect.ts`) | the pre-flight and post-redirect `@connect` refusals |
+| `connectBlockedMessage`, `connectDeniedMessage`, `connectCancelledMessage`, `connectUnansweredMessage`, `connectPromptFailedMessage`, `localFileRefusedMessage` (`gm-connect.ts`) | the pre-flight and post-redirect refusals |
 | `NO_ORIGINATOR_TAB` (`background.ts`) | the GM handlers that reply when the calling tab can't be identified |
 | `NOTIFICATIONS_UNAVAILABLE` (`gm-notification.ts`) | both guards on `chrome.notifications` |
 | `LOCATION_SHAPES` (`file-locations.ts`) | the Add-field and preview validators' description of a valid location |

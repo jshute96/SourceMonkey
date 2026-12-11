@@ -292,6 +292,7 @@ import {
   decideConnect,
   extractSelfHosts,
   gmXhrError,
+  localFileRefusedMessage,
   parseConnectRules,
 } from '../gm-connect.js';
 import { getValue } from '../userscript-header.js';
@@ -4467,6 +4468,8 @@ async function loadConnectPolicy(
           return gmXhrError(decision.reason);
         case 'deny':
           return connectBlockedMessage(decision.reason);
+        case 'local-file':
+          return localFileRefusedMessage();
         case 'ask': {
           const outcome = await askConnect({
             scriptId,

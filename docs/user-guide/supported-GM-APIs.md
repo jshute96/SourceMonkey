@@ -861,10 +861,7 @@ port), or to a host its `@connect` lines allow. See
 write them.
 
 For any other `http:` or `https:` host, SourceMonkey asks the user in
-a prompt, as TM does. A request to another kind of URL is refused
-unless the script has `@connect *`.
-
-The prompt's answers:
+a prompt, as TM does. The prompt's answers:
 
 - **Allow once** or **Cancel** applies only to the requests waiting.
   The next request asks again. Closing the prompt counts as **Cancel**.
@@ -873,6 +870,14 @@ The prompt's answers:
   or removes the script.
 - A request whose prompt gets no answer in 4 minutes fails, and the
   prompt closes. A script can have at most 3 prompts open at once.
+
+Requests to other kinds of URL never open the prompt:
+
+- A local file (a `file:` URL) is always refused, even with
+  `@connect *`. To use a file that comes with the script, list it as a
+  [`@resource`](supported-headers.md#resource).
+- Any other kind, such as `data:`, is refused unless the script has
+  `@connect *`.
 
 A refused request calls `onerror`, with an error that explains why.
 

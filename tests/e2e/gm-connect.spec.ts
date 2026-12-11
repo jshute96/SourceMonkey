@@ -7,6 +7,7 @@
 // The tests answer it in its window, by closing the window, or through
 // the worker as sm-dev does.
 
+import { pathToFileURL } from 'node:url';
 import type { BrowserContext, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
@@ -328,7 +329,7 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await page.close();
   });
 
-  test('@connect * allows everything', async ({ extensionContext, fixtureServer, sm }) => {
+  test('@connect * allows any host', async ({ extensionContext, fixtureServer, sm }) => {
     dataServer.setRoute('/anywhere', 'wild', { contentType: 'text/plain' });
     await install(sm, fixtureServer.baseUrl, requestBody(`${dataServer.baseUrl}/anywhere`), ['*']);
     const page = await extensionContext.newPage();
@@ -363,6 +364,18 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     await expect(page.locator('body')).toHaveAttribute(
       'data-sm-err', /This script's @connect rules don't allow this request\. A data: URL has no host to allow/);
+    await page.close();
+  });
+
+  test('a local file is refused, even with @connect *', async ({ extensionContext, fixtureServer, sm }) => {
+    // The script's own file: one the extension can read, since it loaded
+    // the script from it.
+    const url = `${pathToFileURL(scriptsDir.path).href.replace(/\/$/, '')}/a.user.js`;
+    await install(sm, fixtureServer.baseUrl, requestBody(url), ['*']);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /Scripts are not allowed to read local files/);
+    expect(await page.locator('body').getAttribute('data-sm-text')).toBeNull();
     await page.close();
   });
 
