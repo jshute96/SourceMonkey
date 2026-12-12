@@ -170,8 +170,7 @@
       .meta-row .installed-note[hidden] { display: none; }
       .meta-row .installed-note button { font-weight: 400; }
       .meta-row .toggle input[type="checkbox"] { cursor: pointer; margin: 0; }
-      .meta-row .toggle.toggle-disabled { cursor: not-allowed; opacity: 0.5; }
-      .meta-row .toggle.toggle-disabled input[type="checkbox"] { cursor: not-allowed; }
+      .meta-row .toggle.collection-off { opacity: 0.5; }
       .message { margin: 0 0 0.5em; }
       .message.error { color: #b00; }
       .message.refresh-failed { color: #c2410c; }
@@ -742,10 +741,9 @@
       }
       .versions-table .toggle input[type="checkbox"] { cursor: pointer; margin: 0; }
       /* Same treatment as the controls-row toggle when the parent
-         collection is off: the box can't be clicked, so it must not look
+         collection is off: dimmed, since the copy won't run, but still
          clickable. */
-      .versions-table .toggle.toggle-disabled { cursor: not-allowed; opacity: 0.5; }
-      .versions-table .toggle.toggle-disabled input[type="checkbox"] { cursor: not-allowed; }
+      .versions-table .toggle.collection-off { opacity: 0.5; }
       /* Trash can, in its own column just left of the refetch arrow,
          right-aligned so any slack sits on its far side (see
          `fitSpannedHeader`), with the controls row's gap between the

@@ -165,21 +165,23 @@ test.describe('collections page live updates', () => {
     await expect(checkbox).not.toBeChecked();
     await expect(row).toHaveClass(/disabled/);
 
-    // Collection-level disable greys the whole section and hard-disables the
-    // per-script checkbox (its underlying value is preserved). The
-    // collection's OWN toggle has to follow too — it lives in the section
-    // header, and nothing on this page clicked it, so a greyed-out
-    // section under a checked "on" toggle is the state to avoid.
+    // Collection-level disable greys the whole section and dims the
+    // per-script checkbox, which still works (its value is preserved).
+    // The collection's OWN toggle has to follow too — it lives in the
+    // section header, and nothing on this page clicked it, so a
+    // greyed-out section under a checked "on" toggle is the state to
+    // avoid.
     await sm.setCollectionEnabled(collection!.id, false);
     await expect(section).toHaveClass(/disabled/);
-    await expect(checkbox).toBeDisabled();
+    await expect(row.locator('.toggle')).toHaveClass(/collection-off/);
+    await expect(checkbox).toBeEnabled();
     await expect(sourceCheckbox).not.toBeChecked();
 
     // And back: re-enabling elsewhere re-checks it and ungreys the row.
     await sm.setCollectionEnabled(collection!.id, true);
     await expect(section).not.toHaveClass(/disabled/);
     await expect(sourceCheckbox).toBeChecked();
-    await expect(checkbox).toBeEnabled();
+    await expect(row.locator('.toggle')).not.toHaveClass(/collection-off/);
 
     await page.close();
   });
@@ -638,15 +640,16 @@ test.describe('viewer live updates', () => {
     const checkbox = page.locator('#enable-checkbox');
     const label = page.locator('#enable-label');
     await expect(checkbox).toBeEnabled();
-    await expect(label).not.toHaveClass(/toggle-disabled/);
+    await expect(label).not.toHaveClass(/collection-off/);
 
     // Collection disabled from the collections page / another tab: the viewer's
-    // Enable toggle greys out without a reload.
+    // Enable toggle dims without a reload, and still works.
     await sm.setCollectionEnabled(collection!.id, false);
     // The viewer hears of it through a storage change, which can be slow
     // to arrive when the whole suite runs in parallel.
-    await expect(checkbox).toBeDisabled({ timeout: 15_000 });
-    await expect(label).toHaveClass(/toggle-disabled/);
+    await expect(label).toHaveClass(/collection-off/, { timeout: 15_000 });
+    await expect(label).toHaveAttribute('title', /Script will not run because its collection is disabled/);
+    await expect(checkbox).toBeEnabled();
 
     await page.close();
   });

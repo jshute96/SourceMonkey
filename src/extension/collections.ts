@@ -54,7 +54,7 @@ import {
   writeSetting,
 } from './worker-client.js';
 import { identityKey } from './script-identity.js';
-import { watchSoloModifier } from './solo-click.js';
+import { enableTitle, watchSoloModifier } from './solo-click.js';
 import {
   pendingSuggestions, SHOW_SUGGESTIONS_KEY, type Suggestion,
 } from '../suggestions.js';
@@ -65,7 +65,6 @@ import {
   type LocalFileScope,
 } from '../local-file-overrides.js';
 import {
-  COLLECTION_OFF_TITLE,
   effectiveDisplayName,
   makeCollectionTypeBubble,
   makeSchemeChip,
@@ -77,6 +76,11 @@ import { openCollectionDialog, type CollectionDialogRequest } from './collection
 import { openExportDialog } from './export-dialog.js';
 import { openImportDialog } from './import-dialog.js';
 import { closeDetachedMenu, closeMenu, moreMenuButton, openMenu } from './more-menu.js';
+import {
+  openVersionMenu, updateVersionMenu, versionMenuKey, versionsButton,
+  type VersionMenuActions, type VersionMenuModel, type VersionPill,
+} from './version-menu.js';
+import { copiesIndex, versionCopy } from './version-copies.js';
 import {
   HELP_URL, installScriptLinkHandler, namedPageUrl, onNamedTabFocus, openExtensionTab, openNamedTab, openTabBeside, wireOpenButton,
 } from './page-links.js';
@@ -161,7 +165,9 @@ import {
 } from './file-access.js';
 import { probeUserScriptsApi, USER_SCRIPTS_OFF_HEADING, userScriptsFixLine } from './user-scripts-access.js';
 import { readScriptsOn, SCRIPTS_ON_KEY } from './scripts-switch.js';
-import { SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE } from './popup-view.js';
+import {
+  POPUP_PILL_CLICK_HINT, SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE,
+} from './popup-view.js';
 
 // The page needs its own copy of the cached GitHub token for the reads
 // it still makes itself (the collection dialog's location probe).
@@ -547,6 +553,156 @@ function paintStatusCell(
   cell.appendChild(link);
 }
 
+// ---------- Versions column ----------
+//
+// A script with more than one installed copy gets the versions button
+// (version-menu.ts) in the column after Name. What it counts and lists
+// comes from every script row the page last read, kept here, so a
+// repaint of a few rows updates it without reading every row again.
+
+interface VersionState {
+  scripts: Map<string, ScriptMeta>;
+  collections: StoredCollection[];
+  copiesOf: (script: ScriptMeta) => ScriptMeta[];
+}
+let versionState: VersionState | null = null;
+
+function setVersionState(collections: readonly StoredCollection[], scripts: Iterable<ScriptMeta>): void {
+  const byId = new Map([...scripts].map((s) => [s.id, s] as const));
+  const pathOf = new Map(collections.map((c) => [c.id, c.path] as const));
+  versionState = {
+    scripts: byId,
+    collections: [...collections],
+    copiesOf: copiesIndex([...byId.values()], (id) => pathOf.get(id)),
+  };
+}
+
+// The copies of `id` the menu lists, the script itself included, or
+// none when there is only the one.
+function versionCopiesOf(id: string): ScriptMeta[] {
+  const script = versionState?.scripts.get(id);
+  if (!script || !versionState) return [];
+  const known = new Set(versionState.collections.map((c) => c.id));
+  // The rows as stored now: the index may hold older ones.
+  const state = versionState;
+  const copies = state.copiesOf(script)
+    .map((s) => state.scripts.get(s.id) ?? s)
+    .filter((s) => known.has(s.collectionId));
+  return copies.length > 1 ? copies : [];
+}
+
+// Fill one row's versions cell, when what it shows changed.
+function paintVersionCell(cell: HTMLTableCellElement, id: string, name: string): void {
+  const count = versionCopiesOf(id).length;
+  // The name too: the button's accessible name carries it.
+  const key = JSON.stringify([count, name]);
+  if (cell.dataset.count === key) return;
+  cell.dataset.count = key;
+  cell.replaceChildren();
+  if (count === 0) return;
+  const btn = versionsButton(count, name);
+  btn.addEventListener('click', () => {
+    const model = versionMenuModel(id);
+    if (model) openVersionMenu(btn, id, model, VERSION_MENU_ACTIONS);
+  });
+  cell.appendChild(btn);
+}
+
+// Every row's versions cell, and the open menu, after the copies changed.
+function paintVersionCells(): void {
+  for (const row of collectionsEl.querySelectorAll<HTMLTableRowElement>('.script-table tr[data-script-id]')) {
+    const cell = row.querySelector<HTMLTableCellElement>('td.versions-cell');
+    const id = row.dataset.scriptId!;
+    const script = versionState?.scripts.get(id);
+    if (cell && script) paintVersionCell(cell, id, scriptLabelOf(script));
+  }
+  for (const table of collectionsEl.querySelectorAll<HTMLTableElement>('table.script-table')) {
+    syncVersionsColumn(table);
+  }
+  const key = versionMenuKey();
+  if (key) {
+    const btn = collectionsEl.querySelector<HTMLButtonElement>(`tr[data-script-id="${cssEscape(key)}"] button.versions-btn`);
+    updateVersionMenu(btn, btn ? versionMenuModel(key) : null, VERSION_MENU_ACTIONS);
+  }
+}
+
+// Hide the versions column, heading and all, in a table where no row
+// has a button: a heading over an empty column reads as missing data.
+// Hidden rather than removed, so a copy appearing later only shows it.
+function syncVersionsColumn(table: HTMLTableElement): void {
+  table.classList.toggle('no-versions', !table.querySelector('td.versions-cell button.versions-btn'));
+}
+
+function scriptLabelOf(script: ScriptMeta): string {
+  return (script.header ? getValue(script.header, 'name')?.trim() : '') || script.relativePath;
+}
+
+function versionMenuModel(id: string): VersionMenuModel | null {
+  const copies = versionCopiesOf(id);
+  const state = versionState;
+  if (copies.length === 0 || !state) return null;
+  const pathOf = new Map(state.collections.map((c) => [c.id, c.path] as const));
+  const own = state.scripts.get(id)!;
+  return {
+    scriptName: scriptLabelOf(own),
+    copies: copies.map((s) => versionCopy(s, pathOf.get(s.collectionId))),
+    collections: state.collections.map((c) => ({
+      id: c.id, name: effectiveDisplayName(c), path: c.path, enabled: isCollectionEnabled(c),
+    })),
+    pillFor: (copy) => {
+      const script = state.scripts.get(copy.id);
+      return script ? versionPill(script) : null;
+    },
+  };
+}
+
+// The menu's pill for a copy: only the statuses that say something is
+// wrong with the copy itself, worded and titled as the Status column.
+function versionPill(script: ScriptMeta): VersionPill | null {
+  const outdated = currentOutdated.get(script.id) ?? scriptOutdatedProbe(script);
+  const rejection = currentRejections[script.id];
+  const effective = effectiveScriptStatus(
+    { status: script.status, refreshError: script.refreshError },
+    currentLogLevels.get(script.id), outdated !== undefined && outdated !== null, rejection !== undefined,
+  );
+  let detail: string | undefined;
+  let className = 'tone-error';
+  if (effective === 'invalid') {
+    detail = script.errorMessage ? describeDiagnostic(script.errorMessage, script.errorLocation) : undefined;
+  } else if (effective === 'rejected') {
+    detail = rejection;
+  } else if (effective === 'refresh-failed') {
+    detail = script.refreshError;
+  } else if (effective === 'outdated' && outdated) {
+    detail = `Version ${outdated.version} at ${probeLabel(outdated.kinds)}: ${outdated.url}`;
+    className = 'tone-warning';
+  } else {
+    return null;
+  }
+  const label = formatScriptStatusLabel(effective);
+  return { label, className, title: `${detail || label}\n${POPUP_PILL_CLICK_HINT}` };
+}
+
+const VERSION_MENU_ACTIONS: VersionMenuActions = {
+  async setEnabled(id, enabled, solo) {
+    try {
+      const { changed } = await setScriptEnabledExclusive(id, enabled, solo, 'versions');
+      applyEnableResult(changed, [id]);
+    } catch (err) {
+      onEnableFailure(err);
+    }
+  },
+  wireLink(a, link) {
+    if (link.kind === 'collection') {
+      // This page: scroll to the collection's section.
+      a.href = `#${collectionAnchorId(link.id)}`;
+      return;
+    }
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+  },
+};
+
 // ---------- Live repaint from storage ----------
 
 // The page is repainted from storage whenever anything it displays may
@@ -659,6 +815,9 @@ function writtenSinceRead(key: string): boolean {
 // collection's toggle), noted as written with these.
 function applyEnableResult(changed: readonly ScriptMeta[], also: readonly string[] = []): void {
   noteWritten([...also, ...changed.map((s) => s.id)]);
+  // The versions menu reads which copies are on from here, so it shows
+  // the write before a repaint reads it back.
+  if (versionState) for (const script of changed) versionState.scripts.set(script.id, script);
   const sections = new Set<HTMLElement>();
   for (const script of changed) {
     const row = collectionsEl.querySelector<HTMLTableRowElement>(`tr[data-script-id="${cssEscape(script.id)}"]`);
@@ -731,6 +890,11 @@ async function repaintScriptRows(changed: ReadonlySet<string>, timer: PhaseTimer
   }
   // A rebuilt Name cell may need a different icon column width.
   for (const [table, pending] of settling) fitIconColumns(table, pending);
+  if (versionState) {
+    for (const script of scripts) versionState.scripts.set(script.id, script);
+    setVersionState(versionState.collections, versionState.scripts.values());
+    paintVersionCells();
+  }
   for (const section of sections) refreshBulkToggle(section);
   // Its usage figure moves with any write, while it's up.
   const liveIds = [...collectionsEl.querySelectorAll<HTMLElement>('section.collection')]
@@ -788,6 +952,7 @@ async function repaintSections(timer: PhaseTimer): Promise<void> {
   // new one has already recorded it.
   forgetScriptsExcept(new Set(allScripts.map((s) => s.id)));
   syncSuggestions(collections, allScripts);
+  setVersionState(collections, allScripts);
 
   const wanted = new Set(collections.map((s) => s.id));
   for (const section of [
@@ -824,6 +989,7 @@ async function repaintSections(timer: PhaseTimer): Promise<void> {
   refreshMoveButtons();
   markDiskChanges();
   closeDetachedMenu();
+  paintVersionCells();
   timer.mark('paint');
 }
 
@@ -1143,23 +1309,14 @@ function syncScriptRow(
   //
   // `checked` is also skipped when a write from this page landed on the
   // row after this repaint read storage: what it read is older than what
-  // the row shows (see `noteWritten`). `disabled` follows the collection,
-  // which that write didn't change.
+  // the row shows (see `noteWritten`).
   const busy = !!label?.querySelector('.busy-spinner');
   const stale = writtenSinceRead(script.id);
-  if (cb && !busy) {
-    if (!stale) cb.checked = isScriptEnabled(script);
-    cb.disabled = !collectionOn;
-  }
+  if (cb && !busy && !stale) cb.checked = isScriptEnabled(script);
   const scriptOn = stale && cb ? cb.checked : isScriptEnabled(script);
   // Mirror applyCollectionEnabledToDom's label upkeep, spinner or not:
-  // this is the parent collection's state, not the user's click, and
-  // the restore in setToggleBusy reads `toggle-disabled` back to settle
-  // the checkbox.
-  if (label) {
-    label.classList.toggle('toggle-disabled', !collectionOn);
-    label.title = collectionOn ? ENABLE_TITLE : COLLECTION_OFF_TITLE;
-  }
+  // this is the parent collection's state, not the user's click.
+  if (label) paintScriptToggleLabel(label, collectionOn);
   row.classList.toggle('disabled', !collectionOn || !scriptOn);
   return repainted;
 }
@@ -1512,6 +1669,7 @@ async function render(startup = false): Promise<void> {
   // unlisted row can't make the box differ between the two.
   const listed = new Set(collections.flatMap((c) => c.scriptIds));
   syncSuggestions(collections, allScripts.filter((s) => listed.has(s.id)));
+  setVersionState(collections, allScripts.filter((s) => listed.has(s.id)));
   if (collections.length === 0) {
     collectionsEl.appendChild(emptyPlaceholder());
     return;
@@ -1669,7 +1827,6 @@ async function renderCollectionSection(collection: StoredCollection): Promise<HT
   // per-script toggle column below.
   const enableLabel = makeToggle(
     collectionOn,
-    false,
     (next, label, solo) => void onToggleCollection(collection.id, next, label, solo).catch(onEnableFailure),
     'Enable scripts under this collection',
   );
@@ -1838,10 +1995,10 @@ async function renderScriptTable(collection: StoredCollection, collectionOn: boo
   bulkHead.className = 'toggle-cell';
   const bulkBtn = makeBulkToggle(
     allOn,
-    !collectionOn,
     (solo) => void onBulkToggleScripts(collection.id, bulkBtn, solo).catch(onEnableFailure),
     bulkTitle(collectionOn, allOn),
   );
+  bulkBtn.classList.toggle('collection-off', !collectionOn);
   bulkHead.appendChild(bulkBtn);
   headRow.appendChild(bulkHead);
 
@@ -1857,6 +2014,15 @@ async function renderScriptTable(collection: StoredCollection, collectionOn: boo
       const schemeTh = document.createElement('th');
       schemeTh.setAttribute('aria-label', 'Source');
       headRow.appendChild(schemeTh);
+    }
+    if (label === 'Name') {
+      // The versions column. No visible heading, like the remove
+      // column: the buttons explain themselves, and a word would be
+      // wider than they are. Named for screen readers.
+      const versionsTh = document.createElement('th');
+      versionsTh.className = 'versions-cell';
+      versionsTh.setAttribute('aria-label', 'Versions');
+      headRow.appendChild(versionsTh);
     }
   }
   // Trailing column carries the per-row remove button: every container
@@ -1880,6 +2046,7 @@ async function renderScriptTable(collection: StoredCollection, collectionOn: boo
     settled.push(iconCount);
   }
   table.appendChild(tbody);
+  syncVersionsColumn(table);
   fitIconColumns(table, settled);
   return table;
 }
@@ -1908,12 +2075,13 @@ function renderScriptRow(
 
   const toggleCell = document.createElement('td');
   toggleCell.className = 'toggle-cell';
-  toggleCell.appendChild(makeToggle(
+  const scriptToggle = makeToggle(
     scriptOn,
-    !collectionOn,    // disabled (greyed out) when the parent collection is off
     (next, label, solo) => void onToggleScript(script.id, next, label, solo).catch(onEnableFailure),
-    collectionOn ? ENABLE_TITLE : COLLECTION_OFF_TITLE,
-  ));
+    ENABLE_TITLE,
+  );
+  paintScriptToggleLabel(scriptToggle, collectionOn);
+  toggleCell.appendChild(scriptToggle);
   tr.appendChild(toggleCell);
 
   const nameCell = document.createElement('td');
@@ -1928,6 +2096,11 @@ function renderScriptRow(
     paintSchemeCell(schemeCell, script);
     tr.appendChild(schemeCell);
   }
+
+  const versionsCell = document.createElement('td');
+  versionsCell.className = 'versions-cell';
+  paintVersionCell(versionsCell, script.id, scriptLabelOf(script));
+  tr.appendChild(versionsCell);
 
   const sizeCell = document.createElement('td');
   sizeCell.className = 'size-cell';
@@ -2932,7 +3105,6 @@ function renderTombstoneRow(
   appendWithSlashBreaks(name, nameCellText(script, inContainer));
   nameCell.appendChild(name);
   tr.appendChild(nameCell);
-
   // For column parity with the live table. A container collection can't
   // actually reach here — its scan is built from the scripts it holds,
   // so nothing in one ever reads as vanished — but a table whose rows
@@ -2943,6 +3115,11 @@ function renderTombstoneRow(
     paintSchemeCell(schemeCell, script);
     tr.appendChild(schemeCell);
   }
+
+  // An empty versions cell, so the columns line up.
+  const versionsCell = document.createElement('td');
+  versionsCell.className = 'versions-cell';
+  tr.appendChild(versionsCell);
 
   const sizeCell = document.createElement('td');
   sizeCell.className = 'size-cell';
@@ -3148,20 +3325,16 @@ function findSection(collectionId: string): HTMLElement | null {
 
 // Apply a collection enable/disable to its section without rebuilding it:
 // flip the section's `.disabled` class and its own header toggle,
-// retitle the per-script toggle labels, enable/disable each per-script
-// checkbox, and update the bulk-toggle's disabled state. Per-script
+// dim and retitle the per-script toggle labels (their checkboxes still
+// work), and update the bulk-toggle's disabled state. Per-script
 // `enabled` values are preserved in storage, so the row classes
 // recompute from each checkbox's current `checked`.
 //
 // A checkbox whose label carries a `.busy-spinner` belongs to a click
 // this page is still awaiting, and is left alone: it shows the value the
 // user just picked, and the handler's `finally` settles it. The label's
-// styling and tooltip are updated anyway — they say what the COLLECTION is,
-// not what the user clicked, and `setToggleBusy`'s restore reads
-// `toggle-disabled` back to decide the checkbox's final disabled state.
-// Skipping the label too would leave a checkbox enabled under a collection
-// that was disabled while its spinner was up, with nothing left to
-// repaint it.
+// styling and tooltip are updated anyway: they say what the COLLECTION is,
+// not what the user clicked.
 function applyCollectionEnabledToDom(section: HTMLElement, enabled: boolean): void {
   section.classList.toggle('disabled', !enabled);
 
@@ -3180,9 +3353,7 @@ function applyCollectionEnabledToDom(section: HTMLElement, enabled: boolean): vo
     const cb = row.querySelector<HTMLInputElement>('.toggle input[type="checkbox"]');
     const lab = row.querySelector<HTMLLabelElement>('.toggle');
     if (!cb || !lab) continue;
-    lab.classList.toggle('toggle-disabled', !enabled);
-    lab.title = enabled ? ENABLE_TITLE : COLLECTION_OFF_TITLE;
-    if (!lab.querySelector('.busy-spinner')) cb.disabled = !enabled;
+    paintScriptToggleLabel(lab, enabled);
     row.classList.toggle('disabled', !enabled || !cb.checked);
   }
 
@@ -3202,19 +3373,27 @@ function refreshBulkToggle(section: HTMLElement): void {
   // paints it transparent under the spinner, and it needs to be correct
   // for the moment the spinner clears.
   btn.textContent = allOn ? '−' : '+';
-  // The disabled state must NOT be written while busy: setBulkBusy holds
-  // the button disabled while its spinner is up. A bulk toggle writes
-  // every row at once, and the echo of that write reaches this function
-  // once per row — each call would otherwise re-enable the button
-  // mid-operation.
-  if (!btn.classList.contains('busy')) btn.disabled = !collectionOn;
+  // Usable under a disabled collection too, as the script boxes are.
+  // Its disabled state belongs to setBulkBusy, which holds it while the
+  // spinner is up.
+  btn.classList.toggle('collection-off', !collectionOn);
 }
 
+// A script's enable box under a disabled collection still works: ticking
+// it picks that copy (docs/script-enablement.md). It is dimmed with the
+// rest of the row, and its tooltip says why it won't run.
+function paintScriptToggleLabel(label: HTMLLabelElement, collectionOn: boolean): void {
+  label.classList.toggle('collection-off', !collectionOn);
+  label.title = enableTitle(false, !collectionOn);
+}
+
+// Under a disabled collection, a second line says why the scripts
+// won't run, as on the script boxes.
 function bulkTitle(collectionOn: boolean, allOn: boolean): string {
-  if (!collectionOn) return COLLECTION_OFF_TITLE;
-  return allOn
+  const title = allOn
     ? 'Disable all scripts in this collection'
     : 'Enable all scripts in this collection (one copy of each)';
+  return collectionOn ? title : `${title}\nScripts will not run because the collection is disabled`;
 }
 
 function removeEmptyPlaceholder(): void {
@@ -3234,7 +3413,7 @@ function removeEmptyPlaceholder(): void {
 // collection sideways until the write landed.
 function setToggleBusy(label: HTMLLabelElement, busy: boolean): void {
   const cb = label.querySelector<HTMLInputElement>('input[type="checkbox"]');
-  if (cb) cb.disabled = busy || label.classList.contains('toggle-disabled');
+  if (cb) cb.disabled = busy;
   let spinner = label.querySelector<HTMLElement>('.busy-spinner');
   if (busy) {
     if (!spinner) {
@@ -3292,7 +3471,6 @@ function setAddFormBusy(busy: boolean): void {
 // own affordance without confusing screen-readers about its state.
 function makeBulkToggle(
   allOn: boolean,
-  disabled: boolean,
   // `solo`: Ctrl/Cmd was held.
   onClick: (solo: boolean) => void,
   title: string,
@@ -3300,7 +3478,6 @@ function makeBulkToggle(
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'bulk-toggle';
-  btn.disabled = disabled;
   btn.title = title;
   btn.textContent = allOn ? '−' : '+';
   btn.addEventListener('click', (ev) => { if (!btn.disabled) onClick(ev.ctrlKey || ev.metaKey); });
@@ -3308,25 +3485,21 @@ function makeBulkToggle(
 }
 
 // A label-wrapped checkbox so the user has a generous click target.
-// `disabled: true` greys it out without losing the underlying value.
 // The change handler receives the new value AND the label, so flow
 // handlers can attach a spinner to it while async work is in flight.
 function makeToggle(
   checked: boolean,
-  disabled: boolean,
   // `solo`: the click held Ctrl/Cmd (`watchSoloModifier`).
   onChange: (next: boolean, label: HTMLLabelElement, solo: boolean) => void,
   title: string,
 ): HTMLLabelElement {
   const label = document.createElement('label');
   label.className = 'toggle';
-  if (disabled) label.classList.add('toggle-disabled');
   label.title = title;
 
   const cb = document.createElement('input');
   cb.type = 'checkbox';
   cb.checked = checked;
-  cb.disabled = disabled;
   const takeSolo = watchSoloModifier(cb);
   cb.addEventListener('change', () => onChange(cb.checked, label, takeSolo()));
   label.appendChild(cb);

@@ -9,6 +9,7 @@ import { RUN_SCRIPT_LABEL } from '../userscript-header.js';
 import { compareScriptNames } from '../script-display.js';
 import { comparePreferred, preferredCopy } from './copy-preference.js';
 import { isSettling, runsHere, skippedOnDocument, type BadgeRow, type RowStatus, type TabMatchState } from './tab-status.js';
+import type { VersionCopy } from './version-copies.js';
 
 // The badge's statuses, plus the ones only the popup shows:
 //   - PENDING: enabled since the page loaded; a reload would run it.
@@ -210,6 +211,10 @@ export interface PopupView {
   // tab's popup (`popup-commands-open.ts`). Only in the popup's own
   // view, not a badge paint's.
   commandsOpen?: Record<string, boolean>;
+  // Every installed copy of each listed script that has more than one,
+  // by row id, for the versions menu (version-menu.ts). Only in the
+  // popup's own view.
+  versions?: Record<string, VersionCopy[]>;
 }
 
 export { RUN_SCRIPT_LABEL };
@@ -270,6 +275,9 @@ export interface PopupSetEnabledRequest {
   type: typeof POPUP_SET_ENABLED_MESSAGE; target: 'script' | 'collection' | 'all'; id: string; enabled: boolean;
   // Ctrl/Cmd-clicked: change only this, leaving other copies alone.
   solo?: boolean;
+  // A pick from the versions menu, which follows the versions rule
+  // (`copiesToTurnOffFromVersions`). A script's checkbox doesn't set it.
+  fromVersions?: boolean;
 }
 export interface PopupSetCommandsOpenRequest {
   type: typeof POPUP_SET_COMMANDS_OPEN_MESSAGE; tabId: number; scriptId: string; open: boolean;
@@ -278,7 +286,9 @@ export interface PopupChangedMessage { type: typeof POPUP_CHANGED_MESSAGE; tabId
 export interface PopupCloseMessage { type: typeof POPUP_CLOSE_MESSAGE }
 export interface PopupClosingMessage { type: typeof POPUP_CLOSING_MESSAGE }
 
-const DEFAULT_TOOLTIPS: Record<PopupStatus, string> = {
+// What each status means, before any detail a row adds. Also the
+// versions menu's tooltip for a copy the popup doesn't list.
+export const POPUP_STATUS_TOOLTIPS: Record<PopupStatus, string> = {
   OK: 'Running on this page',
   ERROR: 'The script reported an error on this page',
   REJECTED: 'Chrome refused to register this script, so it can\'t run',
@@ -334,7 +344,7 @@ function notLoadedReason(state: TabMatchState, nameOf: (id: string) => string): 
   if (state.skipOnly !== undefined) return `Not run: the page was reloaded with only ${nameOf(state.skipOnly)}`;
   if (state.skipWithout !== undefined) return 'Not run: the page was reloaded without this script';
   if (state.smDevAllow !== undefined) return SM_DEV_KEPT_OUT;
-  return DEFAULT_TOOLTIPS.NOT_LOADED;
+  return POPUP_STATUS_TOOLTIPS.NOT_LOADED;
 }
 
 // What a reload would settle, by the statuses of the rows shown.
@@ -525,7 +535,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
 
     let tooltip: string | null = null;
     if (status) {
-      let text = DEFAULT_TOOLTIPS[status];
+      let text = POPUP_STATUS_TOOLTIPS[status];
       if (status === 'OK' && badge?.framesOnly) text = FRAMES_OK_TOOLTIP;
       if (status === 'ERROR' && badge?.message) text = badge.message;
       if (status === 'REJECTED' && input.rejected[s.id]) text = input.rejected[s.id]!;
@@ -534,7 +544,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
         text = s.manual ? SM_DEV_KEPT_OUT : !active ? SCRIPTS_OFF_NOT_RUN : notLoadedReason(state, nameOf);
       }
       if (status === 'UNTRACKED' && state?.loadedWithoutUserscripts && !state.loadedBefore) text = LOADED_WITHOUT_USERSCRIPTS_TOOLTIP;
-      if (status === 'INVALID' && s.invalid) text = `${DEFAULT_TOOLTIPS.INVALID}: ${s.invalid}`;
+      if (status === 'INVALID' && s.invalid) text = `${POPUP_STATUS_TOOLTIPS.INVALID}: ${s.invalid}`;
       if (movedOnly) text = MOVED_ONLY_TOOLTIP;
       if (status === 'STILL_RUNNING' && isOn(s)) {
         text = 'Script injection was turned off since this page loaded. This script keeps running until a reload.';

@@ -19,11 +19,13 @@ import {
   POPUP_RUN_SCRIPT_MESSAGE,
   RUN_SCRIPT_LABEL,
   POPUP_NOT_INJECTABLE,
+  POPUP_PILL_CLICK_HINT,
   POPUP_PORT_PREFIX,
   POPUP_RELOAD_MESSAGE,
   POPUP_SET_ENABLED_MESSAGE,
   POPUP_SET_COMMANDS_OPEN_MESSAGE,
   POPUP_STATUS_LABELS,
+  POPUP_STATUS_TOOLTIPS,
   POPUP_VIEW_MESSAGE,
   RELOAD_NO_SCRIPTS_LABEL,
   REMOVED_GROUP_ID,
@@ -57,12 +59,16 @@ import { touchesStructuralRows } from './structural-keys.js';
 import { enableTitle, watchSoloModifier } from './solo-click.js';
 import { ENABLE_TITLE, viewerUrl } from '../script-display.js';
 import { ignoreResizeObserverLoopErrors } from './resize-observer-loop.js';
+import {
+  openVersionMenu, updateVersionMenu, versionMenuKey, versionsButton,
+  type VersionMenuActions, type VersionMenuModel, type VersionPill,
+} from './version-menu.js';
+import type { VersionCopy } from './version-copies.js';
 import { probeUserScriptsApi, USER_SCRIPTS_OFF_HEADING, userScriptsFixLine } from './user-scripts-access.js';
 
-// The checkbox tooltip's second line under a disabled collection: the
-// box still sets the script's own flag, which has no effect for now.
-const SCRIPT_COLLECTION_OFF_HINT = 'Script will not run because its collection is disabled';
-// The same, while the global switch is off.
+// The checkbox tooltip's second line while the global switch is off:
+// the box still sets the script's own flag, which has no effect for now.
+// (Under a disabled collection, `enableTitle` adds its own line.)
 const SCRIPT_ALL_OFF_HINT = 'Script will not run because script injection is off';
 
 const COLLECTION_SWITCH_TITLE = 'Enable scripts under this collection';
@@ -274,6 +280,13 @@ function render(v: PopupView | null): void {
     if (anchor && !holdRows) anchor.top += grew;
     if (anchor) restoreAnchor(anchor);
     listShown = scriptsEl.querySelector('.row') !== null;
+    // An open versions menu follows its row's new button, and shows
+    // the copies as they are now.
+    const key = versionMenuKey();
+    if (key) {
+      const btn = scriptsEl.querySelector<HTMLButtonElement>(`.row[data-script-id="${CSS.escape(key)}"] button.versions-btn`);
+      updateVersionMenu(btn, btn && v ? versionMenuModel(v, key) : null, VERSION_MENU_ACTIONS);
+    }
   }
 }
 
@@ -477,7 +490,8 @@ function draw(v: PopupView | null): void {
 // the first view, and kept for as long as the popup is open. A toggle
 // or a reload then changes rows in place rather than moving them, so
 // the row under the pointer stays under it. Reopening the popup sorts
-// afresh.
+// afresh, and so does a reload started here (`resetLayout`): the page
+// starts over, so its rows do too.
 //
 // The worker is sent every id placed here (`keepIds`), so a placed row
 // keeps being listed even when another copy of its script becomes the
@@ -490,6 +504,11 @@ let layout: Record<SectionKey, PlacedGroup[]> | null = null;
 // The URL the layout was placed for. On another URL (the page
 // navigated) it's another page's layout, and is placed afresh.
 let layoutUrl: string | null = null;
+
+// Place the rows afresh on the next view, as on opening the popup.
+function resetLayout(): void {
+  layout = null;
+}
 
 function layoutIds(): string[] {
   if (!layout) return [];
@@ -582,7 +601,7 @@ function groupHead(group: PopupGroup): HTMLElement {
   const hash = collectionAnchorId(c.id);
   const name = el('a', {
     class: 'collection-name', href: namedPageUrl('collections', hash), target: '_blank',
-    title: 'Show this collection on the collections page',
+    title: 'Open collection',
   }, c.name);
   onOpenClick(name, namedPageUrl('collections', hash), () => openNamedTab('collections', { hash }).then(closeSoon));
   const off = !c.enabled || c.switchedOff === true;
@@ -616,11 +635,9 @@ const PILL_CLASSES: Record<PopupStatus, string> = {
 
 function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
   if (group.collection.id === REMOVED_GROUP_ID) return removedRow(row);
-  const boxTitle = !group.collection.enabled
-    ? `${ENABLE_TITLE}\n${SCRIPT_COLLECTION_OFF_HINT}`
-    : group.collection.switchedOff && !row.manual
-      ? `${ENABLE_TITLE}\n${SCRIPT_ALL_OFF_HINT}`
-      : enableTitle(row.otherCopies);
+  const boxTitle = group.collection.enabled && group.collection.switchedOff && !row.manual
+    ? `${ENABLE_TITLE}\n${SCRIPT_ALL_OFF_HINT}`
+    : enableTitle(row.otherCopies, !group.collection.enabled);
   const box = el('input', { type: 'checkbox', title: boxTitle }) as HTMLInputElement;
   box.checked = row.checked;
   // Exclusive, as everywhere: turning it on turns the script's other
@@ -632,6 +649,18 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
   onOpenClick(name, viewerUrl(row.id), () => openScriptTab(row.id).then(closeSoon));
 
   const main = el('div', { class: 'row-main' }, box, name);
+  // A fixed slot, so the pills line up whether or not a row has the
+  // versions button.
+  const slot = el('span', { class: 'versions-slot' });
+  const copies = view?.versions?.[row.id];
+  if (copies && view) {
+    const btn = versionsButton(copies.length, row.name);
+    const shown = view;
+    btn.addEventListener('click', () =>
+      openVersionMenu(btn, row.id, versionMenuModel(shown, row.id)!, VERSION_MENU_ACTIONS));
+    slot.append(btn);
+  }
+  main.append(slot);
   if (row.status === 'PENDING' || row.status === 'UNTRACKED') {
     // Reload to run, or Reload: a click does just that.
     main.append(reloadPill(row, row.status));
@@ -645,6 +674,10 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
     }, POPUP_STATUS_LABELS[row.status]);
     onOpenClick(pill, viewerUrl(row.id, 'log'), () => openScriptTab(row.id, 'log').then(closeSoon));
     main.append(pill);
+  } else if (copies) {
+    // No pill: an empty one's width, so the versions button stays in
+    // its column.
+    main.append(el('span', { class: 'pill-spacer' }));
   }
   const menuBtn = moreMenuButton('Script actions');
   const inactiveTitle = row.checked && group.collection.enabled && group.collection.switchedOff
@@ -677,6 +710,63 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
   if (row.commands.length > 0 || row.runnable) out.append(commandList(row));
   return out;
 }
+
+// The versions menu for row `id`: its copies, under the collections
+// the popup knows, with this tab's status for each copy the popup
+// lists (and Invalid for one that failed to load).
+function versionMenuModel(v: PopupView, id: string): VersionMenuModel | null {
+  const copies = v.versions?.[id];
+  if (!copies) return null;
+  const rows = new Map<string, PopupRow>();
+  for (const g of [...v.enabled, ...v.frames, ...v.manual, ...v.disabled]) {
+    for (const r of g.rows) rows.set(r.id, r);
+  }
+  const name = rows.get(id)?.name ?? '';
+  return {
+    scriptName: name,
+    copies,
+    collections: v.collections
+      .filter((c) => c.id !== REMOVED_GROUP_ID)
+      .map((c) => ({ id: c.id, name: c.name, path: c.path, enabled: c.enabled })),
+    pillFor: (copy) => versionPill(rows.get(copy.id), copy),
+  };
+}
+
+// A copy's pill in the versions menu. The pill opens the copy's Log
+// tab, so a Reload to run pill's tooltip takes the log hint instead of
+// the reload one.
+function versionPill(row: PopupRow | undefined, copy: VersionCopy): VersionPill | null {
+  const status: PopupStatus | null = row?.status ?? (copy.invalid !== undefined ? 'INVALID' : null);
+  if (!status) return null;
+  let text = row?.tooltip ?? null;
+  if (text) {
+    const cut = text.lastIndexOf('\n');
+    if (cut >= 0) text = text.slice(0, cut);
+  } else {
+    text = status === 'INVALID' && copy.invalid
+      ? `${POPUP_STATUS_TOOLTIPS.INVALID}: ${copy.invalid}` : POPUP_STATUS_TOOLTIPS[status];
+  }
+  return {
+    label: POPUP_STATUS_LABELS[status],
+    className: `pill ${PILL_CLASSES[status]}`,
+    title: `${text}\n${POPUP_PILL_CLICK_HINT}`,
+  };
+}
+
+const VERSION_MENU_ACTIONS: VersionMenuActions = {
+  setEnabled: (id, enabled, solo) => setEnabled('script', id, enabled, solo, true),
+  wireLink(a, link) {
+    a.target = '_blank';
+    if (link.kind === 'collection') {
+      const hash = collectionAnchorId(link.id);
+      a.href = namedPageUrl('collections', hash);
+      onOpenClick(a, a.href, () => openNamedTab('collections', { hash }).then(closeSoon));
+    } else {
+      const tab = link.kind === 'log' ? 'log' : undefined;
+      onOpenClick(a, a.href, () => openScriptTab(link.id, tab).then(closeSoon));
+    }
+  },
+};
 
 // A script removed since the page loaded that still runs in it: its
 // name, status and menu commands, with nothing to toggle or open.
@@ -764,7 +854,9 @@ function onOpenClick(
 // ---------- Actions ----------
 
 async function reloadPlain(): Promise<void> {
-  if (tabId !== null) await chrome.tabs.reload(tabId);
+  if (tabId === null) return;
+  resetLayout();
+  await chrome.tabs.reload(tabId);
 }
 
 // The page's URL in a new tab just to its right: the fix for a tab that
@@ -778,6 +870,9 @@ async function openInNewTab(): Promise<void> {
 
 async function reloadTab(mode: ReloadMode): Promise<void> {
   if (tabId === null) return;
+  // A reload without one script keeps the layout, so that script stays
+  // in Enabled, shown as not loaded, where it was clicked.
+  if (mode.kind !== 'without') resetLayout();
   const req: PopupReloadRequest = { type: POPUP_RELOAD_MESSAGE, tabId, mode };
   await chrome.runtime.sendMessage(req);
 }
@@ -806,9 +901,11 @@ async function runScript(scriptId: string): Promise<void> {
 // `solo`: Ctrl/Cmd-clicked, so other copies are left alone
 // (docs/script-enablement.md).
 async function setEnabled(
-  target: PopupSetEnabledRequest['target'], id: string, enabled: boolean, solo = false,
+  target: PopupSetEnabledRequest['target'], id: string, enabled: boolean, solo = false, fromVersions = false,
 ): Promise<void> {
-  const req: PopupSetEnabledRequest = { type: POPUP_SET_ENABLED_MESSAGE, target, id, enabled, solo };
+  const req: PopupSetEnabledRequest = {
+    type: POPUP_SET_ENABLED_MESSAGE, target, id, enabled, solo, ...(fromVersions ? { fromVersions } : {}),
+  };
   const reply = (await chrome.runtime.sendMessage(req)) as { ok?: boolean } | null;
   if (reply?.ok !== true) {
     drawnJson = null;

@@ -48,12 +48,12 @@ import {
 } from './script-store.js';
 import {
   allRelatedRows,
+  competingCopies,
   contentFingerprint,
   enableChanges,
   findRelatedVersions,
   installOptionsFor,
   locationKey,
-  otherActiveCopies,
   type InstallOption,
   type RelatedScript,
   type RelatedVersions,
@@ -157,7 +157,6 @@ import {
   isSingleFileInput,
 } from './directories.js';
 import {
-  COLLECTION_OFF_TITLE,
   effectiveDisplayName,
 } from './collection-display.js';
 import { HEADING_SITE_ICONS, NO_TARGET_LINK_TITLE, renderSiteIconInto } from './site-icon.js';
@@ -778,9 +777,12 @@ function logGrantFailure(err: unknown): void {
   console.info('[SourceMonkey] could not change a connection permission:', describeError(err));
 }
 
-// The controls-row toggle. Same radio-button rule as the panel's rows:
-// enabling this copy turns off every other copy that is running, since
-// two enabled copies of one script both register and both run.
+// The controls-row toggle. Enabling this copy turns off the other
+// copies that are running, since two enabled copies of one script both
+// register and both run. It follows the collection rule
+// (`copiesToTurnOff`): in a disabled collection, only that collection's
+// other copies go off. The panel's rows list every copy, so they follow
+// the versions rule instead (`copiesToTurnOffFromVersions`).
 //
 // The worker finds the related copies and applies the rule
 // (`setScriptEnabledExclusive`), from its row cache. The panel's rows,
@@ -892,12 +894,13 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
   installedNoteEl.hidden = script.id !== justInstalledId;
   paintOpenTarget(script);
 
+  // Dimmed under a disabled collection, but still a working control:
+  // ticking it picks this copy (docs/script-enablement.md).
   enableCheckboxEl.checked = isScriptEnabled(script);
-  enableCheckboxEl.disabled = !collectionEnabled;
-  enableLabelEl.classList.toggle('toggle-disabled', !collectionEnabled);
+  enableLabelEl.classList.toggle('collection-off', !collectionEnabled);
   // The plain wording; `paintRelatedVersions` adds the multi-enable
   // hint when there are other copies for the click to sweep.
-  enableLabelEl.title = collectionEnabled ? enableTitle(false) : COLLECTION_OFF_TITLE;
+  enableLabelEl.title = enableTitle(false, !collectionEnabled);
 
   // Identity the script's own diagnostics name it by. Set before the
   // tabs so `appendDiagnostic` below can resolve a location to tab 0.
@@ -1673,9 +1676,9 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
   // Set on every branch, not only the exclusive one: this runs after
   // repaints that had no `render` in front of them to restore the
   // default, so a title left over from a previous state would stick.
-  if (args.currentScriptId && collectionEnabled) {
-    const others = otherActiveCopies(allRelatedRows(displayed), args.currentScriptId);
-    enableLabelEl.title = enableTitle(others.length > 0);
+  if (args.currentScriptId) {
+    const others = competingCopies(allRelatedRows(displayed), args.currentScriptId);
+    enableLabelEl.title = enableTitle(others.length > 0, !collectionEnabled);
   }
 }
 

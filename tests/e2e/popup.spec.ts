@@ -289,10 +289,8 @@ test.describe('toolbar popup', () => {
     await expect(popup.locator('.banner-row.reload')).toHaveCount(0);
     await expect(popup.locator('.row', { hasText: 'Beta' }).locator('.pill')).toHaveText('Running');
     expect(await page.evaluate(() => document.documentElement.dataset.alpha ?? null)).toBeNull();
-    // Nor does the reload move anything.
-    expect(await order()).toEqual(before);
-    // Reopened, it sorts afresh: Alpha under Disabled, Beta under Enabled.
-    await popup.reload();
+    // The reload sorts afresh, as reopening does: Alpha under Disabled,
+    // Beta under Enabled.
     await expect(popup.locator('section[data-section="disabled"] .row', { hasText: 'Alpha' })).toBeVisible();
     await expect(popup.locator('section[data-section="enabled"] .row', { hasText: 'Beta' })).toBeVisible();
 
@@ -510,11 +508,13 @@ test.describe('toolbar popup', () => {
     await expect(pill).toHaveText('Reload to run');
     await expect(toggle).toBeChecked();
 
-    // Clicking Reload to run reloads the page, so Gamma runs.
+    // Clicking Reload to run reloads the page, so Gamma runs, and its
+    // row moves to Enabled.
     await expect(pill).toHaveAttribute('title', /\nClick to reload the page\.$/);
     await sm.syncNow();
     await pill.click();
-    await expect(pill).toHaveText('Running');
+    await expect(popup.locator('section[data-section="enabled"] .row', { hasText: 'Gamma' }).locator('.pill'))
+      .toHaveText('Running');
     await popup.close();
     await page.close();
   });

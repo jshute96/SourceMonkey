@@ -245,13 +245,26 @@ by shown name (`compareScriptNames`).
     reload banner; the row moves to the other section only when the
     popup is next opened (see
     [A layout that stays put](#a-layout-that-stays-put)).
-  - **Versions button**: not built. A small stacked-layers glyph,
-    when other copies exist, that would open a version picker like the
-    viewer's. The list UI needs designing first.
   - **Name**: opens the script page. A long name wraps, as on the
     collections page.
     - No site icon: on one page they'd nearly all be that site's icon.
       A script's own `@icon` might still be worth showing; undecided.
+  - **Versions button**, for a script with more than one installed
+    copy: a layers glyph and the number of copies. It opens the
+    versions menu
+    ([script-identity.md](script-identity.md#the-versions-menu)).
+    - It sits in a fixed slot before the pill, so the pills line up
+      whether or not a row has one.
+    - The menu lists every copy, including ones whose rules don't
+      match the page. The worker adds them to the popup's own view
+      (`popupVersions` in `background.ts`), not to a badge paint's.
+    - Each copy the popup lists shows its pill from this tab. A copy
+      it doesn't list shows Invalid if it failed to load, and no pill
+      otherwise.
+    - A pick goes through the same write as the checkbox, so the rows
+      and the reload banner update the same way. It follows the
+      versions rule, though, where the checkbox follows the collection
+      rule ([script-enablement.md](script-enablement.md#the-rules-in-code)).
   - **Status pill**: opens the script's Log tab.
     - Except **Reload to run**, which reloads the page, as the reload
       banner's button does. Its tooltip says which.
@@ -411,9 +424,13 @@ Every pill has a tooltip:
 
 - Each row's place (section, collection group, order) is fixed by the
   first view and kept while the popup is open.
-  - A toggle or a reload changes rows in place: a script disabled while
-    running stays in Enabled, greyed, as `Still running`.
-  - Reopening the popup sorts afresh.
+  - A toggle changes rows in place: a script disabled while running
+    stays in Enabled, greyed, as `Still running`.
+  - Reopening the popup sorts afresh, and so does a reload started from
+    it (`resetLayout`): the page starts over, so its rows do too. A
+    copy switched off with the versions menu then drops out.
+    - Except **Reload page without this script**, which keeps the
+      layout, so that script stays in Enabled as `Not loaded`.
 - New rows (a script installed meanwhile) go at the end of their
   group, or in a new group at the end of their section.
 - A different URL (the page navigated) is another page: its layout is

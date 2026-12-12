@@ -175,13 +175,11 @@ collections, or the same `@name` and `@namespace` from two places.
 
 - The script page lists all copies in an **Other versions** panel. From
   there you can enable, update, open or remove each copy.
-- Enabling one copy disables the others, since two enabled copies would
-  both run.
-  - This applies wherever you enable a script or collection, including
-    the collections page and the toolbar popup.
-  - Turning a collection back off re-enables the copies it disabled.
+- Enabling one copy disables the others (ignoring disabled collections).
   - To enable more than one copy, Ctrl-click the checkbox (Cmd-click on
     a Mac).
+- Scripts with more than one copy show a green versions icon with the
+  number of copies. Click it to pick which copy is enabled.
 - The **Compare** column shows whether each copy's code matches the one
   on screen. **DIFF** opens a page comparing the two copies' headers and
   files.
@@ -237,6 +235,7 @@ there you can:
 
 - Turn script injection off or on.
 - Enable or disable scripts and collections.
+- Pick which copy of a script is enabled, from the green versions icon.
 - Click a script to open its script page, or click its status to open
   its log.
 - Run a script's menu commands (from `GM_registerMenuCommand`).

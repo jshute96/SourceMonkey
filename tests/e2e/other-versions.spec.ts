@@ -618,8 +618,8 @@ test.describe('other-versions panel', () => {
   });
 
   // A copy that cannot run is not competing with the one being
-  // enabled — and its own box is disabled, so a flip made here could
-  // not be undone from this panel at all.
+  // enabled, and its flag is the person's intent for when its
+  // collection comes back.
   test('the exclusive sweep spares a copy whose collection is disabled', async ({
     extensionContext, extensionId, sm,
   }) => {
@@ -1283,8 +1283,8 @@ test.describe('other-versions panel', () => {
 
   // A row under a disabled collection does not run. The box keeps showing
   // the script's OWN stored flag — same as the page's controls-row
-  // toggle, which also stays checked and goes grey — and the disabled
-  // state plus the label carry the collection override.
+  // toggle, which also stays checked and dims — and still works; the
+  // dimming and the label carry the collection override.
   test('a row under a disabled collection is greyed out and explains why', async ({
     extensionContext, extensionId, sm,
   }) => {
@@ -1304,15 +1304,15 @@ test.describe('other-versions panel', () => {
     await page.goto(`chrome-extension://${extensionId}/${viewer(standalone.id)}`);
 
     const offRow = page.locator(`${PANEL} tbody tr:not(.is-current)`);
-    await expect(offRow.locator('input[type=checkbox]')).toBeDisabled();
-    // The short tooltip says which state it is in; the accessible name
-    // carries the explanation, since a screen reader has no Collection cell
+    await expect(offRow.locator('input[type=checkbox]')).toBeEnabled();
+    // The tooltip's second line says why it won't run; the accessible
+    // name carries the same, since a screen reader has no Collection cell
     // to read across to.
     await expect(offRow.locator('label.toggle'))
-      .toHaveAttribute('title', 'Collection is disabled');
+      .toHaveAttribute('title', /\nScript will not run because its collection is disabled$/);
     await expect(offRow.locator('input[type=checkbox]'))
       .toHaveAttribute('aria-label', /collection is disabled, so this copy does not run/);
-    await expect(offRow.locator('label.toggle')).toHaveClass(/toggle-disabled/);
+    await expect(offRow.locator('label.toggle')).toHaveClass(/collection-off/);
     // The current row's collection is still on, so it stays operable.
     await expect(page.locator(`${PANEL} tr.is-current input[type=checkbox]`)).toBeEnabled();
     await page.close();

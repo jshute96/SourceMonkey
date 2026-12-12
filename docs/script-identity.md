@@ -210,14 +210,21 @@ the *other* rows.
     other ticked copies in that collection (see
     [script-enablement.md](script-enablement.md#the-invariant)).
 - **A copy under a disabled collection is spared** by a copy
-  elsewhere. It isn't active, so it isn't competing — and its own
-  checkbox is rendered disabled, so a flip made here could not be
-  undone from this panel at all. Turning it off would silently destroy
-  the user's stored intent for whenever they re-enable that collection.
+  elsewhere. It isn't active, so it isn't competing. Turning it off
+  would silently destroy the user's stored intent for whenever they
+  re-enable that collection.
   - A copy in the same disabled collection is the exception: the
     collection keeps one ticked copy of the script, so turning it on
-    later starts one. The collections page can still tick the other
-    one back.
+    later starts one.
+- **A copy under a disabled collection keeps a working checkbox**,
+  dimmed, with a second tooltip line saying it won't run.
+  - The panel lists every copy, so ticking it turns every other copy
+    off, wherever it is (`copiesToTurnOffFromVersions`). The script
+    stops running until that collection is turned on. The versions menu
+    does the same.
+  - The viewer's controls-row toggle and the collections page act on
+    one collection: ticking there changes only that collection's copies
+    ([script-enablement.md](script-enablement.md#the-rules-in-code)).
 - **Ctrl/Cmd-click opts out** and toggles only that box, for the rare
   case where two copies really are meant to run together (say, two
   `@match`-disjoint edits of one script). Read from the `click` event,
@@ -253,11 +260,11 @@ the *other* rows.
   round trip through storage reads as a bug. Purely cosmetic: nothing
   reads it back, and the repaint that follows draws from stored state,
   so a failed write corrects itself.
-- **One tooltip, both surfaces**: *Enable this script*, the same pair
-  the collections page uses (with *Collection is disabled* when the
-  parent is off). Both are single constants — `ENABLE_TITLE` in
-  `src/script-display.ts` and `COLLECTION_OFF_TITLE` in
-  `src/extension/collection-display.ts` — so no surface can drift. It does not
+- **One tooltip, both surfaces**: *Enable this script*, as the
+  collections page and the popup have it, with a second line when the
+  parent is off. `enableTitle` in `src/extension/solo-click.ts` builds
+  it for every surface, from `ENABLE_TITLE` in `src/script-display.ts`,
+  so no surface can drift. It does not
   name the copy — the Collection and Location cells are an inch to the
   right — and it does not swap to "Disable" when checked, which would
   make one control read two ways for no gain.
@@ -669,6 +676,74 @@ copy of the script you are looking at. Its one row is the offer.
   yet*) because it sat in that section; now that section only ever
   lists copies, and its absence is the statement. What the user came
   for — where a copy could go — is the section below it either way.
+
+## The versions menu
+
+A small green card for picking which copy of a script is enabled,
+opened from the toolbar popup and the collections page
+(`src/extension/version-menu.ts`, styled as `.version-menu` in
+`styles.css`).
+
+### Where it opens
+
+- **The versions button**: a layers glyph and the number of copies,
+  the copy itself included, for a script with more than one.
+  - In the popup, in a fixed slot before the status pill
+    ([status-popup.md](status-popup.md#script-rows)).
+  - On the collections page, in a column after Name (after the type
+    badge, in a scripts collection), with no visible heading.
+    - A collection where no script has another copy hides the column,
+      heading included (`syncVersionsColumn`).
+- **Which copies**: every copy, by the same two overlaps as the panel
+  (same location, or same `@namespace` + `@name`).
+  - `copiesIndex` in `version-copies.ts` finds them for many scripts
+    in one pass over the rows.
+  - Copies in an sm-dev run's test collection aren't listed: only the
+    run switches them.
+
+### What it shows
+
+- The title, *Enable another version*. With more than one copy active
+  (ticked, in an enabled collection), a line under it says how many and
+  that choosing one turns the others off.
+- A group per collection, in page order.
+  - The heading has the collection's type bubble, at a fixed width so
+    the names line up, then its name, which opens that collection on
+    the collections page.
+  - A disabled collection's group is dimmed and says so. Its rows can
+    still be picked.
+- A row per copy: a check mark if enabled, the version, the location
+  (cut short, with the full location in its tooltip), the status pill,
+  and on hover an icon that opens the script page.
+- **The pill** shows only what is worth reporting, and opens the
+  copy's Log tab.
+  - In the popup: this tab's status for each copy the popup lists, and
+    Invalid for any other copy that failed to load.
+  - On the collections page: Invalid, Rejected, Refresh failed and
+    Outdated.
+
+### What a click does
+
+- **A row**: enables that copy and turns its rivals off, then closes
+  the menu. The write is the checkbox's (`setScriptEnabledExclusive`),
+  with the versions rule (`copiesToTurnOffFromVersions`).
+  - In an enabled collection, the copies running elsewhere go off.
+  - In a disabled collection, every other copy goes off, wherever it
+    is.
+  - Picking a copy with nothing to turn off that is already on just
+    closes.
+- **Ctrl/Cmd-click**: toggles only that copy and keeps the menu open,
+  as on the checkboxes. The menu doesn't mention it.
+- **Keyboard**: Up/Down move between rows and Home/End jump to the
+  first or last. Enter or Space picks, and with Ctrl/Cmd held toggles. Escape and Tab close it and return focus to the button.
+  The pill and open-icon links inside a row are for the mouse; the
+  script page has the same destinations.
+- **Closing**: a pick, Escape, the button again, or a click outside.
+  - An outside click also reaches what it hit, as with the ⋯ menus.
+  - No close button: the menu is small and a click anywhere closes it.
+- **A redraw while it's open** (a Ctrl/Cmd-click's write, a live
+  update) hands the menu its row's new button and the copies as they
+  are now (`updateVersionMenu`). It closes if the row is gone.
 
 ## The "Install into" dropdown
 

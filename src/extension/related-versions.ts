@@ -23,12 +23,12 @@ import { isContainerCollection, scriptAbsolutePath } from './directories.js';
 import {
   appendWithSlashBreaks,
   displayLocation,
+  ENABLE_TITLE,
   viewerUrl,
   type ScriptStatusView,
 } from '../script-display.js';
 import { isScriptEnabled, isCollectionEnabled, type ScriptMeta, type StoredCollection } from './script-store.js';
 import {
-  COLLECTION_OFF_TITLE,
   effectiveDisplayName,
   makeCollectionTypeBubble,
   collectionAnchorId,
@@ -44,8 +44,8 @@ import { enableTitle, watchSoloModifier } from './solo-click.js';
 import {
   allRelatedRows,
   contentFingerprint,
+  competingCopies,
   enableChanges,
-  otherActiveCopies,
   type InstallOption,
   type RelatedScript,
   type RelatedVersions,
@@ -722,22 +722,20 @@ function enabledCell(
   box.type = 'checkbox';
   box.checked = isScriptEnabled(script);
 
-  // A disabled collection disables every script under it, so a row that
-  // showed only `script.enabled` would read as running when it isn't —
-  // in a panel whose whole point is "which copy runs". Same treatment
-  // as the viewer's own toggle.
+  // A disabled collection keeps every script under it from running, so
+  // its row is dimmed: one that looked like the others would read as
+  // running when it isn't, in a panel whose whole point is "which copy
+  // runs". The box still works. The panel lists every copy, so a tick
+  // follows the versions rule (`copiesToTurnOffFromVersions`): here,
+  // every other copy goes off. The tooltip says why it won't run yet.
+  // Same look as the viewer's own toggle.
   const collectionOff = rel.collection ? !isCollectionEnabled(rel.collection) : false;
-  if (collectionOff) {
-    box.disabled = true;
-    label.classList.add('toggle-disabled');
-  }
+  label.classList.toggle('collection-off', collectionOff);
 
   // The visible tooltip, same wording as the controls-row toggle. The
   // hint is only worth showing where the sweep can actually fire: with
-  // nothing else running there are no "others" to keep.
-  label.title = collectionOff
-    ? COLLECTION_OFF_TITLE
-    : enableTitle(otherActiveCopies(allRows, script.id).length > 0);
+  // nothing else to turn off there are no "others" to keep.
+  label.title = enableTitle(competingCopies(allRows, script.id, 'versions').length > 0, collectionOff);
 
   // The screen-reader name carries what the tooltip drops. The checkbox
   // is the only content of its cell, so it has no accessible name from
@@ -748,7 +746,7 @@ function enabledCell(
   box.setAttribute(
     'aria-label',
     collectionOff
-      ? `${what}. The collection is disabled, so this copy does not run.`
+      ? `${ENABLE_TITLE}, in ${what}. The collection is disabled, so this copy does not run.`
       : `${label.title}, in ${what}`,
   );
 
@@ -759,7 +757,7 @@ function enabledCell(
     // Only enabling is exclusive, and only without the opt-out
     // modifier.
     const solo = takeSolo();
-    const changes = enableChanges(script.id, wanted, solo ? [] : allRows);
+    const changes = enableChanges(script.id, wanted, solo ? [] : allRows, 'versions');
     box.disabled = true;
     void actions
       .setEnabled(changes, wanted && !solo ? allRows.map((r) => r.script.id) : null)
@@ -814,7 +812,7 @@ function collectionNameLink(collection: StoredCollection): HTMLAnchorElement {
   // Opens the collections page's named tab beside this one — see
   // src/extension/page-links.ts — rather than navigating the viewer away.
   wireNamedTabLink(a, 'collections', collectionAnchorId(collection.id));
-  a.title = 'Show this collection on the collections page';
+  a.title = 'Open collection';
   appendWithSlashBreaks(a, effectiveDisplayName(collection));
   return a;
 }

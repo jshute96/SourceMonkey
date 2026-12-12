@@ -51,10 +51,11 @@ const WORKER_OPS = {
   setCollectionEnabledExclusive,
   setAllScriptsEnabled,
   setScriptsOn: writeScriptsOn,
-  // The viewer's versions table: `scope` is the copies it shows.
+  // The viewer's versions table: `scope` is the copies it shows. A list
+  // of every copy, so its picks follow the versions rule.
   async enableWithin(id: string, scope: string[]): Promise<void> {
     const timer = startPhaseTimer('enable script');
-    await enableWithin(id, scope, timer);
+    await enableWithin(id, scope, timer, 'versions');
     timer.done();
   },
   async setScriptsEnabled(updates: { id: string; enabled: boolean }[]): Promise<void> {

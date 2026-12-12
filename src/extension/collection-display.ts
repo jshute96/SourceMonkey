@@ -39,10 +39,8 @@ import type { StoredCollection } from './script-store.js';
 
 export type CollectionTypeKey = 'file' | 'http' | 'github';
 
-// Why a script's enable checkbox is greyed out when its parent is off.
-// Stands in for `ENABLE_TITLE` on every surface that draws one, so the
-// collections page, the viewer's controls row, and the "Other versions"
-// panel all explain it the same way.
+// What a disabled collection is called where its state is shown: the
+// versions menu's group heading.
 export const COLLECTION_OFF_TITLE = 'Collection is disabled';
 
 const GITHUB_HOST_RE = /^https?:\/\/(www\.)?github\.com\//i;

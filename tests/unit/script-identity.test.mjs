@@ -436,7 +436,7 @@ test('enabling turns other running copies off, but never an sm-dev run\'s, nor f
   assert.deepEqual(enableChanges('a', false, rows), [{ scriptId: 'a', enabled: false }]);
 });
 
-test('enabling a copy in a disabled collection unticks only the other ticked copies in that collection', () => {
+test('enabling a copy in a disabled collection unticks only that collection\'s copies, or from the versions list, all', () => {
   const on = collection({ id: 'on', path: 'container:local' });
   const off = collection({ id: 'off', path: 'container:uuid-1', enabled: false });
   const other = collection({ id: 'other', path: 'container:uuid-2', enabled: false });
@@ -445,4 +445,8 @@ test('enabling a copy in a disabled collection unticks only the other ticked cop
   });
   const rows = [row('a', off), row('b', off), row('c', off, false), row('d', on), row('e', other)];
   assert.deepEqual(enableChanges('a', true, rows), [{ scriptId: 'a', enabled: true }, { scriptId: 'b', enabled: false }]);
+  assert.deepEqual(enableChanges('a', true, rows, 'versions'), [
+    { scriptId: 'a', enabled: true }, { scriptId: 'b', enabled: false },
+    { scriptId: 'd', enabled: false }, { scriptId: 'e', enabled: false },
+  ]);
 });

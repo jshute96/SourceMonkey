@@ -221,6 +221,7 @@ import {
   type StoredCollection,
   setParseChecker,
 } from './script-store.js';
+import { copiesIndex, versionCopy, type VersionCopy } from './version-copies.js';
 import {
   appendScriptLog,
   clearScriptLog,
@@ -396,7 +397,7 @@ import {
   type PopupViewRequest,
   type ReloadMode,
 } from './popup-view.js';
-import { identityKey } from './script-identity.js';
+import { identityKey, relatedCopyIds } from './script-identity.js';
 import { setCollectionEnabledExclusive, setScriptEnabledExclusive } from './script-enablement.js';
 import { formatStorageUsage, scriptDisplayName } from '../script-display.js';
 
@@ -2259,7 +2260,33 @@ async function popupViewForTab(
     buildTabView(tabId, undefined, keepIds, keepUrl),
     getCommandsOpen(tabId),
   ]);
-  return { ...view, commandsOpen };
+  return { ...view, commandsOpen, versions: await popupVersions(view) };
+}
+
+// Every copy of each script the popup lists, for its versions menu
+// (version-menu.ts): by row id, only for scripts with more than one.
+// Only in the popup's own view, not a badge paint's. The copies come
+// from the row cache's index (`relatedCopyIds`), so a refresh of the
+// popup reads only the rows it lists and their copies.
+async function popupVersions(view: PopupView): Promise<Record<string, VersionCopy[]>> {
+  const ids = [...view.enabled, ...view.frames, ...view.manual, ...view.disabled]
+    .flatMap((g) => g.rows.map((r) => r.id));
+  if (ids.length === 0) return {};
+  const listed = await getScriptMetas(ids);
+  const [scripts, collections] = await Promise.all([
+    getScriptMetas([...await relatedCopyIds(listed)]), getCollections(),
+  ]);
+  const pathOf = new Map(collections.map((c) => [c.id, c.path]));
+  const copiesOf = copiesIndex(scripts, (id) => pathOf.get(id));
+  const byId = new Map(scripts.map((s) => [s.id, s]));
+  const out: Record<string, VersionCopy[]> = {};
+  for (const id of ids) {
+    const script = byId.get(id);
+    if (!script) continue;
+    const copies = copiesOf(script).filter((s) => pathOf.has(s.collectionId));
+    if (copies.length > 1) out[id] = copies.map((s) => versionCopy(s, pathOf.get(s.collectionId)));
+  }
+  return out;
 }
 
 // Drop what the tab holds for frame documents it no longer has: their
@@ -2652,7 +2679,7 @@ function installPopupListener(): void {
       const write = req.target === 'all'
         ? writeScriptsOn(req.enabled)
         : req.target === 'script'
-          ? setScriptEnabledExclusive(req.id, req.enabled, solo)
+          ? setScriptEnabledExclusive(req.id, req.enabled, solo, req.fromVersions === true ? 'versions' : 'collection')
           : setCollectionEnabledExclusive(req.id, req.enabled, solo);
       // `ok` tells the popup whether to put the box back.
       write.then(

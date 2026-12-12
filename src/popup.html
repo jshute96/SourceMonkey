@@ -145,6 +145,9 @@
       .row .script-name:hover { text-decoration: underline; }
       .row.off .script-name { opacity: 0.55; }
       .version-line { margin: 1px 0 0 20px; font-size: 11.5px; color: var(--muted); }
+      /* The versions button's place (version-menu.ts), kept on every
+         row so the pills line up. */
+      .versions-slot { flex: none; width: 34px; display: inline-flex; justify-content: flex-end; margin-top: 2px; }
 
       /* One width for every status, so the column lines up. Sized for
          the longest label, "Reload to run". */
@@ -157,6 +160,7 @@
       /* Reload to run is a button (it reloads): undo the shared button
          height and padding, so it matches the link pills. */
       button.pill { height: auto; padding: 0; }
+      .pill-spacer { flex: none; width: 94px; }
       .pill:hover { filter: brightness(0.92); }
       .pill.ok { background: var(--green); }
       .pill.error, .pill.rejected, .pill.invalid { background: var(--red); }
@@ -183,6 +187,7 @@
     </style>
   </head>
   <body>
+    <!--#include glyph-sprite-->
     <header class="page-header">
       <div class="page-header-inner">
         <a class="page-home page-icon-link" href="collections.html" target="_blank"

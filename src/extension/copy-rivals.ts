@@ -7,12 +7,18 @@
 // Every function here takes rows the caller has already found to be
 // copies of one script (`sameScript`), each with its collection.
 //
-// Two rules, because two kinds of change ask two different questions:
-//   - **Taking over** (`copiesToTurnOff`): a copy someone just turned on,
-//     installed, copied or moved wins, and its rivals go off.
+// Three rules, because three kinds of change ask different questions:
+//   - **Taking over** (`copiesToTurnOff`): a copy someone ticked in a
+//     collection view, or installed, copied or moved, wins. Its rivals
+//     in enabled collections go off; in a disabled collection it unticks
+//     only that collection's other copies.
+//   - **Picking from the versions list** (`copiesToTurnOffFromVersions`):
+//     a copy picked from a list of every copy (the versions menu, the
+//     Other versions panel). From a disabled collection it wins over
+//     every other copy, wherever it is.
 //   - **Yielding** (`copiesThatKeepOff`): a copy a refresh or an import
 //     brings in loses to a copy already there, and lands off.
-// An sm-dev run's collection is left out of both rules, as the copy
+// An sm-dev run's collection is left out of all of them, as the copy
 // turned on and as a rival: the run keeps its scripts off other tabs
 // itself, and only the run changes them.
 
@@ -81,6 +87,39 @@ export function copiesToTurnOff<T extends CopyWithCollection>(own: CopyWithColle
       r.script.id !== own.script.id && r.script.collectionId === own.script.collectionId && isScriptEnabled(r.script));
   }
   return otherActiveCopies(rows, own.script.id);
+}
+
+// Picking from the versions list: the copies that picking `own` from a
+// list of every copy switches off.
+//   - In an enabled collection: as `copiesToTurnOff`, every other active
+//     copy. Ticked copies in disabled collections stay ticked.
+//   - In a disabled collection: every other ticked copy, wherever it
+//     is. The list shows every copy at once, so the pick names the one
+//     wanted, and the script stops running until that collection is
+//     turned on.
+//   - In a run's collection: none, and a run's copies don't count.
+export function copiesToTurnOffFromVersions<T extends CopyWithCollection>(
+  own: CopyWithCollection,
+  rows: readonly T[],
+): T[] {
+  if (inRunCollection(own)) return [];
+  if (own.collection && !isCollectionEnabled(own.collection)) {
+    return rows.filter((r) => r.script.id !== own.script.id && !inRunCollection(r) && isScriptEnabled(r.script));
+  }
+  return otherActiveCopies(rows, own.script.id);
+}
+
+// Where an enable click came from, which picks its rule: a collection
+// view's checkbox (`copiesToTurnOff`) or the list of every copy
+// (`copiesToTurnOffFromVersions`).
+export type EnableFrom = 'collection' | 'versions';
+
+export function copiesToTurnOffFrom<T extends CopyWithCollection>(
+  from: EnableFrom,
+  own: CopyWithCollection,
+  rows: readonly T[],
+): T[] {
+  return from === 'versions' ? copiesToTurnOffFromVersions(own, rows) : copiesToTurnOff(own, rows);
 }
 
 // Yielding: the copies that keep a newly arrived `own` off. An active

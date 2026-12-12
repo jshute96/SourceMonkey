@@ -101,6 +101,10 @@
       .script-table thead th { position: sticky; top: calc(var(--sticky-top, 0px) + var(--collection-head-h, 0px)); z-index: 1; background: #fff; }
       .script-table tbody tr:last-child td { border-bottom-color: transparent; }
       .script-table td.size-cell, .script-table td.status-cell, .script-table td.toggle-cell, .script-table td.action-cell, .script-table td.scheme-cell { white-space: nowrap; width: 1%; }
+      /* The versions column (version-menu.ts): as narrow as its button. */
+      .script-table .versions-cell { white-space: nowrap; width: 1%; padding-inline: 2px; }
+      /* Hidden in a table where no row has a button (syncVersionsColumn). */
+      .script-table.no-versions .versions-cell { display: none; }
       /* Container-collection action column: the per-row remove button.
          Right-aligned so the trash icon hugs the table edge regardless
          of how narrow / wide the name column wants to be. */
@@ -125,8 +129,8 @@
          header lays it out as a flex item, where this has no effect.) */
       .toggle { display: inline-flex; align-items: center; cursor: pointer; position: relative; vertical-align: round(calc((1cap - 13px) / 2), 1px); }
       .toggle input[type="checkbox"] { cursor: pointer; margin: 0; }
-      .toggle-disabled { cursor: not-allowed; opacity: 0.5; }
-      .toggle-disabled input[type="checkbox"] { cursor: not-allowed; }
+      /* A script's box under a disabled collection: dimmed, still clickable. */
+      .toggle.collection-off { opacity: 0.5; }
       /* Bulk-toggle button in the script-table header. Sized like the
          per-row checkbox so the column lines up. */
       /* Placed from the top of the header's 16px line, which it fills with
@@ -137,6 +141,8 @@
       .bulk-toggle { vertical-align: top; margin: 1px 0; width: 14px; height: 14px; padding: 0; font: inherit; font-weight: 700; line-height: 1; border: 1px solid #888; border-radius: 2px; background: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
       .bulk-toggle:hover:not(:disabled) { background: #f0f0f0; }
       .bulk-toggle:disabled { cursor: not-allowed; opacity: 0.5; }
+      /* Under a disabled collection: dimmed, still clickable. */
+      .bulk-toggle.collection-off { opacity: 0.5; }
       .script-table th.toggle-cell { white-space: nowrap; width: 1%; padding-right: 3px; }
       /* Column of site favicons to the left of the name link. One
          16px icon per distinct site the script targets (see

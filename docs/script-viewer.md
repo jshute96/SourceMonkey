@@ -788,7 +788,7 @@ between. The same shape a listbox has.
   a control inside it. The columns don't line up as controls: the
   Collection cell holds two links (the type bubble and the name), a
   single-file install's trash can is live where a directory row's is
-  not, a disabled collection's checkbox is disabled. "The corresponding one" would be a guess, and a predictable
+  not. "The corresponding one" would be a guess, and a predictable
   rule beats one. Tab still walks the controls within a row.
 - **The current row is focusable too** even though activating it does
   nothing: a row that can't take focus would be a hole in the walk, and

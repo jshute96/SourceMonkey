@@ -56,7 +56,9 @@ import { getValues, type ParsedHeader } from '../userscript-header.js';
 import { identityKey, locationKey } from './script-keys.js';
 import { startPhaseTimer } from '../phase-timing.js';
 import { relatedScriptIds } from './row-cache.js';
-import { copiesToTurnOff, inRunCollection, isActive, otherActiveCopies } from './copy-rivals.js';
+import {
+  copiesToTurnOffFrom, inRunCollection, isActive, otherActiveCopies, type EnableFrom,
+} from './copy-rivals.js';
 
 // Re-exported for the pages and the enable code that already take them
 // from here.
@@ -244,7 +246,8 @@ export interface ScriptEnableChange {
 
 // One click's worth of enable/disable writes: the copy that was
 // clicked, plus — when it is being turned ON — the copies it competes
-// with (`competingCopies`). Pass an empty `rows` to opt out.
+// with (`competingCopies`), by the rule for where the click came from
+// (`from`). Pass an empty `rows` to opt out.
 //
 // Disabling is never exclusive: it leaves none active, which is an
 // ordinary thing to want, and there is no other copy that should be
@@ -256,23 +259,27 @@ export function enableChanges(
   scriptId: string,
   enabled: boolean,
   rows: readonly RelatedScript[],
+  from: EnableFrom = 'collection',
 ): ScriptEnableChange[] {
   const changes: ScriptEnableChange[] = [{ scriptId, enabled }];
   if (!enabled) return changes;
-  for (const other of competingCopies(rows, scriptId)) {
+  for (const other of competingCopies(rows, scriptId, from)) {
     changes.push({ scriptId: other.script.id, enabled: false });
   }
   return changes;
 }
 
-// The copies that turning `keepId` on has to switch off, among `rows`
-// (`copiesToTurnOff` in copy-rivals.ts, which has the rule).
+// The copies that turning `keepId` on switches off, among `rows`, by
+// the rule for where it came from (`copiesToTurnOffFrom` in
+// copy-rivals.ts, which has the rules). Installs, copies and moves use
+// the collection rule.
 export function competingCopies(
   rows: readonly RelatedScript[],
   keepId: string,
+  from: EnableFrom = 'collection',
 ): RelatedScript[] {
   const own = rows.find((r) => r.script.id === keepId);
-  return own ? copiesToTurnOff(own, rows) : otherActiveCopies(rows, keepId);
+  return own ? copiesToTurnOffFrom(from, own, rows) : otherActiveCopies(rows, keepId);
 }
 
 // A copy that was just ticked follows the same exclusive rule as the

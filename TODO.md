@@ -1927,23 +1927,9 @@ they follow are in
 
 ### Collections page
 
-- control to view by file/url location or by name
-- sort by name or location
+- arrange by collection, or by unique scripts
 - filtered view
 - collapse a collection
-- smoother add collection/script flow, maybe a dialog box
-
-### Toolbar popup
-
-The popup shipped (see [docs/status-popup.md](docs/status-popup.md)).
-Left from its design:
-
-- **Version picker**: a small versions button on a row with other
-  copies, opening a list like the viewer's to switch which copy runs.
-  Needs the list UI designed first.
-- **A script's own `@icon`** on its row, maybe. Site icons were left
-  out: on one page they'd nearly all be that site's.
-- **More page actions**: Refresh All, disable everything on this site.
 
 ### Other
 

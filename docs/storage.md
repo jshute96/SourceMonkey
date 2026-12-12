@@ -1520,15 +1520,20 @@ collection**:
   - Header's first cell is a small `+` / `−` bulk-toggle button:
     turns the collection's scripts on (one copy per script, see
     [script-enablement.md](script-enablement.md#enable-all)) or every
-    one off (once every script has a copy on). Greyed when the
-    collection itself is off.
+    one off (once every script has a copy on). Dimmed, but still
+    usable, when the collection itself is off.
   - Every toggle on the page is exclusive, with a Ctrl/Cmd-click
     opt-out ([script-enablement.md](script-enablement.md)).
   - First column of each row is a per-script enable toggle. When the
-    collection is disabled, the script toggles are visually greyed and
-    the checkbox itself is `disabled` (the underlying value is
-    preserved so flipping the collection back on restores each script's
-    prior state).
+    collection is disabled, the script toggles are dimmed but still
+    work (see [script-enablement.md](script-enablement.md#the-invariant)),
+    and each keeps its value, so turning the collection back on
+    restores each script's prior state.
+  - A column after Name (after the type badge, in a scripts
+    collection) holds the versions button, for a script with more than
+    one copy ([script-identity.md](script-identity.md#the-versions-menu)).
+    It has no visible heading, and a table where no script has another
+    copy hides it.
   - Name shows the script's `@name`, falling back to its location when
     it declares none — see
     [names-and-paths.md](names-and-paths.md#the-collections-page-shows-name).
@@ -2026,11 +2031,8 @@ itself mid-flight.
 - **Per-script and per-collection toggle checkboxes** — left alone while
   their label carries a `.busy-spinner`. The handler's `finally` writes
   the settled state.
-  - The label's `toggle-disabled` class and tooltip are updated anyway.
-    They say what the parent collection is, not what the user clicked, and
-    `setToggleBusy`'s restore reads the class back to settle the
-    checkbox — skip it and a collection disabled mid-click leaves an
-    enabled checkbox with nothing left to repaint it.
+  - The label's `collection-off` class and tooltip are updated anyway.
+    They say what the parent collection is, not what the user clicked.
 - **The bulk `+`/`−` button** — its `disabled` is left alone while
   `.busy` is set.
 - **The Up / Down arrows** — `refreshMoveButtons()` no-ops while a move

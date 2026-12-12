@@ -6,7 +6,10 @@
 // controls, and sm-dev's `collection enable`, go through here, all in
 // the service worker (worker-ops.ts), so they apply the same rules:
 //   - Turning a copy on turns its other active copies off, or in a
-//     disabled collection, the other ticked copies there.
+//     disabled collection, the other ticked copies there. A pick from
+//     the list of every copy (versions menu, Other versions panel) in a
+//     disabled collection turns every other copy off
+//     (`copiesToTurnOffFromVersions`).
 //   - Turning a collection on does the same for each copy it activates.
 //   - Turning a collection off brings back the copies its own copies
 //     displaced, when nothing has changed them since.
@@ -42,7 +45,7 @@ import { effectiveDisplayName } from './collection-display.js';
 import { getValue } from '../userscript-header.js';
 import { startPhaseTimer, type PhaseTimer } from '../phase-timing.js';
 import { scriptIdsInCollection } from './row-cache.js';
-import { inRunCollection } from './copy-rivals.js';
+import { inRunCollection, type EnableFrom } from './copy-rivals.js';
 
 // Rows to plan from: the related copies, re-read inside the write lock
 // (`writeEnablementFrom`).
@@ -99,11 +102,10 @@ export function copyFacts(
   };
 }
 
-// Turn one copy on or off. On, without `solo`, turns its other active
-// copies off in the same write, when that makes it active. Ticked under
-// a disabled collection it isn't active, so it turns off only the other
-// ticked copies in that collection (`copiesToTurnOff`). Off
-// changes only this copy: nothing is promoted in its place.
+// Turn one copy on or off. On, without `solo`, turns its rivals off in
+// the same write, by the rule for where the click came from (`from`,
+// `copiesToTurnOffFrom`). Off changes only this copy: nothing is
+// promoted in its place.
 //
 // Returns the copy as stored after the write, and every row the write
 // changed (the copies it turned off among them).
@@ -111,12 +113,13 @@ export async function setScriptEnabledExclusive(
   id: string,
   enabled: boolean,
   solo = false,
+  from: EnableFrom = 'collection',
 ): Promise<{ script: ScriptMeta | null; changed: ScriptMeta[] }> {
   const timer = startPhaseTimer(enabled ? 'enable script' : 'disable script');
   let written: EnablementResult & { clicked: ScriptMeta | null };
   if (enabled && !solo) {
     const script = await getScriptMeta(id);
-    written = await enableWithin(id, script ? await scopeOf([script], timer) : [id], timer);
+    written = await enableWithin(id, script ? await scopeOf([script], timer) : [id], timer, from);
   } else {
     let clicked: ScriptMeta | null = null;
     const result = await writeEnablementFrom({ scriptIds: [id] }, (fresh) => {
@@ -136,7 +139,7 @@ export async function setScriptEnabledExclusive(
 }
 
 // Turn copy `id` on, and the copies in `scope` it competes with off
-// (`copiesToTurnOff`), planned inside the write lock from those rows as
+// (`copiesToTurnOffFrom`, by `from`), planned inside the write lock from those rows as
 // stored then. `scope` is the copies the caller counts as this one's:
 // every copy related to it, or for the viewer's versions table, every
 // copy the table shows (related to the script on screen, which the
@@ -148,6 +151,7 @@ export async function enableWithin(
   id: string,
   scope: Iterable<string>,
   timer: PhaseTimer,
+  from: EnableFrom = 'collection',
 ): Promise<EnablementResult & { clicked: ScriptMeta | null }> {
   let count = 0;
   let clicked: ScriptMeta | null = null;
@@ -156,7 +160,7 @@ export async function enableWithin(
     const script = fresh.scripts.find((s) => s.id === id);
     clicked = script ?? null;
     if (script) {
-      changes = enableChanges(id, true, asRows(fresh))
+      changes = enableChanges(id, true, asRows(fresh), from)
         .map((c) => ({ id: c.scriptId, enabled: c.enabled }));
     }
     count = changes.length;
@@ -314,6 +318,9 @@ function enableAllWrite(
   // A pick that was already active and now displaces copies is stamped
   // as becoming active now, so turning this collection off brings them
   // back (`turnOffOtherCopies` does the same).
+  //
+  // In a disabled collection only that collection's boxes change, as a
+  // click on each would (`copiesToTurnOff`).
   const started: string[] = [];
   if (isCollectionEnabled(collection)) {
     for (const pick of scripts.filter((s) => picks.has(s.id))) {

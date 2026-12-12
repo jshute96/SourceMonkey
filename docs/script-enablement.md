@@ -41,7 +41,14 @@ In normal use, at most one copy of a script is active.
   - Ticking a copy in a disabled collection (a click, an install, a
     local copy or a move into it) unticks the other ticked copies of
     its script in that collection.
-  - It turns off nothing elsewhere: it doesn't make the copy active.
+  - It turns off nothing elsewhere, so the copy that runs now keeps
+    running. A collection view acts on what it shows: changes in an
+    enabled collection reach the other enabled ones, and changes in a
+    disabled collection stay in it.
+  - The exception is a pick from the list of every copy (the versions
+    menu, the script page's Other versions panel). There, picking a
+    copy in a disabled collection turns every other copy off, so the
+    script stops running until that collection is turned on.
   - The rules are in `copy-rivals.ts` (see [The rules in code](#the-rules-in-code)).
   - A refresh that finds a new file in a disabled collection follows
     the same rule (see [New copies](#new-copies)).
@@ -54,7 +61,10 @@ In normal use, at most one copy of a script is active.
 ### Where it applies
 
 - Script checkboxes: the collections page, the viewer (controls row and
-  "Other versions" panel), the toolbar popup.
+  "Other versions" panel), the toolbar popup. A copy in a disabled
+  collection keeps a working, dimmed checkbox.
+- The versions menu in the popup and on the collections page
+  ([script-identity.md](script-identity.md#the-versions-menu)).
 - Collection toggles: the collections page, the popup's collection
   menu.
 - "Enable all" on the collections page.
@@ -69,13 +79,25 @@ In normal use, at most one copy of a script is active.
 `src/extension/copy-rivals.ts` holds them, for every path that turns a
 copy on or brings one in:
 
-- **Taking over** (`copiesToTurnOff`): a copy someone turns on,
-  installs, copies or moves wins.
+- **Taking over** (`copiesToTurnOff`): a copy someone ticks in a
+  collection view, installs, copies or moves wins.
   - In an enabled collection, every other active copy goes off.
   - In a disabled collection, only the other ticked copies in that
-    collection go off.
-  - Used by checkboxes, installs, local copies, moves and sm-dev's
-    `script enable`, `install` and `move`.
+    collection go off, so the copy that runs now keeps running.
+  - Used by the checkboxes on the collections page, in the popup and in
+    the script page's controls row, and by installs, local copies,
+    moves and sm-dev's `script enable`, `install` and `move`.
+- **Picking from the versions list** (`copiesToTurnOffFromVersions`): a
+  copy picked from a list of every copy.
+  - In an enabled collection, as taking over: every other active copy
+    goes off.
+  - In a disabled collection, every other ticked copy goes off,
+    wherever it is. The list shows every copy, so the pick names the
+    one wanted, and the script stops running until that collection is
+    turned on.
+  - Used by the versions menu and the Other versions panel.
+  - `copiesToTurnOffFrom` picks between the two by where the click
+    came from (`EnableFrom`).
 - **Yielding** (`copiesThatKeepOff`): a copy a refresh or an import
   brings in loses to one already there.
   - An active copy elsewhere, or a ticked copy in its own collection,
@@ -243,15 +265,16 @@ Notes:
 
 ## "Enable all"
 
-The collections page's bulk button. It is only usable while the
-collection is on.
+The collections page's bulk button. It works while the collection is
+off too, dimmed like the script boxes there.
 
 - Turns on **one copy per script** in the collection, the first by the
   [in-collection order](#within-one-collection). Other copies of that
   script in the collection go off.
   - That includes a second copy someone Ctrl/Cmd-clicked on.
 - Each copy turned on then turns off the script's active copies in
-  other collections.
+  other collections. Not while this collection is off: then only its
+  own boxes change, as a click on each would.
 - The button reads "Disable all" (`−`) once every script has a copy
   on, counting copies of one script together.
 - Ctrl/Cmd-click turns every script on, with no sweep.

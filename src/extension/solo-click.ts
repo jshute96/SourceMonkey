@@ -33,10 +33,16 @@ function isApplePlatform(): boolean {
   return /mac|iphone|ipad/i.test(navigator.platform || '');
 }
 
+// The second line of an enable checkbox's tooltip when the copy's
+// collection is disabled. The box still works (docs/script-enablement.md),
+// so the tooltip says why ticking it doesn't start the script.
+export const SCRIPT_COLLECTION_OFF_HINT = 'Script will not run because its collection is disabled';
+
 // Wording for an enable checkbox, hint included only when clicking it
-// would sweep other copies.
-export function enableTitle(sweepsOthers: boolean): string {
-  return sweepsOthers ? `${ENABLE_TITLE}${SOLO_HINT}` : ENABLE_TITLE;
+// would sweep other copies. `collectionOff` adds the line above.
+export function enableTitle(sweepsOthers: boolean, collectionOff = false): string {
+  const title = sweepsOthers ? `${ENABLE_TITLE}${SOLO_HINT}` : ENABLE_TITLE;
+  return collectionOff ? `${title}\n${SCRIPT_COLLECTION_OFF_HINT}` : title;
 }
 
 // Wire a checkbox so its `change` handler can find out whether the
