@@ -76,6 +76,10 @@ They're in this skill's `scripts/` directory:
 "${CLAUDE_SKILL_DIR}/scripts/update_site_icons.py" sites/example.com/fix-the-thing.user.js
 ```
 
+On Windows, put `python` before each script's path
+(`python "${CLAUDE_SKILL_DIR}/scripts/update_readme.py" ...`). Running a script by
+its path needs a `python3` command, which Windows may not have.
+
 Both act on the git checkout holding the working directory (or the
 directory itself, outside git), or on the collection `--root` names.
 

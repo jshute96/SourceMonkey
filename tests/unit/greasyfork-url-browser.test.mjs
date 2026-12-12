@@ -57,8 +57,17 @@ test('macOS runs open with Google Chrome', async (t) => {
   assert.match(args[2], FORM);
 });
 
-test('--browser is used on both', async (t) => {
-  for (const platform of ['linux', 'darwin']) {
+// The Windows registry isn't here, so the tool falls back to a `chrome`
+// command on PATH, as it does on Windows when Chrome's installer recorded
+// no path.
+test('Windows runs chrome', async (t) => {
+  const args = await opened(run(t, 'win32', { chrome: RECORD }));
+  assert.equal(args.length, 1);
+  assert.match(args[0], FORM);
+});
+
+test('--browser is used on all systems', async (t) => {
+  for (const platform of ['linux', 'darwin', 'win32']) {
     const args = await opened(run(t, platform, { mybrowser: RECORD }, '--browser', 'mybrowser'));
     assert.equal(args.length, 1);
     assert.match(args[0], FORM);
@@ -72,4 +81,7 @@ test('no Chrome is an error that gives the fix', (t) => {
   const mac = run(t, 'darwin', { open: 'echo "Unable to find application named \'Google Chrome\'" >&2; exit 1' });
   assert.equal(mac.status, 1);
   assert.match(mac.stderr, /could not be opened: Unable to find application named 'Google Chrome'\nInstall Google Chrome, or give another/);
+  const windows = run(t, 'win32', {});
+  assert.equal(windows.status, 1);
+  assert.match(windows.stderr, /browser command not found: chrome\nInstall Google Chrome, or give another/);
 });

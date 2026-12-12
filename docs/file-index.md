@@ -26,7 +26,7 @@ One-line descriptions of every source file, grouped by directory.
 | `playwright.config.ts` | Playwright test runner config (e2e suite) |
 | `.gitignore` | Git ignore rules |
 | `.gitattributes` | Checks text files out with LF line endings on every system |
-| `.github/workflows/tests.yml` | GitHub Actions workflow: the test suites on Linux and macOS automatically, and on any system by hand, whole or in part |
+| `.github/workflows/tests.yml` | GitHub Actions workflow: the test suites on Linux, macOS and Windows, automatically or by hand, whole or in part |
 
 ## Local Claude Config (`.claude/`)
 
@@ -554,7 +554,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/suggestions.test.mjs` | Which suggestions count as installed, by collection path and by `@namespace` + `@name` |
 | `tests/unit/page-writes.test.mjs` | No page-only module imports a store writer directly or writes storage itself |
 | `tests/unit/userscripts-collection.test.mjs` | `userscripts/script_manifest.json` lists every userscript by directory, and the README tables are current |
-| `tests/unit/greasyfork-url-browser.test.mjs` | The browser command `greasyfork-url.py` runs on Linux and macOS, and its errors when there's no Chrome |
+| `tests/unit/greasyfork-url-browser.test.mjs` | The browser command `greasyfork-url.py` runs on Linux, macOS and Windows, and its errors when there's no Chrome |
 | `tests/unit/convert-to-file-pointer.test.mjs` | install-in-Tampermonkey's pointer script: the header it keeps, the local `@require` it adds, and scripts it refuses |
 | `tests/unit/examples.test.mjs` | Example pages keep the footer, scripts are named `SourceMonkey example: <dir>: …`, each dir is linked from the index |
 | `tests/unit/eval-hook.test.mjs` | Where the eval hook goes in a program, and the keys it's kept under |

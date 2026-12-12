@@ -82,8 +82,9 @@ def sm_dev(*args, check=True):
   It runs here even for another collection (given absolute paths), so
   that collection needs no sm-dev or browser of its own.
   """
-  result = subprocess.run(['pnpm', 'sm-dev', *args], cwd=REPO_ROOT,
-                          capture_output=True, text=True)
+  # On Windows, pnpm is pnpm.cmd, which only a full path finds without a shell.
+  result = subprocess.run([shutil.which('pnpm') or 'pnpm', 'sm-dev', *args], cwd=REPO_ROOT,
+                          capture_output=True, text=True, encoding='utf-8')
   if check and result.returncode != 0:
     sys.exit(f'sm-dev {" ".join(args)} failed:\n{result.stdout}{result.stderr}')
   return result
@@ -198,6 +199,10 @@ def write_entries(entries, were_strings):
 
 
 def main():
+  # Windows writes to a pipe or file in its own code page otherwise,
+  # which can't hold every character a script or doc has.
+  sys.stdout.reconfigure(encoding="utf-8")
+  sys.stderr.reconfigure(encoding="utf-8")
   parser = argparse.ArgumentParser(description=__doc__,
                                    formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument('--root', type=Path,

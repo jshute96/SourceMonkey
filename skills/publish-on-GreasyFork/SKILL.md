@@ -49,9 +49,14 @@ to that root, the way the manifest spells them. File options
 ordinary paths, read relative to the working directory, so the examples
 below assume you're at the repo root.
 
+On Windows, put `python` before each script's path
+(`python "${CLAUDE_SKILL_DIR}/scripts/greasyfork-url.py" ...`). Running a script by
+its path needs a `python3` command, which Windows may not have.
+
 ### The browser
 
-`greasyfork-url.py` opens pages in Google Chrome, on Linux and macOS.
+`greasyfork-url.py` opens pages in Google Chrome, on Linux, macOS and
+Windows.
 If it reports that it can't, ask the person to install Chrome, or to
 name the browser that has their userscript manager. Pass that browser's
 program with `--browser <program>`:

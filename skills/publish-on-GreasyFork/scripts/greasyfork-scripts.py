@@ -786,6 +786,10 @@ def cmd_raw_url(args) -> None:
 
 
 def main() -> int:
+  # Windows writes to a pipe or file in its own code page otherwise,
+  # which can't hold every character a script or doc has.
+  sys.stdout.reconfigure(encoding="utf-8")
+  sys.stderr.reconfigure(encoding="utf-8")
   parser = argparse.ArgumentParser(
       description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument("--user",

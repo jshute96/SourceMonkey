@@ -34,7 +34,8 @@
 //   layer on Linux), which draws no windows and needs no display.
 // - `xclip` writes a file, so a test neither needs the real one nor
 //   touches the person's clipboard.
-// - `open` and `pbcopy` let the macOS commands run here on Linux.
+// - `open` and `pbcopy` let the macOS commands run here on Linux, and
+//   `start` and `powershell.exe` the Windows ones.
 
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -60,7 +61,7 @@ const SIZES = ['--ozone-override-screen-size=1600,1200', '--window-size=1280,900
 const OPEN_TIMEOUT_MS = 15_000;
 
 /** A column of the skills' table of each system's commands. */
-export type System = 'Linux' | 'macOS';
+export type System = 'Linux' | 'macOS' | 'Windows';
 
 /**
  * A `test` for a skill's commands, with its `skill` fixture. Set which
@@ -150,6 +151,8 @@ export class SkillCommands {
     standIn('open', `[ "$1" = -a ] && [ "$2" = "Google Chrome" ] || exit 1\nshift 2\n${chrome}`);
     standIn('xclip', '[ "$*" = "-selection clipboard" ] || exit 1\ncat > "$TEST_CLIPBOARD"');
     standIn('pbcopy', 'cat > "$TEST_CLIPBOARD"');
+    standIn('start', `[ "$1" = chrome ] || exit 1\nshift\n${chrome}`);
+    standIn('powershell.exe', '[ "$1" = -NoProfile ] && [ "$2" = -Command ] || exit 1\ncat > "$TEST_CLIPBOARD"');
     this.env = {
       ...process.env,
       PATH: `${bin}${path.delimiter}${process.env.PATH}`,

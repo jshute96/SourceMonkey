@@ -29,7 +29,7 @@ test('new opens the editor with a new script', async ({ skill }) => {
 
 // Only `<open>` differs by system, and every command uses it the same way,
 // so the other tests run just the Linux commands.
-for (const system of ['Linux', 'macOS'] as System[]) {
+for (const system of ['Linux', 'macOS', 'Windows'] as System[]) {
   test.describe(`with the ${system} commands`, () => {
     test.use({ system });
 

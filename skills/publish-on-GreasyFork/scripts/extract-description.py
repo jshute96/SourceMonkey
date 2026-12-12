@@ -183,6 +183,10 @@ def description_and_images(doc: Path, as_written: bool = False) -> tuple[str, li
 
 
 def main() -> None:
+  # Windows writes to a pipe or file in its own code page otherwise,
+  # which can't hold every character a script or doc has.
+  sys.stdout.reconfigure(encoding="utf-8")
+  sys.stderr.reconfigure(encoding="utf-8")
   parser = argparse.ArgumentParser(
       description=f"Extract the '{SECTION}' section of a userscript doc file.")
   parser.add_argument("doc", type=Path, help="path to the script's .md file")

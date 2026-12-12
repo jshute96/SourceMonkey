@@ -40,7 +40,7 @@ test('dashboard opens the list of scripts', async ({ skill }) => {
 
 // Only `<open>` and `<copy>` differ by system, and this test uses both, so
 // the other tests run just the Linux commands.
-for (const system of ['Linux', 'macOS'] as System[]) {
+for (const system of ['Linux', 'macOS', 'Windows'] as System[]) {
   test.describe(`with the ${system} commands`, () => {
     test.use({ system });
 

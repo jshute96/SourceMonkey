@@ -496,6 +496,10 @@ class TopLevelParser(argparse.ArgumentParser):
 
 
 def main() -> int:
+  # Windows writes to a pipe or file in its own code page otherwise,
+  # which can't hold every character a script or doc has.
+  sys.stdout.reconfigure(encoding="utf-8")
+  sys.stderr.reconfigure(encoding="utf-8")
   parser = TopLevelParser(
     description=__doc__,
     formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -522,7 +526,7 @@ def main() -> int:
     sub.add_argument("--print", dest="print_only", action="store_true", default=argparse.SUPPRESS, help=visible("print the URL, don't launch a browser"))
     sub.add_argument("--direct", action=argparse.BooleanOptionalAction, default=argparse.SUPPRESS, help=visible("open the form itself, skipping the status page that shows what to fix first (default: on with --print)"))
     sub.add_argument("--opener-page", metavar="URL", default=argparse.SUPPRESS, help=visible("the page to open first, as a URL or a local file, such as a changed copy to test (default: the one on GitHub Pages)"))
-    sub.add_argument("--browser", default=argparse.SUPPRESS, help=visible('browser to open the URL with, as a command name or path, with no arguments (default: google-chrome on Linux, `open -a "Google Chrome"` on macOS)'))
+    sub.add_argument("--browser", default=argparse.SUPPRESS, help=visible('browser to open the URL with, as a command name or path, with no arguments (default: google-chrome on Linux, `open -a "Google Chrome"` on macOS, Chrome\'s chrome.exe on Windows)'))
 
   COMMON_DEFAULTS = {
     "base": DEFAULT_BASE,
@@ -678,7 +682,7 @@ def open_in_browser(url, browser):
   tiny file:// page that redirects itself, and pass that short path instead.
 
   `browser` is the command to run. None runs google-chrome, or on macOS
-  `open -a "Google Chrome"`.
+  `open -a "Google Chrome"`, or on Windows Chrome's own chrome.exe.
   """
   target = url
   if len(url) > BROWSER_URL_ARG_LIMIT:
@@ -690,7 +694,9 @@ def open_in_browser(url, browser):
     if opened.returncode != 0:
       raise SystemExit(f"error: Google Chrome could not be opened: {opened.stderr.strip()}\n{BROWSER_ADVICE}")
     return
-  command = browser or "google-chrome"
+  command = browser or ("chrome" if sys.platform == "win32" else "google-chrome")
+  if browser is None and sys.platform == "win32":
+    command = windows_chrome() or command
   try:
     subprocess.Popen(
       [command, target],
@@ -700,6 +706,30 @@ def open_in_browser(url, browser):
     )
   except FileNotFoundError:
     raise SystemExit(f"error: browser command not found: {command}\n{BROWSER_ADVICE}")
+
+
+def windows_chrome():
+  """Chrome's chrome.exe on Windows, from where its installer records it.
+
+  Windows has no `google-chrome` command, and Chrome's folder isn't on PATH.
+  Running chrome.exe directly, rather than through cmd's `start`, keeps the
+  `&` in a form URL from being read as a command separator. None when it
+  isn't recorded.
+  """
+  try:
+    import winreg
+  except ImportError:
+    return None
+  key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"
+  for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+    try:
+      with winreg.OpenKey(root, key_path) as key:
+        path = winreg.QueryValue(key, None)
+    except OSError:
+      continue
+    if path and os.path.exists(path):
+      return path
+  return None
 
 
 def write_launcher(url):

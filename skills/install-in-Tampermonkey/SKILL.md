@@ -15,15 +15,20 @@ In the commands below, replace these placeholders:
   table.
 - `<copy>`: this system's command to copy its input to the clipboard,
   from the table. Only `install-paste` uses it.
-- `<script>`: the script file's absolute path, which starts with `/`. In
-  a `file://` URL, write a space as `%20`, and percent-encode `%`, `#`
-  and `?`.
+- `<script>`: the script file's absolute path. In a `file://` URL,
+  write a space as `%20`, and percent-encode `%`, `#` and `?`.
 
-| | Linux | macOS |
-|---|---|---|
-| `<open>` | `google-chrome` | `open -a "Google Chrome"` |
-| `<copy>` | `xclip -selection clipboard` | `pbcopy` |
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| `<open>` | `google-chrome` | `open -a "Google Chrome"` | `start chrome` |
+| `<copy>` | `xclip -selection clipboard` | `pbcopy` | `powershell.exe -NoProfile -Command '[Console]::InputEncoding = [Text.Encoding]::UTF8; Set-Clipboard ([Console]::In.ReadToEnd())'` |
 
+- On Windows, write a path with its drive and `/` between its parts:
+  `C:/Users/me/x.user.js`. In Git Bash, `cygpath -m <path>` gives that
+  form for a path such as `/c/Users/me/x.user.js` or `/tmp/x.user.js`.
+  In a `file://` URL, put a `/` before the drive, so the URL has three
+  slashes: `file:///C:/Users/me/x.user.js`. Write a `^` in it as `%5E`,
+  since `start` drops it.
 - On Linux with Wayland (`$XDG_SESSION_TYPE` is `wayland`), use
   `wl-copy` for `<copy>`.
 - Before copying, check that the copy command exists (`command -v xclip`).
@@ -54,6 +59,7 @@ In the commands below, replace these placeholders:
 * `install-pointer`: Install a script that dynamically loads the content from a local file.
   - Follow instructions in `install` above.
   - Write the pointer script to `<pointer>`, a new file in a temp directory with a name ending in `.user.js`: `"${CLAUDE_SKILL_DIR}/scripts/convert-to-file-pointer.py" "<script>" > "<pointer>"`. Here `<script>` is the plain path, not percent-encoded.
+    - On Windows, start the command with `python`, since running the script by its path needs a `python3` command that Windows may not have.
   - Run `<open> "file://<pointer>"`
   - `<pointer>` can be deleted once the user has installed it.
 

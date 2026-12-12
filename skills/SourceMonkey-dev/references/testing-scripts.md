@@ -323,14 +323,21 @@ background agents of about 6-10 scripts each.
 Limit how many run at once. Each agent drives its own browser, and browser games
 (WebGL, canvas) keep a CPU core busy.
 
-- Run about one agent per CPU core (`nproc`, or `sysctl -n hw.ncpu` on
-  macOS), and fewer for game-heavy groups. Queue the rest, and start the
+- Run about one agent per CPU core (`node -p "os.cpus().length"`), and
+  fewer for game-heavy groups. Queue the rest, and start the
   next when one reports.
 - A run that dies or is force-stopped can leave its temp browser's Chrome behind,
   holding memory. Look for `chrome` processes with
   `--user-data-dir=<temp dir>/sm-dev-extension-*` whose parent is init (PID 1).
   `<temp dir>` is `$TMPDIR`, or `/tmp` when that isn't set. Nothing can reach
   them, and they ignore SIGTERM, so `kill -9` them.
+  - On Windows, the temp dir is `%TEMP%`, and such a Chrome's parent no
+    longer exists. List them, then end each with
+    `taskkill //F //T //PID <pid>`:
+
+    ```sh
+    powershell.exe -NoProfile -Command 'Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "chrome.exe" -and $_.CommandLine -like "*sm-dev-extension-*" -and -not (Get-Process -Id $_.ParentProcessId -ErrorAction Ignore) } | ForEach-Object ProcessId'
+    ```
 
 In each agent's prompt, give it:
 
@@ -345,7 +352,7 @@ Afterwards:
 - Merge the results:
 
   ```sh
-  jq -s '{results: map(.results) | add, newTags: map(.newTags // {}) | add, managerGaps: map(.managerGaps // []) | add}' <files>
+  node -e 'const r = process.argv.slice(1).map((f) => JSON.parse(require("fs").readFileSync(f, "utf8"))); console.log(JSON.stringify({ results: r.flatMap((x) => x.results), newTags: Object.assign({}, ...r.map((x) => x.newTags ?? {})), managerGaps: r.flatMap((x) => x.managerGaps ?? []) }, null, 2))' <files>
   ```
 
 - Check for leftover runs with `sm-dev list`.

@@ -14,12 +14,15 @@ In the commands below, replace these placeholders:
 - `<open>`: this system's command to open a page in Chrome, from the
   table.
 
-| | Linux | macOS |
-|---|---|---|
-| `<open>` | `google-chrome` | `open -a "Google Chrome"` |
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| `<open>` | `google-chrome` | `open -a "Google Chrome"` | `start chrome` |
 
 In a file or directory path, write a space as `%20`, and percent-encode
-`%`, `&`, `#` and `+`.
+`%`, `&`, `#` and `+`. On Windows, write a path with its drive and `/`
+between its parts: `C:/Users/me/scripts`. In Git Bash, `cygpath -m <path>`
+gives that form for a path such as `/c/Users/me/scripts`. Write a `^` as
+`%5E` there, since `start` drops it.
 
 If Chrome isn't found, ask the person to install it or to name the
 browser that has SourceMonkey.

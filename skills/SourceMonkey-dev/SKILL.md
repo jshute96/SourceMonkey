@@ -737,6 +737,9 @@ $R --json values | jq '.scripts[] | {name, units: .values.units}'
 $R --json probe '.result' | jq '.selectors[0].count'
 ```
 
+Windows and macOS before version 15 don't include `jq`. Without it, read
+the JSON with `node -e` instead.
+
 ### Beyond sm-dev: raw CDP
 
 For what sm-dev has no command for, `cdp` sends a raw CDP call to a

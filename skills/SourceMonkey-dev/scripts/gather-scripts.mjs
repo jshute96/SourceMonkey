@@ -74,7 +74,7 @@ import { constants as fsConstants, realpathSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const USER_AGENT = 'SourceMonkey gather-scripts';
 const TIMEOUT_MS = 30_000;
@@ -207,7 +207,7 @@ function savedPageBase(html, file) {
   return /<!-- saved from url=\(\d+\)(\S+?) -->/.exec(html)?.[1] ??
     /<base\s[^>]*href="([^"]+)"/i.exec(html)?.[1] ??
     /<link\s[^>]*rel="canonical"[^>]*href="([^"]+)"/i.exec(html)?.[1] ??
-    `file://${file}`;
+    pathToFileURL(file).href;
 }
 
 /**

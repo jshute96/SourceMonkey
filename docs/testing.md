@@ -350,9 +350,10 @@ wrong URL or extension ID in the skill therefore fails a test.
     the screen and window sizes.
 - **`xclip` is a stand-in that writes a file**, which the test pastes
   into Tampermonkey's editor.
-- **`open` and `pbcopy` are stand-ins too**, so a few tests also run the
-  macOS commands. They check the commands as the skill gives them, not
-  how a Mac runs them.
+- **`open` and `pbcopy` are stand-ins too, as are `start` and
+  `powershell.exe`**, so a few tests also run the macOS and Windows
+  commands. They check the commands as the skill gives them, not how a
+  Mac or Windows runs them.
 - **`sm-dev script list` reads what is installed**, the same way for
   all managers.
 - **The fixture waits until Violentmonkey opens its install page for a
