@@ -224,7 +224,9 @@ test('a background run is listed, takes sent commands, and stops', async ({ fixt
     const pid = Number(list[1].split(/\s+/)[1]);
     expect(pid).not.toBe(run.proc.pid);
 
-    expect((await setup.cli('--run', 'D1', 'status'))[0]).toBe(`Selected run: D1 (pid ${pid}), connected to headless browser 127.0.0.1:${setup.port} (has SourceMonkey)`);
+    // The run can still be getting ready after its script started, and
+    // then says so before the command's output.
+    expect(await setup.cli('--run', 'D1', 'status')).toContain(`Selected run: D1 (pid ${pid}), connected to headless browser 127.0.0.1:${setup.port} (has SourceMonkey)`);
     // The only run, so it needs no id. The command's own output, and
     // what it set off in the page, come back; the page's line can
     // arrive first.

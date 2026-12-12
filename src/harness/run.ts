@@ -1768,7 +1768,13 @@ class FollowedTabs {
         this.adopt(waiting, opener.n, event.tabId);
         return;
       }
-      const shown = opener ? await this.link.tabDocument(event.tabId).catch(() => null) : null;
+      // Not held up either: the extension can't read a page whose
+      // dialog opened after the check above, and its call would wait for
+      // good. The next pass finds the dialog.
+      const shown = opener ? await Promise.race([
+        this.link.tabDocument(event.tabId).catch(() => null),
+        sleep(1000).then(() => null),
+      ]) : null;
       if (opener && shown) {
         const candidates = this.context.pages().filter((p) => !this.notOpenedByScripts.has(p) && !this.tabs.has(p) && !p.isClosed());
         for (const p of candidates) {

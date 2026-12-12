@@ -303,7 +303,9 @@ async function driveCli(args: string[], steps: Step[]): Promise<string[]> {
   // The line's own flags go first.
   const at = args.indexOf('--root');
   const root = at >= 0 ? args.splice(at, 2) : [];
-  const child = spawn(process.execPath, [cli, '--stdin', ...root, 'start', ...args, '--stop-after-seconds', '25'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  // Stopped before the 30s test timeout, so a missed step fails below
+  // with the run's output.
+  const child = spawn(process.execPath, [cli, '--stdin', ...root, 'start', ...args, '--stop-after-seconds', '20'], { stdio: ['pipe', 'pipe', 'pipe'] });
   const lines: string[] = [];
   let pending = [...steps];
   let since = 0;
@@ -324,7 +326,12 @@ async function driveCli(args: string[], steps: Step[]): Promise<string[]> {
   };
   child.stdout.on('data', onData);
   child.stderr.on('data', onData);
+  // A run that doesn't stop by itself is ended, so its output is shown.
+  let killed = false;
+  const kill = setTimeout(() => { killed = true; child.kill(); }, 24_000);
   await new Promise((resolve) => child.on('exit', resolve));
+  clearTimeout(kill);
+  if (pending[0] || killed) throw new Error(`The run ${killed ? 'didn\'t stop by itself' : 'ended'} before printing ${JSON.stringify(pending[0]?.[0] ?? 'all it should')}. Its output:\n${[...lines, buffer].join('\n')}`);
   return lines;
 }
 

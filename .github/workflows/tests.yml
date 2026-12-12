@@ -88,7 +88,9 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # On Windows, --with-deps only turns on Media Foundation (audio and
+      # video playback), which no test needs, and that takes over 3 minutes.
+      - run: pnpm exec playwright install ${{ runner.os != 'Windows' && '--with-deps' || '' }} chromium
 
       # The usual temp folder's path there has a short name, `RUNNER~1`,
       # which Chrome and Node give back in different spellings.
