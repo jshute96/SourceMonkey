@@ -1563,9 +1563,13 @@ sticky`, the "Sticky layout" CSS in `collections.html`):
 - **Heights come from a `ResizeObserver`** in `collections.ts`: the top
   part's sets `--sticky-top` on the page, and each collection header's
   sets `--collection-head-h` on its section.
-- **Links and jumps land below the top part**: `scroll-padding-top` on
-  the page keeps a `#collection-…` target and `scrollIntoView` from
-  putting a collection under it.
+- **Links and jumps land below the top part**: `scroll-margin-top` on
+  everything in the list keeps a `#collection-…` target,
+  `scrollIntoView` and keyboard focus from putting a collection or a
+  control under the top part.
+  - It isn't `scroll-padding-top` on the page: that counts the top
+    part's own Add field as covered, so Chrome scrolls the page up on
+    each key typed there.
 - **Stacking, back to front**: column headings, collection headers, a
   collection being moved by Up/Down (`.moving`), then the top part.
   The top part stays put during an Up/Down slide, so the slide leaves

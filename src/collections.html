@@ -64,7 +64,11 @@
          top part, so rows don't show through the gap. */
       .page-top-body { display: flow-root; padding-bottom: 0; }
       .page-list { padding-top: 0; }
-      html { scroll-padding-top: var(--sticky-top, 0px); }
+      /* Jumps and focus land below the top part. This is on what's in
+         the list, not scroll-padding on the page: that would count the
+         top part's own Add field as covered, and Chrome would scroll up
+         on each key typed there, since the field never moves. */
+      .page-list * { scroll-margin-top: var(--sticky-top, 0px); }
       .collection-header {
         display: flex; justify-content: flex-start; align-items: center; gap: 0.6em;
         position: sticky; top: var(--sticky-top, 0px); z-index: 2; background: #fff; padding-bottom: 7px;

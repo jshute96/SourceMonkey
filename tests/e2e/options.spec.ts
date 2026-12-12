@@ -388,6 +388,45 @@ test.describe('collections page', () => {
     return { page, ids, sections, moved };
   }
 
+  test('typing in the Add field, which stays on screen, leaves the page where it is', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const dirs = Array.from({ length: 6 }, () => ScriptsDir.create());
+    try {
+      const { page } = await openScrolledCollections(extensionContext, extensionId, sm, dirs);
+      const scrolled = await page.evaluate(() => scrollY);
+      expect(scrolled).toBeGreaterThan(0);
+      await page.locator('#add-path').focus();
+      await page.keyboard.type('abc');
+      expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+      await page.close();
+    } finally {
+      for (const dir of dirs) dir.cleanup();
+    }
+  });
+
+  test('a link to a collection lands it just below the top part', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const dirs = Array.from({ length: 6 }, () => ScriptsDir.create());
+    try {
+      const { page, ids } = await openScrolledCollections(extensionContext, extensionId, sm, dirs);
+      await page.goto(`chrome-extension://${extensionId}/collections.html#collection-${ids[3]}`);
+      const section = page.locator(`#collection-${ids[3]}`);
+      await expect(section).toBeVisible();
+      // The page scrolls once the list is drawn.
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      const { topPart, sectionTop } = await section.evaluate((el) => ({
+        topPart: document.querySelector('.page-top')!.getBoundingClientRect().bottom,
+        sectionTop: el.getBoundingClientRect().top,
+      }));
+      expect(Math.abs(sectionTop - topPart)).toBeLessThan(1);
+      await page.close();
+    } finally {
+      for (const dir of dirs) dir.cleanup();
+    }
+  });
+
   test('Up/Down keeps the moved collection at the same spot on screen', async ({
     extensionContext, extensionId, sm,
   }) => {
