@@ -4,7 +4,7 @@
 // without one. See docs/sm-dev-violentmonkey.md.
 
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,8 @@ let dir: string;
 
 test.beforeEach(async () => {
   test.setTimeout(120_000);
-  dir = mkdtempSync(path.join(os.tmpdir(), 'sm-dev-vm-'));
+  // The real path, as sm-dev reports it: macOS's temp folder is a link.
+  dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'sm-dev-vm-')));
   const profile = path.join(dir, 'profile');
   // Extensions need Chrome's new headless mode (see src/harness/extension-launch.ts).
   browser = await chromium.launchPersistentContext(profile, {

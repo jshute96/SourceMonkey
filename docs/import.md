@@ -403,7 +403,9 @@ Import.
   scripts come from routes on made-up hosts.
 - Cross-manager: `tests/e2e/backup-interop.spec.ts` uses the TM and VM
   copies `sm-dev --manager tm|vm manager fetch` caches, and is skipped
-  without them. Through each manager's own import and export pages:
+  without them. Its TM tests run only on Linux
+  ([why](testing.md#tests-skipped-on-some-systems)). Through each
+  manager's own import and export pages:
   - SM → TM → SM: TM keeps SM's ids, enabled state and values, and
     re-importing updates rather than duplicates. Back in SM, the scripts
     match by id.

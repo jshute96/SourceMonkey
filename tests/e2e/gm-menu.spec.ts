@@ -403,10 +403,11 @@ test.describe('GM_registerMenuCommand', () => {
 
     const groups = await waitFor(
       () => sm.getActionContextMenu(tabId),
-      (g) => g.length === 1 && g[0]!.commands.length === 1,
+      // The first register can show before the second arrives, so this
+      // waits for the update. A second entry would fail the wait too.
+      (g) => g.length === 1 && g[0]!.commands.length === 1 && g[0]!.commands[0]!.name === 'Renamed',
       { label: 'second register overwrites first' },
     );
-    expect(groups[0]!.commands[0]!.name).toBe('Renamed');
     expect(groups[0]!.commands[0]!.commandId).toBe('stable');
 
     const idsRaw = await page.evaluate(() => document.body.dataset.smIds ?? '[]');

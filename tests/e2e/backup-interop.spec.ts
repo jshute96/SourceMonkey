@@ -64,13 +64,18 @@ async function launchManager(manager: 'tampermonkey' | 'violentmonkey', optionsP
   };
 }
 
-// The next `.zip` that lands in `dir`.
+// The next `.zip` that lands in `dir`, once its download is done. A file
+// of the final name can show while Chrome still writes the `.crdownload`
+// one, and on Windows it was gone once the browser closed.
 async function nextDownload(dir: string, before: readonly string[]): Promise<string> {
   let found: string | undefined;
   await expect.poll(() => {
-    found = fs.readdirSync(dir).find((f) => f.endsWith('.zip') && !before.includes(f));
-    return found;
-  }, { timeout: 15_000 }).toBeTruthy();
+    const files = fs.readdirSync(dir);
+    found = files.find((f) => f.endsWith('.zip') && !before.includes(f));
+    const done = found !== undefined && !files.some((f) => f.endsWith('.crdownload'))
+      && fs.statSync(path.join(dir, found)).size > 0;
+    return done;
+  }, { timeout: 15_000 }).toBe(true);
   return path.join(dir, found!);
 }
 
@@ -204,6 +209,11 @@ async function scriptsIn(sm: Sm, collectionId: string): Promise<StoredScriptLike
 const nameOf = (s: { header?: { tags: { tag: string; value: string }[] } | null }): string =>
   s.header?.tags.find((t) => t.tag === 'name')?.value ?? '';
 
+// Tampermonkey saves a backup only with its optional downloads permission,
+// which launchManager grants by writing it into the profile's Preferences.
+// Chrome ignores that grant on macOS and Windows.
+const TM_DOWNLOADS_LINUX_ONLY = 'Granting Tampermonkey its downloads permission through the profile works only on Linux';
+
 test.describe('backups across managers', () => {
   test.describe.configure({ timeout: 180_000 });
   let dir: ScriptsDir;
@@ -214,6 +224,7 @@ test.describe('backups across managers', () => {
     extensionContext, extensionId, sm, fixtureServer,
   }) => {
     test.skip(fetchedVersion('tampermonkey') === null, 'No Tampermonkey fetched: run sm-dev --manager tm manager fetch');
+    test.skip(process.platform !== 'linux', TM_DOWNLOADS_LINUX_ONLY);
     const lib = `${fixtureServer.baseUrl}/set-page-global.js`;
     dir.write({ relativePath: 'alpha.user.js', meta: { name: 'Alpha', match: ['https://example.com/*'] }, body: 'void 1;\n' });
     dir.write({ relativePath: 'beta.user.js', meta: { name: 'Beta', match: ['https://example.com/*'] }, body: 'void 2;\n' });
@@ -272,6 +283,7 @@ test.describe('backups across managers', () => {
     extensionContext, extensionId, sm, fixtureServer,
   }) => {
     test.skip(fetchedVersion('tampermonkey') === null, 'No Tampermonkey fetched: run sm-dev --manager tm manager fetch');
+    test.skip(process.platform !== 'linux', TM_DOWNLOADS_LINUX_ONLY);
     const pageUrl = `${fixtureServer.baseUrl}/blank.html`;
     const lib = `${fixtureServer.baseUrl}/set-page-global.js`;
     const tm = await launchManager('tampermonkey', 'options.html', path.posix.join(dir.path, 'downloads'));

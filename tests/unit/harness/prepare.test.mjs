@@ -254,7 +254,7 @@ test('withDefaultScheme reads an existing file, or a word not starting with a ho
   assert.equal(withDefaultScheme('.hidden.example/x'), here('.hidden.example/x'));
 });
 
-test('withDefaultScheme reads a path with backslashes as a file on Windows', { skip: process.platform !== 'win32' }, () => {
+test('withDefaultScheme reads a path with backslashes as a file on Windows', { skip: process.platform !== 'win32' && 'Only Windows reads backslashes as path separators' }, () => {
   for (const given of ['pages\\no-such-page.html', 'C:\\no-such-folder\\x.html']) {
     assert.equal(withDefaultScheme(given), pathToFileURL(path.resolve(given)).toString());
   }

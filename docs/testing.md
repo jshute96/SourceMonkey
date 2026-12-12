@@ -113,7 +113,40 @@ gh run watch                                         # follow a run
   fail doesn't spend hours on timeouts.
 - A suite that fails doesn't stop the ones after it. Traces of retried
   tests are in the run's `test-results-<os>` artifact.
-- Tests that need a fetched Tampermonkey or Violentmonkey are skipped.
+- Tests that need a fetched Tampermonkey or Violentmonkey are skipped, as
+  are some tests on macOS and Windows
+  ([below](#tests-skipped-on-some-systems)).
+
+#### Tests skipped on some systems
+
+A test is skipped where the test itself can't run, never to hide a
+failure in SourceMonkey. Each skip gives its reason, which the test report
+shows.
+
+- **Need a fetched Tampermonkey or Violentmonkey** (all systems, unless
+  `sm-dev --manager tm|vm manager fetch` was run): `tampermonkey.spec.ts`,
+  `violentmonkey.spec.ts`, `install-in-tampermonkey.spec.ts`,
+  `install-in-violentmonkey.spec.ts` and `backup-interop.spec.ts`. CI
+  doesn't fetch them, since that would depend on the Chrome Web Store and
+  its current version.
+- **Need Google Chrome:** some tests in `browser-launch.spec.ts`. GitHub's
+  machines have it.
+- **Linux only:**
+  - The `install-in-*` specs run against a browser that opens no windows,
+    which only Linux Chrome has.
+  - The Tampermonkey tests in `backup-interop.spec.ts`. The test grants
+    Tampermonkey its downloads permission by writing it into the profile,
+    and Chrome ignores that on macOS and Windows.
+- **Not on Windows:**
+  - Tests that need a Unix shell, `pgrep`, Unix signals, file modes or
+    symlinks, or a fake browser written as a shell script.
+  - Tests that need a folder named for a host with a port, since Windows
+    allows no `:` in a folder name.
+  - The unit tests that need the Greasy Fork corpus. It keeps files under
+    names with `:` and `?`, which Windows doesn't allow.
+  - Some tests also leave out a check there, without a skip: one that needs
+    a socket file, a symlink or a folder named for a host.
+- **Windows only:** a unit test of reading paths written with `\`.
 
 #### Running part of the tests
 

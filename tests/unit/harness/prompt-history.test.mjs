@@ -47,7 +47,7 @@ test('a line cut short is ended, so the next entry is kept', () => {
 });
 
 // Windows has no such modes. A file in the person's own folder is theirs alone.
-test('every write leaves the file readable only by its owner', { skip: process.platform === 'win32' }, () => {
+test('every write leaves the file readable only by its owner', { skip: process.platform === 'win32' && 'Windows has no file modes' }, () => {
   const mode = (file) => statSync(file).mode & 0o777;
   const made = fresh();
   appendHistory(made, 'a');
