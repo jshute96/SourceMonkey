@@ -15,11 +15,11 @@ import type { Browser, BrowserContext, ConsoleMessage, Frame, Page } from '@play
 import { shellWord } from './command-lines.js';
 import {
   commandOutput, commandRunner, type LoadOptions, DialogTracker, dismissSettingUpDialogs, gotoInTab, hasUntrackedDialog, leaveDialogsOpen, trackSettingUp, onlyInspects, reloadTab, reloadable, serveSavedPage, setCommandsListening, shortValue, skippedScriptLine, targetIdSuffix, withoutQuery,
-  type CommandRunner, type ConsoleContext, type ControlledTab,
+  type CommandRunner, type ConsoleContext, type ControlledTab, type UnattachedTab,
 } from './console-commands.js';
 import { applyLang, langLaunchArgs } from './browser-lang.js';
 import { watchDownloads, type DownloadWatch } from './download-watch.js';
-import { connectSpec, dialogSummary } from './dialogs.js';
+import { allWaiting, connectSpec, dialogSummary, lastDialogChange } from './dialogs.js';
 import { managerState, managersIn, otherManagersWarning, stateLabel, type ManagerState } from './browser-extensions.js';
 import { managerUnusable, useTempBrowser } from './manager-advice.js';
 import { ExtensionHost } from './extension-host.js';
@@ -256,6 +256,13 @@ const BROWSER_CLOSE_MS = 5000;
 // Removing the run's scripts from a person's own manager, which may
 // have many to go through.
 const REMOVE_SCRIPTS_MS = 10_000;
+// How long a tab a run's tab opened is looked for, with no dialog open,
+// before it's reported as failed to attach. Setup can take seconds on a
+// loaded machine.
+const ADOPT_TIMEOUT_MS = 10_000;
+// How long it's looked for at most, however long dialogs stay open: a
+// dialog in another tab, left open, doesn't hold off the report for good.
+const ADOPT_LIMIT_MS = 5 * 60_000;
 
 /**
  * `runTab`: in a connected browser, open the run's tab with
@@ -1303,6 +1310,8 @@ async function runInBrowser(
       const ctx: ConsoleContext = {
         host,
         tabs: () => tabs.list(),
+        unattachedTabs: () => tabs.unattachedTabs(),
+        closeUnattached: (n) => tabs.closeUnattached(n),
         // T1 to start with, or whichever is open if T1 has closed.
         tab: tabs.list()[0],
         newTab: (url, options) => tabs.newTab(url, options),
@@ -1425,6 +1434,10 @@ class FollowedTabs {
   private readonly adopting = new Set<Promise<unknown>>();
   // Without a T1 of the run's own (`--notab`), the first tab opened is T1.
   private nextNumber = 1;
+  // Tabs the run's tabs opened that it couldn't attach to, by number,
+  // for `tabs` and `closetab`. They're still the run's: its scripts run
+  // in them.
+  private readonly unattached = new Map<number, { tabId: number; url: string; openedBy: number }>();
   private disposed = false;
 
   // Pages that were open before the run, or that it opened itself,
@@ -1561,18 +1574,23 @@ class FollowedTabs {
   }
 
   // Sets up `page`, a tab tab `opener` opened, as a run tab.
-  private adopt(page: Page, opener: number, tabId: number): void {
-    if (this.disposed || this.tabs.has(page)) return;
+  // Whether it took the page: not one already taken. Tabs opened together
+  // are looked for at the same time, and more than one search can find
+  // the same page before any takes it.
+  private adopt(page: Page, opener: number, tabId: number): boolean {
+    if (this.disposed || this.tabs.has(page) || this.notOpenedByScripts.has(page)) return false;
     this.notOpenedByScripts.add(page);
     const n = this.nextNumber++;
     // A tab without scripts opens more of its kind.
     const noScript = this.list().find((t) => t.n === opener)?.noScript === true;
     this.track(this.setUp(page, n, opener, true, noScript, tabId).catch((err) => {
       trackSettingUp(`T${n}`, null);
+      this.host.forgetTab(tabId);
       // Closed while being set up is the usual cause, and says nothing.
       if (page.isClosed()) return;
       this.opts.out(`[sm-dev] T${n} could not be set up: ${(err as Error).message}`);
     }));
+    return true;
   }
 
   /**
@@ -1743,10 +1761,12 @@ class FollowedTabs {
    * A tab one of the run's tabs opened, as the
    * extension says (a link, `window.open`, `GM_openInTab`), which it has
    * already claimed for the run. Its page is one not otherwise accounted
-   * for, opened by the opener's page (`window.open`, as Playwright
-   * knows), or else at the event's URL. Never a guess past that: a
-   * page the person opened mustn't be taken for it. Waits a few seconds
-   * for Playwright to report it, and for the opener's own setup.
+   * for that shows the same document, or one with a dialog at the
+   * event's URL. Never a guess past that: a page the person opened
+   * mustn't be taken for it. Waits for Playwright to report it, and for
+   * the opener's own setup: `ADOPT_TIMEOUT_MS` with no dialog open, and
+   * as long as one is, up to `ADOPT_LIMIT_MS`. A tab it can't find is
+   * reported, and kept for `tabs` and `closetab`.
    */
   private async adoptOpened(event: Extract<ExtensionEvent, { kind: 'tab-opened' }>): Promise<void> {
     // Its events wait for the setup.
@@ -1754,19 +1774,34 @@ class FollowedTabs {
     // Which page is that tab: the one showing the same document as the
     // extension reads in it, by URL and `performance.timeOrigin`. Read
     // again until both sides agree, since the tab may be navigating.
-    const deadline = Date.now() + 10_000;
+    const started = Date.now();
     let opener: ControlledTab | undefined;
-    while (Date.now() < deadline && !this.disposed) {
+    while (!this.disposed) {
+      // Closed before it was found: nothing to say.
+      if (!await this.link.tabOpen(event.tabId).catch(() => true)) {
+        this.host.forgetTab(event.tabId);
+        return;
+      }
+      // A dialog waiting for an answer stops every page of its process,
+      // and with it the tab's setup, until it's answered. A tab often
+      // shares its opener's process. So the time limit counts only from
+      // when a dialog last opened or closed.
+      const dialogOpen = allWaiting().length > 0;
+      if (!dialogOpen && Date.now() - Math.max(started, lastDialogChange()) > ADOPT_TIMEOUT_MS) break;
+      if (Date.now() - started > ADOPT_LIMIT_MS) break;
       opener = this.list().find((t) => this.host.tabIdOf(t.link) === event.sourceTabId);
       // A page stopped on a dialog runs no code to read its document
-      // from, here or in the extension, so it's matched another way: the
-      // page whose opener is the opener tab's, else by its address, when
-      // only one page with a dialog has it. Its dialog tracker then
-      // reports the dialog.
+      // from, here or in the extension, so it's matched another way: by
+      // its address, among the pages with a dialog, then by opener. Its
+      // dialog tracker then reports the dialog.
       const waiting = opener ? await this.pageWithDialog(opener, event.url) : undefined;
-      if (opener && waiting) {
-        this.adopt(waiting, opener.n, event.tabId);
-        return;
+      if (opener && waiting && this.adopt(waiting, opener.n, event.tabId)) return;
+      // While a dialog is open, the pages of its process can't answer,
+      // and each read below would be left waiting for good. Only a page
+      // with a dialog of its own is looked for then.
+      if (dialogOpen) {
+        await sleep(500);
+        continue;
       }
       // Not held up either: the extension can't read a page whose
       // dialog opened after the check above, and its call would wait for
@@ -1783,18 +1818,41 @@ class FollowedTabs {
             p.evaluate(() => ({ url: location.href, timeOrigin: performance.timeOrigin })).catch(() => null),
             sleep(1000).then(() => null),
           ]);
-          if (doc && doc.timeOrigin === shown.timeOrigin && doc.url === shown.url) {
-            this.adopt(p, opener.n, event.tabId);
-            return;
-          }
+          if (doc && doc.timeOrigin === shown.timeOrigin && doc.url === shown.url && this.adopt(p, opener.n, event.tabId)) return;
         }
       }
       await sleep(100);
     }
+    // Its events, held for its setup, won't be wanted.
+    this.host.forgetTab(event.tabId);
     // Still the run's (its claim came from its opener), but unseen here.
-    if (!this.disposed && opener) {
-      tabEvent(this.opts.emit!, opener.n, 'tab-opened')(`Opened a tab sm-dev couldn't follow (${event.url}). Only the run's scripts run in it, but their output there isn't shown.`);
+    if (this.disposed || !opener) return;
+    const n = this.nextNumber++;
+    this.unattached.set(n, { tabId: event.tabId, url: event.url, openedBy: opener.n });
+    // The prefix colors the line as an error.
+    this.opts.out(`${S.SM_DEV_PREFIX}${S.ERROR_PREFIX}Could not attach to T${n}, a tab T${opener.n} opened (${event.url}). sm-dev can't see or control it. If it shows a dialog, other tabs of the same site stop responding until it closes. Use ${quoted(`closetab T${n}`)} to close it.`);
+    this.onTabsChanged();
+  }
+
+  /** The tabs the run couldn't attach to (see `adoptOpened`) that are still open, by number. */
+  async unattachedTabs(): Promise<UnattachedTab[]> {
+    if (this.unattached.size === 0) return [];
+    const open: UnattachedTab[] = [];
+    for (const [n, tab] of this.unattached) {
+      if (await this.link.tabOpen(tab.tabId).catch(() => true)) open.push({ n, url: tab.url, openedBy: tab.openedBy });
+      else this.unattached.delete(n);
     }
+    return open;
+  }
+
+  /** Closes the unattached tab `n` through the extension, which a dialog doesn't stop. */
+  async closeUnattached(n: number): Promise<void> {
+    const tab = this.unattached.get(n);
+    if (!tab) return;
+    this.unattached.delete(n);
+    await this.link.closeTab(tab.tabId).catch(() => false);
+    this.opts.out(`[sm-dev] Closed T${n}`);
+    this.onTabsChanged();
   }
 
   // The page opened from `opener`, at `url`, that shows a dialog no
@@ -1805,11 +1863,15 @@ class FollowedTabs {
       if (this.notOpenedByScripts.has(p) || this.tabs.has(p) || p.isClosed()) continue;
       if (await hasUntrackedDialog(p)) withDialog.push(p);
     }
-    for (const p of withDialog) {
+    // By address: the opener can have opened more than one, and only the
+    // one showing a dialog now is found, which may be another's. A tab
+    // sent elsewhere before its dialog then isn't followed.
+    const atUrl = withDialog.filter((p) => comparableUrl(p.url()) === comparableUrl(url));
+    if (atUrl.length <= 1) return atUrl[0];
+    for (const p of atUrl) {
       if (await p.opener().catch(() => null) === opener.page) return p;
     }
-    const atUrl = withDialog.filter((p) => comparableUrl(p.url()) === comparableUrl(url));
-    return atUrl.length === 1 ? atUrl[0] : undefined;
+    return undefined;
   }
 
   // `scripts` in place of what `attachment` has, from index `from` on.

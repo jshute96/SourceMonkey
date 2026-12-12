@@ -595,6 +595,10 @@ $R savehtml pages/some-page.html              # the DOM, with the URL recorded
   alone.
   - Such a tab is set up after its first load, so console lines from
     that load aren't shown. Starts, errors and other reports are.
+  - When the run reports that it could not attach to a tab (one stuck on a
+    dialog, say), close it with `closetab <tab>`. If it shows a dialog,
+    other tabs of the same site stop responding, and commands on them
+    time out, until it closes.
 - `newtab <url>` opens another controlled tab and makes it current;
   `tab T1` switches back. Page commands take another tab with `--tab`:
   `click '.x' --tab T2`, `eval --tab T2 location.href`,

@@ -365,6 +365,14 @@ export function dialogJson(d: WaitingDialog, isDefault: boolean): J.WaitingDialo
 // dialog is the only one waiting in the run.
 const live = new Set<DialogTracker>();
 
+// When a dialog last opened or closed in the run's tabs.
+let dialogChangedAt = 0;
+
+/** When a dialog last opened or closed in the run's tabs (`Date.now()` time), or 0. */
+export function lastDialogChange(): number {
+  return dialogChangedAt;
+}
+
 /** All dialogs waiting in the run's tabs (and those still being set up), oldest first. */
 export function allWaiting(): WaitingDialog[] {
   return [...live].flatMap((t) => t.waiting).sort((a, b) => a.openedAt - b.openedAt);
@@ -803,6 +811,7 @@ export class DialogTracker {
   }
 
   private closed(): void {
+    dialogChangedAt = Date.now();
     this.closedCount++;
     if (this.currentOrdinal <= this.closedCount && this.current) {
       this.current = null;
@@ -812,6 +821,7 @@ export class DialogTracker {
   }
 
   private opened(dialog: Dialog): void {
+    dialogChangedAt = Date.now();
     const ordinal = ++this.openedCount;
     // Counted all the same: its close is counted too.
     if (this.leaving > 0 && dialog.type() === 'beforeunload') {

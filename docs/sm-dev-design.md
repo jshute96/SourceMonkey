@@ -1993,11 +1993,45 @@ collection, which holds exactly the scripts the run pushed.
     to the microsecond, so two pages don't share it.
   - Both are read again until they agree, since the tab may be
     navigating (a redirect). Nothing is added to the page.
-  - A tab that can't be matched (a page extensions can't script, such
-    as `chrome://`) is said, not guessed: its claim still holds, but
-    its output isn't shown.
+  - A tab already showing a dialog can't be read either way. It's
+    matched by address among the pages with a dialog no tracker has,
+    then by opener when more than one has that address. An opener can
+    open multiple tabs at once, and only one of them shows its dialog at
+    a time, so the opener alone would pick the wrong one.
+  - Tabs opened together are looked for at the same time, so more than
+    one search can find the same page. `adopt` refuses a page already
+    taken, and the search goes on.
+  - A dialog freezes every page in its process, which often includes
+    the opener's other tabs, so none of them can be set up until it's
+    answered.
+    - The search's time limit (`ADOPT_TIMEOUT_MS`) counts only while no
+      dialog is waiting, from when the last one opened or closed
+      (`lastDialogChange`).
+    - `ADOPT_LIMIT_MS` caps the whole search, so a dialog left open in
+      another tab doesn't hold off the report for good.
+    - While a dialog is waiting, only pages with a dialog of their own
+      are looked at. A read of a frozen page would wait for good, and
+      one would pile up on each pass.
+  - A tab that closes while it's looked for is dropped without a word
+    (`chrome.tabs.get` in `tabOpen`).
+  - A tab that can't be matched is said, not guessed, as an error. Its
+    claim still holds, but its output isn't shown.
+    - It's named `T<n>` and kept in `FollowedTabs.unattached`, which
+      `tabs` and `status` list.
+    - `closetab` closes it through the extension (`chrome.tabs.remove`),
+      which a dialog doesn't stop. Closing the tab closes its dialog.
+    - Its page isn't known, so when `closetab` closes all the run's
+      tabs, it opens the blank tab that keeps the browser open unless a
+      page is left besides the unattached tabs' possible ones.
+    - Causes: a page extensions can't script, such as `chrome://`; a
+      page that never stops running; or a dialog that opened before
+      Playwright had the page. A page with a dialog open can't answer
+      the calls that set it up, and Chrome doesn't tell a later
+      session about a dialog already open. That dialog freezes the
+      other tabs of its process until the tab closes.
 - The new tab's events wait until it's set up (`expectTab`), and then
-  print under it.
+  print under it. They're held for as long as the search goes on, and
+  dropped when it ends without the tab (`forgetTab`).
 - CDP's `TargetInfo.openerId` is not set for a tab `chrome.tabs.create`
   opens, so it can't settle this.
 - The same events adopt `window.open` and link tabs, in place of

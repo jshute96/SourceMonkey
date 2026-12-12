@@ -115,10 +115,26 @@ export interface OtherScript {
   setValues(values: Record<string, unknown>): Promise<void>;
 }
 
+/** A tab a run's tab opened that the run couldn't attach to: `T<n>`. */
+export interface UnattachedTab {
+  n: number;
+  /** Its address when it opened. */
+  url: string;
+  /** The number of the tab that opened it. */
+  openedBy: number;
+}
+
 export interface ConsoleContext {
   host: HarnessHost;
   /** The controlled tabs still open, T1 first. */
   tabs: () => ControlledTab[];
+  /**
+   * The tabs the run's tabs opened that it couldn't attach to, still
+   * open: listed by `tabs`, and closed by `closetab`.
+   */
+  unattachedTabs?: () => Promise<UnattachedTab[]>;
+  /** Closes unattached tab `T<n>`. */
+  closeUnattached?: (n: number) => Promise<void>;
   /** The tab the page commands act on. Starts as T1; `tabs` changes it. */
   tab?: ControlledTab;
   /**
@@ -802,8 +818,10 @@ export async function runConsoleCommand(
     : ctx.scripts.length > 1 && current ? ui` (${S.name(preparedScriptName(current))})` : '';
   const whose = whoseUi && S.plainLine(whoseUi);
   const picked = currentTab(ctx);
-  // Every controlled tab can be closed, T1 included.
-  if (!picked && NEEDS_A_TAB.has(command)) {
+  // Every controlled tab can be closed, T1 included. `closetab` can
+  // still close a tab the run couldn't attach to.
+  const unattachedLeft = command === 'closetab' && !picked && ((await ctx.unattachedTabs?.()) ?? []).length > 0;
+  if (!picked && NEEDS_A_TAB.has(command) && !unattachedLeft) {
     ctx.out(NO_TABS);
     return;
   }
@@ -876,14 +894,15 @@ export async function runConsoleCommand(
     case 'closetab': {
       const timeoutMs = timeoutFlagMs(flags, ctx.out);
       if (timeoutMs === null) return false;
-      return closeTabs(ctx, args, flags['--force'] === true, tab, timeoutMs);
+      return closeTabs(ctx, args, flags['--force'] === true, picked, timeoutMs);
     }
     case 'tabs': {
       const named = namedTab(ctx, 'tabs', parsed);
       if (named === null) return false;
       if (named === undefined) {
-        if (ctx.json) ctx.out(jsonResult('tabs', { tabs: ctx.tabs().map((t) => tabJson(ctx, t)) } satisfies J.TabsData));
-        else printTabs(ctx, flags['--frames'] === true);
+        if (ctx.json) {
+          ctx.out(jsonResult('tabs', { tabs: ctx.tabs().map((t) => tabJson(ctx, t)), ...await unattachedJson(ctx) } satisfies J.TabsData));
+        } else await printTabs(ctx, flags['--frames'] === true);
         return;
       }
       // `tabs new` was newtab's old name.
@@ -983,7 +1002,7 @@ export async function runConsoleCommand(
       // The tabs first, each with its URL, ids and any dialog; then
       // the scripts, each with its status on each tab. With no tab,
       // still the scripts and what they have stored.
-      printTabs(ctx, flags['--frames'] === true);
+      await printTabs(ctx, flags['--frames'] === true);
       for (const l of await statusLines(ctx, tab)) ctx.out(l);
       for (const l of await otherLines(ctx, tab)) ctx.out(l);
       return;
@@ -2254,10 +2273,11 @@ async function loadInTab(
 // which scripts run there.
 //
 // With `frames`, each tab's frame tree in place of its scripts.
-function printTabs(ctx: ConsoleContext, frames = false): void {
+async function printTabs(ctx: ConsoleContext, frames = false): Promise<void> {
   const current = currentTab(ctx);
+  const unattached = (await ctx.unattachedTabs?.()) ?? [];
   ctx.out(ui`${S.heading('Tabs')}:`);
-  if (ctx.tabs().length === 0) ctx.out('  No active tabs');
+  if (ctx.tabs().length === 0 && unattached.length === 0) ctx.out('  No active tabs');
   for (const tab of ctx.tabs()) {
     const opener = tab.openedBy ? ui` (opened by ${S.id(`T${tab.openedBy}`)})` : '';
     const none = tab.noScript ? ' (no scripts)' : '';
@@ -2284,6 +2304,10 @@ function printTabs(ctx: ConsoleContext, frames = false): void {
       ctx.out(ui`   ${selectMark(script === selected)}${S.id(ctx.scripts.indexOf(script) + 1)}: ${S.name(preparedScriptName(script))}${suffix}`);
     }
   }
+  // Last, with the address each opened at: the run can't read their pages.
+  for (const t of unattached) {
+    ctx.out(ui`  ${S.id(`T${t.n}`)}: ${S.url(t.url)} (opened by ${S.id(`T${t.openedBy}`)}; failed to attach. Use ${S.cmd(`closetab T${t.n}`)} to close it)`);
+  }
 }
 
 // ---------- JSON forms (see json-output.ts) ----------
@@ -2291,6 +2315,13 @@ function printTabs(ctx: ConsoleContext, frames = false): void {
 // A loaded script's id: its number in the `scripts` list.
 function scriptNumber(ctx: ConsoleContext, script: PreparedScript): string {
   return String(ctx.scripts.indexOf(script) + 1);
+}
+
+// The tabs the run couldn't attach to, for `tabs` and `status`: none
+// gives no field.
+async function unattachedJson(ctx: ConsoleContext): Promise<{ unattachedTabs?: J.UnattachedTab[] }> {
+  const tabs = (await ctx.unattachedTabs?.()) ?? [];
+  return tabs.length === 0 ? {} : { unattachedTabs: tabs.map((t) => ({ id: `T${t.n}`, url: t.url, openedBy: `T${t.openedBy}` })) };
 }
 
 function tabJson(ctx: ConsoleContext, tab: ControlledTab): J.Tab {
@@ -2446,6 +2477,7 @@ async function statusJson(ctx: ConsoleContext, tab: ControlledTab | undefined): 
   return {
     ...(run ? { run } : {}),
     tabs: ctx.tabs().map((t) => tabJson(ctx, t)),
+    ...await unattachedJson(ctx),
     ...(tab ? { tab: tabName(tab) } : {}),
     scripts: [...scripts, ...others],
   };
@@ -2474,11 +2506,19 @@ const CLOSE_TIMEOUT_MS = 5000;
 // so a page that asks first ("Leave site?") shows its dialog, which the
 // dialog tracker reports for `dialog accept` (leave) or `dialog cancel` (stay).
 // `--force` skips them.
-async function closeTabs(ctx: ConsoleContext, words: string[], force: boolean, current: ControlledTab, timeoutMs = CLOSE_TIMEOUT_MS): Promise<void | false> {
+async function closeTabs(ctx: ConsoleContext, words: string[], force: boolean, current: ControlledTab | undefined, timeoutMs = CLOSE_TIMEOUT_MS): Promise<void | false> {
   let tabs: ControlledTab[];
+  // Tabs the run couldn't attach to, closed through the extension.
+  const unattached = (await ctx.unattachedTabs?.()) ?? [];
+  let closingUnattached: UnattachedTab[] = [];
   if (words.length === 1 && words[0] === 'all') {
     tabs = ctx.tabs();
+    closingUnattached = unattached;
   } else if (words.length === 0) {
+    if (!current) {
+      ctx.out(NO_TABS);
+      return false;
+    }
     tabs = [current];
   } else {
     tabs = [];
@@ -2486,6 +2526,11 @@ async function closeTabs(ctx: ConsoleContext, words: string[], force: boolean, c
       if (words[i] === 'all') {
         ctx.out(MISTAKE_PREFIX + 'The `closetab` command takes all by itself, to close all tabs');
         return false;
+      }
+      const other = unattached.find((t) => `T${t.n}` === words[i].toUpperCase());
+      if (other) {
+        if (!closingUnattached.includes(other)) closingUnattached.push(other);
+        continue;
       }
       const picked = pickTab(ctx, words[i]);
       if (!picked) return;
@@ -2501,10 +2546,17 @@ async function closeTabs(ctx: ConsoleContext, words: string[], force: boolean, c
   const closing = tabs.filter((t) => !waiting.includes(t));
   // Closing the browser's last tab closes the browser, which ends a run
   // in a browser of its own, so a blank tab is opened to stay. In a
-  // shared browser, the person's own tabs keep it open.
-  const pages = current.page.context().pages().filter((p) => !p.isClosed());
-  if (ctx.newTab && closing.length > 0 && pages.every((p) => closing.some((t) => t.page === p))) await ctx.newTab();
-  await Promise.all(closing.map((t) => closeTab(ctx, t, force, timeoutMs)));
+  // shared browser, the person's own tabs keep it open. The pages of the
+  // tabs the run couldn't attach to aren't known, so any page left could
+  // be one of them.
+  const context = (current ?? ctx.tabs()[0])?.page.context();
+  const left = (context?.pages() ?? []).filter((p) => !p.isClosed() && !closing.some((t) => t.page === p));
+  const allClosing = ctx.tabs().every((t) => closing.includes(t));
+  if (ctx.newTab && (closing.length > 0 || closingUnattached.length > 0) && allClosing && left.length <= closingUnattached.length) await ctx.newTab();
+  await Promise.all([
+    ...closing.map((t) => closeTab(ctx, t, force, timeoutMs)),
+    ...closingUnattached.map((t) => ctx.closeUnattached?.(t.n)),
+  ]);
   // Says where the page commands act now, if their tab closed.
   currentTab(ctx);
 }

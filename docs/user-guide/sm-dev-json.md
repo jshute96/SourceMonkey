@@ -265,6 +265,7 @@ interface StatusData {
     downloads?: string;      // where a temp browser saves downloads
   };
   tabs: Tab[];
+  unattachedTabs?: UnattachedTab[];  // tabs it couldn't attach to (see `tabs`), absent for none
   tab?: string;          // the selected tab
   scripts: StatusScript[]; // the run's, then the installed ones on the tab
 }
@@ -515,6 +516,14 @@ JSON:
 ```ts
 interface TabsData {
   tabs: Tab[];
+  unattachedTabs?: UnattachedTab[];  // tabs it couldn't attach to, absent for none
+}
+
+// A tab one of the run's tabs opened that the run couldn't attach to.
+interface UnattachedTab {
+  id: string;            // "T5"; `closetab T5` closes it
+  url: string;           // its address when it opened
+  openedBy: string;      // the tab that opened it
 }
 ```
 

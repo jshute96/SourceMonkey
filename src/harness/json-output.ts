@@ -349,6 +349,8 @@ export interface StatusData {
     downloads?: string;
   };
   tabs: Tab[];
+  /** Tabs the run's tabs opened that it couldn't attach to; absent for none. */
+  unattachedTabs?: UnattachedTab[];
   /** The selected tab, whose states `scripts` gives first. */
   tab?: string;
   scripts: StatusScript[];
@@ -380,6 +382,18 @@ export interface StatusRunsData {
 
 export interface TabsData {
   tabs: Tab[];
+  /** Tabs the run's tabs opened that it couldn't attach to; absent for none. */
+  unattachedTabs?: UnattachedTab[];
+}
+
+/** A tab a run's tab opened that the run couldn't attach to. `closetab` closes it. */
+export interface UnattachedTab {
+  /** `T5`. */
+  id: string;
+  /** Its address when it opened. */
+  url: string;
+  /** The tab that opened it. */
+  openedBy: string;
 }
 
 /** One dialog waiting for an answer, as `dialog show` gives it. */

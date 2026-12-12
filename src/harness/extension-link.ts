@@ -539,6 +539,19 @@ export class ExtensionLink {
     ), tabId);
   }
 
+  /**
+   * Whether tab `tabId` is still open. Straight from `chrome.tabs`, which
+   * answers for a tab whose page is stopped on a dialog.
+   */
+  async tabOpen(tabId: number): Promise<boolean> {
+    return this.call((id) => chrome.tabs.get(id).then(() => true, () => false), tabId);
+  }
+
+  /** Closes tab `tabId`, even one whose page is stopped on a dialog. False when it was already gone. */
+  async closeTab(tabId: number): Promise<boolean> {
+    return this.call((id) => chrome.tabs.remove(id).then(() => true, () => false), tabId);
+  }
+
   /** A script's stored values, in the wire form the extension keeps. */
   async values(scriptId: string): Promise<Record<string, unknown>> {
     return this.call((id) => (self as unknown as { SourceMonkey: Api }).SourceMonkey.getGmValues(id), scriptId);

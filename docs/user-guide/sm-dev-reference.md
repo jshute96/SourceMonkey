@@ -1492,6 +1492,16 @@ A tab the run's tab opens is the run's too: it runs the run's scripts
   after that load. Console lines from the first load aren't shown, but
   the scripts' reports are.
 - When the run ends, these tabs stay open.
+- Rarely, sm-dev can't attach to such a tab: its page never stops
+  running, or shows a dialog before sm-dev has it. The run reports it
+  as an error, under a name such as `T3`.
+  - The page may work normally, but sm-dev can't see or control it:
+    its output isn't shown, and commands can't act on it.
+  - If it shows a dialog, other tabs of the same site stop responding
+    until it closes, in the browser as well. Commands on those tabs
+    time out.
+  - `tabs` and `status` list it, and `closetab T3` closes it along with
+    any dialog it shows.
 
 ### Tabs without scripts
 

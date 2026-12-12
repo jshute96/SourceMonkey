@@ -45,10 +45,11 @@ export interface WatchedPage extends PageLink {
 
 type TabEvent = Extract<ExtensionEvent, { kind: 'report' | 'menu' | 'values' | 'request' | 'download' | 'notification' | 'connect-prompt' }>;
 
-// How long a tab's event waits for its document, or for the tab to be
-// set up, before it's handled anyway or dropped.
+// How long a tab's event waits for its document before it's handled
+// anyway.
 const DOCUMENT_WAIT_MS = 3000;
-const SETUP_WAIT_MS = 10_000;
+// The most events held for a tab still being set up.
+const EARLY_EVENTS_MAX = 1000;
 
 interface TabState {
   page: WatchedPage;
@@ -80,8 +81,8 @@ export class ExtensionHost extends HarnessHost {
   private readonly layouts = new Map<string, StackLayout>();
   private readonly tabs = new Map<number, TabState>();
   private readonly tabsByPage = new Map<PageLink, number>();
-  // Events from tabs the run is setting up, by tab id, with when they came.
-  private readonly early = new Map<number, { at: number; events: TabEvent[] }>();
+  // Events from tabs the run is looking for or setting up, by tab id.
+  private readonly early = new Map<number, { events: TabEvent[] }>();
   // The SourceMonkey-managed scripts the run has listed, by label (`E1`), and
   // each one's label by its id, kept for the run.
   private readonly others = new Map<string, OtherScript>();
@@ -252,8 +253,13 @@ export class ExtensionHost extends HarnessHost {
   }
 
   /** A tab the run will set up: its events wait for `addTab`. */
+  /** Drops what `expectTab` holds for `tabId`: its setup won't happen. */
+  forgetTab(tabId: number): void {
+    this.early.delete(tabId);
+  }
+
   expectTab(tabId: number): void {
-    if (!this.tabs.has(tabId) && !this.early.has(tabId)) this.early.set(tabId, { at: Date.now(), events: [] });
+    if (!this.tabs.has(tabId) && !this.early.has(tabId)) this.early.set(tabId, { events: [] });
   }
 
   tabIdOf(page: PageLink): number | undefined {
@@ -464,9 +470,9 @@ export class ExtensionHost extends HarnessHost {
     }
     const early = this.early.get(tabId);
     if (!early) return;
-    // A tab whose setup never finished doesn't hold events for good.
-    if (Date.now() - early.at > SETUP_WAIT_MS) this.early.delete(tabId);
-    else early.events.push(event);
+    // Held for as long as the run looks for the tab (see `forgetTab`),
+    // which can be minutes while a dialog is open, so only so many.
+    if (early.events.length < EARLY_EVENTS_MAX) early.events.push(event);
   }
 
   private enqueue(state: TabState, event: TabEvent): void {

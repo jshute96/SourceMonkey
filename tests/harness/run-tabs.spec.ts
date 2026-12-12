@@ -106,14 +106,92 @@ test('a dialog an opened tab shows before the run takes it over is handled like 
       else console.log('[opener] answered ' + confirm('keep?'));
     `,
   });
+  // Rarely, on a loaded machine, the dialog opens before Playwright has
+  // the tab, and the run can't attach to it. It says so, and `closetab`
+  // closes it, which closes the dialog.
   const lines = await driveCli([file, `${fixtureServer.baseUrl}/target.html`, '--root', scriptsDir.path], [
-    ['*DIALOG* T2.1  Confirm', 'dialog accept --tab T2'],
-    ['[opener] answered true', 'exit'],
+    [/\*DIALOG\* T2\.1 {2}Confirm|Could not attach to T2, a tab T1 opened/, (line) => (line.includes('*DIALOG*') ? 'dialog accept --tab T2' : 'closetab T2')],
+    [/\[opener\] answered true|\[sm-dev\] Closed T2/, 'exit'],
   ]);
   const text = lines.join('\n');
+  if (text.includes('Could not attach to T2')) {
+    expect(text).toContain('[sm-dev] Closed T2');
+    return;
+  }
   expect(text).toContain('OK      dialog accept');
   expect(text).toContain('[sm-dev] Clicked OK on Confirm dialog T2.1');
-  expect(text).not.toContain("couldn't follow");
+});
+
+test('tabs opened together that each show a dialog at once are each followed', async ({ fixtureServer, scriptsDir }) => {
+  // Each dialog in turn, which takes seconds each on a loaded machine.
+  test.setTimeout(60_000);
+  // They share their opener's page process, so each waits on the dialog
+  // before it, and each tab's setup with it.
+  const file = scriptsDir.write({
+    relativePath: 'opener.user.js',
+    meta: { name: 'Opener', match: ['*://*/target.html', '*://*/other.html*'], 'run-at': 'document-start' },
+    body: `
+      if (location.pathname.endsWith('target.html')) { for (let i = 1; i <= 3; i++) window.open('other.html?n=' + i); }
+      else console.log('[opener] answered ' + confirm('keep?') + ' ' + location.search);
+    `,
+  });
+  // Rarely, on a loaded machine, the first dialog opens before the run
+  // has its tab (see the test above). Nothing can answer it then, and it
+  // holds up the other two as well, so the run can attach to none.
+  const answer: Step = [/\*DIALOG\* (T\d+)\.1|Could not attach to/, (line) => {
+    const tab = /\*DIALOG\* (T\d+)/.exec(line)?.[1];
+    return tab ? `dialog accept --tab ${tab}` : null;
+  }];
+  const lines = await driveCli([file, `${fixtureServer.baseUrl}/target.html`, '--root', scriptsDir.path], [
+    answer, answer, answer,
+    [(all) => all.filter((l) => l.includes('[opener] answered true')).length === 3, 'exit'],
+  ], 50);
+  if (lines.some((l) => l.includes('Could not attach to'))) return;
+  // Each tab its own page: each a different one of the three.
+  const answered = lines.map((l) => /^\[(T\d+)\] \[script log\] \[opener\] answered true \?n=(\d)$/.exec(l)).filter((m) => m !== null);
+  expect(new Set(answered.map((m) => m[1])).size).toBe(3);
+  expect(new Set(answered.map((m) => m[2])).size).toBe(3);
+  expect(lines.join('\n')).not.toContain('Could not attach');
+});
+
+test('a tab the run can\'t attach to is reported, listed, and closed with closetab', async ({ fixtureServer, scriptsDir }) => {
+  // The run looks for the tab for 10s before reporting it.
+  test.setTimeout(60_000);
+  // A page held up for good can't be set up, as one whose dialog opens
+  // too soon can't: here a synchronous request to a server that never
+  // answers, which takes no CPU. It shares T1's process, so T1 is held
+  // up too. Closing the tab doesn't end that request, as it would end a
+  // dialog, so T1 isn't checked after.
+  const sockets = new Set<net.Socket>();
+  const silent = net.createServer((socket) => { sockets.add(socket); });
+  await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+  const { port } = silent.address() as net.AddressInfo;
+  try {
+    const file = scriptsDir.write({
+      relativePath: 'stuck.user.js',
+      meta: { name: 'Stuck', match: ['*://*/target.html', '*://*/other.html*'], 'run-at': 'document-start' },
+      body: `
+        if (location.pathname.endsWith('target.html')) window.open('other.html?stuck');
+        else { const request = new XMLHttpRequest(); request.open('GET', 'http://127.0.0.1:${port}/', false); request.send(); }
+      `,
+    });
+    const lines = await driveCli([file, `${fixtureServer.baseUrl}/target.html`, '--root', scriptsDir.path], [
+      ['Could not attach to T2', 'tabs'],
+      ['failed to attach', 'closetab T2'],
+      ['[sm-dev] Closed T2', 'tabs'],
+      ['Tabs:', 'exit'],
+    ], 50);
+    const text = lines.join('\n');
+    expect(text).toContain(`[sm-dev] ERROR: Could not attach to T2, a tab T1 opened (${fixtureServer.baseUrl}/other.html?stuck).`);
+    expect(text).toContain('Use `closetab T2` to close it.');
+    expect(text).toMatch(/^ {2}T2: \S+other\.html\?stuck \(opened by T1; failed to attach\. Use `closetab T2` to close it\)$/m);
+    // Gone from the list once closed.
+    const after = lines.slice(lines.lastIndexOf('Tabs:'));
+    expect(after.join('\n')).not.toContain('T2:');
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    silent.close();
+  }
 });
 
 test('--all opens a tab per script page, numbered in order, and lists the skipped ones last', async ({ fixtureServer, scriptsDir }) => {
@@ -292,20 +370,24 @@ test('--notab opens no tab, and no scripts open a blank page or the URL given', 
 });
 
 // Drive the real CLI through its input, as a person or an agent would:
-// each command is sent once a line containing its `waitFor` prints
-// after the command before it. A `send` function runs first (to edit a
-// file, say) and returns the line to type.
-type Step = [waitFor: string, send: string | (() => string)];
+// each command is sent once a line containing its `waitFor` (or matching
+// it) prints after the command before it. A `waitFor` function is given
+// all the lines so far instead. A `send` function runs first (to edit a
+// file, say), is given the line that matched, and returns the line to
+// type, or null to send `exit` and skip the steps after it.
+type Step = [waitFor: string | RegExp | ((lines: string[]) => boolean), send: string | ((line: string) => string | null)];
 
-async function driveCli(args: string[], steps: Step[]): Promise<string[]> {
+// `seconds`: how long the run gets. A test that needs longer than the
+// default sets its own timeout above it.
+async function driveCli(args: string[], steps: Step[], seconds = 20): Promise<string[]> {
   const { spawn } = await import('node:child_process');
   const cli = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
   // The line's own flags go first.
   const at = args.indexOf('--root');
   const root = at >= 0 ? args.splice(at, 2) : [];
-  // Stopped before the 30s test timeout, so a missed step fails below
-  // with the run's output.
-  const child = spawn(process.execPath, [cli, '--stdin', ...root, 'start', ...args, '--stop-after-seconds', '20'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  // Stopped before the test's timeout (30s by default), so a missed step
+  // fails below with the run's output.
+  const child = spawn(process.execPath, [cli, '--stdin', ...root, 'start', ...args, '--stop-after-seconds', String(seconds)], { stdio: ['pipe', 'pipe', 'pipe'] });
   const lines: string[] = [];
   let pending = [...steps];
   let since = 0;
@@ -316,11 +398,15 @@ async function driveCli(args: string[], steps: Step[]): Promise<string[]> {
     buffer = parts.pop() ?? '';
     for (const line of parts) {
       lines.push(line);
-      while (pending[0] && lines.slice(since).some((l) => l.includes(pending[0][0]))) {
-        const send = pending[0][1];
+      while (pending[0]) {
+        const [waitFor, send] = pending[0];
+        const seen = typeof waitFor === 'function' ? (waitFor(lines) ? line : undefined)
+          : lines.slice(since).find((l) => (typeof waitFor === 'string' ? l.includes(waitFor) : waitFor.test(l)));
+        if (seen === undefined) break;
         since = lines.length;
-        child.stdin.write(`${typeof send === 'string' ? send : send()}\n`);
-        pending = pending.slice(1);
+        const typed = typeof send === 'string' ? send : send(seen);
+        child.stdin.write(`${typed ?? 'exit'}\n`);
+        pending = typed === null ? [] : pending.slice(1);
       }
     }
   };
@@ -328,10 +414,10 @@ async function driveCli(args: string[], steps: Step[]): Promise<string[]> {
   child.stderr.on('data', onData);
   // A run that doesn't stop by itself is ended, so its output is shown.
   let killed = false;
-  const kill = setTimeout(() => { killed = true; child.kill(); }, 24_000);
+  const kill = setTimeout(() => { killed = true; child.kill(); }, (seconds + 4) * 1000);
   await new Promise((resolve) => child.on('exit', resolve));
   clearTimeout(kill);
-  if (pending[0] || killed) throw new Error(`The run ${killed ? 'didn\'t stop by itself' : 'ended'} before printing ${JSON.stringify(pending[0]?.[0] ?? 'all it should')}. Its output:\n${[...lines, buffer].join('\n')}`);
+  if (pending[0] || killed) throw new Error(`The run ${killed ? 'didn\'t stop by itself' : 'ended'} before printing ${pending[0] ? String(pending[0][0]) : 'all it should'}. Its output:\n${[...lines, buffer].join('\n')}`);
   return lines;
 }
 
