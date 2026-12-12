@@ -5,7 +5,6 @@
 // rendered as-is by src/extension/popup.ts. Kept free of chrome.* so the
 // rules can be unit tested. Design: docs/status-popup.md.
 
-import { RUN_SCRIPT_LABEL } from '../userscript-header.js';
 import { compareScriptNames } from '../script-display.js';
 import { comparePreferred, preferredCopy } from './copy-preference.js';
 import { isSettling, runsHere, skippedOnDocument, type BadgeRow, type RowStatus, type TabMatchState } from './tab-status.js';
@@ -158,8 +157,11 @@ export interface PopupRow {
   // Running here with a warning, whatever its status shows.
   warned: boolean;
   tooltip: string | null;
-  // `Version X`, only when another copy of the script is active too.
-  versionLine: string | null;
+  // Lines under the name, in order, each only when it applies:
+  //   - `Version X` (or `No version`), when another copy of the
+  //     script has a row too;
+  //   - where it ran in the page's iframes (`frameLine`).
+  lines: string[];
   // Other copies of the script match this page, so turning this one on
   // may turn them off (the checkbox tooltip says how to opt out).
   otherCopies: boolean;
@@ -167,7 +169,7 @@ export interface PopupRow {
   // A manual script (`@run-at context-menu`), which no reload runs.
   manual?: boolean;
   // A manual script that can be run here now: the row's commands start
-  // with "Run this script".
+  // with its run link (`POPUP_RUN_SCRIPT_LABEL`).
   runnable?: boolean;
 }
 
@@ -196,16 +198,12 @@ export interface PopupView {
   // Not in a tab an sm-dev run controls: which scripts run there is the
   // run's choice.
   perScriptReload: boolean;
-  enabled: PopupGroup[];
-  // Scripts running only in the page's iframes: neither matched nor ran
-  // in the top frame (docs/frames.md). Below Enabled.
-  frames: PopupGroup[];
-  // Manual scripts (`@run-at context-menu`) that are on, or have run
-  // here: between Enabled and Disabled.
-  manual: PopupGroup[];
-  disabled: PopupGroup[];
+  // One group per collection with rows: enabled collections first, then
+  // disabled ones, each in collections-page order, then the removed
+  // scripts' group.
+  groups: PopupGroup[];
   // Every collection, in collections-page order: the popup's frozen
-  // layout can hold a group the sections above no longer have.
+  // layout can hold a group `groups` no longer has.
   collections: PopupCollectionInput[];
   // Scripts whose command list the person opened or closed in this
   // tab's popup (`popup-commands-open.ts`). Only in the popup's own
@@ -217,7 +215,11 @@ export interface PopupView {
   versions?: Record<string, VersionCopy[]>;
 }
 
-export { RUN_SCRIPT_LABEL };
+// The popup's link that runs a manual script. It names the kind of
+// script too, since nothing else on the row does. sm-dev's `menu` keeps
+// `RUN_SCRIPT_LABEL` (userscript-header.ts), which specs fire by name.
+const RUN_NOW = 'Run now';
+export const POPUP_RUN_SCRIPT_LABEL = `Manual script: ${RUN_NOW}`;
 
 // ---- Messages between the popup page and the service worker ----
 
@@ -227,7 +229,7 @@ export const POPUP_VIEW_MESSAGE = 'sm:popup-view';
 export const POPUP_RELOAD_MESSAGE = 'sm:popup-reload';
 // Popup → worker: run one of a script's menu commands.
 export const POPUP_COMMAND_MESSAGE = 'sm:popup-command';
-// Popup → worker: run a manual script now ("Run this script").
+// Popup → worker: run a manual script now (its run link).
 export const POPUP_RUN_SCRIPT_MESSAGE = 'sm:popup-run-script';
 // Popup → worker: tick or untick a script's or a collection's box. The
 // worker writes it, so the popup needn't load the script store.
@@ -301,7 +303,7 @@ export const POPUP_STATUS_TOOLTIPS: Record<PopupStatus, string> = {
   STILL_RUNNING: 'Disabled since this page loaded. It keeps running until a reload.',
   WARNING: 'Running on this page, with warnings',
   INVALID: 'The script failed to load, so it can\'t run',
-  NOT_RUN: `This script runs only when you choose ${RUN_SCRIPT_LABEL}`,
+  NOT_RUN: `This script runs only when you choose ${RUN_NOW}`,
 };
 
 // A manual script's OK tooltip: how many times it was run here.
@@ -311,6 +313,13 @@ export function manualRunsText(runs: number): string {
 
 // OK's tooltip for a script running only in the page's iframes.
 const FRAMES_OK_TOOLTIP = 'Running in frames on this page';
+
+// The row line for a script that ran in `frames` of the page's iframes:
+// `Only` when it didn't run in the page itself, `Also` when it did.
+export function frameLine(frames: number, inPage: boolean): string {
+  const where = frames === 1 ? 'an iframe' : `${frames} iframes`;
+  return `${inPage ? 'Also' : 'Only'} in ${where}`;
+}
 
 // The heading of every surface that says user scripts are disabled: the
 // collections page's banner, the popup's bar and the toolbar tooltip.
@@ -397,10 +406,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
     banner: null,
     bannerRecheckAt: null,
     perScriptReload: !smDev && state != null,
-    enabled: [],
-    frames: [],
-    manual: [],
-    disabled: [],
+    groups: [],
     collections: [...input.collections],
   };
   if (!input.injectable) return view;
@@ -422,8 +428,8 @@ export function buildPopupView(input: PopupViewInput): PopupView {
 
   // Every candidate, then one identity at a time: the copies that are
   // on or running here all show; with none of those, one copy stands
-  // for the script in Disabled. "On" rather than active, so the global
-  // switch keeps the sections as they are.
+  // for the script. "On" rather than active, so the global switch
+  // doesn't change which rows show.
   const keep = input.keepIds ?? new Set<string>();
   const candidates = new Set<string>([...input.matchingIds, ...badgeById.keys(), ...keep]);
   const byIdentity = new Map<string, PopupScriptInput[]>();
@@ -446,8 +452,9 @@ export function buildPopupView(input: PopupViewInput): PopupView {
     const live = copies.filter((s) => isOn(s) || isRunning(s.id));
     const kept = copies.filter((s) => keep.has(s.id) && !live.includes(s));
     if (live.length > 0 || kept.length > 0) {
-      const onCount = live.filter(isOn).length;
-      for (const s of [...live, ...kept]) shown.push({ script: s, dup: onCount > 1 && isOn(s), otherCopies });
+      // More than one row for the script: each says its version, on or off.
+      const rows = [...live, ...kept];
+      for (const s of rows) shown.push({ script: s, dup: rows.length > 1, otherCopies });
       continue;
     }
     // The representative: the copy closest to running and most likely
@@ -468,12 +475,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
   }
 
   const causes: BannerCauses = {};
-  const rowsByCollection = {
-    enabled: new Map<string, PopupRow[]>(),
-    frames: new Map<string, PopupRow[]>(),
-    manual: new Map<string, PopupRow[]>(),
-    disabled: new Map<string, PopupRow[]>(),
-  };
+  const rowsByCollection = new Map<string, PopupRow[]>();
   for (const { script: s, dup, otherCopies } of shown) {
     const active = isActive(s);
     const badge = badgeById.get(s.id);
@@ -556,6 +558,11 @@ export function buildPopupView(input: PopupViewInput): PopupView {
       const reloads = status === 'PENDING' || status === 'UNTRACKED';
       tooltip = `${text}\n${reloads ? POPUP_PILL_RELOAD_HINT : POPUP_PILL_CLICK_HINT}`;
     }
+    const lines: string[] = [];
+    // Without one, the row still needs telling apart from the others.
+    if (dup) lines.push(s.version ? `Version ${s.version}` : 'No version');
+    const frameCount = Object.keys(state?.frameRuns?.[s.id] ?? {}).length;
+    if (frameCount > 0) lines.push(frameLine(frameCount, state!.actual[s.id] != null));
     const row: PopupRow = {
       id: s.id,
       name: s.name,
@@ -564,41 +571,29 @@ export function buildPopupView(input: PopupViewInput): PopupView {
       status,
       warned,
       tooltip,
-      versionLine: dup && s.version ? `Version ${s.version}` : null,
+      lines,
       otherCopies,
       commands: active || isRunning(s.id) ? [...(input.menuCommands.get(s.id) ?? [])] : [],
       ...(s.manual ? { manual: true } : {}),
       ...(s.manual && active && s.invalid === undefined && input.manualRunnableIds?.has(s.id) ? { runnable: true } : {}),
     };
-    // Anything running in the page is listed with the active scripts,
-    // even when it's disabled now (Still running) or unexpected. Manual
-    // scripts have their own section, by the same rule, and so do
-    // scripts running only in frames. One the global switch holds back
-    // stays with the scripts that are on, greyed (Not loaded).
-    const into = !(isOn(s) || isRunning(s.id))
-      ? rowsByCollection.disabled
-      : s.manual ? rowsByCollection.manual
-      : badge?.framesOnly ? rowsByCollection.frames : rowsByCollection.enabled;
-    const list = into.get(s.collectionId);
-    if (list) list.push(row); else into.set(s.collectionId, [row]);
+    const list = rowsByCollection.get(s.collectionId);
+    if (list) list.push(row); else rowsByCollection.set(s.collectionId, [row]);
   }
 
-  const toGroups = (byColl: Map<string, PopupRow[]>): PopupGroup[] =>
-    input.collections
-      .filter((c) => byColl.has(c.id))
-      .map((c) => ({
-        collection: c,
-        rows: byColl.get(c.id)!.sort((a, b) => compareScriptNames(a.name, b.name)),
-      }));
-  view.enabled = toGroups(rowsByCollection.enabled);
-  view.frames = toGroups(rowsByCollection.frames);
-  view.manual = toGroups(rowsByCollection.manual);
-  view.disabled = toGroups(rowsByCollection.disabled);
+  // By the collection's own switch, not the global one, so turning that
+  // off doesn't reorder the groups.
+  view.groups = [...input.collections.filter((c) => c.enabled), ...input.collections.filter((c) => !c.enabled)]
+    .filter((c) => rowsByCollection.has(c.id))
+    .map((c) => ({
+      collection: c,
+      rows: rowsByCollection.get(c.id)!.sort((a, b) => compareScriptNames(a.name, b.name)),
+    }));
   if (removed.length > 0) {
     causes.removed = true;
     const collection: PopupCollectionInput = { id: REMOVED_GROUP_ID, name: REMOVED_GROUP_NAME, path: '', enabled: true };
     view.collections.push(collection);
-    view.enabled.push({
+    view.groups.push({
       collection,
       rows: removed.map((id): PopupRow => ({
         id,
@@ -609,7 +604,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
         warned: false,
         // No click hint: there is no script page left to open.
         tooltip: REMOVED_TOOLTIP,
-        versionLine: null,
+        lines: [],
         otherCopies: false,
         commands: [...(input.menuCommands.get(id) ?? [])],
       })).sort((a, b) => compareScriptNames(a.name, b.name)),

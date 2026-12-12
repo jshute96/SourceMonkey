@@ -155,8 +155,8 @@ the collections page's (`src/extension/scripts-switch.ts`).
 - **sm-dev's test collections follow it** too, as they follow their own
   collection switch, so it can be part of testing in a browser a run
   started.
-- **Manual scripts ignore it**: they run only on request, and Run this
-  script still works.
+- **Manual scripts ignore it**: they run only on request, and the
+  popup's **Manual script: Run now** still works.
 - **Where it applies**: the collection rows the registration sync reads
   (`asSynced` in `injector.ts`) and the match index's page-load matches
   (`findMatchesForUrl`).

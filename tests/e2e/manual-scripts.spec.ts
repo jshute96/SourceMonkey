@@ -1,6 +1,5 @@
 // Manual scripts (`@run-at context-menu`): never registered, listed in
-// the popup's Manual section, and run on request with "Run this
-// script". The worker's `runManualScript` test surface stands in for
+// the popup, and run on request with "Manual script: Run now". The worker's `runManualScript` test surface stands in for
 // the popup click, except in the last test, which clicks the popup
 // page itself. Design: docs/manual-scripts.md.
 
@@ -69,7 +68,8 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     await page.waitForLoadState('load');
     expect(await page.evaluate(() => document.body.dataset.runs)).toBeUndefined();
     const view = await sm.getPopupView(tabId);
-    expect(view.manual[0].rows.map((r) => r.status)).toEqual(['NOT_RUN']);
+    expect(view.groups[0].rows.map((r) => r.status)).toEqual(['NOT_RUN']);
+    expect(view.groups[0].rows[0].lines).toEqual([]);
     await page.close();
   });
 
@@ -92,7 +92,7 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     // The page sees it: MAIN world.
     await expect.poll(() => page.evaluate(() => (window as unknown as { __manualRan?: number }).__manualRan)).toBe(1);
     // Its start report came back over the bridge.
-    await expect.poll(async () => (await sm.getPopupView(tabId)).manual[0]?.rows[0]?.status).toBe('OK');
+    await expect.poll(async () => (await sm.getPopupView(tabId)).groups[0]?.rows[0]?.status).toBe('OK');
     await page.close();
   });
 
@@ -117,7 +117,7 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/`);
     const tabId = await activeTabId(getServiceWorker);
-    await expect.poll(async () => (await sm.getPopupView(tabId)).enabled[0]?.rows[0]?.status).toBe('OK');
+    await expect.poll(async () => (await sm.getPopupView(tabId)).groups[0]?.rows[0]?.status).toBe('OK');
     expect(await sm.runManualScript(tabId, id)).toEqual({ ok: true });
     const starts = async () => (await sm.getScriptLog(id)).filter((e) => e.message.startsWith('Started at')).length;
     await expect.poll(starts).toBe(1);
@@ -218,7 +218,7 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     await page.reload();
     expect((await sm.runManualScript(tabId, id)).error).toBe(MANUAL_RUN_SM_DEV);
     // The popup doesn't offer what the worker won't do.
-    const row = (await sm.getPopupView(tabId)).manual[0].rows[0];
+    const row = (await sm.getPopupView(tabId)).groups[0].rows[0];
     expect(row.runnable).toBeUndefined();
     await sm.releaseRun('run-x');
     await page.close();
@@ -254,7 +254,7 @@ test.describe('manual scripts (@run-at context-menu)', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/`);
-    await expect.poll(async () => (await sm.getPopupView(await activeTabId(getServiceWorker))).enabled[0]?.rows[0]?.status).toBe('OK');
+    await expect.poll(async () => (await sm.getPopupView(await activeTabId(getServiceWorker))).groups[0]?.rows[0]?.status).toBe('OK');
     // As a page with the channel key could: the SW-side gate behind it.
     const key = await sm.channelKey();
     const forge = (): Promise<unknown> => bridgeRequest(page, key, { type: 'sm:gm-resync', scriptId: id });
@@ -318,7 +318,7 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/`);
     const tabId = await activeTabId(getServiceWorker);
-    const row = async () => (await sm.getPopupView(tabId)).manual[0].rows[0];
+    const row = async () => (await sm.getPopupView(tabId)).groups[0].rows[0];
 
     // Chrome ran it, so the run itself succeeded; the script threw.
     expect(await sm.runManualScript(tabId, id)).toEqual({ ok: true });
@@ -362,7 +362,7 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     await page.goto(`${fixtureServer.baseUrl}/`);
     const tabId = await activeTabId(getServiceWorker);
     const view = await sm.getPopupView(tabId);
-    const row = view.manual[0].rows[0];
+    const row = view.groups[0].rows[0];
     expect(row.status).toBe('INVALID');
     expect(row.runnable).toBeUndefined();
     const refused = await sm.runManualScript(tabId, id);
@@ -372,7 +372,7 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     await page.close();
   });
 
-  test('the popup lists it under Manual, and Run this script runs it, with the run\'s commands after it', async ({
+  test('the popup\'s Manual script: Run now runs it, with the run\'s commands after it', async ({
     extensionContext, extensionId, fixtureServer, sm, getServiceWorker,
   }) => {
     scriptsDir.write({
@@ -391,19 +391,18 @@ test.describe('manual scripts (@run-at context-menu)', () => {
     await page.goto(`${fixtureServer.baseUrl}/`);
     const tabId = await activeTabId(getServiceWorker);
     const popup = await openPopup(extensionContext, extensionId, tabId);
-    const section = popup.locator('section[data-section="manual"]');
-    await expect(section.locator('.section-head')).toHaveText('Manual');
+    const section = popup.locator('.row', { hasText: 'Manual' });
     await expect(section.locator('.pill')).toHaveText('Not run');
 
     await section.locator('button.run-script').click();
     await expect.poll(() => page.evaluate(() => document.body.dataset.runs)).toBe('1');
     // The popup stays open and catches up.
     await expect(section.locator('.pill')).toHaveText('Running');
-    await expect(section.locator('.commands button')).toHaveText(['Run this script', 'From run 1']);
+    await expect(section.locator('.commands button')).toHaveText(['Manual script: Run now', 'From run 1']);
 
     // Another run's command replaces the first one's.
     await section.locator('button.run-script').click();
-    await expect(section.locator('.commands button')).toHaveText(['Run this script', 'From run 2']);
+    await expect(section.locator('.commands button')).toHaveText(['Manual script: Run now', 'From run 2']);
     await popup.close();
     await page.close();
   });

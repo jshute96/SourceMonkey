@@ -1288,7 +1288,8 @@ world in that case, and so do we:
   after a bridge task, a worker wake-up and a build each, which can be
   after `DOMContentLoaded`. A `document-start` script's
   MutationObserver finds the page already parsed.
-- **Manual runs.** "Run this script" for a MAIN-world manual script
+- **Manual runs.** A run of a MAIN-world manual script, from the
+  popup's run link or sm-dev's `Run this script`,
   first runs a bare `true` in the document's MAIN world
   (`pageWorldRuns`): Chrome drops it on such a page with no error, so
   no result means the page turns its script off. The run is then built

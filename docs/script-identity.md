@@ -712,8 +712,10 @@ opened from the toolbar popup and the collections page
     the collections page.
   - A disabled collection's group is dimmed and says so. Its rows can
     still be picked.
-- A row per copy: a check mark if enabled, the version, the location
-  (cut short, with the full location in its tooltip), the status pill,
+- A row per copy: a check mark if enabled, the version (a long one cut
+  short, with the whole version in its tooltip, and `No version` for a
+  copy with no `@version`), the location (cut
+  short, with the full location in its tooltip), the status pill,
   and on hover an icon that opens the script page.
 - **The pill** shows only what is worth reporting, and opens the
   copy's Log tab.

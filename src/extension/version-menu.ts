@@ -197,8 +197,11 @@ function row(m: OpenMenu, copy: VersionCopy, collection: VersionMenuCollection):
   const check = span('vm-check');
   if (copy.enabled) check.append(renderGlyph(document, 'sm-check', 'vm-check-glyph'));
   r.append(check);
-  const v = span('vm-version', copy.version ?? '(none)');
+  const v = span('vm-version', version);
   if (!copy.version) v.title = 'This copy declares no @version';
+  // A long version is cut off with an ellipsis: then its tooltip gives it
+  // whole. Measured on hover, once the menu is laid out.
+  else v.addEventListener('mouseenter', () => { v.title = v.scrollWidth > v.clientWidth ? copy.version! : ''; });
   r.append(v);
   const loc = span('vm-location', copy.location);
   loc.title = copy.locationTitle;

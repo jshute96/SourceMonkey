@@ -64,23 +64,12 @@ async function openClosablePopup(context: BrowserContext, extensionId: string, t
   return popup;
 }
 
-// "Collection: script, script | Collection: …" per section, from the
-// rendered page.
-async function sectionText(popup: Page, section: 'enabled' | 'disabled'): Promise<string> {
-  return await popup.evaluate((sec) => {
-    const out: string[] = [];
-    const el = document.querySelector(`section[data-section="${sec}"]`);
-    for (const head of el?.querySelectorAll('.group-head') ?? []) {
-      const names: string[] = [];
-      let n = head.nextElementSibling;
-      while (n && n.classList.contains('row')) {
-        names.push(n.querySelector('.script-name')!.textContent!);
-        n = n.nextElementSibling;
-      }
-      out.push(`${head.querySelector('.collection-name')!.textContent}: ${names.join(', ')}`);
-    }
-    return out.join(' | ');
-  }, section);
+// "Collection: script, script | Collection: …", from the rendered page.
+async function groupsText(popup: Page): Promise<string> {
+  return await popup.evaluate(() => [...document.querySelectorAll('section.group')].map((g) => {
+    const names = [...g.querySelectorAll('.row .script-name')].map((n) => n.textContent);
+    return `${g.querySelector('.group-head .collection-name')!.textContent}: ${names.join(', ')}`;
+  }).join(' | '));
 }
 
 // The window shows the collections page: a double click opens it, or
@@ -156,7 +145,7 @@ test.describe('toolbar popup', () => {
     return { a: ca.id, b: cb.id };
   }
 
-  test('lists scripts by collection, one row per script, enabled apart from disabled', async ({
+  test('lists scripts by collection, one row per script', async ({
     extensionContext, fixtureServer, sm, getServiceWorker, extensionId,
   }) => {
     await twoCollections(sm, fixtureServer.baseUrl);
@@ -169,10 +158,9 @@ test.describe('toolbar popup', () => {
     await expect(popup).toHaveTitle('SourceMonkey | Active scripts');
     // Collections in collections-page order; B's disabled Shared is
     // hidden behind A's running copy.
-    await expect.poll(() => sectionText(popup, 'enabled')).toBe(
-      `${await collectionName(popup, 0)}: Alpha, Shared | ${await collectionName(popup, 1)}: Gamma`,
+    await expect.poll(() => groupsText(popup)).toBe(
+      `${await collectionName(popup, 0)}: Alpha, Beta, Shared | ${await collectionName(popup, 1)}: Gamma`,
     );
-    expect(await sectionText(popup, 'disabled')).toBe(`${await collectionName(popup, 0, 'disabled')}: Beta`);
     await expect(popup.locator('.row', { hasText: 'Alpha' }).locator('.pill')).toHaveText('Running');
     await expect(popup.locator('.row', { hasText: 'Alpha' }).locator('.pill')).toHaveAttribute('title', /Running on this page\nClick to open the script log\./);
     await expect(popup.locator('.row', { hasText: 'Beta' }).locator('.pill')).toHaveCount(0);
@@ -244,7 +232,7 @@ test.describe('toolbar popup', () => {
     const gapsBefore = await menuButtonGaps(popup, 'Alpha');
     expect(gapsBefore.left).toBe(gapsBefore.right);
     await alphaBox.uncheck();
-    await expect(popup.locator('section[data-section="enabled"] .row', { hasText: 'Alpha' }).locator('.pill')).toHaveText('Still running');
+    await expect(popup.locator('.row', { hasText: 'Alpha' }).locator('.pill')).toHaveText('Still running');
     await expect(popup.locator('.row', { hasText: 'Alpha' })).toHaveClass(/\boff\b/);
     await expect(popup.locator('.banner-row.reload')).toContainText('Reload required: Scripts disabled');
     // The banner covers the top of the list rather than pushing it
@@ -280,7 +268,7 @@ test.describe('toolbar popup', () => {
 
     // Enable Beta as well: the banner says the mix changed.
     await popup.locator('.row', { hasText: 'Beta' }).locator('input[type="checkbox"]').check();
-    await expect(popup.locator('section[data-section="disabled"] .row', { hasText: 'Beta' }).locator('.pill')).toHaveText('Reload to run');
+    await expect(popup.locator('.row', { hasText: 'Beta' }).locator('.pill')).toHaveText('Reload to run');
     await expect(popup.locator('.banner-row.reload')).toContainText('Reload required: Enabled scripts changed');
     expect(await order()).toEqual(before);
 
@@ -289,10 +277,8 @@ test.describe('toolbar popup', () => {
     await expect(popup.locator('.banner-row.reload')).toHaveCount(0);
     await expect(popup.locator('.row', { hasText: 'Beta' }).locator('.pill')).toHaveText('Running');
     expect(await page.evaluate(() => document.documentElement.dataset.alpha ?? null)).toBeNull();
-    // The reload sorts afresh, as reopening does: Alpha under Disabled,
-    // Beta under Enabled.
-    await expect(popup.locator('section[data-section="disabled"] .row', { hasText: 'Alpha' })).toBeVisible();
-    await expect(popup.locator('section[data-section="enabled"] .row', { hasText: 'Beta' })).toBeVisible();
+    // Both stay in their collection's group, as before.
+    expect(await order()).toEqual(before);
 
     // Already up as the popup opens, it just sits at the top.
     await popup.locator('.row', { hasText: 'Beta' }).locator('input[type="checkbox"]').uncheck();
@@ -412,7 +398,7 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
     await waitForTabState(sm, tabId, (s) => s.rows.includes('Alpha | OK'), 'Alpha ran');
     let popup = await openPopup(extensionContext, extensionId, tabId);
-    const disabledShared = popup.locator('section[data-section="disabled"] .row', { hasText: 'Shared' });
+    const disabledShared = popup.locator('.row', { hasText: 'Shared' });
     await expect(disabledShared).toHaveAttribute('data-script-id', shared(b));
     await popup.close();
 
@@ -451,7 +437,7 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
 
     const popup = await openPopup(extensionContext, extensionId, tabId);
-    const row = popup.locator('section[data-section="enabled"] .row', { hasText: 'Broken' });
+    const row = popup.locator('.row', { hasText: 'Broken' });
     await expect(row.locator('.pill')).toHaveText('Invalid');
     await expect(row.locator('.pill')).toHaveAttribute('title', /failed to load, so it can't run: .*missing-lib\.js/);
     await expect(row.locator('input[type="checkbox"]')).toBeChecked();
@@ -472,9 +458,9 @@ test.describe('toolbar popup', () => {
     await sm.syncNow();
 
     const popup = await openPopup(extensionContext, extensionId, tabId);
-    const group = popup.locator('section[data-section="enabled"] .group-head', { hasText: 'Removed scripts' });
+    const group = popup.locator('.group-head', { hasText: 'Removed scripts' });
     await expect(group).toBeVisible();
-    const row = popup.locator('section[data-section="enabled"] .row', { hasText: 'Alpha' });
+    const row = popup.locator('.row', { hasText: 'Alpha' });
     await expect(row.locator('.pill')).toHaveText('Still running');
     await expect(row.locator('input[type="checkbox"]')).toHaveCount(0);
     await expect(popup.locator('.banner-row.reload')).toContainText('Reload required: Scripts removed');
@@ -482,7 +468,7 @@ test.describe('toolbar popup', () => {
     await page.close();
   });
 
-  test('a disabled collection sits under Disabled, its scripts greyed', async ({
+  test('a disabled collection\'s group comes last, its scripts greyed', async ({
     extensionContext, fixtureServer, sm, getServiceWorker, extensionId,
   }) => {
     const { b } = await twoCollections(sm, fixtureServer.baseUrl);
@@ -493,10 +479,10 @@ test.describe('toolbar popup', () => {
     const tabId = await activeTabId(getServiceWorker);
     const popup = await openPopup(extensionContext, extensionId, tabId);
 
-    const head = popup.locator(`section[data-section="disabled"] .group-head[data-collection-id="${b}"]`);
+    const head = popup.locator(`section.group:last-child .group-head[data-collection-id="${b}"]`);
     const toggle = head.getByRole('switch');
     await expect(toggle).not.toBeChecked();
-    const gamma = popup.locator('section[data-section="disabled"] .row', { hasText: 'Gamma' });
+    const gamma = popup.locator('.row', { hasText: 'Gamma' });
     await expect(gamma).toHaveClass(/muted/);
     await expect(gamma.locator('input[type="checkbox"]')).toBeChecked();
     await expect(gamma.locator('input[type="checkbox"]')).toHaveAttribute(
@@ -504,17 +490,37 @@ test.describe('toolbar popup', () => {
 
     // The collection's switch turns it back on.
     await toggle.check();
-    const pill = popup.locator('section[data-section="disabled"] .row', { hasText: 'Gamma' }).locator('.pill');
+    const pill = popup.locator('.row', { hasText: 'Gamma' }).locator('.pill');
     await expect(pill).toHaveText('Reload to run');
     await expect(toggle).toBeChecked();
 
-    // Clicking Reload to run reloads the page, so Gamma runs, and its
-    // row moves to Enabled.
+    // Clicking Reload to run reloads the page, so Gamma runs.
     await expect(pill).toHaveAttribute('title', /\nClick to reload the page\.$/);
     await sm.syncNow();
     await pill.click();
-    await expect(popup.locator('section[data-section="enabled"] .row', { hasText: 'Gamma' }).locator('.pill'))
-      .toHaveText('Running');
+    await expect(pill).toHaveText('Running');
+    await popup.close();
+    await page.close();
+  });
+
+  test('a collection turned off keeps its group\'s place until the popup reopens', async ({
+    extensionContext, fixtureServer, sm, getServiceWorker, extensionId,
+  }) => {
+    const { a, b } = await twoCollections(sm, fixtureServer.baseUrl);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    const tabId = await activeTabId(getServiceWorker);
+    let popup = await openPopup(extensionContext, extensionId, tabId);
+    const groupIds = () => popup.locator('section.group').evaluateAll((gs) => gs.map((g) => g.getAttribute('data-collection-id')));
+    await expect.poll(groupIds).toEqual([a, b]);
+
+    await popup.locator(`.group-head[data-collection-id="${a}"]`).getByRole('switch').uncheck();
+    await expect(popup.locator(`.group-head[data-collection-id="${a}"]`)).toHaveClass(/\boff\b/);
+    expect(await groupIds()).toEqual([a, b]);
+
+    await popup.close();
+    popup = await openPopup(extensionContext, extensionId, tabId);
+    await expect.poll(groupIds).toEqual([b, a]);
     await popup.close();
     await page.close();
   });
@@ -958,6 +964,6 @@ test.describe('toolbar popup', () => {
   });
 });
 
-async function collectionName(popup: Page, index: number, section: 'enabled' | 'disabled' = 'enabled'): Promise<string> {
-  return (await popup.locator(`section[data-section="${section}"] .group-head .collection-name`).nth(index).textContent()) ?? '';
+async function collectionName(popup: Page, index: number): Promise<string> {
+  return (await popup.locator('.group-head .collection-name').nth(index).textContent()) ?? '';
 }

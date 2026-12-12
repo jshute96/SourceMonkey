@@ -90,8 +90,8 @@ export interface GmApi {
   fireMenu(label: string, script?: string): Promise<boolean>;
   /**
    * Run a manual script (`@run-at context-menu`) on the test's page, as
-   * its popup "Run this script" does. Each call is another run. Rejects
-   * with SourceMonkey's reason when it can't run there.
+   * the popup's run link does. Each call is another run. Rejects with
+   * SourceMonkey's reason when it can't run there.
    */
   runScript(script?: string): Promise<void>;
   openedTabs(): HostReports['tabs'];

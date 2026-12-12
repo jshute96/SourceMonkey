@@ -201,6 +201,51 @@ test.describe('versions menu', () => {
     await page.close();
   });
 
+  test('a long version is cut short, with the whole version in its tooltip', async ({
+    extensionContext, fixtureServer, sm, extensionId,
+  }) => {
+    const match = [`${fixtureServer.baseUrl}/*`];
+    const LONG = '2026.12.12-beta.4+build.817';
+    const a = dir();
+    a.write({ relativePath: 'shared.user.js', meta: { name: 'Shared', match, extra: ['// @namespace   ns', '// @version     1.0'] }, body: `` });
+    const b = dir();
+    b.write({ relativePath: 'shared.user.js', meta: { name: 'Shared', match, extra: ['// @namespace   ns', `// @version     ${LONG}`] }, body: `` });
+    await sm.addCollection(a.path);
+    await sm.addCollection(b.path);
+    await sm.syncNow();
+    const page = await collectionsPage(extensionContext, extensionId);
+    await page.locator('button.versions-btn').first().click();
+    const versions = page.locator(`${MENU} .vm-version`);
+    await expect(versions).toHaveText(['1.0', LONG]);
+    await versions.nth(1).hover();
+    await expect(versions.nth(1)).toHaveAttribute('title', LONG);
+    // A version that fits has no tooltip.
+    await versions.nth(0).hover();
+    await expect(versions.nth(0)).toHaveAttribute('title', '');
+    await page.close();
+  });
+
+  test('a copy with no @version shows No version, whole, even in bold', async ({
+    extensionContext, fixtureServer, sm, extensionId,
+  }) => {
+    const match = [`${fixtureServer.baseUrl}/*`];
+    const a = dir();
+    a.write({ relativePath: 'shared.user.js', meta: { name: 'Shared', match, extra: ['// @namespace   ns', '// @version     1.0'] }, body: `` });
+    const b = dir();
+    b.write({ relativePath: 'shared.user.js', meta: { name: 'Shared', match, extra: ['// @namespace   ns'] }, body: `` });
+    await sm.addCollection(a.path);
+    // Added last, so the copy with no version is the one enabled: bold.
+    await sm.addCollection(b.path);
+    await sm.syncNow();
+    const page = await collectionsPage(extensionContext, extensionId);
+    await page.locator('button.versions-btn').first().click();
+    const none = page.locator(`${MENU} .vm-row.on .vm-version`);
+    await expect(none).toHaveText('No version');
+    await expect(none).toHaveAttribute('title', 'This copy declares no @version');
+    expect(await none.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await page.close();
+  });
+
   test('the collections page lists the copies in a versions column', async ({
     extensionContext, fixtureServer, sm, extensionId,
   }) => {

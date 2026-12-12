@@ -449,7 +449,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/install-log.spec.ts` | A new script's first Log lines: the install, its load failure and header warnings; none for siblings |
 | `tests/e2e/install-target.spec.ts` | The install page's "Install into" dropdown: groups and order, renamed / missing default, install into a chosen or new collection, second copy of one URL |
 | `tests/e2e/move-script.spec.ts` | The move-script dialog from the viewer's Collection row: destination list, id preserved, stacked create dialog, disabled destination, button placement |
-| `tests/e2e/frames.spec.ts` | Scripts in iframes: one popup row per script, "Active in frames", menu commands per frame, frames ending, `@noframes` updates |
+| `tests/e2e/frames.spec.ts` | Scripts in iframes: one popup row per script, its iframe line, menu commands per frame, frames ending, `@noframes` updates |
 | `tests/e2e/file-changes.spec.ts` | The deleted / modified chips on the viewer's rows, the versions table and the collections page, the "refresh pending" chip, and their removal on refresh |
 | `tests/e2e/local-delete.spec.ts` | Deleting a local copy: own dependencies go, shared ones are kept, an untracked file blocks until deleted by hand, files gone from disk, from every trash can that offers it, control placement; the viewer's trash can on other scripts |
 | `tests/e2e/local-copy.spec.ts` | Local copies: first copy creates the Downloads collection and takes over, Replace for files and installed scripts, name rules, dependency files, cleanup after a refused write, a copy refusing its own name |

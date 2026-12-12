@@ -680,7 +680,7 @@ export abstract class HarnessHost extends EventEmitter<HostEventMap> {
   abstract fireMenuEntry(entry: MenuCommandRecord): Promise<boolean>;
 
   /**
-   * Run a manual script in `page`, as its popup "Run this script" does.
+   * Run a manual script in `page`, as the popup's run link does.
    * Throws with the reason when it can't.
    */
   abstract runManualScript(page: PageLink, scriptId: string): Promise<void>;

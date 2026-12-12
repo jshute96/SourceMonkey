@@ -585,9 +585,8 @@ export class ExtensionLink {
   }
 
   /**
-   * Runs a manual script (`@run-at context-menu`) in a tab, as its popup
-   * "Run this script" does. Throws with the extension's reason when it
-   * can't.
+   * Runs a manual script (`@run-at context-menu`) in a tab, as the popup's
+   * run link does. Throws with the extension's reason when it can't.
    */
   async runManualScript(tabId: number, scriptId: string): Promise<void> {
     const result = await this.call(({ t, s }) =>

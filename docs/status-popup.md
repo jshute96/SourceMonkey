@@ -1,9 +1,9 @@
 # Active scripts popup
 
 The panel that drops down from the toolbar icon: what's running on this
-page, toggles for it, and the scripts' own menu commands. It replaced
-the script list in the icon's right-click menu, which could only show
-plain-text rows and was capped at six top-level items.
+page, toggles for it, and the scripts' own menu commands. The icon's
+right-click menu can't hold the script list: it shows only plain-text
+rows, and at most six top-level items.
 
 - Page: `src/popup.html` + `src/extension/popup.ts`.
 - View: `src/extension/popup-view.ts` (pure), built in the service
@@ -186,15 +186,8 @@ From top to bottom:
     - Enabling never counts there: the run decides what loads in its
       tab, so a reload wouldn't run the newly enabled script.
 - **Script area**, one scroll region (see [Scrolling](#scrolling)):
-  - **Enabled** section.
-  - **Active in frames** section, only when it has rows: scripts running
-    in the page's iframes that neither matched nor ran in the page
-    itself (see [frames.md](frames.md#active-in-frames)).
-  - **Manual** section, only when it has rows: scripts with `@run-at
-    context-menu` (see [manual-scripts.md](manual-scripts.md#popup)).
-  - **Disabled** section.
-  - Each section groups its scripts under collection headings (see
-    [Collection groups](#collection-groups)).
+  a group per collection, each under its collection's heading (see
+  [Collection groups](#collection-groups)).
 
 ### Page ⋯ menu
 
@@ -218,20 +211,20 @@ by shown name (`compareScriptNames`).
   [script-identity.md](script-identity.md)), not per installed copy.
   - Every copy that is active, or still running in this document,
     gets a row; the inactive ones are hidden.
-  - **Anything running in the page is listed under Enabled**, even when
-    it is disabled now (`Still running`) or wasn't expected
-    (`Unexpected`). Manual scripts go under Manual by the same rule.
+  - **Anything running in the page gets a row**, even when it is
+    disabled now (`Still running`) or wasn't expected (`Unexpected`).
   - A script **removed** since the page loaded that still runs in it is
-    listed under Enabled, in a `Removed scripts` group of its own: it
-    has no collection left.
+    listed in a `Removed scripts` group of its own, last: it has no
+    collection left.
     - Its row has its name, a `Still running` pill and its menu
-      commands, with no checkbox, links or ⋯ menu.
+      commands, with no checkbox, links or ⋯ menu. The ⋯ menu's space
+      is kept, so the pill lines up with the other rows'.
     - The banner reads `Reload required: Scripts removed`.
-  - With none of those, one copy stands for the script in Disabled:
-    the one closest to running and most recently turned off
+  - With none of those, one copy stands for the script: the one
+    closest to running and most recently turned off
     ([script-enablement.md](script-enablement.md#the-popups-copy)).
-  - Two copies **both enabled** get two rows, each in its own
-    collection's group, with a second line: `Version 1.4`.
+  - Whenever a script has more than one row, each row has a
+    `Version 1.4` line (see [Row lines](#row-lines)).
   - Only copies whose rules match the page count: a disabled copy that
     doesn't match isn't considered.
   - A script that failed to load (`invalid`) counts too, when its rules
@@ -242,9 +235,7 @@ by shown name (`compareScriptNames`).
     enable checkbox: turning it on turns the script's other running
     copies off, unless Ctrl/Cmd-clicked
     ([script-enablement.md](script-enablement.md)). Raises the
-    reload banner; the row moves to the other section only when the
-    popup is next opened (see
-    [A layout that stays put](#a-layout-that-stays-put)).
+    reload banner.
   - **Name**: opens the script page. A long name wraps, as on the
     collections page.
     - No site icon: on one page they'd nearly all be that site's icon.
@@ -269,6 +260,21 @@ by shown name (`compareScriptNames`).
     - Except **Reload to run**, which reloads the page, as the reload
       banner's button does. Its tooltip says which.
   - **⋯ menu** for the script.
+
+### Row lines
+
+Under the name, a row can have lines of its own. Each states a
+separate fact, on a line of its own. They appear in this order, each
+only when it applies:
+
+- `Version 1.4`: another copy of the script has a row too, whether
+  either copy is on or not. A copy with no `@version` shows
+  `No version`.
+- Where the script ran in the page's iframes
+  ([frames.md](frames.md#iframe-lines)):
+  - `Only in an iframe`, `Only in 6 iframes`: it didn't run in the page
+    itself.
+  - `Also in an iframe`, `Also in 6 iframes`: it ran in the page too.
 
 ### Opening pages
 
@@ -302,8 +308,7 @@ menu items) takes the browser's link gestures
 - The two reloads are per-script versions of the page-wide one, and
   share its mechanism (see
   [matching.md](matching.md#reload-with-no-userscripts)).
-- After either, the scripts kept out stay in the Enabled list with
-  status `Not loaded`.
+- After either, the scripts kept out show `Not loaded`.
 - Not in a tab an sm-dev run controls.
 - Greyed for a script that isn't active (its box, its collection or
   the global switch is off): running it alone or keeping it out would
@@ -334,8 +339,8 @@ colored pills, using the badge colors.
 A script running in several documents (the page and its iframes) shows
 one pill, the worst of its runs: see [frames.md](frames.md#status-badge-and-popup).
 
-New ones the popup needs, since a toggle now happens in front of the
-page it affects:
+Statuses only the popup shows, since a toggle there happens in front
+of the page it affects:
 
 - **Reload to run** (purple outline): enabled since the page loaded.
   - Read as: active now, not among the scripts that matched when the
@@ -349,7 +354,7 @@ page it affects:
   - Not over `Rejected`, which a reload doesn't cure.
   - Not in an sm-dev tab, where the run decides: there it's
     `Not loaded`.
-- **Still running** (purple outline, Enabled section): disabled since
+- **Still running** (purple outline): disabled since
   load, by its own box or its collection's, but still running in this
   document.
 - **Reload** (purple outline): the page loaded before this copy of
@@ -359,16 +364,16 @@ page it affects:
   - A click reloads the page, as on Reload to run.
 - Each turns the toolbar badge purple, as `Updated` does: a reload
   would change what runs.
-- **Not run** (grey outline, Manual section): a manual script not run
+- **Not run** (grey outline): a manual script not run
   on this page yet.
   - No reload banner: nothing expects it to run.
   - Not on the toolbar badge or in its tooltip.
 - **Invalid** (red): its rules match, but it failed to load, so it
-  can't run. Enabled or not, in either section.
+  can't run. Enabled or not.
   - Its tooltip gives the load error.
   - No reload banner: a reload won't run it.
   - Red on the toolbar badge too, when the script is enabled.
-- Disabled rows otherwise show no pill.
+- A script that isn't on and isn't running otherwise shows no pill.
 
 ### Warnings
 
@@ -417,22 +422,26 @@ Every pill has a tooltip:
 - A caption registered again, in the same document or another frame,
   shows once, and a click runs all its registrations (see
   [supported-GM-APIs.md](user-guide/supported-GM-APIs.md#gm_registermenucommand)).
-- A manual script's **Run this script** comes first, bold, and is never
-  collapsed. Unlike a command, it leaves the popup open.
+- A manual script's **Manual script: Run now** comes first, bold, and
+  is never collapsed. It names the kind of script, since nothing else
+  on the row does. Unlike a command, it leaves the popup open.
 
 ## A layout that stays put
 
-- Each row's place (section, collection group, order) is fixed by the
-  first view and kept while the popup is open.
+- The groups' order and each row's place (collection group, order) are
+  fixed by the first view and kept while the popup is open.
+  - Groups put enabled collections first
+    ([Collection groups](#collection-groups)), so without this,
+    turning a collection off or on would move its group.
   - A toggle changes rows in place: a script disabled while running
-    stays in Enabled, greyed, as `Still running`.
+    stays, greyed, as `Still running`.
   - Reopening the popup sorts afresh, and so does a reload started from
     it (`resetLayout`): the page starts over, so its rows do too. A
     copy switched off with the versions menu then drops out.
     - Except **Reload page without this script**, which keeps the
-      layout, so that script stays in Enabled as `Not loaded`.
+      layout, so that script's row stays, as `Not loaded`.
 - New rows (a script installed meanwhile) go at the end of their
-  group, or in a new group at the end of their section.
+  group, or in a new group at the end, above `Removed scripts`.
 - A different URL (the page navigated) is another page: its layout is
   placed afresh, and the worker ignores `keepIds` placed for the old
   URL (`keepUrl`).
@@ -443,15 +452,20 @@ Every pill has a tooltip:
 ## Scrolling
 
 - Header, sm-dev banner and reload banner stay put; only the script area scrolls.
-- **One scroll region for both sections**, with sticky section headings,
-  rather than a scrollbar per section.
-  - Two inner scrollbars fight for height: a long Enabled list squeezes
-    Disabled to a sliver, or the split needs tuning.
-  - Sticky headings keep the "which section am I in" benefit of
-    separate regions.
+- **One scroll region**, with sticky collection headings: a
+  collection's heading stays at the top of the list while its rows
+  scroll under it, until the next collection's heading pushes it off.
+- **Every rule between bars is the header's brown** (`--header-border`):
+  under the header, each banner and each collection heading.
+  - A heading draws only its bottom rule. The rule above it is the
+    bottom rule of whatever sits there: the header, a banner, or the
+    last row of the collection before.
+  - So a heading stuck to the top has a single rule above it.
 - **A redraw keeps the top row in view where it was** (`restoreAnchor`
   in `popup.ts`): the row or collection heading at the top of the
   list's view stays put on screen.
+  - Not a collection heading stuck to the top: it stays put whatever
+    the scroll, so the first row or heading below it anchors instead.
   - Otherwise a row scrolled out of view above changing height (a
     reload adding or removing its menu commands, a pill rewrapping its
     name) would move everything in view.
@@ -501,22 +515,41 @@ page's does. What it does to registration:
   ([A banner that appears under the pointer](#a-banner-that-appears-under-the-pointer)). The click was in the header, so
   the list just shows what changed.
 - While it's off, the yellow banner shows on every page.
-- The sections stay as the scripts' own switches put them. Scripts that
-  would run otherwise stay under Enabled, greyed with their boxes still
-  ticked, and show `Not loaded` (`Not run: script injection is off`). The badge counts them in grey, as after a reload with no
+- The rows and groups keep the places the scripts' and collections'
+  own switches give them.
+- Scripts that would run otherwise are greyed, with their boxes still
+  ticked, and show `Not loaded` (`Not run: script injection is off`).
+  The badge counts them in grey, as after a reload with no
   userscripts.
   - The worker marks each collection the switch holds back
     (`switchedOff` on the view's collections): one whose own switch is
     on.
   - Their box tooltip's second line: `Script will not run because script
     injection is off`.
-- Manual scripts are unaffected: they still offer Run this script.
+- Manual scripts are unaffected: they still offer **Manual script: Run
+  now**.
 - A script still running from before shows `Still running`, with the
   reload banner.
 
 ## Collection groups
 
-Within each section, scripts sit under a heading per collection.
+Scripts sit under a heading per collection: one group per collection,
+whatever its scripts' states.
+
+- **Order:** enabled collections first, then disabled ones, each part
+  in the collections page's order. `Removed scripts` comes last.
+  - The collection's own switch decides, not the global one, so the
+    global switch doesn't reorder the groups.
+  - The order is fixed while the popup is open
+    ([A layout that stays put](#a-layout-that-stays-put)).
+- **Rows** are sorted by name within a group. Toggling a script never
+  moves its row.
+- **Status shows on the row**: the checkbox, the pill, greying for a
+  collection that's off, and the [row lines](#row-lines).
+- A collection shows only when it has rows: one whose scripts all
+  have an active copy elsewhere has none.
+
+### The heading
 
 - The heading, left to right:
   - The collection's **switch**, as on the collections page. It shows
@@ -531,22 +564,27 @@ Within each section, scripts sit under a heading per collection.
   - Its **type bubble**, as on the collections page.
   - A **⋯ menu**: Collection details, Collection options (the edit
     dialog).
-- A collection that's off puts its scripts under Disabled, except any
-  still running in the page.
-  - Their rows are greyed, ticked boxes included: the box shows the
+- A collection that's off has its group's heading greyed.
+  - Its rows are greyed, ticked boxes included: the box shows the
     script's own setting, which is kept but has no effect.
   - The box's tooltip adds a second line: `Script will not run because
     its collection is disabled`.
 - The global switch off greys every collection's rows the same way, but
-  leaves them in their sections (see
+  leaves the groups in their order (see
   [The global switch](#the-global-switch)).
-- Groups follow the collections page's order.
+
+### Why by collection
+
+- Each collection has one place in the list, and a row stays where it
+  is when its script or collection is toggled.
 - Costs:
-  - Breaks the single alphabetical order across collections.
-  - A version picker that switches to a copy in another collection
-    moves the row to a different group.
-- A flat alphabetical list was the alternative (mocked). The collection
-  then showed only on a duplicated script's extra line.
+  - Running scripts don't sit together at the top: each row's pill and
+    lines show its state.
+  - There's no single alphabetical order across collections.
+  - Picking a copy in another collection from the versions menu lists
+    that copy in its own collection's group.
+- The other design considered: a flat alphabetical list, showing the
+  collection only on a duplicated script's extra line.
 
 ## Implementation notes
 

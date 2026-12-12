@@ -17,7 +17,7 @@ import {
   POPUP_COMMAND_MESSAGE,
   POPUP_NO_SCRIPTS,
   POPUP_RUN_SCRIPT_MESSAGE,
-  RUN_SCRIPT_LABEL,
+  POPUP_RUN_SCRIPT_LABEL,
   POPUP_NOT_INJECTABLE,
   POPUP_PILL_CLICK_HINT,
   POPUP_PORT_PREFIX,
@@ -125,9 +125,9 @@ pageMenuBtn.addEventListener('click', () => {
     {
       label: RELOAD_NO_SCRIPTS_LABEL,
       run: () => reloadTab({ kind: 'none' }),
-      // Nothing to keep out on a page no script matches.
-      hidden: !view?.perScriptReload
-        || (view.enabled.length === 0 && view.frames.length === 0 && view.disabled.length === 0),
+      // Nothing to keep out on a page where only manual scripts match,
+      // or none do: no reload runs a manual script.
+      hidden: !view?.perScriptReload || view.groups.every((g) => g.rows.every((r) => r.manual)),
     },
     namedPageItem('Collections page', 'collections'),
     namedPageItem('SourceMonkey options', 'options'),
@@ -301,6 +301,9 @@ interface Anchor { key: string; top: number }
 function topAnchor(): Anchor | null {
   const listTop = scriptsEl.getBoundingClientRect().top;
   for (const e of scriptsEl.querySelectorAll('.row, .group-head')) {
+    // A heading stuck to the top (its group's rows scrolled under it)
+    // stays put whatever the scroll, so it can't anchor it.
+    if (e.classList.contains('group-head') && e.parentElement!.getBoundingClientRect().top < listTop) continue;
     const r = e.getBoundingClientRect();
     if (r.bottom > listTop) return { key: anchorKey(e), top: r.top };
   }
@@ -315,12 +318,9 @@ function restoreAnchor(anchor: Anchor): void {
   }
 }
 
-// A collection can head a group in more than one section; a script is
-// in just one.
 function anchorKey(e: Element): string {
-  const section = e.closest('section')?.getAttribute('data-section') ?? '';
   const script = e.getAttribute('data-script-id');
-  return script ? `script:${script}` : `${section}:${e.getAttribute('data-collection-id') ?? ''}`;
+  return script ? `script:${script}` : `collection:${e.getAttribute('data-collection-id') ?? ''}`;
 }
 
 // A banner appeared above the list while the popup was open (the
@@ -470,37 +470,33 @@ function draw(v: PopupView | null): void {
     reload.addEventListener('click', () => quietly(reloadPlain()));
     bannersEl.append(el('div', { class: 'banner-row reload' }, el('span', {}, v.banner), reload));
   }
-  const { enabled, frames, manual, disabled } = arrange(v);
-  if (enabled.length === 0 && frames.length === 0 && manual.length === 0 && disabled.length === 0) {
+  const groups = arrange(v);
+  if (groups.length === 0) {
     scriptsEl.append(el('div', { class: 'empty-page' }, POPUP_NO_SCRIPTS));
     return;
   }
-  renderSection('Enabled', enabled, 'No enabled scripts match this page.');
-  // Only when there are some: scripts that run in the page's iframes
-  // without matching the page itself (docs/frames.md).
-  if (frames.length > 0) renderSection('Active in frames', frames, '');
-  // Only when there are some: most pages have no manual scripts.
-  if (manual.length > 0) renderSection('Manual', manual, '');
-  renderSection('Disabled', disabled, 'None');
+  for (const group of groups) {
+    const section = el('section', { class: 'group', 'data-collection-id': group.collection.id }, groupHead(group));
+    for (const row of group.rows) section.append(scriptRow(row, group));
+    scriptsEl.append(section);
+  }
 }
 
 // ---------- A layout that stays put ----------
 //
-// Where each row sits (section, collection group, order) is fixed by
-// the first view, and kept for as long as the popup is open. A toggle
-// or a reload then changes rows in place rather than moving them, so
-// the row under the pointer stays under it. Reopening the popup sorts
-// afresh, and so does a reload started here (`resetLayout`): the page
-// starts over, so its rows do too.
+// Where each row sits (collection group, order) and the groups' order
+// are fixed by the first view, and kept for as long as the popup is
+// open. The view puts enabled collections first, so turning one off or
+// on would otherwise move its group, and a row could leave the pointer.
+// Reopening the popup sorts afresh, and so does a reload started here
+// (`resetLayout`): the page starts over, so its rows do too.
 //
 // The worker is sent every id placed here (`keepIds`), so a placed row
 // keeps being listed even when another copy of its script becomes the
 // one the identity rule would pick.
 
-type SectionKey = 'enabled' | 'frames' | 'manual' | 'disabled';
-const SECTION_KEYS: readonly SectionKey[] = ['enabled', 'frames', 'manual', 'disabled'];
 interface PlacedGroup { collectionId: string; ids: string[] }
-let layout: Record<SectionKey, PlacedGroup[]> | null = null;
+let layout: PlacedGroup[] | null = null;
 // The URL the layout was placed for. On another URL (the page
 // navigated) it's another page's layout, and is placed afresh.
 let layoutUrl: string | null = null;
@@ -511,71 +507,50 @@ function resetLayout(): void {
 }
 
 function layoutIds(): string[] {
-  if (!layout) return [];
-  return SECTION_KEYS.flatMap((k) => layout![k]).flatMap((g) => g.ids);
+  return (layout ?? []).flatMap((g) => g.ids);
 }
 
-function arrange(v: PopupView): Record<SectionKey, PopupGroup[]> {
+function arrange(v: PopupView): PopupGroup[] {
   // Where the view would put each row now.
-  const fresh = new Map<string, { row: PopupRow; collectionId: string; section: SectionKey }>();
-  for (const section of SECTION_KEYS) {
-    for (const g of v[section]) for (const row of g.rows) fresh.set(row.id, { row, collectionId: g.collection.id, section });
-  }
+  const fresh = new Map<string, { row: PopupRow; collectionId: string }>();
+  for (const g of v.groups) for (const row of g.rows) fresh.set(row.id, { row, collectionId: g.collection.id });
   if (layoutUrl !== v.url) {
     layout = null;
     layoutUrl = v.url;
   }
   if (!layout) {
-    const place = (groups: PopupGroup[]): PlacedGroup[] =>
-      groups.map((g) => ({ collectionId: g.collection.id, ids: g.rows.map((r) => r.id) }));
-    layout = { enabled: place(v.enabled), frames: place(v.frames), manual: place(v.manual), disabled: place(v.disabled) };
+    layout = v.groups.map((g) => ({ collectionId: g.collection.id, ids: g.rows.map((r) => r.id) }));
   } else {
     // A row whose collection changed (the script moved) leaves its old
     // group; then anything not placed yet goes at the end of its group,
-    // or in a new group at the end of its section.
+    // or in a new group at the end, above the removed scripts' group.
     const placed = new Set<string>();
-    for (const section of SECTION_KEYS) {
-      for (const g of layout[section]) {
-        g.ids = g.ids.filter((id) => {
-          const now = fresh.get(id);
-          return !now || now.collectionId === g.collectionId;
-        });
-        for (const id of g.ids) placed.add(id);
-      }
+    for (const g of layout) {
+      g.ids = g.ids.filter((id) => {
+        const now = fresh.get(id);
+        return !now || now.collectionId === g.collectionId;
+      });
+      for (const id of g.ids) placed.add(id);
     }
     for (const [id, info] of fresh) {
       if (placed.has(id)) continue;
-      const groups = layout[info.section];
-      let group = groups.find((g) => g.collectionId === info.collectionId);
+      let group = layout.find((g) => g.collectionId === info.collectionId);
       if (!group) {
         group = { collectionId: info.collectionId, ids: [] };
-        groups.push(group);
+        const removedAt = layout.findIndex((g) => g.collectionId === REMOVED_GROUP_ID);
+        layout.splice(removedAt < 0 ? layout.length : removedAt, 0, group);
       }
       group.ids.push(id);
     }
   }
   const collections = new Map(v.collections.map((c) => [c.id, c]));
-  const build = (groups: PlacedGroup[]): PopupGroup[] => groups
+  return layout
     .map((g) => ({
       collection: collections.get(g.collectionId)!,
       // A row the view no longer has (its script was deleted) drops out.
       rows: g.ids.map((id) => fresh.get(id)?.row).filter((r): r is PopupRow => r !== undefined),
     }))
     .filter((g) => g.collection !== undefined && g.rows.length > 0);
-  return {
-    enabled: build(layout.enabled), frames: build(layout.frames), manual: build(layout.manual), disabled: build(layout.disabled),
-  };
-}
-
-function renderSection(title: string, groups: PopupGroup[], emptyText: string): void {
-  const section = el('section', { class: 'script-section', 'data-section': title.toLowerCase().replace(/ /g, '-') });
-  section.append(el('div', { class: 'section-head' }, title));
-  if (groups.length === 0) section.append(el('div', { class: 'empty-note' }, emptyText));
-  for (const group of groups) {
-    section.append(groupHead(group));
-    for (const row of group.rows) section.append(scriptRow(row, group));
-  }
-  scriptsEl.append(section);
 }
 
 // A pill whose click reloads the page, as the banner's Reload does.
@@ -706,7 +681,9 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
   const held = !group.collection.enabled || (group.collection.switchedOff === true && !row.manual);
   const cls = 'row' + (row.active ? '' : ' off') + (row.checked && held ? ' muted' : '');
   const out = el('div', { class: cls, 'data-script-id': row.id }, main);
-  if (row.versionLine) out.append(el('div', { class: 'version-line' }, row.versionLine));
+  // Independent facts (the copy's version, where it ran in iframes), so
+  // a line each.
+  for (const line of row.lines) out.append(el('div', { class: 'row-line' }, line));
   if (row.commands.length > 0 || row.runnable) out.append(commandList(row));
   return out;
 }
@@ -718,7 +695,7 @@ function versionMenuModel(v: PopupView, id: string): VersionMenuModel | null {
   const copies = v.versions?.[id];
   if (!copies) return null;
   const rows = new Map<string, PopupRow>();
-  for (const g of [...v.enabled, ...v.frames, ...v.manual, ...v.disabled]) {
+  for (const g of v.groups) {
     for (const r of g.rows) rows.set(r.id, r);
   }
   const name = rows.get(id)?.name ?? '';
@@ -777,6 +754,10 @@ function removedRow(row: PopupRow): HTMLElement {
       class: `pill ${PILL_CLASSES[row.status]}`, title: row.tooltip ?? '', 'data-status': row.status,
     }, POPUP_STATUS_LABELS[row.status]));
   }
+  // No ⋯ menu, but its space, so the pill lines up with the other rows'.
+  const menuSpace = moreMenuButton('');
+  menuSpace.classList.add('menu-space');
+  main.append(menuSpace);
   const out = el('div', { class: 'row off', 'data-script-id': row.id }, main);
   if (row.commands.length > 0) out.append(commandList(row));
   return out;
@@ -787,7 +768,7 @@ function commandList(row: PopupRow): HTMLElement {
   // A manual script's own item comes first, and never folds away with
   // the script's commands.
   if (row.runnable) {
-    const run = el('button', { type: 'button', class: 'command run-script' }, RUN_SCRIPT_LABEL);
+    const run = el('button', { type: 'button', class: 'command run-script' }, POPUP_RUN_SCRIPT_LABEL);
     run.addEventListener('click', () => quietly(runScript(row.id)));
     list.append(run);
   }

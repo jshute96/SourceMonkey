@@ -221,8 +221,8 @@ any public suffix, such as `google.com`, `google.de` or
   before `load`), or 200ms after `DOMContentLoaded` if `load` is slow.
 - `context-menu`: a manual script, which never runs on page load.
   - To run it, click the SourceMonkey toolbar icon to open the
-    **Active scripts** popup, and choose **Run this script** under the
-    script's row. With [sm-dev](sm-dev.md), use the `menu` command.
+    **Active scripts** popup, and choose **Manual script: Run now**
+    under the script's row. With [sm-dev](sm-dev.md), use the `menu` command.
   - Tampermonkey runs these from a right-click menu item instead.
   - See [manual-scripts.md](../manual-scripts.md) for details on
     manual scripts.

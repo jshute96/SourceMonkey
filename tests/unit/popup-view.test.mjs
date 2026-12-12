@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bannerText, buildPopupView } from '../../dist/extension/popup-view.js';
+import { bannerText, buildPopupView, frameLine } from '../../dist/extension/popup-view.js';
 import { computeBadge } from '../../dist/extension/tab-status.js';
 
 const URL_ = 'https://example.com/';
@@ -36,7 +36,7 @@ function view({ st = state(), scripts, collections = COLLS, matching, commands =
 const m = (id, collectionId = 'A') => ({ id, name: id, collectionId, matching: {}, world: 'USER_SCRIPT' });
 const names = (groups) => groups.map((g) => `${g.collection.id}: ${g.rows.map((r) => `${r.name}=${r.status}`).join(', ')}`);
 
-test('groups by collection in collection order, scripts by name, enabled apart from disabled', () => {
+test('groups by collection in collection order, scripts by name', () => {
   const v = view({
     st: state({
       matches: [m('z', 'B'), m('b'), m('a')],
@@ -45,9 +45,35 @@ test('groups by collection in collection order, scripts by name, enabled apart f
     }),
     scripts: [script('z', 'B'), script('b', 'A'), script('a', 'A'), script('off', 'A', { enabled: false })],
   });
-  assert.deepEqual(names(v.enabled), ['A: a=OK, b=OK', 'B: z=OK']);
-  assert.deepEqual(names(v.disabled), ['A: off=null']);
+  assert.deepEqual(names(v.groups), ['A: a=OK, b=OK, off=null', 'B: z=OK']);
   assert.equal(v.banner, null);
+});
+
+test('enabled collections come first, then disabled ones, each in collection order', () => {
+  const collections = [
+    { ...COLLS[0], enabled: false }, COLLS[1], { id: 'C', name: 'Gamma coll', path: '/c', enabled: false },
+    { id: 'D', name: 'Delta coll', path: '/d', enabled: true },
+  ];
+  const v = view({
+    st: state(),
+    collections,
+    scripts: [script('a', 'A'), script('b', 'B'), script('c', 'C'), script('d', 'D')],
+  });
+  assert.deepEqual(v.groups.map((g) => g.collection.id), ['B', 'D', 'A', 'C']);
+  // The global switch doesn't count: the order stays as it was.
+  const off = view({
+    st: state(),
+    collections: collections.map((c) => (c.enabled ? { ...c, switchedOff: true } : c)),
+    scripts: [script('a', 'A'), script('b', 'B'), script('c', 'C'), script('d', 'D')],
+  });
+  assert.deepEqual(off.groups.map((g) => g.collection.id), ['B', 'D', 'A', 'C']);
+});
+
+test('the iframe line counts the frames, and says whether it ran in the page too', () => {
+  assert.equal(frameLine(1, false), 'Only in an iframe');
+  assert.equal(frameLine(6, false), 'Only in 6 iframes');
+  assert.equal(frameLine(1, true), 'Also in an iframe');
+  assert.equal(frameLine(3, true), 'Also in 3 iframes');
 });
 
 test('one row per identity: a running copy hides the disabled one', () => {
@@ -58,21 +84,21 @@ test('one row per identity: a running copy hides the disabled one', () => {
       script('s2', 'B', { identity: 'ns\u0000S', name: 'S', enabled: false }),
     ],
   });
-  assert.deepEqual(names(v.enabled), ['A: S=OK']);
-  assert.deepEqual(v.disabled, []);
+  assert.deepEqual(names(v.groups), ['A: S=OK']);
 });
 
 test('a kept row stays listed when another copy of its script takes over', () => {
   const v = view({
     st: state(),
     scripts: [
-      script('s1', 'A', { identity: 'ns\u0000S', name: 'S', enabled: false }),
-      script('s2', 'B', { identity: 'ns\u0000S', name: 'S' }),
+      script('s1', 'A', { identity: 'ns\u0000S', name: 'S', enabled: false, version: '1.0' }),
+      script('s2', 'B', { identity: 'ns\u0000S', name: 'S', version: '2.0' }),
     ],
     keepIds: new Set(['s1']),
   });
-  assert.deepEqual(names(v.enabled), ['B: S=PENDING']);
-  assert.deepEqual(names(v.disabled), ['A: S=null']);
+  assert.deepEqual(names(v.groups), ['A: S=null', 'B: S=PENDING']);
+  // Two rows for one script: each says its version, the one that's off too.
+  assert.deepEqual(v.groups.map((g) => g.rows[0].lines), [['Version 1.0'], ['Version 2.0']]);
 });
 
 test('two active copies both show, each with its version', () => {
@@ -87,7 +113,18 @@ test('two active copies both show, each with its version', () => {
       script('s2', 'B', { identity: 'ns\u0000S', name: 'S', version: '2.0' }),
     ],
   });
-  assert.deepEqual(v.enabled.map((g) => g.rows[0].versionLine), ['Version 1.0', 'Version 2.0']);
+  assert.deepEqual(v.groups.map((g) => g.rows[0].lines), [['Version 1.0'], ['Version 2.0']]);
+});
+
+test('a copy with no @version says so when the script has another row', () => {
+  const v = view({
+    st: state(),
+    scripts: [
+      script('s1', 'A', { identity: 'ns\u0000S', name: 'S', version: '1.0' }),
+      script('s2', 'B', { identity: 'ns\u0000S', name: 'S' }),
+    ],
+  });
+  assert.deepEqual(v.groups.map((g) => g.rows[0].lines), [['Version 1.0'], ['No version']]);
 });
 
 // With no copy running, the copy shown is the one closest to running
@@ -98,9 +135,9 @@ function shownCopy({ collections = COLLS, copies }) {
     collections,
     scripts: copies.map(([id, coll, extra]) => script(id, coll, { identity: 'ns\u0000S', name: 'S', ...extra })),
   });
-  assert.equal(v.disabled.length, 1);
-  assert.equal(v.disabled[0].rows.length, 1);
-  return v.disabled[0].rows[0].id;
+  assert.equal(v.groups.length, 1);
+  assert.equal(v.groups[0].rows.length, 1);
+  return v.groups[0].rows[0].id;
 }
 
 test('with no copy running: one in an enabled collection before one ticked under a disabled collection', () => {
@@ -135,7 +172,7 @@ test('a row says whether other copies of its script match the page', () => {
       script('t', 'A'),
     ],
   });
-  const rows = [...v.enabled, ...v.disabled].flatMap((g) => g.rows);
+  const rows = v.groups.flatMap((g) => g.rows);
   assert.deepEqual(rows.map((r) => [r.name, r.otherCopies]).sort(), [['S', true], ['t', false]]);
 });
 
@@ -145,11 +182,10 @@ test('toggles since load: Reload to run, Still running, and the banner', () => {
     scripts: [script('was', 'A', { enabled: false }), script('now', 'A')],
   });
   // Still running in the page, so listed with the active scripts.
-  assert.deepEqual(names(v.enabled), ['A: now=PENDING, was=STILL_RUNNING']);
-  assert.deepEqual(v.disabled, []);
+  assert.deepEqual(names(v.groups), ['A: now=PENDING, was=STILL_RUNNING']);
   assert.equal(v.banner, 'Reload required: Enabled scripts changed');
-  const was = v.enabled[0].rows.find((r) => r.id === 'was');
-  const now = v.enabled[0].rows.find((r) => r.id === 'now');
+  const was = v.groups[0].rows.find((r) => r.id === 'was');
+  const now = v.groups[0].rows.find((r) => r.id === 'now');
   assert.match(was.tooltip, /^Disabled since this page loaded/);
   // A click on Reload to run reloads; the other pills open the Log.
   assert.match(now.tooltip, /\nClick to reload the page\.$/);
@@ -162,8 +198,8 @@ test('a running script whose collection was turned off says so', () => {
     collections: [{ ...COLLS[0], enabled: false }],
     scripts: [script('s', 'A')],
   });
-  assert.equal(v.enabled[0].rows[0].status, 'STILL_RUNNING');
-  assert.match(v.enabled[0].rows[0].tooltip, /^Its collection was disabled/);
+  assert.equal(v.groups[0].rows[0].status, 'STILL_RUNNING');
+  assert.match(v.groups[0].rows[0].tooltip, /^Its collection was disabled/);
   assert.equal(v.banner, 'Reload required: Scripts disabled');
 });
 
@@ -178,7 +214,7 @@ test('an updated script raises the updated banner; tooltips carry details', () =
     scripts: [script('u', 'A'), script('e', 'A')],
   });
   assert.equal(v.banner, 'Reload required: Scripts updated');
-  const e = v.enabled[0].rows.find((r) => r.id === 'e');
+  const e = v.groups[0].rows.find((r) => r.id === 'e');
   assert.equal(e.tooltip, 'Boom\nClick to open the script log.');
 });
 
@@ -187,7 +223,7 @@ test('a reload with only one script names it in the others\' tooltips', () => {
     st: state({ matches: [m('one'), m('two')], actual: { one: { state: 'started', name: 'one' } }, loadMatchIds: ['one', 'two'], skipOnly: 'one' }),
     scripts: [script('one', 'A', { name: 'One' }), script('two', 'A', { name: 'Two' })],
   });
-  const two = v.enabled[0].rows.find((r) => r.id === 'two');
+  const two = v.groups[0].rows.find((r) => r.id === 'two');
   assert.equal(two.status, 'NOT_LOADED');
   assert.match(two.tooltip, /^Not run: the page was reloaded with only One\n/);
   assert.equal(v.perScriptReload, true);
@@ -200,7 +236,7 @@ test('an sm-dev tab: no per-script reloads, and a script it kept out is not "Rel
   });
   assert.equal(v.smDev, true);
   assert.equal(v.perScriptReload, false);
-  assert.equal(v.enabled[0].rows[0].status, 'NOT_LOADED');
+  assert.equal(v.groups[0].rows[0].status, 'NOT_LOADED');
   assert.equal(v.banner, null);
 });
 
@@ -211,8 +247,7 @@ test('menu commands list under running scripts only', () => {
     scripts: [script('s', 'A'), script('off', 'A', { enabled: false })],
     commands: cmds,
   });
-  assert.deepEqual(v.enabled[0].rows[0].commands, [{ commandId: 'c1', name: 'Do it' }]);
-  assert.deepEqual(v.disabled[0].rows[0].commands, []);
+  assert.deepEqual(v.groups[0].rows.map((r) => r.commands), [[], [{ commandId: 'c1', name: 'Do it' }]]);
 });
 
 test('a page no script can run on lists nothing', () => {
@@ -221,7 +256,7 @@ test('a page no script can run on lists nothing', () => {
     matchingIds: new Set(), scripts: [], collections: COLLS, menuCommands: new Map(),
   });
   assert.equal(v.injectable, false);
-  assert.deepEqual(v.enabled, []);
+  assert.deepEqual(v.groups, []);
 });
 
 test('a script Chrome refuses stays Rejected, not Reload to run', () => {
@@ -230,8 +265,8 @@ test('a script Chrome refuses stays Rejected, not Reload to run', () => {
     scripts: [script('r', 'A')],
     rejected: { r: 'Bad pattern' },
   });
-  assert.equal(v.enabled[0].rows[0].status, 'REJECTED');
-  assert.match(v.enabled[0].rows[0].tooltip, /^Bad pattern\n/);
+  assert.equal(v.groups[0].rows[0].status, 'REJECTED');
+  assert.match(v.groups[0].rows[0].tooltip, /^Bad pattern\n/);
   assert.equal(v.banner, null);
 });
 
@@ -242,7 +277,7 @@ test('a script matching only the URL the page moved to in place says so', () => 
     // It didn't match the load URL, so it wasn't left out by being off.
     loadUrlMatchingIds: new Set(),
   });
-  const row = v.enabled[0].rows[0];
+  const row = v.groups[0].rows[0];
   assert.equal(row.status, 'PENDING');
   assert.match(row.tooltip, /^This page changed its address since it loaded/);
   assert.equal(v.banner, 'Reload required: Some scripts haven\'t run on this page yet');
@@ -275,7 +310,7 @@ test('a missing script raises the banner', () => {
     st: state({ matches: [m('gone')], loadMatchIds: ['gone'] }),
     scripts: [script('gone', 'A')],
   });
-  assert.equal(v.enabled[0].rows[0].status, 'MISSING');
+  assert.equal(v.groups[0].rows[0].status, 'MISSING');
   assert.equal(v.banner, 'Reload required: Some scripts are missing');
 });
 
@@ -285,7 +320,7 @@ test('a missing script raises no banner while the page is still loading', () => 
     scripts: [script('slow', 'A')],
     now: 1000,
   });
-  assert.equal(v.enabled[0].rows[0].status, 'MISSING');
+  assert.equal(v.groups[0].rows[0].status, 'MISSING');
   assert.equal(v.banner, null);
   assert.equal(v.bannerRecheckAt, 2000);
 });
@@ -318,7 +353,7 @@ test('a running script with a warning shows Warning; every other status outranks
       script('quiet', 'A'), script('missing', 'A', { headerWarnings: true }),
     ],
   });
-  const rows = v.enabled[0].rows;
+  const rows = v.groups[0].rows;
   assert.deepEqual(rows.map((r) => `${r.name}=${r.status}${r.warned ? '+warned' : ''}`), [
     'err=ERROR+warned', 'hdr=WARNING+warned', 'missing=MISSING', 'quiet=OK', 'tab=WARNING+warned',
   ]);
@@ -330,10 +365,9 @@ test('an invalid script that targets the page shows as Invalid, with no banner',
     st: state(),
     scripts: [script('bad', 'A', { invalid: 'The @require lib.js could not be loaded' }), script('off', 'A', { enabled: false, invalid: '' })],
   });
-  assert.deepEqual(names(v.enabled), ['A: bad=INVALID']);
-  assert.match(v.enabled[0].rows[0].tooltip, /failed to load, so it can't run: The @require lib\.js could not be loaded/);
+  assert.deepEqual(names(v.groups), ['A: bad=INVALID, off=INVALID']);
+  assert.match(v.groups[0].rows[0].tooltip, /failed to load, so it can't run: The @require lib\.js could not be loaded/);
   // Disabled, it says Invalid too.
-  assert.deepEqual(names(v.disabled), ['A: off=INVALID']);
   assert.equal(v.banner, null);
 });
 
@@ -343,7 +377,7 @@ test('an unexpected script running in the page is listed with the active scripts
     scripts: [script('u', 'A', { enabled: false })],
     matching: [],
   });
-  assert.deepEqual(names(v.enabled), ['A: u=STILL_RUNNING']);
+  assert.deepEqual(names(v.groups), ['A: u=STILL_RUNNING']);
 });
 
 test('a script removed since the page loaded that still runs gets a group of its own', () => {
@@ -352,9 +386,9 @@ test('a script removed since the page loaded that still runs gets a group of its
     scripts: [],
     matching: [],
   });
-  assert.deepEqual(names(v.enabled), ['sm:removed: Gone Script=STILL_RUNNING']);
-  assert.equal(v.enabled[0].collection.name, 'Removed scripts');
-  assert.match(v.enabled[0].rows[0].tooltip, /^Removed since this page loaded/);
+  assert.deepEqual(names(v.groups), ['sm:removed: Gone Script=STILL_RUNNING']);
+  assert.equal(v.groups[0].collection.name, 'Removed scripts');
+  assert.match(v.groups[0].rows[0].tooltip, /^Removed since this page loaded/);
   assert.equal(v.banner, 'Reload required: Scripts removed');
 });
 
@@ -364,13 +398,13 @@ test('a hidden script running in the page is not taken for a removed one', () =>
     scripts: [],
     matching: [],
   });
-  assert.equal(v.enabled.length, 1);
+  assert.equal(v.groups.length, 1);
   const hidden = buildPopupView({
     url: URL_, injectable: true, state: state({ actual: { scratch: { state: 'started', name: 'Scratch' } } }),
     badgeRows: [], rejected: {}, matchingIds: new Set(), scripts: [], collections: COLLS,
     menuCommands: new Map(), hiddenIds: new Set(['scratch']),
   });
-  assert.deepEqual(hidden.enabled, []);
+  assert.deepEqual(hidden.groups, []);
 });
 
 test('the banner names both disabled and removed scripts', () => {
@@ -379,17 +413,16 @@ test('the banner names both disabled and removed scripts', () => {
 
 // ---- Manual scripts (`@run-at context-menu`) ----
 
-test('a manual script on the page is listed under Manual, not run, with Run this script', () => {
+test('a manual script on the page is not run, with a run link', () => {
   const v = view({
     st: state(),
     scripts: [script('man', 'A', { manual: true }), script('man-off', 'A', { manual: true, enabled: false })],
   });
-  assert.deepEqual(v.enabled, []);
-  assert.deepEqual(names(v.manual), ['A: man=NOT_RUN']);
-  assert.equal(v.manual[0].rows[0].runnable, true);
-  // Turned off: in Disabled, with nothing to run.
-  assert.deepEqual(names(v.disabled), ['A: man-off=null']);
-  assert.equal(v.disabled[0].rows[0].runnable, undefined);
+  assert.deepEqual(names(v.groups), ['A: man=NOT_RUN, man-off=null']);
+  const [man, manOff] = v.groups[0].rows;
+  assert.equal(man.runnable, true);
+  // Turned off: nothing to run.
+  assert.equal(manOff.runnable, undefined);
   // Nothing expects it to run, so a reload has nothing to fix.
   assert.equal(v.banner, null);
 });
@@ -403,31 +436,31 @@ test('a manual script that ran shows its outcome, and how many times it ran', ()
     scripts: [script('man', 'A', { manual: true }), script('bad', 'A', { manual: true })],
     commands: new Map([['man', [{ commandId: 'c1', name: 'Clear' }]]]),
   });
-  assert.deepEqual(names(v.manual), ['A: bad=ERROR, man=OK']);
-  const man = v.manual[0].rows.find((r) => r.id === 'man');
+  assert.deepEqual(names(v.groups), ['A: bad=ERROR, man=OK']);
+  const man = v.groups[0].rows.find((r) => r.id === 'man');
   assert.match(man.tooltip, /^Ran 2 times on this page\n/);
   assert.deepEqual(man.commands.map((c) => c.name), ['Clear']);
   assert.equal(man.runnable, true);
   assert.equal(v.banner, null);
 });
 
-test('a manual script turned off after it ran is still running, under Manual', () => {
+test('a manual script turned off after it ran is still running', () => {
   const v = view({
     st: state({ actual: { man: { state: 'started', name: 'man' } }, manualRuns: { man: 1 } }),
     scripts: [script('man', 'A', { manual: true, enabled: false })],
   });
-  assert.deepEqual(names(v.manual), ['A: man=STILL_RUNNING']);
-  assert.equal(v.manual[0].rows[0].runnable, undefined);
+  assert.deepEqual(names(v.groups), ['A: man=STILL_RUNNING']);
+  assert.equal(v.groups[0].rows[0].runnable, undefined);
 });
 
-test('no Run this script where the worker wouldn\'t run it (an sm-dev tab, or a URL its rules miss)', () => {
+test('no run link where the worker wouldn\'t run it (an sm-dev tab, or a URL its rules miss)', () => {
   const v = view({
     st: state({ actual: { man: { state: 'started', name: 'man' } }, manualRuns: { man: 1 } }),
     scripts: [script('man', 'A', { manual: true })],
     runnable: [],
   });
-  assert.deepEqual(names(v.manual), ['A: man=OK']);
-  assert.equal(v.manual[0].rows[0].runnable, undefined);
+  assert.deepEqual(names(v.groups), ['A: man=OK']);
+  assert.equal(v.groups[0].rows[0].runnable, undefined);
 });
 
 test('in a tab an sm-dev run controls, a manual script it keeps out is Not loaded, with no Run', () => {
@@ -436,9 +469,9 @@ test('in a tab an sm-dev run controls, a manual script it keeps out is Not loade
     scripts: [script('man', 'A', { manual: true })],
     runnable: [],
   });
-  assert.deepEqual(names(v.manual), ['A: man=NOT_LOADED']);
-  assert.match(v.manual[0].rows[0].tooltip, /^Not run: the sm-dev run controlling this tab kept it out\n/);
-  assert.equal(v.manual[0].rows[0].runnable, undefined);
+  assert.deepEqual(names(v.groups), ['A: man=NOT_LOADED']);
+  assert.match(v.groups[0].rows[0].tooltip, /^Not run: the sm-dev run controlling this tab kept it out\n/);
+  assert.equal(v.groups[0].rows[0].runnable, undefined);
 });
 
 test('a page loaded before the extension started: Reload, with a reload banner', () => {
@@ -448,10 +481,10 @@ test('a page loaded before the extension started: Reload, with a reload banner',
     matching: ['a', 'later'],
   });
   // One enabled since the extension started was never going to run: Reload to run.
-  assert.deepEqual(names(v.enabled), ['A: a=UNTRACKED, later=PENDING']);
+  assert.deepEqual(names(v.groups), ['A: a=UNTRACKED, later=PENDING']);
   assert.equal(v.banner, 'Reload required: Page loaded before SourceMonkey started');
   assert.equal(
-    v.enabled[0].rows[0].tooltip,
+    v.groups[0].rows[0].tooltip,
     'This page loaded before SourceMonkey started, so its status is unknown. Reload to restart.\nClick to reload the page.',
   );
 });
@@ -462,10 +495,10 @@ test('a page loaded while user scripts were disabled: Reload, with its own banne
     scripts: [script('a', 'A')],
     matching: ['a'],
   });
-  assert.deepEqual(names(v.enabled), ['A: a=UNTRACKED']);
+  assert.deepEqual(names(v.groups), ['A: a=UNTRACKED']);
   assert.equal(v.banner, 'Reload required: Page loaded while user scripts were disabled');
   assert.equal(
-    v.enabled[0].rows[0].tooltip,
+    v.groups[0].rows[0].tooltip,
     'This page loaded while user scripts were disabled, so its scripts didn\'t run. Reload to run them.\nClick to reload the page.',
   );
 });
@@ -477,43 +510,49 @@ test('a page loaded while user scripts are still disabled: Not loaded, and no re
     matching: ['a'],
     userScriptsDisabled: true,
   });
-  assert.deepEqual(names(v.enabled), ['A: a=NOT_LOADED']);
+  assert.deepEqual(names(v.groups), ['A: a=NOT_LOADED']);
   assert.equal(v.banner, null);
   assert.equal(v.userScriptsDisabled, true);
-  assert.match(v.enabled[0].rows[0].tooltip, /^Not run: user scripts are disabled\n/);
+  assert.match(v.groups[0].rows[0].tooltip, /^Not run: user scripts are disabled\n/);
 });
 
-test('a script running only in frames is listed under Active in frames, once', () => {
+test('a script that ran in frames says how many, and whether it ran in the page too', () => {
   const v = view({
     st: state({
-      matches: [m('top'), m('both')],
-      actual: { top: { state: 'started', name: 'top' } },
-      loadMatchIds: ['top', 'both'],
+      matches: [m('top'), m('both'), m('also', 'B')],
+      actual: { top: { state: 'started', name: 'top' }, also: { state: 'started', name: 'also' } },
+      loadMatchIds: ['top', 'both', 'also'],
       frameRuns: {
         both: { fd1: { state: 'started', name: 'both', frameId: 1, url: 'https://f/' } },
+        also: {
+          fd1: { state: 'started', name: 'also', frameId: 1, url: 'https://f/' },
+          fd2: { state: 'started', name: 'also', frameId: 2, url: 'https://f/' },
+        },
         framed: {
           fd1: { state: 'started', name: 'framed', frameId: 1, url: 'https://f/' },
           fd2: { state: 'started', name: 'framed', frameId: 2, url: 'https://f/' },
         },
       },
     }),
-    scripts: [script('top', 'A'), script('both', 'A'), script('framed', 'B')],
-    matching: ['top', 'both'],
+    scripts: [script('top', 'A'), script('both', 'A'), script('framed', 'B'), script('also', 'B')],
+    matching: ['top', 'both', 'also'],
   });
-  // `both` matched the top frame too (and is Missing there): not a
-  // frames-only script.
-  assert.deepEqual(names(v.enabled), ['A: both=MISSING, top=OK']);
-  assert.deepEqual(names(v.frames), ['B: framed=OK']);
-  assert.match(v.frames[0].rows[0].tooltip, /^Running in frames on this page/);
+  assert.deepEqual(names(v.groups), ['A: both=MISSING, top=OK', 'B: also=OK, framed=OK']);
+  // `both` matched the top frame but didn't run there: only in frames.
+  assert.deepEqual(v.groups.flatMap((g) => g.rows.map((r) => r.lines)), [
+    ['Only in an iframe'], [], ['Also in 2 iframes'], ['Only in 2 iframes'],
+  ]);
+  assert.match(v.groups[1].rows[1].tooltip, /^Running in frames on this page/);
 });
 
-test('a frames-only script disabled since the page loaded is Still running, in its section', () => {
+test('a frames-only script disabled since the page loaded is Still running', () => {
   const v = view({
     st: state({ frameRuns: { framed: { fd1: { state: 'started', name: 'framed', frameId: 1, url: 'https://f/' } } } }),
     scripts: [script('framed', 'A', { enabled: false })],
     matching: [],
   });
-  assert.deepEqual(names(v.frames), ['A: framed=STILL_RUNNING']);
+  assert.deepEqual(names(v.groups), ['A: framed=STILL_RUNNING']);
+  assert.deepEqual(v.groups[0].rows[0].lines, ['Only in an iframe']);
   assert.equal(v.banner, 'Reload required: Scripts disabled');
 });
 
@@ -526,21 +565,20 @@ test('a tab that can\'t message SourceMonkey: flagged for its own banner, in pla
   assert.equal(v.noMessaging, true);
   assert.equal(v.banner, null);
   // The rows keep their own statuses.
-  assert.deepEqual(names(v.enabled), ['A: a=MISSING']);
+  assert.deepEqual(names(v.groups), ['A: a=MISSING']);
 });
 
 // The worker marks the collections the global switch holds back.
 const SWITCHED_OFF = COLLS.map((c) => ({ ...c, switchedOff: true }));
 
-test('with script injection off, the scripts that are on stay in Enabled, Not loaded and still ticked', () => {
+test('with script injection off, the scripts that are on show Not loaded, still ticked', () => {
   const v = view({
     st: state(),
     collections: SWITCHED_OFF,
     scripts: [script('a', 'A'), script('off', 'A', { enabled: false })],
   });
-  assert.deepEqual(names(v.enabled), ['A: a=NOT_LOADED']);
-  assert.deepEqual(names(v.disabled), ['A: off=null']);
-  const a = v.enabled[0].rows.find((r) => r.id === 'a');
+  assert.deepEqual(names(v.groups), ['A: a=NOT_LOADED, off=null']);
+  const a = v.groups[0].rows.find((r) => r.id === 'a');
   assert.equal(a.checked, true);
   assert.equal(a.active, false);
   assert.match(a.tooltip, /^Not run: script injection is off\n/);
@@ -553,8 +591,8 @@ test('with all scripts off, one still running from before says so, with the bann
     collections: SWITCHED_OFF,
     scripts: [script('a', 'A')],
   });
-  assert.deepEqual(names(v.enabled), ['A: a=STILL_RUNNING']);
-  assert.match(v.enabled[0].rows[0].tooltip, /^Script injection was turned off since this page loaded/);
+  assert.deepEqual(names(v.groups), ['A: a=STILL_RUNNING']);
+  assert.match(v.groups[0].rows[0].tooltip, /^Script injection was turned off since this page loaded/);
   assert.equal(v.banner, 'Reload required: Scripts disabled');
 });
 
@@ -564,6 +602,6 @@ test('with all scripts off, a manual script can still be run', () => {
     collections: SWITCHED_OFF,
     scripts: [script('man', 'A', { manual: true })],
   });
-  assert.deepEqual(names(v.manual), ['A: man=NOT_RUN']);
-  assert.equal(v.manual[0].rows[0].runnable, true);
+  assert.deepEqual(names(v.groups), ['A: man=NOT_RUN']);
+  assert.equal(v.groups[0].rows[0].runnable, true);
 });

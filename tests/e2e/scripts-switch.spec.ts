@@ -59,7 +59,7 @@ test.describe('the global switch', () => {
     await popup.reload();
     await expect(allSwitch).not.toBeChecked();
     // Still in Enabled, where its own switches put it.
-    const row = popup.locator('section[data-section="enabled"] .row', { hasText: 'Late' });
+    const row = popup.locator('.row', { hasText: 'Late' });
     await expect(row.locator('.pill')).toHaveText('Not loaded');
     // The script's own box is still ticked, greyed.
     await expect(row.locator('input[type="checkbox"]')).toBeChecked();

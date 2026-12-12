@@ -123,7 +123,7 @@ test.describe('reload with no userscripts', () => {
     await waitForTabState(sm, tabId, (s) => s.rows.includes('One | OK') && s.rows.includes('Two | NOT_LOADED'), 'only One');
     expect(await ran('two')).toBeNull();
     // The popup says why Two didn't run.
-    const kept = (await sm.getPopupView(tabId)).enabled.flatMap((g) => g.rows).find((r) => r.name === 'Two')!;
+    const kept = (await sm.getPopupView(tabId)).groups.flatMap((g) => g.rows).find((r) => r.name === 'Two')!;
     expect(kept.status).toBe('NOT_LOADED');
     expect(kept.tooltip).toContain('Not run: the page was reloaded with only One');
 
@@ -158,8 +158,7 @@ test.describe('reload with no userscripts', () => {
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     const tabId = await activeTabId(getServiceWorker);
     const view = await sm.getPopupView(tabId);
-    expect(view.enabled).toEqual([]);
-    expect(view.disabled).toEqual([]);
+    expect(view.groups).toEqual([]);
     await page.close();
   });
 });

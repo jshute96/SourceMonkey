@@ -662,7 +662,7 @@ interface SourceMonkeyApi {
     documentId?: string,
   ) => Promise<{ ok: boolean; error?: string }>;
   // Run a manual script (`@run-at context-menu`) on `tabId` now: the
-  // popup's "Run this script", which sm-dev's `menu` fires too.
+  // popup's run link, and sm-dev's `menu` "Run this script".
   runManualScript: (tabId: number, scriptId: string) => Promise<{ ok: boolean; error?: string }>;
   // Drives the popup's "Reload page with no userscripts" for `tabId`
   // — the same handler the real click runs.
@@ -840,7 +840,7 @@ const api: SourceMonkeyApi = {
       popupViewForTab(tabId),
     ]);
     // The popup's rows, as `Name | STATUS`, for the ones with a status.
-    const rows = [...view.enabled, ...view.frames, ...view.disabled]
+    const rows = view.groups
       .flatMap((g) => g.rows)
       .filter((r) => r.status !== null)
       .map((r) => `${r.name} | ${r.status}`);
@@ -2269,7 +2269,7 @@ async function popupViewForTab(
 // from the row cache's index (`relatedCopyIds`), so a refresh of the
 // popup reads only the rows it lists and their copies.
 async function popupVersions(view: PopupView): Promise<Record<string, VersionCopy[]>> {
-  const ids = [...view.enabled, ...view.frames, ...view.manual, ...view.disabled]
+  const ids = view.groups
     .flatMap((g) => g.rows.map((r) => r.id));
   if (ids.length === 0) return {};
   const listed = await getScriptMetas(ids);
@@ -2920,8 +2920,8 @@ function inTabQueue<T>(tabId: number, fn: () => Promise<T>): Promise<T> {
 type ManualRunResult = { ok: true } | { ok: false; error: string; logged?: true };
 
 // Run manual script `scriptId` (`@run-at context-menu`) on `tabId`'s
-// top frame now: the popup's "Run this script", and sm-dev's. Each call
-// is another run. Always answers, so a caller never waits on a run that
+// top frame now: the popup's run link, and sm-dev's "Run this script".
+// Each call is another run. Always answers, so a caller never waits on a run that
 // failed part way. See docs/manual-scripts.md.
 async function runManualScript(tabId: number, scriptId: string): Promise<ManualRunResult> {
   try {

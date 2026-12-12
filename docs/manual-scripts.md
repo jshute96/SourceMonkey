@@ -144,18 +144,20 @@ partway becomes an `Internal error:` result.
 
 ## Popup
 
-- A **Manual** section between Enabled and Disabled, shown only when
-  it has rows: manual scripts that are on, or still running here.
-  - A manual script that's off goes in Disabled, as any other.
+- Listed in its collection's group, as any other script.
+  - Its run link marks it when it can be run here. Otherwise nothing
+    on the row marks it as manual.
 - Row status:
   - `Not run` (grey outline) before its first run here, with the
-    tooltip `This script runs only when you choose Run this script`.
+    tooltip `This script runs only when you choose Run now`.
   - Then `Running` or `Error`. Running's tooltip says how many runs:
     `Ran 2 times on this page`.
   - `Still running` when turned off after a run.
   - No reload banner for any of these.
-- **Run this script** heads the row's commands (`runnable`), bold, and
-  never folds behind the commands disclosure.
+- **Manual script: Run now** heads the row's commands (`runnable`),
+  bold, and never folds behind the commands disclosure.
+  - sm-dev's `menu` calls it `Run this script`
+    (`RUN_SCRIPT_LABEL`), the name specs fire it by.
   - Offered only where a run would go ahead: the worker passes the
     ids `runnableManualScripts` gives, by the run's own rules.
   - In a tab an sm-dev run controls, one the run keeps out shows

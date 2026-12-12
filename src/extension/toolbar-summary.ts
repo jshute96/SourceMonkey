@@ -44,7 +44,7 @@ const is = (n: number) => (n === 1 ? 'is' : 'are');
 export function summarizeToolbar(view: PopupView, state: TabMatchState | null): ToolbarSummary {
   // An invalid script that isn't enabled is listed for reference only:
   // it wasn't going to run, so it's not this page's problem.
-  const rows: PopupRow[] = [...view.enabled, ...view.frames, ...view.manual, ...view.disabled]
+  const rows: PopupRow[] = view.groups
     .flatMap((g) => g.rows)
     .filter((r) => r.status !== 'INVALID' || r.active);
   const count = (pred: (r: PopupRow) => boolean) => rows.filter(pred).length;

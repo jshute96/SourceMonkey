@@ -211,7 +211,7 @@ export interface SmApi {
   answerConnectPrompt(promptId: string, choice: 'once' | 'cancel' | 'allow' | 'allow-all' | 'deny'): Promise<boolean>;
   // The connection prompts waiting for an answer.
   pendingConnectPrompts(): Promise<{ promptId: string; scriptId: string; tabId: number; host: string }[]>;
-  // Stands in for a popup "Run this script" click: runs a manual
+  // Stands in for a click on the popup's run link: runs a manual
   // script (`@run-at context-menu`) on the tab now.
   runManualScript(tabId: number, scriptId: string): Promise<{ ok: boolean; error?: string }>;
   // Stands in for a click on the popup's "Reload page with no
@@ -272,17 +272,15 @@ export interface PopupViewLike {
   banner: string | null;
   perScriptReload: boolean;
   scriptsOff?: boolean;
-  enabled: PopupGroupLike[];
-  frames: PopupGroupLike[];
-  manual: PopupGroupLike[];
-  disabled: PopupGroupLike[];
+  // Enabled collections first, then disabled ones, then removed scripts.
+  groups: PopupGroupLike[];
 }
 
 export interface PopupGroupLike {
   collection: { id: string; name: string; enabled: boolean };
   rows: {
     id: string; name: string; checked: boolean; active: boolean;
-    status: string | null; tooltip: string | null; versionLine: string | null;
+    status: string | null; tooltip: string | null; lines: string[];
     commands: { commandId: string; name: string; documentId?: string }[];
     runnable?: boolean;
   }[];

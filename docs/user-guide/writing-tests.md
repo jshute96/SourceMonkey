@@ -127,8 +127,9 @@ Run the tests with `pnpm exec playwright test`.
   another tab's write), `list()`.
 - Menus: `menuCommands()`, `fireMenu(label)`.
 - Manual scripts (`@run-at context-menu`): `runScript()` runs one, as
-  the popup's "Run this script" does; `fireMenu('Run this script')`
-  does too, and `menuCommands()` lists it first.
+  the popup's **Manual script: Run now** does.
+  `fireMenu('Run this script')` does too, and `menuCommands()` lists it
+  first.
 - Side effects: `openedTabs()`, `downloads()`, `requests()`,
   `notifications()`, `clickNotification(requestId)`,
   `closeNotification(requestId)`.

@@ -229,7 +229,7 @@ test.describe('CSP sandbox pages', () => {
     const tabId = await activeTabId(getServiceWorker);
     expect(await sm.runManualScript(tabId, id)).toEqual({ ok: true });
     await expect(page.locator('html')).toHaveAttribute('data-manual-ran', 'v');
-    await expect.poll(async () => (await sm.getPopupView(tabId)).manual[0]?.rows[0]?.status).toBe('OK');
+    await expect.poll(async () => (await sm.getPopupView(tabId)).groups[0]?.rows[0]?.status).toBe('OK');
     // Its Log says why it ran isolated.
     expect((await sm.getScriptLog(id)).some((e) => e.source === 'sandbox-fallback')).toBe(true);
     await page.close();

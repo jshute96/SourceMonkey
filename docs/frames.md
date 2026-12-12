@@ -74,12 +74,20 @@ Status stays per tab, kept on the top document's state
   - Marked per frame run, so a frame that loads again with the new code
     isn't.
 
-### Active in frames
+### Iframe lines
 
-- A script that runs in frames but neither matched nor ran in the top
-  frame is listed in its own popup section, **Active in frames**, below
-  Enabled.
-- A script running in both is listed once, under Enabled.
+- A script that ran in any of the page's iframes gets a line under its
+  popup row's name, counting those frames
+  ([status-popup.md](status-popup.md#row-lines)):
+  - `Only in an iframe`, `Only in 6 iframes`: it didn't run in the top
+    frame. That includes one that matched the top frame but is
+    `Missing` there.
+  - `Also in an iframe`, `Also in 6 iframes`: it ran in the top frame
+    too.
+- The count is of frame documents with a run (`frameRuns`), so it
+  matches the page's frames as of the popup's last redraw: the worker
+  drops the runs of frames that are gone when it builds the view.
+- The row sits in its collection's group, as any other script's.
 
 ### When a frame's run ends
 

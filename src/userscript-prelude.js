@@ -933,8 +933,9 @@
     return entry;
   }
 
-  /* A manual script (`@run-at context-menu`), injected on request by
-     "Run this script" (see docs/manual-scripts.md). The request is the
+  /* A manual script (`@run-at context-menu`), injected on request: the
+     popup's run link, or sm-dev's "Run this script" (see
+     docs/manual-scripts.md). The request is the
      decision, so there is no check-pending round trip and no @run-at
      wait: the body runs as soon as the combined entry hands it over.
      The worker sends the GM values snapshot along in the config. */

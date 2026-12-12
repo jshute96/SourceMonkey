@@ -1,6 +1,6 @@
 // Scripts in iframes, SourceMonkey's side (docs/frames.md): one popup
 // row and badge count per script however many frames it runs in, an
-// "Active in frames" section for scripts that don't match the page,
+// `Only in an iframe` line for scripts that don't match the page,
 // menu commands fired in the document that registered them, and runs
 // that end with their frame.
 //
@@ -53,9 +53,12 @@ test.describe('scripts in iframes', () => {
     // documents, frame-b-only in one frame.
     await waitForTabState(sm, tabId, (s) => s.badgeText === '3', 'badge counts each script once');
     const view = await sm.getPopupView(tabId);
-    const rowNames = (groups: typeof view.enabled) => groups.flatMap((g) => g.rows.map((r) => `${r.name}=${r.status}`));
-    expect(rowNames(view.enabled).sort()).toEqual([`${EVERY}=OK`, `${TOP_ONLY}=OK`]);
-    expect(rowNames(view.frames)).toEqual([`${B_ONLY}=OK`]);
+    // Each row's status and its lines: where it ran in iframes.
+    const rowNames = (groups: typeof view.groups) =>
+      groups.flatMap((g) => g.rows.map((r) => [`${r.name}=${r.status}`, ...r.lines].join(' | '))).sort();
+    expect(rowNames(view.groups)).toEqual([
+      `${EVERY}=OK | Also in 3 iframes`, `${B_ONLY}=OK | Only in an iframe`, `${TOP_ONLY}=OK`,
+    ].sort());
 
     // Menu commands: the top frame's first, then each frame's.
     const menus = await waitFor(
@@ -102,7 +105,9 @@ test.describe('scripts in iframes', () => {
     // Removing Frame B ends the runs in it and its nested frame: its
     // script and its commands go once the popup asks.
     await page.evaluate(() => document.getElementById('frame-b')!.remove());
-    await expect.poll(async () => rowNames((await sm.getPopupView(tabId)).frames)).toEqual([]);
+    await expect.poll(async () => rowNames((await sm.getPopupView(tabId)).groups)).toEqual([
+      `${EVERY}=OK | Also in an iframe`, `${TOP_ONLY}=OK`,
+    ].sort());
     const after = await sm.getActionContextMenu(tabId);
     expect(after.some((x) => x.scriptId === ids[B_ONLY])).toBe(false);
     expect(after.find((x) => x.scriptId === ids[EVERY])!.commands.map((c) => c.name).sort())
