@@ -81,7 +81,8 @@ test('wait and the actions settle the page, and say what kept it busy', async ({
 
   // An action waits for what it set off; --nowait doesn't.
   expect((await run('click --nowait #go')).lines).toEqual(['[sm-dev] Clicked #go']);
-  expect((await run(result)).lines).toEqual(['false']);
+  // The script's log line can arrive while that runs, on a slow machine.
+  expect((await run(result)).lines.filter((l) => !l.startsWith('[script log]'))).toEqual(['false']);
   expect((await run('wait selector .result')).lines).toContain('[sm-dev] Wait done: The selector .result matches on T1');
   // Quotes inside a typed selector stay, as click keeps them.
   expect((await run('wait selector p[class="result"] --timeout-seconds 1')).lines).toEqual(['[sm-dev] Wait done: The selector p[class="result"] matches on T1']);

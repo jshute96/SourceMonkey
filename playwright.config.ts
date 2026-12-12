@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { defineConfig } from '@playwright/test';
 import { useTestTmpdir } from './scripts/test-tmpdir.mjs';
 
@@ -47,13 +48,14 @@ export default defineConfig({
   testDir: '.',
   // Agents' git worktrees under .claude/ hold copies of the specs.
   testIgnore: ['.claude/**'],
-  // Half the cores. Each worker runs its own Chromium with the
-  // extension loaded, so this trades memory for wall-clock; leaving
-  // headroom keeps the box usable while a run is going.
+  // Half the cores, rounded up. Each worker runs its own Chromium with
+  // the extension loaded, so this trades memory for wall-clock; leaving
+  // headroom keeps the box usable while a run is going. Rounding up
+  // gives GitHub's 3-core macOS machines 2 workers rather than 1.
   // The TM and VM projects run the same way, each worker in its own
   // browser (tests/fixtures/manager-launch.ts).
   fullyParallel: true,
-  workers: '50%',
+  workers: Math.ceil(os.cpus().length / 2),
   reporter: 'list',
   // Don't record a trace unless a test is being retried. `retain-on-failure`
   // records one for EVERY test and throws it away on pass, and the suite

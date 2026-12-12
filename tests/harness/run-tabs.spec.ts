@@ -129,7 +129,7 @@ test('tabs opened together that each show a dialog at once are each followed', a
   // before it, and each tab's setup with it.
   const file = scriptsDir.write({
     relativePath: 'opener.user.js',
-    meta: { name: 'Opener', match: ['*://*/target.html', '*://*/other.html*'], 'run-at': 'document-start' },
+    meta: { name: 'Opener', match: ['*://*/target.html', '*://*/other.html*'], runAt: 'document-start' },
     body: `
       if (location.pathname.endsWith('target.html')) { for (let i = 1; i <= 3; i++) window.open('other.html?n=' + i); }
       else console.log('[opener] answered ' + confirm('keep?') + ' ' + location.search);
@@ -169,7 +169,7 @@ test('a tab the run can\'t attach to is reported, listed, and closed with closet
   try {
     const file = scriptsDir.write({
       relativePath: 'stuck.user.js',
-      meta: { name: 'Stuck', match: ['*://*/target.html', '*://*/other.html*'], 'run-at': 'document-start' },
+      meta: { name: 'Stuck', match: ['*://*/target.html', '*://*/other.html*'], runAt: 'document-start' },
       body: `
         if (location.pathname.endsWith('target.html')) window.open('other.html?stuck');
         else { const request = new XMLHttpRequest(); request.open('GET', 'http://127.0.0.1:${port}/', false); request.send(); }

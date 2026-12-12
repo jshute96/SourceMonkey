@@ -71,7 +71,7 @@ with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
 - E2E only: `pnpm run test:e2e`
 - One unit file: `node --test tests/unit/<name>.test.mjs`
 - One e2e file: `pnpm exec playwright test tests/e2e/<name>.spec.ts`
-- The `sourcemonkey` project runs **in parallel** (`workers: '50%'`,
+- The `sourcemonkey` project runs **in parallel** (half the cores, rounded up,
   `fullyParallel: true`). Each worker launches its own Chromium with its
   own `mkdtemp` profile, and the fixture HTTP server binds to port 0, so
   workers share nothing.

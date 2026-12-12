@@ -128,6 +128,7 @@ export function shownMs(ms: number): number {
 // ---------- Settling ----------
 
 const STILL_LOADING = 'the page is still loading';
+const JS_BUSY = 'the page\'s JavaScript is busy';
 
 export type SettleOutcome =
   | { settled: true }
@@ -145,16 +146,28 @@ export async function settleTab(tab: ControlledTab, host: HarnessHost, timeoutMs
   const deadline = started + timeoutMs;
   // Each look bounded by the time left too, so a short timeout holds.
   const look = (): number => Math.max(POLL_MS, Math.min(LOOK_MS, deadline - Date.now()));
+  // What the last look found that either got an answer or had its full
+  // time. A look the deadline cut short can miss an answer that is only
+  // slow, as on a loaded machine, so when it gets none, the look before
+  // it says what kept the page busy.
+  let lastFull: string[] = [];
+  const lookInto = async (): Promise<string[]> => {
+    const lookMs = look();
+    const busy = await busyWith(tab, host, lookMs, started);
+    if (busy[0] !== JS_BUSY || lookMs >= LOOK_MS) lastFull = busy;
+    else if (lastFull.length > 0) return lastFull;
+    return busy;
+  };
   for (;;) {
     if (tab.page.isClosed()) return { settled: false, closed: true };
     if (tab.dialogs?.current) return { settled: false, dialog: true };
-    let busy = await busyWith(tab, host, look(), started);
+    let busy = await lookInto();
     if (busy.length === 0) {
       // Last, once the rest is quiet: the main thread free, and nothing
       // changed while it got there. A document that went away meanwhile
       // just makes the next look busy.
       await within(tab.link.idle(look()).catch(() => undefined), look());
-      busy = await busyWith(tab, host, look(), started);
+      busy = await lookInto();
       if (busy.length === 0) return { settled: true };
     }
     if (Date.now() >= deadline) {
@@ -175,7 +188,7 @@ async function busyWith(tab: ControlledTab, host: HarnessHost, lookMs: number, s
   const busy: string[] = [];
   const { link } = tab;
   const activity = await within(link.activity().catch(() => null), lookMs);
-  if (activity === 'timeout') return ['the page\'s JavaScript is busy'];
+  if (activity === 'timeout') return [JS_BUSY];
   if (activity === null) return tab.page.isClosed() ? [] : ['the page has no document yet'];
   if (activity.readyState !== 'complete') busy.push(STILL_LOADING);
   // The scripts the document runs report once there; one whose rules
