@@ -25,6 +25,7 @@ import { test as base, chromium, type BrowserContext, type CDPSession, type Work
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { savePageHtml, userscriptLabel } from './save-html.js';
+import { within } from './wait.js';
 import { companionFiles, loadSavedPage, routeSavedPage, savedPageUrl } from './saved-pages.js';
 
 import type { GmXhrEvent, GmXhrRequestPayload } from '../gm-xhr-types.js';
@@ -165,6 +166,10 @@ interface InternalFixtures {
   _smLoaded: PreparedScript[];
   _smRequests: RequestFakes;
 }
+
+// How long `saveHtml` waits for the start reports of the scripts on the
+// page, before it lists the ones running.
+const SAVE_REPORT_WAIT_MS = 2000;
 
 export const test = base.extend<HarnessFixtures & InternalFixtures>({
   // A browser of the worker's own, with the extension. Over CDP, so
@@ -364,6 +369,16 @@ export const test = base.extend<HarnessFixtures & InternalFixtures>({
 
   saveHtml: async ({ page, attachment, host, _smLoaded }, use) => {
     await use(async (file) => {
+      // A script can change the page a moment before its start report
+      // arrives. A test's own page.goto doesn't wait for the reports, so
+      // this waits for them first, briefly. It waits only for the
+      // scripts that run in the current document and match its URL.
+      const url = page.url();
+      const expected = attachment.scriptsInDocument()
+        .filter((s) => s.id && explainMatch(s.matching, url).matches).map((s) => s.id!);
+      const stop = new AbortController();
+      await within(host.untilReported(attachment, expected, attachment.documentFirstStart(), stop.signal), SAVE_REPORT_WAIT_MS);
+      stop.abort();
       const running = _smLoaded.filter((s) => s.id && host.isRunning(attachment, s.id));
       await savePageHtml(page, file, running.map(userscriptLabel));
     });

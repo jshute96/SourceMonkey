@@ -258,6 +258,13 @@ adds nothing the page or its scripts can see:
   - `serveHtml` routes a saved HTML file at its original URL so
     `@match` and relative URLs still hold (see
     [sm-dev-design.md](sm-dev-design.md#saved-pages) for the serving).
+  - `saveHtml` lists the scripts running on the page in the file's
+    header. A script can change the page a moment before its start
+    report arrives, and a test's own `page.goto` doesn't wait for
+    reports.
+  - So `saveHtml` first waits up to 2 s for the reports of the
+    scripts that run in the current document and match its URL, as
+    `wait` picks them.
   - HAR replay is left to Playwright's own `routeFromHAR`.
 - `tests/harness/fixture.spec.ts` drives it from `lib/` the way a
   consumer would.

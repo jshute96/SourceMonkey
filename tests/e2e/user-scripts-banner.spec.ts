@@ -151,8 +151,9 @@ test.describe('user-scripts banner', () => {
       // Nothing was injected, and a reload wouldn't run anything yet:
       // Not loaded, a red badge saying why, and no reload asked for.
       await expect.poll(async () => (await sm.getTabState(tabId)).rows).toContain('Alpha | NOT_LOADED');
+      // The badge is painted after the record the rows come from.
+      await expect.poll(async () => hasBadgeColor(await sm.getTabState(tabId), '#d32f2f')).toBe(true);
       let snap = await sm.getTabState(tabId);
-      expect(hasBadgeColor(snap, '#d32f2f')).toBe(true);
       expect(snap.title).toContain('SourceMonkey\nUser scripts are not allowed.\nClick');
       let popup = await openPopup(tabId);
       expect(await popup.evaluate((req) => chrome.runtime.sendMessage(req)

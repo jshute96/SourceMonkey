@@ -72,10 +72,10 @@ test.describe('a tab with no messaging', () => {
 
       // The page-level error, well before the never-started check.
       const tabId = await activeTabId(getServiceWorker);
-      const snap = await waitFor(() => sm.getTabState(tabId), (s) => s.title.includes(HEADING),
-        { label: 'tooltip names the error', timeoutMs: 5_000 });
+      // The badge sets its tooltip before its color, so this waits for both.
+      await waitFor(() => sm.getTabState(tabId), (s) => s.title.includes(HEADING) && hasBadgeColor(s, '#d32f2f'),
+        { label: 'red badge whose tooltip names the error', timeoutMs: 5_000 });
       expect(Date.now() - loadedAt).toBeLessThan(10_000);
-      expect(hasBadgeColor(snap, '#d32f2f')).toBe(true);
 
       const popup = await extensionContext.newPage();
       await popup.goto(`chrome-extension://${extensionId}/popup.html?tab=${tabId}`);
