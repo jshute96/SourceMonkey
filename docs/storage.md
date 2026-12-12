@@ -1583,7 +1583,7 @@ Routes by what was typed (trimmed):
     the user was adding from is still there behind the install
     question. See
     [architecture.md](architecture.md#cross-page-navigation).
-- **Any other URL, or anything starting with `/`** → the collection
+- **Any other URL or absolute path** → the collection
   dialog, prefilled with the location. The dialog classifies it (see
   [what a location turns out to be](#what-a-location-turns-out-to-be)),
   the name is left blank (blank means the inferred short form), and
@@ -1719,7 +1719,7 @@ cover that case (selection rules in `src/extension/refresh-targets.ts`):
   manifest listing http(s) entries still refetches them — "local" is
   about where the collection lives, not every file it names.)
 - **`?refresh_file=<path>`** — one file or directory path, as a raw
-  absolute path or a POSIX `file://` URL. Selects:
+  absolute path or a `file://` URL. Selects:
   - each scanned local collection whose directory **overlaps** the path
     — in either direction, so naming a file finds the directory that
     scans it, and naming a tree finds the collections inside it;
@@ -1748,11 +1748,11 @@ Rejected up front, with `Refresh failed: <reason>` on the page's error
 line:
 
 - A relative path or an http(s) URL.
-- A `file://` URL carrying a host or a Windows drive letter —
-  `locationFsPath` would drop the host and compare against a different
-  place than the one named.
-- Anything resolving to bare `/`, which would sweep every local
-  collection. The Add field refuses `/` for the same reason.
+- A `file://` URL carrying a host — `locationFsPath` would drop the
+  host and compare against a different place than the one named.
+- Anything resolving to bare `/` or a whole Windows drive, which would
+  sweep every local collection there. The Add field refuses them for
+  the same reason.
 
 Paths are compared as written: the page can't resolve symlinks. So a
 path through a symlink matches nothing when the collection was added

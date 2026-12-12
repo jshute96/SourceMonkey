@@ -148,7 +148,7 @@ test.describe('change detection', () => {
       });
       const fs = await import('node:fs');
       const path = await import('node:path');
-      const manifestPath = path.join(scriptsDir.path, 'script_manifest.json');
+      const manifestPath = path.posix.join(scriptsDir.path, 'script_manifest.json');
       fs.writeFileSync(manifestPath, JSON.stringify(['a.user.js']));
 
       const collection = await sm.addCollection(manifestPath);

@@ -65,7 +65,9 @@ ref   https://cdn.example.com/lib/util.js
   directory per site, the layout `wget -x` and scraped-copy directories
   produce — matches, and matches first.
   - Written the way the URL has it, port included when there is a
-    non-default one (`localhost:8080`).
+    non-default one (`localhost:8080`). Windows allows no `:` in a
+    folder name, so a file for such a host goes in the root without
+    the host folder.
   - An international host is therefore its **punycode** form
     (`xn--bcher-kva.de`), which is also what `wget` writes. A hand-made
     tree holding the Unicode name will not match.

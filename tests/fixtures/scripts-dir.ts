@@ -13,6 +13,18 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// A path as the extension stores and shows it: on Windows, with `/`
+// (`C:/Users/me`). Node takes that spelling too.
+export function appPath(file: string): string {
+  return file.split(path.sep).join('/');
+}
+
+// A path's `file://` URL, as a string.
+export function fileUrl(file: string): string {
+  return pathToFileURL(file).href;
+}
 
 export interface UserscriptSpec {
   // Relative path within the directory, e.g. "hello.user.js" or
@@ -68,17 +80,25 @@ export class ScriptsDir {
   readonly path: string;
   private readonly toCleanup: string[] = [];
 
-  constructor(dir: string) {
-    this.path = dir;
+  // `native`: give paths as the system writes them, as sm-dev shows
+  // them, rather than as the extension does (`appPath`).
+  constructor(dir: string, private readonly native = false) {
+    this.path = native ? dir : appPath(dir);
     this.toCleanup.push(dir);
   }
 
   // Create a tmp dir under os.tmpdir() and return a ScriptsDir handle.
   // Caller is responsible for calling cleanup() — tests usually do this
   // via test.afterEach.
-  static create(prefix = 'sourcemonkey-scripts-'): ScriptsDir {
+  static create(prefix = 'sourcemonkey-scripts-', native = false): ScriptsDir {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-    return new ScriptsDir(dir);
+    return new ScriptsDir(dir, native);
+  }
+
+  // The path of a file in the dir, spelled as `path` is.
+  file(relativePath: string): string {
+    const file = path.join(this.path, relativePath);
+    return this.native ? file : appPath(file);
   }
 
   // Write a userscript file into the dir, creating any intermediate
@@ -87,7 +107,7 @@ export class ScriptsDir {
   // size+mtime skip optimisation in fetchOrSkipInParallel — when a
   // test rewrites a file we want the next refresh to see it.
   write(spec: UserscriptSpec): string {
-    const fullPath = path.join(this.path, spec.relativePath);
+    const fullPath = this.file(spec.relativePath);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, renderUserscript(spec));
     // Bump mtime explicitly forward so a same-second rewrite still
@@ -104,7 +124,7 @@ export class ScriptsDir {
   // a header the renderer would never produce. Shares `write`'s mtime
   // bump so the two behave the same on a rewrite.
   writeRaw(relativePath: string, content: string): string {
-    const fullPath = path.join(this.path, relativePath);
+    const fullPath = this.file(relativePath);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, content);
     const now = Date.now();

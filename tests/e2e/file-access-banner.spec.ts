@@ -25,7 +25,7 @@
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 
 const BANNER = 'File access is disabled';
 
@@ -81,7 +81,7 @@ test.describe('file-access banner', () => {
     // probe, which is the only thing that can tell the two apart.
     const page = await extensionContext.newPage();
     await denyFileAccess(page);
-    const missing = `file://${dir.path}/gone.user.js`;
+    const missing = fileUrl(`${dir.path}/gone.user.js`);
     await page.goto(
       `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(missing)}`,
     );

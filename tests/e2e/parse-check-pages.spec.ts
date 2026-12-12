@@ -286,7 +286,7 @@ test.describe('parse check on page-driven paths', () => {
     // only broke the page route would be invisible to the
     // service-worker tests.
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'lib.js'),
+      path.posix.join(scriptsDir.path, 'lib.js'),
       'function ok() {\n  return 1;\n}\nlet broken = ;\n',
     );
     const file = scriptsDir.write({

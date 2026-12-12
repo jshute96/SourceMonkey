@@ -142,6 +142,12 @@ function collectionJson(c: ManagedCollection, disk?: ManagedOnDisk | null): Coll
   };
 }
 
+// The path a run was given for its script, from the extension, which has
+// it with `/`.
+function givenPath(loadedAs: string): string {
+  return /^https?:/i.test(loadedAs) ? loadedAs : loadedAs.split('/').join(path.sep);
+}
+
 function scriptJson(s: ManagedScript, collection: ManagedCollection | undefined, view: RunView | undefined, disk?: ManagedOnDisk | null): Script {
   const id = scriptLabel(s, view);
   return {
@@ -153,7 +159,7 @@ function scriptJson(s: ManagedScript, collection: ManagedCollection | undefined,
     ...(s.version !== undefined ? { version: s.version } : {}),
     // A run's script: the file it was read from, and its path as given.
     location: s.sourceFile ?? s.location,
-    ...(s.loadedAs !== undefined ? { file: s.loadedAs } : {}),
+    ...(s.loadedAs !== undefined ? { file: givenPath(s.loadedAs) } : {}),
     ...(collection ? { collection: collectionRef(collection) } : {}),
     enabled: s.enabled,
     status: s.status,
@@ -237,7 +243,8 @@ export function pickCollection(collections: readonly ManagedCollection[], name: 
     if (!found) throw new Error(`There is no collection with ${quoted(name)}. Use ${quoted('collection list')} to list them.`);
     return found;
   }
-  const lower = name.toLowerCase();
+  // A collection's location has `/` on Windows too.
+  const lower = (process.platform === 'win32' ? name.replaceAll('\\', '/') : name).toLowerCase();
   // A run's test collection by its run (`D1`), as `collection list` shows it.
   const run = collections.find((c) => c.run !== undefined && runOfLinkId(c.run).toLowerCase() === lower);
   if (run) return run;
@@ -280,7 +287,7 @@ export async function scriptList(
       out(scriptLine(s, view, disk));
       // A run's script by its path as the run was given it, rather than
       // its `scratch:` URL.
-      const where = s.loadedAs ?? s.location;
+      const where = (s.loadedAs !== undefined ? givenPath(s.loadedAs) : s.location);
       if (where) out(ui`      ${url(where)}`);
       if (s.error) out(`      ${s.error}`);
       if (s.refreshError) out(asError(`      Its last refresh failed: ${s.refreshError}`));
@@ -910,7 +917,7 @@ const SAVE_PART_NAMES: Record<SavePart, string> = {
 // The file name a saved script takes: its own, when that's a
 // `.user.js`, else its name made one.
 function scriptFileName(s: ManagedScript): string {
-  const where = s.loadedAs ?? s.location ?? '';
+  const where = (s.loadedAs !== undefined ? givenPath(s.loadedAs) : s.location) ?? '';
   let last = where.split(/[?#]/)[0].split(/[\\/]/).pop() ?? '';
   try {
     last = decodeURIComponent(last);
@@ -1238,7 +1245,7 @@ async function scriptShow(ctx: ManagerContext, picked: ManagedScript, collection
   add('Author', plain(details.author));
   add('Collection', collection ? collectionMarked(collection) : undefined);
   add('Run', details.run !== undefined ? ui`A script of run ${idRole(details.run)}` : details.leftBy !== undefined ? ui`Left by run ${idRole(details.leftBy)}, which ended` : undefined);
-  const location = details.loadedAs ?? details.location;
+  const location = details.loadedAs !== undefined ? givenPath(details.loadedAs) : details.location;
   add('Location', location ? url(location) : undefined);
   add('Status', plain(`${details.enabled ? 'Enabled' : 'Disabled'}, ${details.status === 'invalid' ? 'INVALID' : 'ok'}${onDisk ? `, ${onDisk} on disk` : ''}`));
   add('Error', details.error ? asError(details.error) : undefined);

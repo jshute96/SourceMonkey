@@ -86,6 +86,8 @@ An extension has a few ways to put bytes on disk, and only one fits.
 
 - Chrome exposes no API for it. The first completed copy tells us:
   the absolute path reported, minus the relative name we asked for.
+  On Windows the path is first changed to
+  [the spelling the code uses](file-access.md#windows-paths).
 - Stored in **two places with two roles**:
   - the collection's `path` — an ordinary directory collection, scanned
     and refreshed like any other;

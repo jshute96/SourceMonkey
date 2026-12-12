@@ -15,6 +15,7 @@ import { distillRequires, distillResources, type PushedFile } from '../external-
 import { bytesToBase64 } from '../bytes.js';
 import { exportFilePath } from './export-backup.js';
 import type { ImportSource } from './location-kinds.js';
+import { isAbsolutePath, locationFsPath } from '../file-locations.js';
 
 // One script in the backup.
 export interface BackupScript {
@@ -421,7 +422,9 @@ function declaredRefs(header: ParsedHeader | null): string[] {
 // script loaded from. A bare file path becomes a `file://` URL. Null for
 // a relative ref with nothing to resolve it against.
 function absoluteUrl(ref: string, location: string): string | null {
-  const base = location.startsWith('/') ? `file://${encodeURI(location)}` : location;
+  // `locationFsPath` gives a Windows path as `C:/…`, which needs a `/` first.
+  const path = isAbsolutePath(location) ? locationFsPath(location) : null;
+  const base = path ? `file://${path.startsWith('/') ? '' : '/'}${encodeURI(path)}` : location;
   try {
     return new URL(ref, base || undefined).href;
   } catch {

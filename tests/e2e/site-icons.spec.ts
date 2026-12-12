@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
 // 1x1 transparent PNG bytes — used by the relative-`@icon` tests below
@@ -536,7 +536,7 @@ test.describe('site-icon slot', () => {
       const traversals = [
         '../secret.png',
         '%2e%2e/secret.png',
-        `file://${path.join(parent, 'secret.png')}`,
+        fileUrl(path.join(parent, 'secret.png')),
       ];
       for (let i = 0; i < traversals.length; i++) {
         fs.writeFileSync(

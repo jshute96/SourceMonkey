@@ -264,8 +264,9 @@ def main():
       print(f'Removing unused {f.relative_to(root)}')
       f.unlink()
   write_entries(entries, were_strings)
-  manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + '\n',
-                           encoding='utf-8')
+  # As bytes, for `\n` line ends on Windows too.
+  text = json.dumps(manifest, indent=2, ensure_ascii=False) + '\n'
+  manifest_path.write_bytes(text.encode('utf-8'))
   print('Manifest updated. Run update_readme.py to show the icons.')
 
 

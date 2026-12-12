@@ -64,6 +64,9 @@ def main() -> int:
     print(f"error: not a file: {args.script_path}", file=sys.stderr)
     return 2
 
+  # The same bytes on every system: Windows would otherwise write CRLF line
+  # ends, and fail on characters its own encoding doesn't have.
+  sys.stdout.reconfigure(encoding="utf-8", newline="\n")
   sys.stdout.write(convert(args.script_path))
   return 0
 

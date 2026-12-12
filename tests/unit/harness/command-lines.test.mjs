@@ -6,11 +6,32 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  CommandAssembler, endsOutsideBlock, NOT_A_BLOCK_COMMAND, OPEN_NOT_LAST, TEXT_AFTER_CLOSE, echoCommand, parseCommandList, unclosedBlockMessage,
+  CommandAssembler, endsOutsideBlock, NOT_A_BLOCK_COMMAND, OPEN_NOT_LAST, TEXT_AFTER_CLOSE, echoCommand, parseCommandList, shellWord, unclosedBlockMessage,
 } from '../../../lib/harness/command-lines.js';
 import { plainLine } from '../../../lib/harness/output-style.js';
 
 const texts = (result) => result.commands.map((c) => c.text);
+
+// Runs `fn` as if on Windows.
+function onWindows(fn) {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...real, value: 'win32' });
+  try {
+    return fn();
+  } finally {
+    Object.defineProperty(process, 'platform', real);
+  }
+}
+
+test('shellWord quotes a word for Windows programs, keeping the backslashes of a path', () => {
+  const quoted = (word) => onWindows(() => shellWord(word));
+  assert.equal(quoted('C:\\dev\\x.user.js'), 'C:\\dev\\x.user.js');
+  assert.equal(quoted('C:\\my dev\\x.user.js'), '"C:\\my dev\\x.user.js"');
+  // A backslash before a quote would escape it.
+  assert.equal(quoted('C:\\my dev\\'), '"C:\\my dev\\\\"');
+  assert.equal(quoted('say "hi"'), '"say \\"hi\\""');
+  assert.equal(quoted('a b\\"c'), '"a b\\\\\\"c"');
+});
 
 test('one command per line, blanks and comments skipped', () => {
   const result = parseCommandList('tabs T2\n\n# a comment\n  # indented too\nstatus\n');

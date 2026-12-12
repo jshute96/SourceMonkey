@@ -135,6 +135,7 @@ import {
   type RefreshTargets,
 } from './refresh-targets.js';
 import {
+  isAbsolutePath,
   isContainerCollection,
   isSmDevCollection,
   isValidLocationShape,
@@ -2289,9 +2290,9 @@ async function onEditCollection(id: string): Promise<void> {
 }
 
 // What the Add field hands to the dialog as a location rather than a
-// name: any URL scheme, or a leading slash.
+// name: any URL scheme, or an absolute path.
 function looksLikeLocation(value: string): boolean {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) || value.startsWith('/');
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) || isAbsolutePath(value);
 }
 
 // Show or clear the page's error line, which sits below the Add form.

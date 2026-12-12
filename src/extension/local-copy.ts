@@ -18,6 +18,7 @@ import {
   isHttpUrl,
   baseName,
   joinPath,
+  locationFsPath,
   pathToFileUrl,
   statFromListing,
   type DirectoryListingCache,
@@ -513,7 +514,7 @@ async function downloadOne(relativePath: string, body: Blob, overwrite: boolean)
     while (Date.now() < deadline) {
       const [item] = await chrome.downloads.search({ id });
       if (item) {
-        if (item.state === 'complete') return { id, path: item.filename };
+        if (item.state === 'complete') return { id, path: locationFsPath(item.filename) };
         if (item.state === 'interrupted') {
           if (item.error === 'USER_CANCELED') throw new Error(COPY_CANCELLED);
           throw new Error(`Saving ${relativePath} failed: ${item.error ?? 'download interrupted'}`);

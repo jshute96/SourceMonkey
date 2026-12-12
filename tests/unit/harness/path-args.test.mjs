@@ -23,16 +23,19 @@ for (const file of [
 // A link back up the tree, which a search must not follow.
 symlinkSync('..', path.join(root, 'sub', 'loop'));
 
+// Paths as this system writes them. Patterns use `/` on every one.
+const native = (files) => files.map((f) => f.split('/').join(path.sep));
+
 test('* matches within one directory, sorted, skipping hidden files', () => {
   assert.deepEqual(globFiles('*.user.js', root), ['a.user.js', 'b.user.js']);
-  assert.deepEqual(globFiles('sub/*', root), ['sub/c.user.js']);
+  assert.deepEqual(globFiles('sub/*', root), native(['sub/c.user.js']));
   assert.deepEqual(globFiles('.*.user.js', root), ['.hidden.user.js']);
 });
 
 test('** matches zero or more directories, not node_modules or hidden ones', () => {
-  assert.deepEqual(globFiles('**/*.user.js', root), ['a.user.js', 'b.user.js', 'sub/c.user.js', 'sub/deep/d.user.js']);
-  assert.deepEqual(globFiles('sub/**/*.html', root), ['sub/deep/page.html']);
-  assert.deepEqual(globFiles('s*/**/d.user.js', root), ['sub/deep/d.user.js']);
+  assert.deepEqual(globFiles('**/*.user.js', root), native(['a.user.js', 'b.user.js', 'sub/c.user.js', 'sub/deep/d.user.js']));
+  assert.deepEqual(globFiles('sub/**/*.html', root), native(['sub/deep/page.html']));
+  assert.deepEqual(globFiles('s*/**/d.user.js', root), native(['sub/deep/d.user.js']));
 });
 
 test('an absolute pattern gives absolute paths', () => {
@@ -40,7 +43,7 @@ test('an absolute pattern gives absolute paths', () => {
 });
 
 test('a directory stands for its scripts, only where scripts are expected', () => {
-  assert.deepEqual(expandPathArg('sub', root, { scripts: true }), ['sub/c.user.js', 'sub/deep/d.user.js']);
+  assert.deepEqual(expandPathArg('sub', root, { scripts: true }), native(['sub/c.user.js', 'sub/deep/d.user.js']));
   assert.deepEqual(expandPathArg('sub', root), ['sub']);
 });
 
@@ -67,15 +70,15 @@ test('** that is not a whole path part, or is the last one, is a usage error', (
 });
 
 test('a directory link named in the pattern is followed, not while searching', () => {
-  assert.deepEqual(globFiles('sub/loop/*.user.js', root), ['sub/loop/a.user.js', 'sub/loop/b.user.js']);
-  assert.deepEqual(expandPathArg('sub', root, { scripts: true }), ['sub/c.user.js', 'sub/deep/d.user.js']);
+  assert.deepEqual(globFiles('sub/loop/*.user.js', root), native(['sub/loop/a.user.js', 'sub/loop/b.user.js']));
+  assert.deepEqual(expandPathArg('sub', root, { scripts: true }), native(['sub/c.user.js', 'sub/deep/d.user.js']));
 });
 
 test('a word with a * and no scheme is a glob, even one that looks like a host', () => {
   assert.throws(() => expandPathArg('example.com/*', root, { scripts: true }), /No files match `example\.com\/\*`/);
   assert.throws(() => expandPathArg('localhost/*', root, { scripts: true }), /No files match `localhost\/\*`/);
   assert.deepEqual(expandPathArg('http://localhost/*', root, { scripts: true }), ['http://localhost/*']);
-  assert.deepEqual(expandPathArg('sub/*', root), ['sub/c.user.js']);
+  assert.deepEqual(expandPathArg('sub/*', root), native(['sub/c.user.js']));
 });
 
 test('an empty word is left as it is, not the current directory', () => {

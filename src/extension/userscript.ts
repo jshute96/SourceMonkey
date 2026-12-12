@@ -174,7 +174,7 @@ import {
   notePainted,
   setPageTitle,
 } from './page-heading.js';
-import { installHomeLinkHandler, onScriptTabFocus } from './page-links.js';
+import { installHomeLinkHandler, onScriptTabFocus, stopAutoscroll } from './page-links.js';
 import { MarkupResponseError } from '../markup-response.js';
 import { resolveScriptResource } from '../file-loader.js';
 import {
@@ -1330,10 +1330,8 @@ function walkableRows(): HTMLTableRowElement[] {
 // cannot promise one, and doing nothing is honest where guessing
 // wrong is not.
 function openRowInNewTab(from: Element, ev: MouseEvent): void {
-  if (ev.shiftKey || ev.altKey) return;
-  if (from.closest('a, button, input, select, label')) return;
-  const row = from.closest('tr.is-navigable');
-  if (!(row instanceof HTMLElement)) return;
+  const row = rowForNewTab(from, ev);
+  if (!row) return;
   const id = row.dataset.scriptId;
   if (!id) return;
   // Same guard as the plain click: this is one gesture with two
@@ -1343,6 +1341,13 @@ function openRowInNewTab(from: Element, ev: MouseEvent): void {
   window.open(viewerUrl(id), '_blank');
 }
 
+function rowForNewTab(from: Element, ev: MouseEvent): HTMLElement | null {
+  if (ev.shiftKey || ev.altKey) return null;
+  if (from.closest('a, button, input, select, label')) return null;
+  return from.closest<HTMLElement>('tr.is-navigable');
+}
+
+stopAutoscroll(versionsEl, (ev) => rowForNewTab(ev.target as Element, ev) !== null);
 versionsEl.addEventListener('auxclick', (ev: MouseEvent) => {
   if (!scriptId || ev.button !== 1) return;
   const from = ev.target as Element | null;
@@ -2277,7 +2282,7 @@ async function loadPreview(): Promise<void> {
     }
     // Same canonicalization `addCollection` runs, so what the
     // already-installed check compares is exactly what installing
-    // would store. A no-op for http(s); a plain POSIX `file://` URL
+    // would store. A no-op for http(s); a `file://` URL
     // collapses to its bare path.
     previewLocation = canonicalCollectionInput(await normalizeCollectionInput(input));
     previewFileUrl = collectionCanonicalUrl(previewLocation);

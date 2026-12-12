@@ -20,7 +20,7 @@
 
 import fs from 'node:fs';
 import { test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { expectNoNewPreview, openCaptured, startCapturedNavigation, trackNewPreviews } from '../fixtures/capture-nav';
 import { LOCATION_ROW } from '../fixtures/viewer-selectors';
 
@@ -45,7 +45,7 @@ test.describe('.user.js capture for local files', () => {
       meta: { name: scriptName, match: ['https://example.com/*'] },
       body,
     });
-    return { path, url: `file://${path}` };
+    return { path, url: fileUrl(path) };
   }
 
   test('opening a local .user.js lands on the preview', async ({ extensionContext, sm }) => {
@@ -164,7 +164,7 @@ test.describe('.user.js capture for local files', () => {
     // only escape would be turning the option off.
     const path = `${dir.path}/notes.user.js`;
     fs.writeFileSync(path, 'not a userscript at all\n');
-    const url = `file://${path}`;
+    const url = fileUrl(path);
 
     const source = await extensionContext.newPage();
     const page = await openCaptured(source, url);
@@ -223,7 +223,7 @@ test.describe('.user.js capture for local files', () => {
     // proves the button doesn't quietly depend on a successful fetch —
     // and that the navigation still carries a bypass, or the new tab
     // is captured straight back into another preview.
-    const missing = `file://${dir.path}/gone.user.js`;
+    const missing = fileUrl(`${dir.path}/gone.user.js`);
     const page = await extensionContext.newPage();
     await page.goto(
       `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(missing)}`,

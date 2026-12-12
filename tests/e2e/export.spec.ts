@@ -7,7 +7,7 @@
 // saved file's path back from `chrome.downloads`, which Playwright's
 // download interception would hide.
 import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { readZip } from '../fixtures/zip-read.mjs';
 import { EXPORT_RESULT as RESULT, exportVia } from '../fixtures/backup-dialogs';
 import fs from 'node:fs';
@@ -148,7 +148,7 @@ test.describe('backup export', () => {
       // Each loads its `@require` from the copy in its own folder.
       for (const s of scripts) {
         const folder = s.relativePath.slice(0, s.relativePath.lastIndexOf('/'));
-        expect(decodeURIComponent(s.requires![0].url)).toBe(`file://${unzipped.path}/${decodeURIComponent(folder)}/lib/util.js`);
+        expect(decodeURIComponent(s.requires![0].url)).toBe(decodeURIComponent(fileUrl(`${unzipped.path}/${decodeURIComponent(folder)}/lib/util.js`)));
       }
       expect(scripts.map((s) => s.header && s.header.tags.find((t) => t.tag === 'name')?.value).sort())
         .toEqual(['Café ünïcode', 'Plain', 'Tools #2 100%']);

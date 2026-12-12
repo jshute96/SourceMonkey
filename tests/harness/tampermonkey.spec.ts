@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium, test, expect, type BrowserContext } from '@playwright/test';
 import { fetchedVersion } from '../../lib/harness/manager-fetch.js';
@@ -180,7 +180,7 @@ test('stack lines point at the files, other scripts come by Tampermonkey\'s matc
   // of its own and the @require files, which sm-dev takes back out.
   const url = String.raw`chrome-extension://\w+/userscript\.html\?name=Lines\.user\.js&id=[0-9a-f-]+`;
   expect(start.stdout).toMatch(new RegExp(String.raw`\[script log\] body Error: in body\n {4}at \S+ \(${url}:10:21\)`));
-  expect(start.stdout).toContain(`at where (file://${path.join(dir, 'two.js')}:2:27)`);
+  expect(start.stdout).toContain(`at where (${pathToFileURL(path.join(dir, 'two.js')).href}:2:27)`);
   expect(start.stdout).toMatch(new RegExp(`${url}:11:20\\)`));
   expect(start.stdout).toContain('[script error] Cannot read properties of null (reading \'x\')\n');
   const id = /as (E\d+)/.exec(start.stdout)![1];

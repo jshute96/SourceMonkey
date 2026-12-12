@@ -19,6 +19,31 @@ after(() => rmSync(RUNS_DIR, { recursive: true, force: true }));
 const { browserSentence, RunClient, RunControl, liveRuns, runIdOf, runTable, sendLine, socketPath, stopRun } = await import('../../../lib/harness/runs.js');
 const { plainLine } = await import('../../../lib/harness/output-style.js');
 
+// Runs `fn` as if on Windows.
+function onWindows(fn) {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...real, value: 'win32' });
+  try {
+    return fn();
+  } finally {
+    Object.defineProperty(process, 'platform', real);
+  }
+}
+
+test('on Windows, each runs directory has pipe names of its own', () => {
+  const inDir = (dir) => {
+    process.env.SM_DEV_RUNS_DIR = dir;
+    try {
+      return onWindows(() => socketPath('D1'));
+    } finally {
+      process.env.SM_DEV_RUNS_DIR = RUNS_DIR;
+    }
+  };
+  assert.match(inDir('/runs/a'), /^\\\\\.\\pipe\\sm-dev-.*-D1$/);
+  assert.equal(inDir('/runs/a'), inDir('/runs/a/'));
+  assert.notEqual(inDir('/runs/a'), inDir('/runs/b'));
+});
+
 // A run's handlers: `command` as given, and nothing to follow.
 function handlers(command, follow = () => () => undefined) {
   return { command, follow };

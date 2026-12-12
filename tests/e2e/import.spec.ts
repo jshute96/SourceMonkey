@@ -8,7 +8,7 @@
 // reads the saved file's path back from `chrome.downloads`.
 import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import {
   chooseImport, closeExport, closeImport, collectionRows, confirmImport, existingRows, exportVia, IMPORT_DIALOG, importVia, newRows,
   newCollections, openImport, previewShown, unchangedNames,
@@ -70,7 +70,7 @@ test.describe('backup import', () => {
     dir.write({ relativePath: 'beta.user.js', meta: { name: 'Beta', match: ['https://example.com/*'] }, body: 'void 2;\n' });
     // A scripts collection's scripts import one by one.
     const added = await sm.createCollection({ kind: 'scripts', name: 'Mine' });
-    for (const file of ['alpha.user.js', 'beta.user.js']) await sm.installScript(path.join(dir.path, file), { collectionId: added!.id });
+    for (const file of ['alpha.user.js', 'beta.user.js']) await sm.installScript(path.posix.join(dir.path, file), { collectionId: added!.id });
     const { scripts } = (await sm.getCollectionWithScripts(added!.id))!;
     const alpha = scripts.find((s) => s.relativePath.endsWith('alpha.user.js'))!;
     const beta = scripts.find((s) => s.relativePath.endsWith('beta.user.js'))!;
@@ -91,8 +91,8 @@ test.describe('backup import', () => {
     // Into a new collection, not one made like Mine.
     await page.locator(`${IMPORT_DIALOG} #import-new-pick`).check();
     expect(await newRows(page)).toEqual([
-      { name: 'Alpha', version: '', type: 'file', href: `file://${dir.path}/alpha.user.js` },
-      { name: 'Beta', version: '', type: 'file', href: `file://${dir.path}/beta.user.js` },
+      { name: 'Alpha', version: '', type: 'file', href: fileUrl(`${dir.path}/alpha.user.js`) },
+      { name: 'Beta', version: '', type: 'file', href: fileUrl(`${dir.path}/beta.user.js`) },
     ]);
     // Only new scripts: no other section.
     await expect(page.locator(`${IMPORT_DIALOG} #import-collections`)).toBeHidden();
@@ -109,7 +109,7 @@ test.describe('backup import', () => {
     const got = (await sm.getCollectionWithScripts(into.id))!.scripts;
     const newAlpha = got.find((s) => s.relativePath.endsWith('alpha.user.js'))!;
     const newBeta = got.find((s) => s.relativePath !== newAlpha.relativePath)!;
-    expect([newAlpha.relativePath, newAlpha.status, newAlpha.enabled]).toEqual([path.join(dir.path, 'alpha.user.js'), 'ok', true]);
+    expect([newAlpha.relativePath, newAlpha.status, newAlpha.enabled]).toEqual([path.posix.join(dir.path, 'alpha.user.js'), 'ok', true]);
     expect([newBeta.relativePath.startsWith('imported:///'), newBeta.status, newBeta.enabled]).toEqual([true, 'ok', false]);
     expect(await sm.getGmValues(newAlpha.id)).toEqual({ theme: 'dark', count: 3, cfg: { a: [1] } });
     // The page shows the new collection.
@@ -222,7 +222,7 @@ test.describe('backup import', () => {
     await sm.removeCollection(added!.id);
     // Alpha is on in a scripts collection now.
     const mine = await sm.createCollection({ kind: 'scripts', name: 'Mine' });
-    await sm.installScript(path.join(dir.path, 'alpha.user.js'), { collectionId: mine!.id });
+    await sm.installScript(path.posix.join(dir.path, 'alpha.user.js'), { collectionId: mine!.id });
     await sm.syncNow();
 
     await openImport(page, '#page-menu', saved);
@@ -241,9 +241,9 @@ test.describe('backup import', () => {
   }) => {
     dir.write({ relativePath: 'loose.user.js', meta: { name: 'Loose', match: ['https://example.com/*'] }, body: 'void 1;\n' });
     dir.write({ relativePath: 'mine.user.js', meta: { name: 'Mine1', match: ['https://example.com/*'] }, body: 'void 2;\n' });
-    const builtin = await sm.addCollection(path.join(dir.path, 'loose.user.js'));
+    const builtin = await sm.addCollection(path.posix.join(dir.path, 'loose.user.js'));
     const mine = await sm.createCollection({ kind: 'scripts', name: 'Mine' });
-    await sm.installScript(path.join(dir.path, 'mine.user.js'), { collectionId: mine!.id });
+    await sm.installScript(path.posix.join(dir.path, 'mine.user.js'), { collectionId: mine!.id });
     const builtinName = (await sm.getCollections()).find((c) => c.id === builtin!.id)!.displayName!;
     const [mine1] = (await sm.getCollectionWithScripts(mine!.id))!.scripts;
     await sm.writeGmValues(mine1.id, [{ key: 'k', value: 1 }]);
@@ -278,9 +278,9 @@ test.describe('backup import', () => {
     const after = await sm.getCollections();
     const back = after.find((c) => c.path === builtin!.path)!;
     expect(back.displayName).toBe(builtinName);
-    expect((await sm.getCollectionWithScripts(back.id))!.scripts.map((s) => s.relativePath)).toEqual([path.join(dir.path, 'loose.user.js')]);
+    expect((await sm.getCollectionWithScripts(back.id))!.scripts.map((s) => s.relativePath)).toEqual([path.posix.join(dir.path, 'loose.user.js')]);
     const [newMine1] = (await sm.getCollectionWithScripts(mine!.id))!.scripts;
-    expect(newMine1.relativePath).toBe(path.join(dir.path, 'mine.user.js'));
+    expect(newMine1.relativePath).toBe(path.posix.join(dir.path, 'mine.user.js'));
     expect(await sm.getGmValues(newMine1.id)).toEqual({ k: 1 });
     expect(after.filter((c) => c.displayName === 'Mine').length).toBe(1);
     await page.close();
@@ -375,7 +375,7 @@ test.describe('backup import', () => {
 
     const page = await extensionContext.newPage();
     await collectionsPage(page, extensionId);
-    expect(await importVia(page, '#page-menu', path.join(dir.path, 'tm-v1.txt'))).toBe('Imported 1 script.');
+    expect(await importVia(page, '#page-menu', path.posix.join(dir.path, 'tm-v1.txt'))).toBe('Imported 1 script.');
     const into = await collectionByName(sm, 'Imported from Tampermonkey');
     const [kept] = (await sm.getCollectionWithScripts(into.id))!.scripts;
     expect(kept.status).toBe('ok');
@@ -391,7 +391,7 @@ test.describe('backup import', () => {
       { name: 'Kept', uuid: 'tm-kept', text: v2, values: { n: 'n8' }, requires: [lib] },
       { name: 'Fresh', uuid: 'tm-fresh', text: userscript('Fresh', '1.0', `// @match       ${pageUrl}\n`), enabled: false },
     ]));
-    await openImport(page, '#page-menu', path.join(dir.path, 'tm-v2.txt'));
+    await openImport(page, '#page-menu', path.posix.join(dir.path, 'tm-v2.txt'));
     // New scripts go into a new collection unless one is picked.
     await expect(page.locator(`${IMPORT_DIALOG} #import-into`)).toHaveValue('');
     // Its name is also in the new collection's numbered one, so by id.
@@ -458,7 +458,7 @@ test.describe('backup import', () => {
     ]));
     const page = await extensionContext.newPage();
     await collectionsPage(page, extensionId);
-    await openImport(page, '#page-menu', path.join(dir.path, 'tm.txt'));
+    await openImport(page, '#page-menu', path.posix.join(dir.path, 'tm.txt'));
     expect(await newRows(page)).toEqual([
       { name: 'From the web', version: '0.1', type: 'http', href: url },
       { name: 'Twin', version: '0.1', type: 'http', href: url },
@@ -483,7 +483,7 @@ test.describe('backup import', () => {
     fs.writeFileSync(path.join(dir.path, 'v1.txt'), tampermonkeyJson([{ name: 'From the web', uuid: 'tm-w', text: v1, fileUrl: url }]));
     const page = await extensionContext.newPage();
     await collectionsPage(page, extensionId);
-    expect(await importVia(page, '#page-menu', path.join(dir.path, 'v1.txt'))).toBe('Imported 1 script.');
+    expect(await importVia(page, '#page-menu', path.posix.join(dir.path, 'v1.txt'))).toBe('Imported 1 script.');
     const into = await collectionByName(sm, 'Imported from Tampermonkey');
     const [row] = (await sm.getCollectionWithScripts(into.id))!.scripts;
     const version = async (): Promise<string | undefined> =>
@@ -493,7 +493,7 @@ test.describe('backup import', () => {
     // linked.
     const v2 = v1.replace('0.1', '0.2');
     fs.writeFileSync(path.join(dir.path, 'v2.txt'), tampermonkeyJson([{ name: 'From the web', uuid: 'tm-w', text: v2, fileUrl: url }]));
-    await openImport(page, '#page-menu', path.join(dir.path, 'v2.txt'));
+    await openImport(page, '#page-menu', path.posix.join(dir.path, 'v2.txt'));
     expect(await existingRows(page)).toEqual([{
       name: 'From the web', version: '0.1 \u2192 0.2 (Newer)', content: 'DIFF', enabled: '\u2713', type: 'http', values: '', affected: true,
     }]);
@@ -512,7 +512,7 @@ test.describe('backup import', () => {
     // as an install would.
     const v3 = `// ==UserScript==\n// @name ${tag('name')}\n// @namespace ${tag('namespace')}\n// @version 99\n// @match https://example.com/*\n// ==/UserScript==\nvoid 3;\n`;
     fs.writeFileSync(path.join(dir.path, 'v3.txt'), tampermonkeyJson([{ name: tag('name'), uuid: 'tm-other', text: v3 }]));
-    await openImport(page, '#page-menu', path.join(dir.path, 'v3.txt'));
+    await openImport(page, '#page-menu', path.posix.join(dir.path, 'v3.txt'));
     const [existing] = await existingRows(page);
     expect(existing.type).toBe('http \u2192 imported');
     await chooseImport(page, { existing: 'always' });
@@ -538,7 +538,7 @@ test.describe('backup import', () => {
     ]));
     const page = await extensionContext.newPage();
     await collectionsPage(page, extensionId);
-    await openImport(page, '#page-menu', path.join(dir.path, 'mixed.zip'));
+    await openImport(page, '#page-menu', path.posix.join(dir.path, 'mixed.zip'));
     expect((await newRows(page)).map((r) => r.name)).toEqual(['Good']);
     await expect(page.locator(`${IMPORT_DIALOG} #import-invalid .import-heading`)).toHaveText('Invalid scripts (1)');
     await expect(page.locator(`${IMPORT_DIALOG} #import-invalid`)).toContainText('These scripts cannot be imported.');
@@ -555,7 +555,7 @@ test.describe('backup import', () => {
     // Make the page tall enough to scroll.
     await page.evaluate(() => { document.body.appendChild(Object.assign(document.createElement('div'), { style: 'height: 3000px' })); });
     // A backup big enough that its table, and the dialog, scroll.
-    const zip = path.join(dir.path, 'many.zip');
+    const zip = path.posix.join(dir.path, 'many.zip');
     fs.writeFileSync(zip, buildZip(Array.from({ length: 60 }, (_, i) => ({
       path: `s${i}.user.js`, data: Buffer.from(userscript(`Script ${i}`, '1.0')),
     })), Date.now()));
@@ -585,10 +585,10 @@ test.describe('backup import', () => {
     fs.writeFileSync(path.join(dir.path, 'notes.txt'), 'hello');
     const page = await extensionContext.newPage();
     await collectionsPage(page, extensionId);
-    await openImport(page, '#page-menu', path.join(dir.path, 'one.user.js'));
+    await openImport(page, '#page-menu', path.posix.join(dir.path, 'one.user.js'));
     await expect(page.locator(`${IMPORT_DIALOG} #import-error`))
       .toHaveText('This is a userscript, not a backup file. Add it with the Add field instead.');
-    await page.locator(`${IMPORT_DIALOG} #import-file`).setInputFiles(path.join(dir.path, 'notes.txt'));
+    await page.locator(`${IMPORT_DIALOG} #import-file`).setInputFiles(path.posix.join(dir.path, 'notes.txt'));
     await expect(page.locator(`${IMPORT_DIALOG} #import-error`)).toContainText('This is not a backup file SourceMonkey can read.');
     await expect(page.locator(`${IMPORT_DIALOG} #import-sections`)).toBeHidden();
     await expect(page.locator(`${IMPORT_DIALOG} #import-confirm-btn`)).toBeDisabled();

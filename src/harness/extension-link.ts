@@ -512,7 +512,8 @@ export class ExtensionLink {
   async push(text: string, name: string, files: Record<string, PushedFile> = {}, source?: string): Promise<PushResult> {
     if (Object.values(files).some((f) => f.failure)) this.requireMinor(1, 'Loading a script with a @resource that can\'t be read');
     return this.call(({ run, t, n, f, s }) => (self as unknown as { SourceMonkey: Api }).SourceMonkey.writeRunScript({ run, text: t, name: n, files: f, ...(s ? { source: s } : {}) }),
-      { run: this.runId, t: text, n: name, f: files, s: source });
+      // The name can be a path, which the extension splits on `/`.
+      { run: this.runId, t: text, n: process.platform === 'win32' ? name.replaceAll('\\', '/') : name, f: files, s: source });
   }
 
   /** Which document `tabId` shows (see the worker's `tabDocument`), or null if it can't be read. */

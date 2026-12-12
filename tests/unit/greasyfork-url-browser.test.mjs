@@ -1,7 +1,7 @@
 // publish-on-GreasyFork's greasyfork-url.py: the browser command it runs
 // on each system, and what it reports when the browser isn't there.
 
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -39,6 +39,9 @@ async function opened({ status, stderr, out }) {
 }
 
 const RECORD = 'printf \'%s\\n\' "$@" end > "$OUT"';
+// The stand-in browsers are shell scripts.
+const test = (name, fn) => nodeTest(name, { skip: process.platform === 'win32' && 'Needs a Unix shell' }, fn);
+
 const FORM = /^https:\/\/greasyfork\.org\/en\/import#/;
 
 test('Linux runs google-chrome', async (t) => {

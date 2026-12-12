@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 import type { SmApi } from '../fixtures/sw-api';
 
@@ -108,7 +108,7 @@ test.describe('page-load checks read known paths', () => {
     writeLib(libDir.path, 'window.__SM_LOCAL = "v1";');
     const id = await setUp(sm, fixtureServer.baseUrl);
     const before = (await sm.getCollectionWithScripts(id))!.scripts[0] as { fsMtime?: number; loadedAt: number };
-    const scriptPath = path.join(scriptsDir.path, 'sites', 'main.user.js');
+    const scriptPath = path.posix.join(scriptsDir.path, 'sites', 'main.user.js');
     expect(before.fsMtime).toBe(Math.floor(fs.statSync(scriptPath).mtimeMs / 1000));
 
     const page = await extensionContext.newPage();
@@ -132,7 +132,7 @@ test.describe('page-load checks read known paths', () => {
     const id = await setUp(sm, 'https://example.com');
     const req = (await sm.getCollectionWithScripts(id))!.scripts[0].requires?.[0] as
       { localUrl?: string; fsMtime?: number } | undefined;
-    expect(req?.localUrl).toBe(`file://${libPath}`);
+    expect(req?.localUrl).toBe(fileUrl(libPath));
     expect(req?.fsMtime).toBe(Math.floor(fs.statSync(libPath).mtimeMs / 1000));
   });
 

@@ -20,7 +20,7 @@ import {
   textFromRoots,
   type ParsedRoot,
 } from '../local-file-overrides.js';
-import { fetchFileUrlText } from './directories.js';
+import { canonicalCollectionInput, fetchFileUrlText, isAbsolutePath } from './directories.js';
 import { describeError, getCollections } from './script-store.js';
 import { updateCollection, writeSetting } from './worker-client.js';
 import { timeStorageRead } from './storage-scan.js';
@@ -198,8 +198,9 @@ function initDownloadsDirControls(): void {
     status.textContent = '';
   });
   saveBtn.addEventListener('click', () => {
-    const dir = box.value.trim().replace(/\/+$/, '');
-    if (!dir.startsWith('/')) {
+    const dir = canonicalCollectionInput(box.value.trim()).replace(/\/+$/, '');
+    // `dir`, not the box's text: `/` and a bare drive are nothing by now.
+    if (!isAbsolutePath(dir)) {
       status.textContent = 'The Downloads folder must be an absolute path';
       status.className = 'token-status err';
       return;

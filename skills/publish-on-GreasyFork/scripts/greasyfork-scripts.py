@@ -153,7 +153,9 @@ class Manifest:
       output = self.data
     else:
       output = self._written(self.entries, "scripts")
-    self.path.write_text(json.dumps(output, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # As bytes, for `\n` line ends on Windows too.
+    text = json.dumps(output, indent=2, ensure_ascii=False) + "\n"
+    self.path.write_bytes(text.encode("utf-8"))
 
   def user(self) -> str | None:
     """The top-level `greasyfork.user`, if the manifest records one."""
@@ -306,7 +308,7 @@ def local_scripts(entries: list) -> list:
 def relative_path(given: str) -> str:
   """A command-line path as the manifest spells it: relative to the repo."""
   path = Path(given)
-  return str(path.resolve().relative_to(REPO_ROOT)) if path.is_absolute() else str(path)
+  return (path.resolve().relative_to(REPO_ROOT) if path.is_absolute() else path).as_posix()
 
 
 def all_userscripts() -> list:
@@ -383,7 +385,7 @@ def raw_url(source: str, branch: str) -> str:
   except (OSError, subprocess.CalledProcessError):
     raise SystemExit("error: no 'origin' remote to build a raw URL from")
   slug = re.sub(r"^(https://github\.com/|git@github\.com:)", "", remote).removesuffix(".git")
-  return f"https://raw.githubusercontent.com/{slug}/{branch}/{relative}"
+  return f"https://raw.githubusercontent.com/{slug}/{branch}/{relative.as_posix()}"
 
 
 # ---------- Greasy Fork ----------

@@ -45,7 +45,7 @@ async function widenHelpers(
     },
     body: '',
   });
-  await sm.addCollection(path.join(scriptsDir.path, 'wider'));
+  await sm.addCollection(path.posix.join(scriptsDir.path, 'wider'));
   await sm.syncNow();
 }
 
@@ -77,7 +77,7 @@ test.describe('a bridge injected after the script', () => {
       meta: { name: 'Early', match: [`${base}/target.html`], grant: ['none'], runAt: 'document-start' },
       body: `document.documentElement.dataset.ran = 'yes';`,
     });
-    await sm.addCollection(path.join(scriptsDir.path, 'main'));
+    await sm.addCollection(path.posix.join(scriptsDir.path, 'main'));
     await sm.syncNow();
     await widenHelpers(sm, scriptsDir, base, false);
     const order = await registrationOrder(getServiceWorker);
@@ -100,7 +100,7 @@ test.describe('a bridge injected after the script', () => {
       meta: { name: 'Thrower', match: [`${base}/target.html`], grant: ['none'], runAt: 'document-start' },
       body: `throw new Error('Thrown at start');`,
     });
-    await sm.addCollection(path.join(scriptsDir.path, 'main'));
+    await sm.addCollection(path.posix.join(scriptsDir.path, 'main'));
     await sm.syncNow();
     await widenHelpers(sm, scriptsDir, base, false);
     const id = await scriptIdOf(sm, 'thrower.user.js');
@@ -139,7 +139,7 @@ test.describe('a bridge injected after the script', () => {
           });
         `,
       });
-      await sm.addCollection(path.join(scriptsDir.path, 'main'));
+      await sm.addCollection(path.posix.join(scriptsDir.path, 'main'));
       await sm.syncNow();
       await widenHelpers(sm, scriptsDir, base, runtimeBehind);
       const order = await registrationOrder(getServiceWorker);

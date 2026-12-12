@@ -424,11 +424,11 @@ test.describe('injection', () => {
       meta: { name: 'Early', match: [`${base}/target.html`], grant: ['none'] },
       body: `document.documentElement.dataset.ranAt = String(Math.round(performance.now()));`,
     });
-    await sm.addCollection(path.join(scriptsDir.path, 'first'));
+    await sm.addCollection(path.posix.join(scriptsDir.path, 'first'));
     await sm.syncNow();
     // A page-world script on another page widens the bridge.
     scriptsDir.write({ relativePath: 'second/wider.user.js', meta: { name: 'Wider', match: [`${base}/other.html`], grant: ['none'] }, body: '' });
-    await sm.addCollection(path.join(scriptsDir.path, 'second'));
+    await sm.addCollection(path.posix.join(scriptsDir.path, 'second'));
     await sm.syncNow();
     const order = await (await getServiceWorker()).evaluate(async () => (await chrome.userScripts.getScripts()).map((r) => r.id));
     const early = (await allScripts(sm)).find((r) => r.relativePath.endsWith('early.user.js'))!.id;

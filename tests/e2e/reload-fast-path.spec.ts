@@ -229,7 +229,7 @@ test.describe('reload fast-path', () => {
     // set to the function's return value; if it doesn't, the body
     // throws and the page keeps its prior title.
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'lib.js'),
+      path.posix.join(scriptsDir.path, 'lib.js'),
       'function __SM_REQ_FN(){ return "swapped-v2"; }',
     );
     scriptsDir.write({
@@ -280,7 +280,7 @@ test.describe('reload fast-path', () => {
     // paths share composeSource. This is what would break if the
     // swap path ever diverged again.
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'lib.js'),
+      path.posix.join(scriptsDir.path, 'lib.js'),
       [
         'const REQ_CONST = "const-ok";',
         'class ReqClass { tag() { return "class-ok"; } }',

@@ -108,7 +108,7 @@ test.describe('manifest collection refresh', () => {
     });
     // A valid userscript header, but the wrong extension.
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'plain.js'),
+      path.posix.join(scriptsDir.path, 'plain.js'),
       '// ==UserScript==\n// @name Plain\n// @match https://example.com/*\n// ==/UserScript==\n',
     );
     const manifestPath = writeManifest(scriptsDir.path, ['a.user.js', 'plain.js', { path: 'style.user.css' }]);

@@ -81,6 +81,8 @@ deletable.
   removed in. To see what `search` sees, run
   `chrome.downloads.search({ filename: '<absolute path>' })` in the
   service worker's console.
+- On Windows the search needs the path with `\`, as Chrome recorded it,
+  so `completedDownloads` converts it with `nativePath`.
 
 ### Asked before Delete, not after
 
@@ -175,10 +177,6 @@ need this?* from one collection's rows.
   button that opened it: the row can move or go missing in between.
 - The collections page repaints rows in place, so its action cell is
   reconciled on every sync (`syncScriptRow`).
-- **POSIX paths only.** `locationFsPath` mangles a Windows `file:///C:/…`
-  URL, so the path comparison never matches and no row offers a
-  deletion — the same assumption the rest of `directories.ts` makes,
-  failing in the safe direction.
 - The setting is read once per page render and consulted synchronously
   while rows are drawn. Before the first copy ever there is no setting,
   and no row offers a deletion.

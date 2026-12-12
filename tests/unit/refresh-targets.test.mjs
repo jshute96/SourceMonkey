@@ -160,7 +160,9 @@ test('pathRefreshTargets: an http collection is never selected, even for a file:
 
 // ---------- refresh_file validation ----------
 
-test('refreshPathProblem: accepts absolute paths and POSIX file:// URLs', () => {
+test('refreshPathProblem: accepts absolute paths and file:// URLs', () => {
+  assert.equal(refreshPathProblem('C:\\scripts\\a.user.js'), null);
+  assert.equal(refreshPathProblem('file:///C:/scripts/a.user.js'), null);
   assert.equal(refreshPathProblem('/home/me/scripts'), null);
   assert.equal(refreshPathProblem('  /home/me/a.user.js  '), null);
   assert.equal(refreshPathProblem('file:///home/me/a.user.js'), null);
@@ -173,16 +175,14 @@ test('refreshPathProblem: rejects relative paths and http URLs on shape', () => 
   }
 });
 
-test('refreshPathProblem: rejects file:// URLs whose path we would mangle', () => {
-  // Both shapes lose information through `locationFsPath` — the host is
-  // dropped, so the comparison would run against a different place than
-  // the caller named.
-  assert.match(refreshPathProblem('file://server/share/a.user.js'), /POSIX file:\/\/ URL/);
-  assert.match(refreshPathProblem('file:///C:/scripts/a.user.js'), /POSIX file:\/\/ URL/);
+test('refreshPathProblem: rejects a file:// URL naming another computer', () => {
+  // `locationFsPath` drops the host, so the comparison would run against
+  // a different place than the caller named.
+  assert.match(refreshPathProblem('file://server/share/a.user.js'), /file:\/\/ URL without a host/);
 });
 
 test('refreshPathProblem: rejects anything resolving to the filesystem root', () => {
-  for (const bad of ['/', 'file:///', 'file://']) {
+  for (const bad of ['/', 'file:///', 'file://', 'C:\\', 'file:///C:/', 'file:///C:']) {
     assert.match(refreshPathProblem(bad), /below the filesystem root/);
   }
 });

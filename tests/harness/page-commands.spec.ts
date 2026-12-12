@@ -416,7 +416,9 @@ test('click takes a button, modifiers and a count, and says which check its elem
   const seen = async () => page.evaluate(() => (window as unknown as { seen: string[] }).seen.splice(0));
 
   expect(await run('click --button right button')).toEqual(['[sm-dev] Clicked button with the right button']);
-  expect(await seen()).toEqual(['contextmenu 2 0', 'auxclick 2 1']);
+  // Windows opens the context menu as the button comes up, after the click.
+  const rightClick = ['contextmenu 2 0', 'auxclick 2 1'];
+  expect(await seen()).toEqual(process.platform === 'win32' ? rightClick.reverse() : rightClick);
   expect(await run('click --tab T1 button --count 2 --modifiers shift')).toEqual(['[sm-dev] Clicked button with Shift held, 2 clicks']);
   expect(await seen()).toEqual(['click 0 1 shift', 'click 0 2 shift', 'dblclick 0 2 shift']);
   expect(await run('click button --button back')).toEqual(['[sm-dev] ERROR: `back` is not a mouse button. Use `left`, `right` or `middle`.']);

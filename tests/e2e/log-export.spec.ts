@@ -210,7 +210,8 @@ test.describe('log export', () => {
     await expect(copyBtn).toHaveText('Copied');
     // Polled rather than read once: the write is async, and the click
     // returns before it lands.
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    await expect.poll(() => // Windows keeps CRLF line ends on its clipboard.
+      page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n')))
       .toBe(EXPECTED_CSV);
 
     // Nothing to hand out once the log is empty.

@@ -129,7 +129,8 @@ async function answers(endpoint: string): Promise<boolean> {
  * second browser on it hands its window to the first and exits,
  * dropping its debugging port. Null when it's free, or when the lock
  * can't be read (Windows keeps it differently) or is another machine's
- * (a shared home directory): the start then fails, or Chrome asks.
+ * (a shared home directory): the start then fails, with
+ * `PROFILE_IN_USE_CODE` on Windows, or Chrome asks.
  */
 function profileInUse(dir: string): string | null {
   const holder = profileHolder(dir);
@@ -235,6 +236,11 @@ export async function launchBrowser(endpoint: string, profile: string | undefine
   out(`[sm-dev] Launched ${name} at ${where} (profile ${withTilde(dir)})`);
 }
 
+// Chrome's exit code when another browser has its profile open
+// (`RESULT_CODE_PROFILE_IN_USE`). Windows needs this, since there sm-dev
+// can't read the profile's lock (see profileInUse).
+const PROFILE_IN_USE_CODE = 21;
+
 export interface StartBrowserOptions {
   file: string;
   /** What to call it in messages. */
@@ -282,6 +288,9 @@ export async function startBrowser(o: StartBrowserOptions): Promise<ChildProcess
   }
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!await answers(endpoint)) {
+    if (child.exitCode === PROFILE_IN_USE_CODE) {
+      throw new Error(`The profile ${withTilde(dir)} is in use by another browser. Close it, or use another ${quoted('--profile')}`);
+    }
     if (ended !== null || Date.now() > deadline) {
       // One that's up without its port would hold the profile's lock,
       // and the next --open-browser would be refused.

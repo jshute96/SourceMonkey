@@ -439,7 +439,9 @@ test.describe('collections page', () => {
       // the swap traded sections 3 and 4 (entries 5 and 6).
       const expected = [...before];
       [expected[5], expected[6]] = [before[6], before[5]];
-      expect(atStart.map(Math.round)).toEqual(expected.map(Math.round));
+      // To half a pixel: the slide's own offset can round the other way.
+      expect(atStart).toHaveLength(expected.length);
+      for (const [i, top] of atStart.entries()) expect(top, `entry ${i}`).toBeCloseTo(expected[i], 0);
 
       // And the moved section is drawn in front while it happens.
       await expect(moved).toHaveClass(/\bmoving\b/);

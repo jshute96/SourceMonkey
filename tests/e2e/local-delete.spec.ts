@@ -12,7 +12,7 @@
 import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
 import { UserscriptServer } from '../fixtures/userscript-server';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, appPath } from '../fixtures/scripts-dir';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -102,7 +102,7 @@ test.describe('deleting a local copy', () => {
   // The Downloads folder outlives `resetAllState`, which wipes only
   // storage — so each test starts with the copies directory empty.
   test.beforeEach(async ({ downloadsDir }) => {
-    fs.rmSync(path.join(downloadsDir!, 'SourceMonkey'), { recursive: true, force: true });
+    fs.rmSync(path.posix.join(appPath(downloadsDir!), 'SourceMonkey'), { recursive: true, force: true });
     server = await UserscriptServer.start();
   });
   test.afterEach(async () => {
@@ -136,9 +136,9 @@ test.describe('deleting a local copy', () => {
     // The copy stays, so this is one version of several.
     await expect(page.locator(DELETE_BTN)).toHaveAttribute('title', 'Uninstall this version of this script');
     await page.goto(viewerUrl(extensionId, copyId));
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    const file = path.join(copiesDir, 'hello.user.js');
-    const lib = path.join(copiesDir, 'lib', 'util.js');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    const file = path.posix.join(copiesDir, 'hello.user.js');
+    const lib = path.posix.join(copiesDir, 'lib', 'util.js');
     expect(fs.existsSync(file)).toBe(true);
     expect(fs.existsSync(lib)).toBe(true);
 
@@ -184,7 +184,7 @@ test.describe('deleting a local copy', () => {
       const page = await extensionContext.newPage();
       await page.goto(viewerUrl(extensionId, originalId));
       const copyId = await copyWithDeps(page, originalId);
-      const lib = path.join(downloadsDir!, 'SourceMonkey', 'lib', 'helper.js');
+      const lib = path.posix.join(appPath(downloadsDir!), 'SourceMonkey', 'lib', 'helper.js');
       expect(fs.existsSync(lib)).toBe(true);
 
       await page.locator(DELETE_BTN).click();
@@ -257,8 +257,8 @@ test.describe('deleting a local copy', () => {
     await page.goto(viewerUrl(extensionId, secondId));
     await copyWithDeps(page, secondId, 'other.user.js');
 
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    const lib = path.join(copiesDir, 'lib', 'util.js');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    const lib = path.posix.join(copiesDir, 'lib', 'util.js');
     await page.goto(viewerUrl(extensionId, copyId));
     await page.locator(DELETE_BTN).click();
     await expect(page.locator(DIALOG)).toBeVisible();
@@ -278,7 +278,7 @@ test.describe('deleting a local copy', () => {
     await page.locator(CONFIRM).click();
 
     await expectMovedOff(page, copyId);
-    expect(fs.existsSync(path.join(copiesDir, 'hello.user.js'))).toBe(false);
+    expect(fs.existsSync(path.posix.join(copiesDir, 'hello.user.js'))).toBe(false);
     // The library the other copy loads is still there, and so is it.
     expect(fs.existsSync(lib)).toBe(true);
     const copies = (await sm.getCollections()).find((c) => c.path === copiesDir)!;
@@ -300,12 +300,12 @@ test.describe('deleting a local copy', () => {
     const page = await extensionContext.newPage();
     await page.goto(viewerUrl(extensionId, originalId));
     const copyId = await copyWithDeps(page, originalId);
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    const lib = path.join(copiesDir, 'lib', 'util.js');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    const lib = path.posix.join(copiesDir, 'lib', 'util.js');
 
     // What clearing the downloads list does to one of the two files.
     const sw = await getServiceWorker();
-    await sw.evaluate((filename) => chrome.downloads.erase({ filename }), lib);
+    await sw.evaluate((filename) => chrome.downloads.erase({ filename }), path.normalize(lib));
 
     await page.goto(viewerUrl(extensionId, copyId));
     await page.locator(DELETE_BTN).click();
@@ -322,7 +322,7 @@ test.describe('deleting a local copy', () => {
     await page.locator(CONFIRM).click();
 
     await expectMovedOff(page, copyId);
-    expect(fs.existsSync(path.join(copiesDir, 'hello.user.js'))).toBe(false);
+    expect(fs.existsSync(path.posix.join(copiesDir, 'hello.user.js'))).toBe(false);
     expect(fs.existsSync(lib)).toBe(true);
     await page.close();
   });
@@ -339,11 +339,11 @@ test.describe('deleting a local copy', () => {
     const page = await extensionContext.newPage();
     await page.goto(viewerUrl(extensionId, originalId));
     const copyId = await copyWithDeps(page, originalId);
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    const file = path.join(copiesDir, 'hello.user.js');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    const file = path.posix.join(copiesDir, 'hello.user.js');
 
     const sw = await getServiceWorker();
-    await sw.evaluate((filename) => chrome.downloads.erase({ filename }), file);
+    await sw.evaluate((filename) => chrome.downloads.erase({ filename }), path.normalize(file));
 
     await page.goto(viewerUrl(extensionId, copyId));
     await page.locator(DELETE_BTN).click();
@@ -358,7 +358,7 @@ test.describe('deleting a local copy', () => {
     await expect(page.locator(CONFIRM)).toBeDisabled();
     // Nothing was touched, and the row is still registered.
     expect(fs.existsSync(file)).toBe(true);
-    expect(fs.existsSync(path.join(copiesDir, 'lib', 'util.js'))).toBe(true);
+    expect(fs.existsSync(path.posix.join(copiesDir, 'lib', 'util.js'))).toBe(true);
     const copies = (await sm.getCollections()).find((c) => c.path === copiesDir)!;
     expect((await sm.getCollectionWithScripts(copies.id))!.scripts.map((x) => x.id)).toContain(copyId);
 
@@ -375,7 +375,7 @@ test.describe('deleting a local copy', () => {
     await expect(page.locator(CONFIRM)).toBeEnabled();
     // A dependency deleted by hand — with a record, even — moves to the
     // last list rather than being attempted and failing.
-    fs.rmSync(path.join(copiesDir, 'lib', 'util.js'));
+    fs.rmSync(path.posix.join(copiesDir, 'lib', 'util.js'));
     await expect(page.locator(GROUP(3))).toContainText('Files already deleted');
     await expect(page.locator(GROUP(3)).locator('li')).toHaveText('lib/util.js');
     await expect(page.locator(GROUP(0))).toBeHidden();
@@ -401,11 +401,11 @@ test.describe('deleting a local copy', () => {
     const page = await extensionContext.newPage();
     await page.goto(viewerUrl(extensionId, originalId));
     const copyId = await copyWithDeps(page, originalId);
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    const lib = path.join(copiesDir, 'lib', 'util.js');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    const lib = path.posix.join(copiesDir, 'lib', 'util.js');
 
     const sw = await getServiceWorker();
-    await sw.evaluate((filename) => chrome.downloads.erase({ filename }), lib);
+    await sw.evaluate((filename) => chrome.downloads.erase({ filename }), path.normalize(lib));
 
     await page.goto(viewerUrl(extensionId, copyId));
     await page.locator(DELETE_BTN).click();
@@ -428,7 +428,7 @@ test.describe('deleting a local copy', () => {
     await page.locator(CONFIRM).click();
     await expect(page.locator(DIALOG)).toBeHidden();
     await expectMovedOff(page, copyId);
-    expect(fs.existsSync(path.join(copiesDir, 'hello.user.js'))).toBe(false);
+    expect(fs.existsSync(path.posix.join(copiesDir, 'hello.user.js'))).toBe(false);
     await page.close();
   });
 
@@ -447,8 +447,8 @@ test.describe('deleting a local copy', () => {
       (id) => new URL(location.href).searchParams.get('script') !== id,
       originalId,
     );
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    const file = path.join(copiesDir, 'hello.user.js');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    const file = path.posix.join(copiesDir, 'hello.user.js');
 
     // The panel lists the copy and the web original. Waited for: the
     // copy's landing repaints it, and a row located mid-repaint is a
@@ -498,7 +498,7 @@ test.describe('deleting a local copy', () => {
       (id) => new URL(location.href).searchParams.get('script') !== id,
       originalId,
     );
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
     const copies = (await sm.getCollections()).find((c) => c.path === copiesDir)!;
 
     await page.goto(`chrome-extension://${extensionId}/collections.html`);
@@ -508,7 +508,7 @@ test.describe('deleting a local copy', () => {
     // Deleting the file by hand, the way a user would when Chrome can no
     // longer be asked to. The directory mirrors the disk, so the next
     // refresh drops the row — even though it was the only one.
-    fs.rmSync(path.join(copiesDir, 'hello.user.js'));
+    fs.rmSync(path.posix.join(copiesDir, 'hello.user.js'));
     await sm.updateCollection(copies.id, 'manual');
     await expect(section.locator('tbody tr')).toHaveCount(0);
     await page.close();
@@ -529,7 +529,7 @@ test.describe('deleting a local copy', () => {
       (id) => new URL(location.href).searchParams.get('script') !== id,
       originalId,
     );
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
     const copies = (await sm.getCollections()).find((c) => c.path === copiesDir)!;
 
     await page.goto(`chrome-extension://${extensionId}/collections.html`);
@@ -551,7 +551,7 @@ test.describe('deleting a local copy', () => {
     await page.locator(CONFIRM).click();
 
     await expect(section.locator('tr[data-script-id]')).toHaveCount(0);
-    expect(fs.existsSync(path.join(copiesDir, 'hello.user.js'))).toBe(false);
+    expect(fs.existsSync(path.posix.join(copiesDir, 'hello.user.js'))).toBe(false);
     await page.close();
   });
 });

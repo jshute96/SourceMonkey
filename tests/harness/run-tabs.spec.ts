@@ -126,7 +126,7 @@ test('--all opens a tab per script page, numbered in order, and lists the skippe
   const files = [write('A', `${base}/target.html`), write('B', `${base}/other.html`), write('C', '*://*/*'), write('D', `${base}/other.html`)];
   const { lines } = await runUntil({ files, all: true, collectionRoot: scriptsDir.path }, [
     '[script log] [A] on /target.html', '[T2] [script log] [B] on /other.html', '[T2] [script log] [D] on /other.html',
-    `Skipped script 3, C (${scriptsDir.path}/c.user.js): Its @match names no page to open`,
+    `Skipped script 3, C (${path.join(scriptsDir.path, 'c.user.js')}): Its @match names no page to open`,
   ]);
   // Each with the id a CDP session alongside can name the tab by.
   expect(lines.some((l) => new RegExp(`^\\[sm-dev\\] Opening ${base}/target\\.html in T1 \\[targetId=[0-9A-F]{32}\\]$`).test(l))).toBe(true);
@@ -135,7 +135,7 @@ test('--all opens a tab per script page, numbered in order, and lists the skippe
   expect(opening).toHaveLength(2);
   expect(opening[1]).toMatch(new RegExp(`^\\[sm-dev\\] Opening ${base}/other\\.html in T2 \\[targetId=[0-9A-F]{32}\\]$`));
   expect(lines.filter((l) => /Tab opened/.test(l))).toEqual([]);
-  const skipped = lines.indexOf(`[sm-dev] Skipped script 3, C (${scriptsDir.path}/c.user.js): Its @match names no page to open`);
+  const skipped = lines.indexOf(`[sm-dev] Skipped script 3, C (${path.join(scriptsDir.path, 'c.user.js')}): Its @match names no page to open`);
   expect(skipped).toBeGreaterThan(lines.indexOf(opening[1]));
 });
 
@@ -263,7 +263,7 @@ test('a page sandboxed by its CSP header gets a note naming the page-context scr
   const note = lines.find((l) => l.includes('sandboxes it'));
   expect(note).toBe(
     `[sm-dev] This page's Content-Security-Policy header sandboxes it without allow-scripts, so SourceMonkey runs ` +
-    `these scripts in the isolated context instead: ${scriptsDir.path}/page-world.user.js.`,
+    `these scripts in the isolated context instead: ${path.join(scriptsDir.path, 'page-world.user.js')}.`,
   );
   // Both run: the page-context one isolated.
   expect(lines).toContain('[script log] [content-world] ran');
@@ -299,7 +299,7 @@ type Step = [waitFor: string, send: string | (() => string)];
 
 async function driveCli(args: string[], steps: Step[]): Promise<string[]> {
   const { spawn } = await import('node:child_process');
-  const cli = new URL('../../lib/harness/cli.js', import.meta.url).pathname;
+  const cli = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
   // The line's own flags go first.
   const at = args.indexOf('--root');
   const root = at >= 0 ? args.splice(at, 2) : [];
@@ -597,7 +597,7 @@ test('load, update and reload all reload just the tabs they affect', async ({ fi
   // stored value are kept.
   expect(lines).toContain('[sm-dev] Reloading T1');
   expect(lines).not.toContain('[sm-dev] Reloading T1, T2');
-  expect(lines).toContain(`* 2: B (${scriptsDir.path}/b.user.js)`);
+  expect(lines).toContain(`* 2: B (${path.join(scriptsDir.path, 'b.user.js')})`);
   expect(lines).toContain('  k = 1');
   expect(lines).toContain(`[sm-dev] ${b} is already loaded, as script 2. Use \`update 2\` to re-read it.`);
   expect(lines).toContain(`[sm-dev] ${a} is already loaded, as script 1. Use \`update 1\` to re-read it.`);
@@ -860,7 +860,7 @@ test('--from-saved serves a saved page at its URL, and the scripts match it', as
   ]);
   expect(readFileSync(plain, 'utf8')).not.toContain('SourceMonkey: userscript active');
   expect(lines.some((l) => /^\[sm-dev\] Opening \S*plain\.html as http\S*\/target\.html in T3 \[targetId=/.test(l))).toBe(true);
-  expect(lines.filter((l) => /^\* T3: \S*\/target\.html \(from saved: \/\S*plain\.html\)/.test(l))).toHaveLength(2);
+  expect(lines.filter((l) => /^\* T3: \S*\/target\.html \(from saved: (\/|[A-Z]:\\)\S*plain\.html\)/.test(l))).toHaveLength(2);
   // Saved with A running, so opening it says A's changes are in it.
   expect(lines.some((l) => /^\[sm-dev\] .*scripted\.html was saved with userscripts running, so their changes are already in it: A 1\.2\.0$/.test(l))).toBe(true);
   expect(lines.filter((l) => l.includes('was saved with userscripts running'))).toHaveLength(1);

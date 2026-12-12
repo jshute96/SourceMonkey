@@ -21,7 +21,8 @@ const tsc = path.join(root, 'node_modules/typescript/bin/tsc');
 function compiled(config) {
   const out = execFileSync(process.execPath, [tsc, '-p', config, '--listFilesOnly'], { cwd: root, encoding: 'utf8' });
   const src = path.join(root, 'src') + path.sep;
-  return out.split('\n').filter((f) => f.startsWith(src)).map((f) => f.slice(src.length).split(path.sep).join('/'));
+  // tsc gives paths with `/` on every system.
+  return out.split(/\r?\n/).map((f) => path.normalize(f)).filter((f) => f.startsWith(src)).map((f) => f.slice(src.length).split(path.sep).join('/'));
 }
 
 const lib = compiled('tsconfig.lib.json');

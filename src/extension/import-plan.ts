@@ -7,7 +7,7 @@
 import { compareVersions } from '../version-compare.js';
 import { getValue, type ParsedHeader } from '../userscript-header.js';
 import { identityKey, locationKey } from './script-keys.js';
-import { canonicalCollectionInput, containerKind, isContainerCollection, isFileUrl, isHttpUrl, locationFsPath } from '../file-locations.js';
+import { canonicalCollectionInput, containerKind, isAbsolutePath, isContainerCollection, isFileUrl, isHttpUrl, locationFsPath } from '../file-locations.js';
 import { githubDirScriptFileUrl, parseGithubUrl } from './github-provider.js';
 import { isEmptyScript, type BackupCollection, type BackupScript, type ParsedBackup } from './import-backup.js';
 import type { ImportAddition, ImportInstall, ImportNamed, ImportRequest, ImportRestore, ImportUpdate } from './script-store.js';
@@ -237,7 +237,7 @@ export type RowAction =
 // A location a script can be linked to: a URL, or a file (SourceMonkey
 // writes a local script's location as its path).
 function isLinkable(location: string): boolean {
-  return isHttpUrl(location) || isFileUrl(location) || location.startsWith('/');
+  return isHttpUrl(location) || isFileUrl(location) || isAbsolutePath(location);
 }
 
 // What happens to one script of the New or Existing section.

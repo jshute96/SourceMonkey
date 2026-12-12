@@ -63,26 +63,27 @@ test('--open-browser starts a lasting browser once, on a profile of its port', a
     const other = await freePort();
     expect(cli('--open-browser', '--browser', String(other), '--profile', profile)).toEqual({
       code: 1,
-      out: `The profile ${profile} is in use by the browser on port ${port}. Use \`--browser ${port}\`, or another --profile`,
+      out: process.platform === 'win32'
+        ? `The profile ${profile} is in use by another browser. Close it, or use another --profile`
+        : `The profile ${profile} is in use by the browser on port ${port}. Use \`--browser ${port}\`, or another --profile`,
     });
     // A --profile given with the port has to be that browser's own.
     expect(cli('--open-browser', '--browser', String(port), '--profile', profile)).toEqual({ code: 0, out: `[sm-dev] A browser is already running at 127.0.0.1:${port}` });
-    const elsewhere = path.join(config, 'elsewhere');
-    expect(cli('--open-browser', '--browser', String(port), '--profile', elsewhere)).toEqual({
-      code: 1,
-      out: `The browser at 127.0.0.1:${port} isn't using the profile ${elsewhere}. Use another --browser port to start one with it`,
-    });
+    // Windows gives no way to tell.
+    if (process.platform !== 'win32') {
+      const elsewhere = path.join(config, 'elsewhere');
+      expect(cli('--open-browser', '--browser', String(port), '--profile', elsewhere)).toEqual({
+        code: 1,
+        out: `The browser at 127.0.0.1:${port} isn't using the profile ${elsewhere}. Use another --browser port to start one with it`,
+      });
+    }
   } finally {
     // The browser, by the lock on its profile, however far this got.
-    try {
-      process.kill(Number(readlinkSync(path.join(profile, 'SingletonLock')).split('-').at(-1)));
-    } catch {
-      // Never started, or gone.
-    }
+    await endBrowser(profile, port);
     // Chrome's helpers can still be writing into the profile a moment.
     await new Promise((r) => setTimeout(r, 500));
-    rmSync(config, { recursive: true, force: true });
-    rmSync(runs, { recursive: true, force: true });
+    await removeDir(config);
+    await removeDir(runs);
   }
 });
 
@@ -95,7 +96,7 @@ test('--open-browser says why a browser didn\'t start', async () => {
     expect(r.status).toBe(1);
     expect(r.stderr.trim()).toMatch(/^Could not launch chrome at 127\.0\.0\.1:\d+: It could not be started from \/no\/such\/chrome: spawn \/no\/such\/chrome ENOENT$/);
   } finally {
-    rmSync(config, { recursive: true, force: true });
+    await removeDir(config);
   }
 });
 
@@ -141,29 +142,55 @@ test('--open-browser --browser-type picks the browser, its profile, and checks o
     // With no type asked for, it's used as it is.
     expect(cli('--open-browser', '--browser', String(port))).toEqual({ code: 0, out: `[sm-dev] A browser is already running at ${at}` });
   } finally {
-    try {
-      process.kill(Number(readlinkSync(path.join(profile, 'SingletonLock')).split('-').at(-1)));
-    } catch {
-      // Never started, or gone.
-    }
+    await endBrowser(profile, port);
     await new Promise((r) => setTimeout(r, 500));
-    rmSync(config, { recursive: true, force: true });
+    await removeDir(config);
   }
 });
 
 // A temp Google Chrome's own temp directory, with what the runs write
 // elsewhere. Short, since Chrome's temp files go in the profile only
 // when their path fits a socket's.
-function tempChromeSetup(): { temp: string; env: NodeJS.ProcessEnv; cli: (...args: string[]) => { code: number | null; out: string }; cleanUp(): void } {
+// Removes a directory a browser may still be writing in, or holding open on
+// Windows, for a moment after it's told to close.
+async function removeDir(dir: string): Promise<void> {
+  for (let tries = 50; ; tries--) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      if (tries === 0) throw err;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+}
+
+// Ends the browser `--open-browser` started, by the lock on its profile,
+// however far the test got. Windows has no such lock, so there it's asked to
+// close.
+async function endBrowser(profile: string, port: number): Promise<void> {
+  try {
+    if (process.platform === 'win32') {
+      const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+      await (await browser.newBrowserCDPSession()).send('Browser.close');
+    } else {
+      process.kill(Number(readlinkSync(path.join(profile, 'SingletonLock')).split('-').at(-1)));
+    }
+  } catch {
+    // Never started, or gone.
+  }
+}
+
+function tempChromeSetup(): { temp: string; env: NodeJS.ProcessEnv; cli: (...args: string[]) => { code: number | null; out: string }; cleanUp(): Promise<void> } {
   const home = mkdtempSync(path.join(os.tmpdir(), 'sm-dev-launch-'));
   const temp = mkdtempSync(path.join(os.tmpdir(), 'smt-'));
-  const env = { ...process.env, TMPDIR: temp, SM_DEV_RUNS_DIR: home, SM_DEV_LOGS_DIR: home };
+  const env = { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp, SM_DEV_RUNS_DIR: home, SM_DEV_LOGS_DIR: home };
   const cli = (...args: string[]): { code: number | null; out: string } => {
     const r = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env });
     return { code: r.status, out: (r.stdout + r.stderr).trim() };
   };
-  const cleanUp = (): void => {
-    for (const dir of [home, temp]) rmSync(dir, { recursive: true, force: true });
+  const cleanUp = async (): Promise<void> => {
+    for (const dir of [home, temp]) await removeDir(dir);
   };
   return { temp, env, cli, cleanUp };
 }
@@ -207,7 +234,7 @@ test('--temp-browser --browser-type chrome is a throwaway Google Chrome with the
   } finally {
     cli('--run', 'DChrome', 'stop');
     await new Promise((r) => setTimeout(r, 500));
-    cleanUp();
+    await cleanUp();
   }
 });
 
@@ -229,11 +256,11 @@ test('the temp Chrome of a run that was killed outright is killed once the run i
   } finally {
     cli('--run', 'DKilled', 'stop');
     await new Promise((r) => setTimeout(r, 500));
-    cleanUp();
+    await cleanUp();
   }
 });
 
-test('a temp Chrome that fails to launch and is slow to quit still gets its error shown', () => {
+test('a temp Chrome that fails to launch and is slow to quit still gets its error shown', async () => {
   test.skip(!CHROME_INSTALLED, 'Needs Google Chrome');
   test.skip(process.platform === 'win32', 'Needs SIGTERM');
   test.setTimeout(60_000);
@@ -264,7 +291,7 @@ test('a temp Chrome that fails to launch and is slow to quit still gets its erro
     expect(started.code).toBe(1);
     expect(readdirSync(temp)).toEqual([]);
   } finally {
-    cleanUp();
+    await cleanUp();
   }
 });
 
@@ -286,7 +313,7 @@ test('--temp-browser --browser-type chrome ends its Chrome on a signal during th
   } finally {
     cli('--run', 'DChromeSig', 'stop');
     await new Promise((r) => setTimeout(r, 500));
-    cleanUp();
+    await cleanUp();
   }
 });
 
@@ -310,12 +337,8 @@ test('--open-browser renames a port\'s old profile, keeping what it holds', asyn
     expect(existsSync(old)).toBe(false);
     expect(existsSync(path.join(cache, 'sm-dev', path.basename(profile)))).toBe(true);
   } finally {
-    try {
-      process.kill(Number(readlinkSync(path.join(profile, 'SingletonLock')).split('-').at(-1)));
-    } catch {
-      // Never started, or gone.
-    }
+    await endBrowser(profile, port);
     await new Promise((r) => setTimeout(r, 500));
-    rmSync(config, { recursive: true, force: true });
+    await removeDir(config);
   }
 });

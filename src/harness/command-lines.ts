@@ -197,7 +197,12 @@ export function echoCommand(command: AssembledCommand, mark = '>'): string[] {
   return command.source.map((line, i) => (i === 0 ? echoLine(mark, line.trim()) : echoLine('...', line)));
 }
 
-/** A word as a shell would need it written, for echoing a command. */
+/**
+ * A word as a shell would need it written, for echoing a command. On
+ * Windows, in double quotes, since cmd.exe doesn't take single ones. A `\`
+ * stays as it is there, except before a quote, where it has to be doubled.
+ */
 export function shellWord(word: string): string {
+  if (process.platform === 'win32') return /^[\w@%+=:,./\\-]+$/.test(word) ? word : `"${word.replace(/(\\*)"/g, '$1$1\\"').replace(/\\+$/, '$&$&')}"`;
   return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`;
 }

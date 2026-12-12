@@ -329,6 +329,7 @@ test.describe('prefill-forms-from-hash: opener page', () => {
   // Runs greasyfork-url.py with a fake browser, and gives the URL the tool
   // opened in it. The launcher page for a long URL goes in `dir` too.
   async function urlOpenedByTool(dir: string, args: string[]): Promise<string> {
+    test.skip(process.platform === 'win32', 'The fake browser is a shell script');
     const opened = path.join(dir, 'opened-url');
     const browser = path.join(dir, 'browser.sh');
     await writeFile(browser, `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });

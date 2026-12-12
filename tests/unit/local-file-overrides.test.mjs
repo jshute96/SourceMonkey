@@ -211,6 +211,10 @@ test('parseLocalRootLines: accepts file:// URLs and percent-encodes typed paths'
   assert.equal(parseLocalRootLines('file:///a/b/').at(0).url, 'file:///a/b/');
   assert.equal(parseLocalRootLines('file:///a/b').at(0).url, 'file:///a/b/');
   assert.equal(parseLocalRootLines('/my dev/lib').at(0).url, 'file:///my%20dev/lib/');
+  assert.equal(parseLocalRootLines('C:\\my dev\\lib').at(0).url, 'file:///C:/my%20dev/lib/');
+  for (const same of ['file:///c:/my dev/lib', 'file:///C%3A/my%20dev/lib/']) {
+    assert.equal(parseLocalRootLines(same).at(0).url, 'file:///C:/my%20dev/lib/', same);
+  }
 });
 
 // `..` a user typed is resolved at parse time, so the stored root is
@@ -221,7 +225,7 @@ test('parseLocalRootLines: resolves . and .. in a typed root', () => {
 });
 
 test('parseLocalRootLines: rejects relative paths and http URLs', () => {
-  for (const bad of ['dev/lib', '~/dev', 'https://example.com/lib', 'C:\\lib']) {
+  for (const bad of ['dev/lib', '~/dev', 'https://example.com/lib', 'C:lib']) {
     const entry = parseLocalRootLines(bad).at(0);
     assert.equal(entry.url, undefined, bad);
     assert.match(entry.error, /^Local file root must be an absolute path/, bad);

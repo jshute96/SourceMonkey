@@ -27,7 +27,9 @@ import {
   isContainerCollection,
   isFileUrl,
   isManifestCollection,
-  isNonPosixFileUrl,
+  isAbsolutePath,
+  isFilesystemRoot,
+  isNetworkFileUrl,
   locationFsPath,
   parentDir,
 } from '../file-locations.js';
@@ -172,29 +174,30 @@ export const REFRESH_FAILED_PREFIX = 'Refresh failed: ';
 // Narrower than `LOCATION_SHAPES`: the trigger exists for files on
 // local disk, so an http(s) URL has nothing to refresh against.
 export const REFRESH_PATH_SHAPES =
-  'must be a file:// URL, or an absolute path starting with /';
+  'must be a file:// URL or an absolute path';
 
 // Why a `?refresh_file=` value can't be used, or null when it can.
 // Rejects the shapes `toFsPath` would mangle rather than comparing a
 // path that points somewhere other than what was asked for:
-//   - Windows drive-letter and UNC `file://` URLs (`locationFsPath`
-//     drops the host — the same hazard `canonicalCollectionInput`
+//   - `file://` URLs naming another computer (`locationFsPath` drops
+//     the host — the same hazard `canonicalCollectionInput`
 //     sidesteps), and
-//   - anything resolving to bare `/`, which would overlap every local
-//     collection. `isValidLocationShape` refuses the root in the Add
-//     field for the same reason, and the two shouldn't disagree.
+//   - anything resolving to bare `/` or a whole Windows drive, which
+//     would overlap every local collection there.
+//     `isValidLocationShape` refuses them in the Add field for the same
+//     reason, and the two shouldn't disagree.
 export function refreshPathProblem(input: string): string | null {
   const value = input.trim();
-  if (!value.startsWith('/') && !isFileUrl(value)) {
+  if (!isAbsolutePath(value) && !isFileUrl(value)) {
     // Every rejection echoes the value: the caller here is usually a
     // tool that built the URL, and the path it actually sent is the
     // thing that needs fixing.
     return `Refresh path ${REFRESH_PATH_SHAPES}: ${value}`;
   }
-  if (isFileUrl(value) && isNonPosixFileUrl(value)) {
-    return `Refresh path must be a POSIX file:// URL, without a host: ${value}`;
+  if (isFileUrl(value) && isNetworkFileUrl(value)) {
+    return `Refresh path must be a file:// URL without a host: ${value}`;
   }
-  if (toFsPath(value).length <= 1) {
+  if (isFilesystemRoot(toFsPath(value))) {
     return `Refresh path must name something below the filesystem root: ${value}`;
   }
   return null;

@@ -13,6 +13,7 @@ import type { Worker } from '@playwright/test';
 import { test, expect } from '../fixtures/harness.js';
 import { findExtensionWorker } from '../../lib/harness/extension-backend.js';
 import { launchExtensionBrowser, type LaunchedExtensionBrowser } from '../../lib/harness/extension-launch.js';
+import { appPath } from '../fixtures/scripts-dir.js';
 import { UserscriptServer } from '../fixtures/userscript-server.js';
 import { CONTAINER_TARGET_ONLY, LISTED_BY_LOCATION, RUN_COLLECTION_LOCKED } from '../../lib/sm-dev-protocol.js';
 
@@ -65,8 +66,8 @@ test('collection list and script list, with no run', async ({ scriptsDir }) => {
   expect(listed[0]).toBe('Collections in SourceMonkey:');
   // A directory collection is named by its path, so its location isn't
   // said again.
-  const a = path.join(scriptsDir.path, 'a');
-  expect(listed.slice(1, 3)).toEqual([`  C1: ${a} (directory): 1 script`, `  C2: ${path.join(scriptsDir.path, 'b')} (directory): 1 script`]);
+  const a = appPath(path.join(scriptsDir.path, 'a'));
+  expect(listed.slice(1, 3)).toEqual([`  C1: ${a} (directory): 1 script`, `  C2: ${appPath(path.join(scriptsDir.path, 'b'))} (directory): 1 script`]);
 
   const json = JSON.parse((await cli('--json', 'collection', 'list')).stdout);
   expect(json.command).toBe('collection list');
@@ -171,12 +172,12 @@ test('print --file and save read the installed @require and @resource files', as
   try {
     const saved = await cli('script', 'E1', 'save', out);
     expect(saved.stderr).toBe('');
-    expect(saved.stdout).toBe(`Saved E1: One to ${out}: 3 files\n  ${out}/one.user.js\n  ${out}/lib/util.js\n  ${out}/lib/data.json\n`);
+    expect(saved.stdout).toBe(`Saved E1: One to ${out}: 3 files\n  ${path.join(out, 'one.user.js')}\n  ${path.join(out, 'lib/util.js')}\n  ${path.join(out, 'lib/data.json')}\n`);
     expect(readFileSync(path.join(out, 'one.user.js'), 'utf8')).toBe(readFileSync(file, 'utf8'));
     expect(readFileSync(path.join(out, 'lib/data.json'), 'utf8')).toBe('{"a": 1}\n');
     const again = await cli('script', 'E1', 'save', out, '--include', 'requires');
     expect(again.code).not.toBe(0);
-    expect(again.stdout + again.stderr).toContain(`These files already exist. Use --force to replace them:\n  ${out}/lib/util.js\n`);
+    expect(again.stdout + again.stderr).toContain(`These files already exist. Use --force to replace them:\n  ${path.join(out, 'lib/util.js')}\n`);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -206,7 +207,7 @@ test('show, print and save give a script\'s @icon and site icons', async ({ scri
     const saved = await cli('script', 'E1', 'save', out, '--include', 'all,site-icons');
     expect(saved.stderr).toBe('');
     expect(saved.stdout).toBe(
-      `Saved E1: One to ${out}: 2 files and 1 site icon\n  ${out}/one.user.js\n  ${out}/img/logo.svg\nSite icons, in page order:\n  ${out}/${named}  ${site}/app/\n`,
+      `Saved E1: One to ${out}: 2 files and 1 site icon\n  ${path.join(out, 'one.user.js')}\n  ${path.join(out, 'img/logo.svg')}\nSite icons, in page order:\n  ${path.join(out, named)}  ${site}/app/\n`,
     );
     expect(readFileSync(path.join(out, named), 'utf8')).toBe(svg('red'));
     expect(readFileSync(path.join(out, 'img/logo.svg'), 'utf8')).toBe(svg('blue'));
@@ -233,7 +234,7 @@ test('show, print, enable, disable and refresh, with no run', async ({ scriptsDi
     meta: { name: 'One', match: ['https://example.com/*'], grant: ['GM_setValue'], extra: ['// @version 1.2', '// @description Does one thing'] },
     body: '',
   });
-  const dir = path.join(scriptsDir.path, 'a');
+  const dir = appPath(path.join(scriptsDir.path, 'a'));
   await worker.evaluate((d) => (self as unknown as Sm).SourceMonkey.addCollection(d), dir);
 
   const shown = await cli('collection', 'C1', 'show');
@@ -308,7 +309,7 @@ test('install, uninstall and move', async ({ scriptsDir }) => {
   // A directory's scripts come from its files.
   // Refused before --force is asked for.
   expect((await cli('script', 'Listed', 'uninstall')).stderr).toBe(`Could not uninstall E1: Listed: ${LISTED_BY_LOCATION}\n`);
-  expect((await cli('script', 'E2', 'move', 'C1')).stderr).toContain(`Could not move E2: Solo to C1: ${path.join(scriptsDir.path, 'dir')}: ${CONTAINER_TARGET_ONLY}`);
+  expect((await cli('script', 'E2', 'move', 'C1')).stderr).toContain(`Could not move E2: Solo to C1: ${appPath(path.join(scriptsDir.path, 'dir'))}: ${CONTAINER_TARGET_ONLY}`);
   expect((await cli('script', 'install', file, '--collection', 'C1')).stderr).toContain(CONTAINER_TARGET_ONLY);
 
   expect((await cli('script', 'E2', 'uninstall')).code).toBe(1);
@@ -321,7 +322,7 @@ test('install, uninstall and move', async ({ scriptsDir }) => {
   // Another copy of a running script turns that one off, as the viewer does.
   const listed = path.join(scriptsDir.path, 'dir', 'listed.user.js');
   expect((await cli('script', 'install', listed, '--collection', 'Mine')).stdout).toBe(
-    `Installed E4: Listed in C2: Mine\n  Another version of this script was disabled: E1: Listed in collection C1: ${path.join(scriptsDir.path, 'dir')}\n`);
+    `Installed E4: Listed in C2: Mine\n  Another version of this script was disabled: E1: Listed in collection C1: ${appPath(path.join(scriptsDir.path, 'dir'))}\n`);
   expect(JSON.parse((await cli('script', 'E1', 'enable', '--json')).stdout)).toMatchObject({ turnedOff: [{ id: 'E4', enabled: false }] });
 
   // Moved into a disabled collection, it doesn't run, so turns nothing off.

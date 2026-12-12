@@ -114,7 +114,7 @@ export function urlPathname(input: string): string {
 // about scheme.
 function locationPathname(input: string): string {
   if (isHttpUrl(input) || isFileUrl(input)) return urlPathname(input);
-  return input;
+  return slashedPath(input);
 }
 
 // Canonical URL form for a collection input. Raw filesystem paths get
@@ -126,39 +126,69 @@ export function collectionCanonicalUrl(input: string): string {
   return pathToFileUrl(input);
 }
 
+// A Windows path with its drive, as a person or Chrome writes it:
+// `C:\Users\me` or `C:/Users/me`.
+const DRIVE_PATH_RE = /^[A-Za-z]:[\\/]/;
+
+// True for an absolute path on this computer: one starting with `/`, or
+// with a Windows drive. Not a Windows network path (`\\server\share`),
+// which SourceMonkey doesn't load from.
+export function isAbsolutePath(input: string): boolean {
+  return input.startsWith('/') || DRIVE_PATH_RE.test(input);
+}
+
+// The one spelling of a path that the code compares, splits and stores.
+// A Windows path gets `/` between its parts and a capital drive letter
+// (`C:/Users/me`), so the rest of the code splits every path on `/`.
+// Any other input comes back as it is: a `\` in a POSIX path is part of
+// a name.
+function slashedPath(input: string): string {
+  if (!DRIVE_PATH_RE.test(input)) return input;
+  return input[0]!.toUpperCase() + input.slice(1).replace(/\\/g, '/');
+}
+
+// A path spelled as Windows gives it, for Chrome APIs that compare one
+// with their own: `C:\Users\me`. A POSIX path comes back as it is.
+export function nativePath(path: string): string {
+  return DRIVE_PATH_RE.test(path) ? path.replace(/\//g, '\\') : path;
+}
+
 // Inverse of collectionCanonicalUrl for local inputs: a file:// URL
-// turns into the absolute filesystem path it points at; a raw path
-// passes through. Lets the local directory/single-file branches accept
-// the URL form the user typed without each branch having to
-// special-case the parse. Percent-encoded segments (e.g.
-// `my%20scripts`) are decoded so downstream path helpers see the
-// on-disk name verbatim.
+// turns into the absolute filesystem path it points at, and a raw path
+// comes back in the spelling the code compares (`slashedPath`). Lets
+// the local directory/single-file branches accept the URL form the user
+// typed without each branch having to special-case the parse.
+// Percent-encoded segments (e.g. `my%20scripts`) are decoded so
+// downstream path helpers see the on-disk name verbatim.
 export function locationFsPath(input: string): string {
-  if (!isFileUrl(input)) return input;
+  if (!isFileUrl(input)) return slashedPath(input);
   try {
-    return decodeURIComponent(new URL(input).pathname);
+    const path = decodeURIComponent(new URL(input).pathname);
+    // `file:///C:/x` has the pathname `/C:/x`.
+    return /^\/[A-Za-z]:(\/|$)/.test(path) ? slashedPath(path.slice(1)) : path;
   } catch {
     return input;  // unparseable URL → let the caller's I/O fail with a clearer message
   }
 }
 
-// Windows drive-letter (`file:///C:/…`) and UNC (`file://server/…`)
-// URLs. `locationFsPath` mangles both — it strips only the leading POSIX
-// slash and discards `host` — so the canonicalizer below leaves them
-// as URLs rather than producing a path that points somewhere else.
-// The rest of the module is POSIX-only by design (see `pathToFileUrl`,
-// `parentDir`), so this is containment, not Windows support.
-// Exported because the collections page's `?refresh_file=` validator
-// has to refuse the same two shapes before comparing paths — a mangled
-// path there would silently match the wrong local collection.
-export function isNonPosixFileUrl(input: string): boolean {
-  let u: URL;
+// Whether a path names the top of the filesystem or of a Windows drive,
+// however it is spelled. Scanning it would walk the whole disk, so every
+// spelling has to be refused, not just the bare one: `//`, `/.`,
+// `/../..` and `C:/.` all land there. A path built only from separators
+// and dots can't name anything else.
+export function isFilesystemRoot(path: string): boolean {
+  return /^([A-Za-z]:)?[\\/.]*$/.test(path.trim());
+}
+
+// A `file://` URL that names another computer (`file://server/…`, a
+// Windows network path). `locationFsPath` drops the host, which would
+// give a path somewhere else, so callers leave or refuse these URLs.
+export function isNetworkFileUrl(input: string): boolean {
   try {
-    u = new URL(input);
+    return new URL(input).host !== '';
   } catch {
     return false;
   }
-  return u.host !== '' || /^\/[A-Za-z]:/.test(u.pathname);
 }
 
 // One canonical spelling for a collection input, so every entry point
@@ -170,8 +200,9 @@ export function isNonPosixFileUrl(input: string): boolean {
 // The bare filesystem path is the winner because it is what the path
 // field (the oldest and most common route) has always stored. http(s)
 // inputs pass through untouched — there is only one spelling of those.
+// A Windows path gets one spelling too (`C:/Users/me`).
 export function canonicalCollectionInput(input: string): string {
-  if (!isFileUrl(input) || isNonPosixFileUrl(input)) return input;
+  if (isFileUrl(input) && isNetworkFileUrl(input)) return input;
   return locationFsPath(input);
 }
 
@@ -199,10 +230,13 @@ export function isManifestCollection(input: string): boolean {
 
 // Build a file:// URL from an absolute filesystem path, percent-encoding
 // each segment so spaces and other reserved characters produce a valid
-// URL. POSIX paths get the conventional `file://` + leading slash.
+// URL. POSIX paths get the conventional `file://` + leading slash. A
+// Windows drive keeps its `:`, as in `file:///C:/Users/me`.
 export function pathToFileUrl(absolutePath: string): string {
-  const trimmed = absolutePath.replace(/\/+$/, '');
-  const encoded = trimmed.split('/').map(encodeURIComponent).join('/');
+  const trimmed = slashedPath(absolutePath).replace(/\/+$/, '');
+  const encoded = trimmed.split('/')
+    .map((part, i) => (i === 0 && /^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)))
+    .join('/');
   return encoded.startsWith('/') ? `file://${encoded}` : `file:///${encoded}`;
 }
 
@@ -211,8 +245,9 @@ export function joinPath(base: string, child: string): string {
 }
 
 
-// Return the parent directory of an absolute POSIX path. The result
-// has no trailing slash; for a top-level path like `/foo` returns `/`.
+// Return the parent directory of an absolute path, as `locationFsPath`
+// spells it. The result has no trailing slash; for a top-level path like
+// `/foo` returns `/`, and for `C:/foo`, `C:`.
 export function parentDir(absolutePath: string): string {
   const trimmed = absolutePath.replace(/\/+$/, '');
   const slash = trimmed.lastIndexOf('/');
@@ -221,8 +256,8 @@ export function parentDir(absolutePath: string): string {
   return trimmed.slice(0, slash);
 }
 
-// Return the leaf name of an absolute POSIX path (the part after the
-// last `/`). Trailing slashes are stripped first.
+// Return the leaf name of an absolute path, as `locationFsPath` spells
+// it (the part after the last `/`). Trailing slashes are stripped first.
 export function baseName(absolutePath: string): string {
   const trimmed = absolutePath.replace(/\/+$/, '');
   const slash = trimmed.lastIndexOf('/');

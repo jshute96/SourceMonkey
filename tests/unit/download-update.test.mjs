@@ -1,7 +1,7 @@
 // `download-scripts.mjs --update` and `record-results.mjs list --stale`, `--gone`
 // and `--not-gone`, run as the real CLIs against a local stand-in for Greasy Fork's API and file host.
 
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,6 +11,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { mirrorUrl } from '../../greasyfork-testing/corpus.mjs';
+
+// The corpus keeps each file under its URL, with any port and query, and
+// Windows doesn't allow their `:` and `?` in a file name.
+const test = (name, fn) => nodeTest(name, { skip: process.platform === 'win32' && 'The corpus can\'t be kept on Windows' }, fn);
 
 const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -192,7 +196,7 @@ test('--update stops at a 429, and the next run picks up what it missed', async 
   assert.equal(env.load().scripts[1].listing.updated_date, '2026-06-01');
 });
 
-test('--update refuses --force and --include', async () => {
+nodeTest('--update refuses --force and --include', async () => {
   for (const args of [['--force'], ['--include', 'scripts']]) {
     await assert.rejects(
       execFileAsync(process.execPath, [path.join(tools, 'download-scripts.mjs'), '--update', ...args]),
@@ -201,7 +205,7 @@ test('--update refuses --force and --include', async () => {
   }
 });
 
-test('mirrorUrl keeps a pinned version pinned', () => {
+nodeTest('mirrorUrl keeps a pinned version pinned', () => {
   const mirror = 'https://update.greasyfork.org';
   assert.equal(mirrorUrl('https://greasyfork.org/scripts/1-lib/code/L.js'), `${mirror}/scripts/1/L.js`);
   assert.equal(mirrorUrl('https://greasyfork.org/en/scripts/1-lib/code/L.js?version=7'), `${mirror}/scripts/1/7/L.js`);

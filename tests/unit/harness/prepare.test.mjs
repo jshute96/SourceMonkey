@@ -254,6 +254,12 @@ test('withDefaultScheme reads an existing file, or a word not starting with a ho
   assert.equal(withDefaultScheme('.hidden.example/x'), here('.hidden.example/x'));
 });
 
+test('withDefaultScheme reads a path with backslashes as a file on Windows', { skip: process.platform !== 'win32' }, () => {
+  for (const given of ['pages\\no-such-page.html', 'C:\\no-such-folder\\x.html']) {
+    assert.equal(withDefaultScheme(given), pathToFileURL(path.resolve(given)).toString());
+  }
+});
+
 test('withDefaultScheme adds http:// only where a URL has no scheme', () => {
   assert.equal(withDefaultScheme('example.com/x'), 'http://example.com/x');
   assert.equal(withDefaultScheme('localhost:8080/x'), 'http://localhost:8080/x');
@@ -261,7 +267,7 @@ test('withDefaultScheme adds http:// only where a URL has no scheme', () => {
   assert.equal(withDefaultScheme('about:blank'), 'about:blank');
   assert.equal(withDefaultScheme('file:/tmp/x.html'), 'file:/tmp/x.html');
   // A path is a local file, not a host.
-  assert.equal(withDefaultScheme('/tmp/x.html'), 'file:///tmp/x.html');
+  assert.equal(withDefaultScheme('/tmp/x.html'), pathToFileURL(path.resolve('/tmp/x.html')).toString());
   assert.equal(withDefaultScheme('./x.html'), pathToFileURL(path.resolve('x.html')).toString());
 });
 

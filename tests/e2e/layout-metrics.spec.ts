@@ -90,8 +90,7 @@ test.describe('layout metrics', () => {
 
     const tops = await offsets(page, 'tbody .toggle input');
     expect(tops.length).toBeGreaterThan(5);
-    expect(new Set(tops).size).toBe(1);
-    expect(tops[0]).toBe(0);
+    expect([...new Set(tops)]).toEqual([0]);
 
     // The wrapped row is only coverage while it really wraps.
     const heights = await page.evaluate(() =>
@@ -188,8 +187,7 @@ test.describe('layout metrics', () => {
 
     const tops = await offsets(page, '.settings-row input[type=checkbox]');
     expect(tops.length).toBeGreaterThan(1);
-    expect(new Set(tops).size).toBe(1);
-    expect(tops[0]).toBe(0);
+    expect([...new Set(tops)]).toEqual([0]);
     await page.close();
   });
 });

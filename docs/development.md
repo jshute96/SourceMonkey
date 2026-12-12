@@ -111,6 +111,59 @@ pnpm run test:e2e:vm:headed
 - [cross-manager-test-results.md](cross-manager-test-results.md) lists
   the latest results and where the managers differ.
 
+## Keeping it working on macOS and Windows
+
+GitHub runs the tests on Linux, macOS and Windows for each push to `main`
+([testing.md](testing.md#github-actions)). These are the habits that keep
+those runs passing.
+
+### Paths
+
+- Inside the extension, a Windows path always has one spelling, with `/`
+  between its parts: `C:/Users/me`. Rules and limits are in
+  [file-access.md](file-access.md#windows-paths).
+- Build, test and convert paths with the helpers in `src/file-locations.ts`
+  (`isAbsolutePath`, `joinPath`, `pathToFileUrl`, `nativePath`,
+  `canonicalCollectionInput`). Don't join strings with `/` or check for a
+  leading `/`.
+- In tests, take paths from `ScriptsDir` (`tests/fixtures/scripts-dir.ts`):
+  `path` and `file()` in the extension's spelling, `fileUrl` for URLs, and
+  `native: true` for what sm-dev shows.
+- Temp folders can have more than one spelling. On macOS, `/var` links to
+  `/private/var`. On GitHub's Windows machines, the temp folder can show
+  the short name `RUNNER~1`. Compare paths after `realpathSync`.
+
+### Keys, clicks and layout
+
+- Use `ControlOrMeta` in tests for Ctrl on Linux and Windows and Cmd on
+  macOS.
+- On Windows, a middle click starts autoscroll, and the link then doesn't
+  open. Code that opens a tab on a middle click calls `stopAutoscroll`
+  (`src/extension/page-links.ts`).
+- Fonts differ between the systems. Tests shouldn't expect sizes or
+  positions measured on one system. Keep the layout rules in
+  [architecture.md](architecture.md#whole-pixel-metrics).
+
+### Shell commands and files
+
+- Package scripts and tests can't count on a POSIX shell, `FOO=1 cmd`,
+  signals or GNU-only tools. Use Node for these, or skip the test on the
+  systems that lack what it needs, and give the reason in the skip.
+- Windows can't delete a file or folder that a program still has open, such
+  as a profile Chrome is still closing. Test cleanup that can run into one
+  retries the delete, like `removeDir` in
+  `tests/harness/browser-launch.spec.ts`.
+- Python's text mode writes `\r\n` line endings on Windows. Python scripts
+  that write files or output that must keep `\n` write bytes, or set
+  `newline="\n"`. `relpath` gives `\` on Windows, so links and paths in
+  written files use `.as_posix()` or replace `os.sep`.
+
+### Fixing a failure on another system
+
+- When a test fails only on macOS or Windows, rerun just that test there
+  while fixing it, from a branch, instead of waiting for a full run. How to
+  start such a run: [testing.md](testing.md#running-part-of-the-tests).
+
 ## Code layout
 
 - `src/`: source (TypeScript, the manifest and HTML pages). See

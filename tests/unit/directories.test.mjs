@@ -30,6 +30,8 @@ import {
   collectionKind,
   containerKindForSingleFileInput,
   isManifestCollection,
+  isValidLocationShape,
+  nativePath,
   collectionCanonicalUrl,
   locationFsPath,
   parentDir,
@@ -239,14 +241,39 @@ test('canonicalCollectionInput gives one spelling per local file', () => {
   );
 });
 
-test('canonicalCollectionInput leaves non-POSIX file URLs alone', () => {
-  // Collapsing these would corrupt them: the drive letter becomes a
-  // path segment (and gets its colon percent-encoded on the way back),
-  // and a UNC host is dropped entirely — pointing at a different file.
-  // Keeping the URL form means they behave exactly as they did before
-  // canonicalization existed.
-  assert.equal(canonicalCollectionInput('file:///C:/Users/me/foo.user.js'), 'file:///C:/Users/me/foo.user.js');
+test('canonicalCollectionInput leaves a URL naming another computer alone', () => {
+  // The bare path would drop the host and name a different file.
   assert.equal(canonicalCollectionInput('file://server/share/foo.user.js'), 'file://server/share/foo.user.js');
+});
+
+test('a Windows path has one spelling, whichever way it is given', () => {
+  for (const given of [
+    'C:\\Users\\me\\my scripts\\foo.user.js',
+    'c:/Users/me/my scripts/foo.user.js',
+    'file:///C:/Users/me/my%20scripts/foo.user.js',
+    'file:///c:/Users/me/my%20scripts/foo.user.js',
+  ]) {
+    assert.equal(canonicalCollectionInput(given), 'C:/Users/me/my scripts/foo.user.js', given);
+    assert.equal(pathToFileUrl(canonicalCollectionInput(given)), 'file:///C:/Users/me/my%20scripts/foo.user.js', given);
+  }
+  // A folder's scripts, and the folder above one.
+  assert.equal(scriptFileUrl('C:\\lib', 'sub/a#1.user.js'), 'file:///C:/lib/sub/a%231.user.js');
+  assert.equal(scriptAbsolutePath('C:/lib', 'sub/a.user.js'), 'C:/lib/sub/a.user.js');
+  assert.equal(pathToFileUrl(parentDir('C:/a.user.js')) + '/', 'file:///C:/');
+  assert.equal(isManifestCollection('C:\\lib\\script_manifest.json'), true);
+  assert.equal(nativePath('C:/lib/a.user.js'), 'C:\\lib\\a.user.js');
+  // A `\` in a POSIX path is part of a name.
+  assert.equal(canonicalCollectionInput('/home/me/a\\b.user.js'), '/home/me/a\\b.user.js');
+  assert.equal(nativePath('/home/me/a.user.js'), '/home/me/a.user.js');
+});
+
+test('isValidLocationShape takes absolute paths, except the top of the filesystem', () => {
+  for (const good of ['/home/me', 'C:\\Users\\me', 'd:/scripts', 'file:///C:/scripts', 'https://x.test/a']) {
+    assert.equal(isValidLocationShape(good), true, good);
+  }
+  for (const bad of ['/', '//', '/..', 'C:', 'C:\\', 'c:/.', 'file:///C:/', 'file:///C:', 'scripts', 'C:scripts', '\\\\server\\share']) {
+    assert.equal(isValidLocationShape(bad), false, bad);
+  }
 });
 
 test('scriptFileUrl resolves container scripts to their URL/path form', () => {

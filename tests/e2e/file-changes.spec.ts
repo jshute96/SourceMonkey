@@ -176,7 +176,7 @@ test.describe('file-change chips', () => {
         body: '',
       });
     }
-    const manifestPath = path.join(scriptsDir.path, 'script_manifest.json');
+    const manifestPath = path.posix.join(scriptsDir.path, 'script_manifest.json');
     fs.writeFileSync(manifestPath, JSON.stringify(['a.user.js', 'b.user.js']));
     const collection = await sm.addCollection(manifestPath);
     // The scan recorded a listing stat for each file:// entry, which is
@@ -234,7 +234,7 @@ test.describe('file-change chips', () => {
       meta: { name: 'Solo', match: ['https://example.com/*'] },
       body: '',
     });
-    const file = path.join(scriptsDir.path, 'solo.user.js');
+    const file = path.posix.join(scriptsDir.path, 'solo.user.js');
     const collection = await sm.addCollection(file);
     const row = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
     expect(row.fsMtime).toBeDefined();
@@ -275,7 +275,7 @@ test.describe('file-change chips', () => {
       meta: { name: 'Shared', match: ['https://example.com/*'] },
       body: '',
     });
-    const manifestPath = path.join(scriptsDir.path, 'script_manifest.json');
+    const manifestPath = path.posix.join(scriptsDir.path, 'script_manifest.json');
     fs.writeFileSync(manifestPath, JSON.stringify(['shared.user.js']));
     const dir = await sm.addCollection(scriptsDir.path);
     const man = await sm.addCollection(manifestPath);

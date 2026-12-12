@@ -186,6 +186,12 @@ user before elaborating further. Default to action over planning.
     path resolves there.
   - `tests/unit/source-layout.test.mjs` checks this.
 
+## macOS and Windows
+- SourceMonkey, sm-dev and the tests run on Linux, macOS and Windows.
+  Before changing code or tests that handle paths, run shell commands or
+  measure layout, read
+  [docs/development.md](docs/development.md#keeping-it-working-on-macos-and-windows).
+
 ## Running tests
 - See `docs/testing.md` for the full layout and harness details.
 - To run a single test file:

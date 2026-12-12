@@ -17,11 +17,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { alive } from '../../lib/harness/browser-process.js';
+import { shellWord } from '../../lib/harness/command-lines.js';
 import { stuckTabs } from '../../lib/harness/stuck-tabs.js';
 import { launchDebugBrowser, openTab } from '../fixtures/debug-browser.js';
 import { test, expect } from '../fixtures/harness.js';
 
 const CLI = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
+
+// The output naming a run's log, and the link to it by the run's id, which
+// isn't made on Windows.
+const OUTPUT_LOG = process.platform === 'win32' ? /^\[sm-dev\] Output log: (\S+\.log)$/m : /^\[sm-dev\] Output log: (\S+\.log) \(D1\.log\)$/m;
+
+function expectLink(log: string, name: string): void {
+  if (process.platform !== 'win32') expect(readlinkSync(path.join(path.dirname(log), 'D1.log'))).toBe(name);
+}
 
 interface Run {
   proc: ChildProcess;
@@ -222,7 +231,7 @@ test('a background run is listed, takes sent commands, and stops', async ({ fixt
     expect((await setup.cli('menu', 'Say hi')).sort()).toEqual(['[script log] [remote] hi', '[sm-dev] Fired "Say hi"']);
     // The run's own stream, which the sm-dev that started it follows,
     // says what it was sent.
-    await run.waitFor(/^remote:arg > menu 'Say hi'$/);
+    await run.waitFor(/^remote:arg > menu ['"]Say hi['"]$/);
     // A command that only inspects answered the sender alone.
     expect(run.lines.some((l) => /^Run: D1 |^remote:arg > status$/.test(l))).toBe(false);
     // A reload is done once the script has started again and its body
@@ -331,7 +340,7 @@ test('a wait or status from one client runs beside another client\'s commands', 
     expect(waited).toBe(false);
     // The waiting client follows the run, so it sees the other
     // client's command, headed by its echo.
-    expect(await waiting).toEqual(["remote:arg > eval '1234 * 2'", '2468']);
+    expect(await waiting).toEqual([`remote:arg > eval ${shellWord('1234 * 2')}`, '2468']);
     // The run's own stream shows both.
     await run.waitFor(/^remote:arg > wait 8s$/);
     await run.waitFor(/^2468$/);
@@ -358,7 +367,7 @@ test('a background run\'s startup output is colored as validate\'s is, and its l
     expect(warning.startsWith('\x1b[1m\x1b[35m')).toBe(true);
     // The same lines `validate` prints.
     expect(validated).toEqual(expect.arrayContaining([okLine, warning]));
-    const log = lines.at(-1)!.match(/Output log: \S*?(\/\S+\.log)/)![1];
+    const log = lines.at(-1)!.match(/Output log: .*?([A-Z]:\\\S+\.log|\/\S+\.log)/)![1];
     expect(readFileSync(log, 'utf8')).not.toContain('\x1b[');
   } finally {
     await setup.cleanup();
@@ -382,7 +391,7 @@ test('start --detach returns once started, is replaced by the next unless --new,
     expect(first).toContain(`[event] Detached started on ${url}`);
     expect(first).toContain('[script log] [detached] body ran');
     expect(first.at(-2)).toBe('[sm-dev] Run D1 now running detached, with idle timeout 30 minutes');
-    const log = first.at(-1)!.match(/^\[sm-dev\] Output log: (\S+\.log) \(D1\.log\)$/)![1];
+    const log = first.at(-1)!.match(OUTPUT_LOG)![1];
     expect(path.basename(log)).toMatch(/^sm-dev-\d{8}-\d{6}-\d{3}\.log$/);
     // Stamped in the file, though not as printed.
     // First, the browser it's using.
@@ -390,7 +399,7 @@ test('start --detach returns once started, is replaced by the next unless --new,
     expect(first[0]).toMatch(/^\[sm-dev\] Connected to headless browser /);
     expect(first[1]).toMatch(/^\[sm-dev\] Started as run D1\. /);
     // Found by the run's id too.
-    expect(readlinkSync(path.join(path.dirname(log), 'D1.log'))).toBe(path.basename(log));
+    expectLink(log, path.basename(log));
     expect(await setup.cli('eval', 'document.title')).toEqual(['"target"']);
 
     // With --new, another beside it. Six seconds with nothing sent,
@@ -426,9 +435,9 @@ test('start --detach returns once started, is replaced by the next unless --new,
     expect(readFileSync(log, 'utf8')).toMatch(/ \[sm-dev\] Run D1 ended\n/);
     expect(next.at(-2)).toMatch(/^\[sm-dev\] Run D1 now running detached/);
     // The id's link moved on to the new run's log.
-    const nextLog = next.at(-1)!.match(/^\[sm-dev\] Output log: (\S+\.log) \(D1\.log\)$/)![1];
+    const nextLog = next.at(-1)!.match(OUTPUT_LOG)![1];
     expect(nextLog).not.toBe(log);
-    expect(readlinkSync(path.join(path.dirname(log), 'D1.log'))).toBe(path.basename(nextLog));
+    expectLink(log, path.basename(nextLog));
     expect(await ids()).toEqual(['Run', 'D1']);
   } finally {
     await setup.cli('stop', '--all');
@@ -457,7 +466,7 @@ test('one line starts a run, sends it commands, and stops it unless detached', a
     expect(logLine).toBeDefined();
     expect(out.at(-1)).toBe(`[sm-dev] Output log: ${logLine!.slice('Log: '.length)}`);
     expect(out.slice(-3, -1)).toEqual(['[sm-dev] Stopping run D1', '[sm-dev] Run D1 ended']);
-    expect(out.at(-1)).toMatch(/^\[sm-dev\] Output log: \S+ \(D1\.log\)$/);
+    expect(out.at(-1)).toMatch(OUTPUT_LOG);
     expect(await setup.cli('list')).toEqual(['No sm-dev runs are active']);
     // The same with the commands from stdin.
     const piped = await setup.piped('eval document.title\n', '--stdin', ...start);
@@ -558,7 +567,7 @@ test('a run logs its stream and the commands that change something', async ({ fi
     proc.stdout!.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
     proc.stdin!.end('status\neval {{\n1 + 1\n}}\nexit\n');
     await exited(proc);
-    const log = stdout.match(/^\[sm-dev\] Output log: (\S+) \(D1\.log\)$/m)![1];
+    const log = stdout.match(OUTPUT_LOG)![1];
     const lines = readFileSync(log, 'utf8').trim().split('\n').map((l) => l.replace(/^\d{8}-\d{6}-\d{3} /, ''));
     expect(lines).toContain('[script log] [logged] body ran');
     // A command that changes something, as written, with its reply.
@@ -569,7 +578,7 @@ test('a run logs its stream and the commands that change something', async ({ fi
     // One that only looks, and its reply, aren't in it.
     expect(lines).not.toContain('primary:stdin > status');
     expect(lines.some((l) => l.startsWith('Run: D1'))).toBe(false);
-    expect(readlinkSync(path.join(path.dirname(log), 'D1.log'))).toBe(path.basename(log));
+    expectLink(log, path.basename(log));
   } finally {
     await setup.cli('stop', '--all');
     await setup.cleanup();
@@ -592,7 +601,8 @@ test('a tab stopped on a dialog is named, and waited for, before the run connect
     // Its title, then its address.
     expect(await given.waitFor(/^  \S/)).toMatch(new RegExp(`^  (\\S+  )?${stuckUrl.replace(/[.?]/g, '\\$&')}$`));
     given.proc.kill('SIGTERM');
-    expect(await within(exited(given.proc), 5000)).toBe(130);
+    // Windows ends it outright, with no signal to handle.
+    expect(await within(exited(given.proc), 5000)).toBe(process.platform === 'win32' ? null : 130);
 
     // Once the tab is gone, the run connects.
     const run = setup.startRun(args);

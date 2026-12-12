@@ -17,6 +17,9 @@ const CLI = fileURLToPath(new URL('../../../lib/harness/cli.js', import.meta.url
 delete process.env.FORCE_COLOR;
 const SCRIPT = fileURLToPath(new URL('../../../userscripts/examples/gm-menu/gm-menu.user.js', import.meta.url));
 
+// The quotes a suggested command uses, which cmd.exe takes only as double ones.
+const Q = process.platform === 'win32' ? '"' : '\'';
+
 function run(...args) {
   return cliLine('start', ...args);
 }
@@ -28,7 +31,7 @@ function cliLine(...args) {
 }
 
 test('--version alone prints the version and package directory, and reads no stdin', () => {
-  const root = fileURLToPath(new URL('../../../', import.meta.url)).replace(/\/$/, '');
+  const root = fileURLToPath(new URL('../../../', import.meta.url)).replace(/[\\/]$/, '');
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   // Piped stdin with commands in it, which --version alone leaves unread.
   const r = spawnSync(process.execPath, [CLI, '--version'], { encoding: 'utf8', input: 'status\n' });
@@ -532,8 +535,8 @@ test('several commands on a line are checked before any runs, then run in order,
   assert.equal(bad.stderr, [
     'arg > evel 1',
     'ERROR: Unknown command: `evel`. Did you mean `eval`? Use `sm-dev help commands` to list the commands.',
-    'arg > \'status',
-    'bogus\'',
+    `arg > ${Q}status`,
+    `bogus${Q}`,
     'ERROR: `bogus` is not a command a run takes. Use `sm-dev help commands` to list them.',
     'arg > stop x',
     'ERROR: The run ID x is not valid. Run IDs are D and then letters, digits, _ or -. Did you mean `stop Dx`?',

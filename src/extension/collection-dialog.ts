@@ -53,7 +53,7 @@ import { previewUrl } from '../script-display.js';
 import { openExtensionTab } from './page-links.js';
 import { setGlyphButton, setGlyphButtonLabel } from './glyph.js';
 import { makeCopyButton } from './copy-button.js';
-import { isFileUrl, isHttpUrl, isManifestCollection, pathToFileUrl } from '../file-locations.js';
+import { isAbsolutePath, isFileUrl, isHttpUrl, isManifestCollection, pathToFileUrl } from '../file-locations.js';
 
 export interface CollectionDialogRequest {
   mode: 'create' | 'edit';
@@ -715,7 +715,7 @@ function locationLink(value: string): string {
       return '';
     }
   }
-  return v.startsWith('/') ? pathToFileUrl(v) : '';
+  return isAbsolutePath(v) ? pathToFileUrl(v) : '';
 }
 
 // What the location box holds, in the words its buttons use: a URL, or

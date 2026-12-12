@@ -12,7 +12,7 @@
 import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
 import { UserscriptServer } from '../fixtures/userscript-server';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, appPath, fileUrl } from '../fixtures/scripts-dir';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -77,7 +77,7 @@ test.describe('local copy of a script', () => {
   // test with an empty copies directory, or the previous test's files
   // would be "already there".
   test.beforeEach(async ({ downloadsDir }) => {
-    fs.rmSync(path.join(downloadsDir!, 'SourceMonkey'), { recursive: true, force: true });
+    fs.rmSync(path.posix.join(appPath(downloadsDir!), 'SourceMonkey'), { recursive: true, force: true });
     server = await UserscriptServer.start();
   });
   test.afterEach(async () => {
@@ -138,7 +138,7 @@ test.describe('local copy of a script', () => {
     const copyId = await copyAndWait(page, originalId);
 
     // On disk, under Downloads/SourceMonkey, with only the header edits.
-    const file = path.join(downloadsDir!, 'SourceMonkey', 'hello.user.js');
+    const file = path.posix.join(appPath(downloadsDir!), 'SourceMonkey', 'hello.user.js');
     expect(fs.readFileSync(file, 'utf8')).toBe(scriptWith({
       name: 'Hello', version: '1.2-local', description: 'My edit',
       extra: [`// @downloadURL ${url}`],
@@ -146,7 +146,7 @@ test.describe('local copy of a script', () => {
 
     // The collection: at that directory, seeded name, holding the copy.
     const collections = await sm.getCollections() as { id: string; path: string; displayName?: string; scriptIds: string[] }[];
-    const copies = collections.find((c) => c.path === path.join(downloadsDir!, 'SourceMonkey'));
+    const copies = collections.find((c) => c.path === path.posix.join(appPath(downloadsDir!), 'SourceMonkey'));
     expect(copies).toBeDefined();
     expect(copies!.displayName).toBe('Scripts copied in Downloads');
     expect(copies!.scriptIds).toEqual([copyId]);
@@ -159,7 +159,7 @@ test.describe('local copy of a script', () => {
     // The setting: where Downloads is, and which collection is ours.
     const sw = await getServiceWorker();
     const setting = await sw.evaluate(() => chrome.storage.local.get('smDownloadsCopies'));
-    expect(setting.smDownloadsCopies).toEqual({ downloadsDir, collectionId: copies!.id });
+    expect(setting.smDownloadsCopies).toEqual({ downloadsDir: appPath(downloadsDir!), collectionId: copies!.id });
 
     // The copy runs; the original was swept off.
     expect((await sm.getCollectionWithScripts(def!.id))!.scripts[0].enabled).toBe(false);
@@ -178,7 +178,7 @@ test.describe('local copy of a script', () => {
 
     // The Options page shows what was learned.
     await page.goto(`chrome-extension://${extensionId}/options.html`);
-    await expect(page.locator('#downloads-dir')).toHaveValue(downloadsDir!);
+    await expect(page.locator('#downloads-dir')).toHaveValue(appPath(downloadsDir!));
     await page.close();
   });
 
@@ -193,7 +193,7 @@ test.describe('local copy of a script', () => {
     await page.goto(viewerUrl(extensionId, originalId));
     await page.locator(COPY_BTN).click();
     const firstCopy = await copyAndWait(page, originalId);
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
 
     // Back on the original: the same name is now an installed script.
     // Replacing it is allowed — the refresh rebuilds that row from the
@@ -206,10 +206,10 @@ test.describe('local copy of a script', () => {
     await page.locator(VERSION).fill('1-local.2');
     const replaced = await copyAndWait(page, originalId);
     expect(replaced).toBe(firstCopy);
-    expect(fs.readFileSync(path.join(copiesDir, 'hello.user.js'), 'utf8')).toContain('@version     1-local.2');
+    expect(fs.readFileSync(path.posix.join(copiesDir, 'hello.user.js'), 'utf8')).toContain('@version     1-local.2');
 
     // A stray file nothing has registered: replaceable all the same.
-    fs.writeFileSync(path.join(copiesDir, 'stray.user.js'), 'old');
+    fs.writeFileSync(path.posix.join(copiesDir, 'stray.user.js'), 'old');
     await page.goto(viewerUrl(extensionId, originalId));
     await page.locator(COPY_BTN).click();
     await page.locator(FILE_NAME).fill('stray.user.js');
@@ -217,7 +217,7 @@ test.describe('local copy of a script', () => {
     await expect(page.locator(CONFIRM)).toHaveText('Replace');
     const secondCopy = await copyAndWait(page, originalId);
     expect(secondCopy).not.toBe(firstCopy);
-    expect(fs.readFileSync(path.join(copiesDir, 'stray.user.js'), 'utf8')).toContain('@name        Hello');
+    expect(fs.readFileSync(path.posix.join(copiesDir, 'stray.user.js'), 'utf8')).toContain('@name        Hello');
 
     // Still one collection, now holding both copies; only the newest runs.
     const collections = await sm.getCollections();
@@ -282,17 +282,17 @@ test.describe('local copy of a script', () => {
     await expect(page.locator(`${DIALOG} .dlg-deps-list`)).not.toHaveClass(/dimmed/);
     const copyId = await copyAndWait(page, originalId);
 
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    expect(fs.readFileSync(path.join(copiesDir, 'lib', 'util.js'), 'utf8')).toBe('window.__util = 1;\n');
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    expect(fs.readFileSync(path.posix.join(copiesDir, 'lib', 'util.js'), 'utf8')).toBe('window.__util = 1;\n');
     // The copy's @require line is untouched, and resolved to the local
     // file through the override lookup.
-    expect(fs.readFileSync(path.join(copiesDir, 'hello.user.js'), 'utf8')).toContain(`// @require ${libUrl}`);
+    expect(fs.readFileSync(path.posix.join(copiesDir, 'hello.user.js'), 'utf8')).toContain(`// @require ${libUrl}`);
     const collections = await sm.getCollections();
     const copies = collections.find((c) => c.path === copiesDir)!;
     const row = (await sm.getCollectionWithScripts(copies.id))!.scripts.find((s) => s.id === copyId)!;
     const requires = (row as unknown as { requires: { url: string; localUrl?: string }[] }).requires;
     expect(requires[0].url).toBe(libUrl);
-    expect(requires[0].localUrl).toBe(`file://${path.join(copiesDir, 'lib', 'util.js')}`);
+    expect(requires[0].localUrl).toBe(fileUrl(path.posix.join(copiesDir, 'lib', 'util.js')));
 
     // Copying again under another name: the dependency is what already
     // exists. It is marked in the list, and Replace applies only once
@@ -367,8 +367,8 @@ test.describe('local copy of a script', () => {
       await page.locator(DEPS).check();
       const copyId = await copyAndWait(page, originalId);
 
-      const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-      expect(fs.readFileSync(path.join(copiesDir, 'lib', 'helper.js'), 'utf8')).toBe('window.__helper = 1;\n');
+      const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+      expect(fs.readFileSync(path.posix.join(copiesDir, 'lib', 'helper.js'), 'utf8')).toBe('window.__helper = 1;\n');
       const copies = (await sm.getCollections()).find((c) => c.path === copiesDir)!;
       const row = (await sm.getCollectionWithScripts(copies.id))!.scripts.find((s) => s.id === copyId)!;
       expect(row.status).toBe('ok');
@@ -408,8 +408,8 @@ test.describe('local copy of a script', () => {
     await expect(page.locator(ERROR)).toContainText('was refused by Chrome');
 
     // Nothing registered, and nothing left on disk to be scanned in.
-    const copiesDir = path.join(downloadsDir!, 'SourceMonkey');
-    expect(fs.existsSync(path.join(copiesDir, 'hello.user.js'))).toBe(false);
+    const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
+    expect(fs.existsSync(path.posix.join(copiesDir, 'hello.user.js'))).toBe(false);
     expect(await sm.getCollections()).toHaveLength(1);
     await page.close();
   });
@@ -436,6 +436,31 @@ test.describe('local copy of a script', () => {
     await expect(page.locator(ERROR)).toHaveText('');
     const forkId = await copyAndWait(page, copyId);
     expect(forkId).not.toBe(copyId);
+    await page.close();
+  });
+
+  test('the Downloads folder setting takes an absolute path, and not the whole disk', async ({
+    extensionContext, extensionId, getServiceWorker,
+  }) => {
+    const sw = await getServiceWorker();
+    const saved = () => sw.evaluate(async () => (await chrome.storage.local.get('smDownloadsCopies')).smDownloadsCopies?.downloadsDir);
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/options.html`);
+    const status = page.locator('#downloads-dir-status');
+    const save = async (dir: string) => {
+      await page.locator('#downloads-dir').fill(dir);
+      await page.locator('#downloads-dir-save').click();
+    };
+    for (const [given, stored] of [['/home/me/Downloads/', '/home/me/Downloads'], ['C:\\Users\\me\\Downloads', 'C:/Users/me/Downloads'], ['file:///c:/Users/me/Saved%20files', 'C:/Users/me/Saved files']]) {
+      await save(given);
+      await expect(status).toHaveText('Saved');
+      expect(await saved()).toBe(stored);
+    }
+    for (const bad of ['/', 'C:\\', 'Downloads', 'file://server/Downloads']) {
+      await save(bad);
+      await expect(status).toHaveText('The Downloads folder must be an absolute path');
+      expect(await saved()).toBe('C:/Users/me/Saved files');
+    }
     await page.close();
   });
 });

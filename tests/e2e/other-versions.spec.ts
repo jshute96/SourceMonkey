@@ -12,7 +12,7 @@
 // is what runs `resetAllState()` around each test.
 
 import { test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { allScripts, type SmApi } from '../fixtures/sw-api';
 
 const PANEL = '#other-versions';
@@ -226,7 +226,7 @@ test.describe('other-versions panel', () => {
     const inFolder = (await allScripts(sm))[0];
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`,
     );
     const cell = page.locator(`${PANEL} tr[data-script-id="${inFolder.id}"] td.col-status a`);
     await expect(cell).toHaveText('OK');
@@ -291,7 +291,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`,
     );
     await expect(page.locator(`${PANEL} tr.is-offer`)).toHaveCount(1);
     await expect(page.locator(`${PANEL} tr.is-offer td.col-status`)).toHaveText('\u2014');
@@ -560,7 +560,7 @@ test.describe('other-versions panel', () => {
     const c = write('c.user.js', 'Twin Script', { namespace: ns });
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${c}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(c))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     const box = (id: string) =>
@@ -600,7 +600,7 @@ test.describe('other-versions panel', () => {
     const c = write('c.user.js', 'Twin Script', { namespace: ns });
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${c}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(c))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator(ROWS)).toHaveCount(3);   // two copies + the install offer
@@ -700,7 +700,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${b}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(b))}`,
     );
     // Two targets (the installed twin and the offer), so the header
     // Install defers to the table's offer row.
@@ -743,7 +743,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${b}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(b))}`,
     );
     await page.locator(`${PANEL} tr.is-offer button`).click();
     await page.waitForURL(/userscript\.html\?script=/);
@@ -769,7 +769,7 @@ test.describe('other-versions panel', () => {
     const collectionIds: string[] = [];
     for (const name of ['A first', 'M middle', 'Z last']) {
       const collection = await sm.createCollection({ kind: 'scripts', name });
-      await sm.installScript(`file://${path}`, { collectionId: collection!.id });
+      await sm.installScript(fileUrl(path), { collectionId: collection!.id });
       collectionIds.push(collection!.id);
     }
     await sm.syncNow();
@@ -882,7 +882,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     // A copy exists, so the table carries every action and the callout
@@ -958,7 +958,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
 
@@ -1049,7 +1049,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${bad}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(bad))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator('#install-btn')).toBeHidden();
@@ -1260,7 +1260,7 @@ test.describe('other-versions panel', () => {
     const [installed] = await allScripts(sm);
 
     const page = await extensionContext.newPage();
-    const preview = `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`;
+    const preview = `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`;
     await page.goto(preview);
     const content = page.locator(`${ROWS}[data-script-id="${installed.id}"] td.col-compare`);
     await expect(content).toHaveText('SAME');
@@ -1327,7 +1327,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator('#banner-slot')).toContainText('already installed');
@@ -1351,7 +1351,7 @@ test.describe('other-versions panel', () => {
     const path = write('fresh.user.js', 'Fresh Script');
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator('#install-callout')).toBeVisible();
@@ -1374,7 +1374,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${path}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(path))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator('#banner-slot'))
@@ -1400,7 +1400,7 @@ test.describe('other-versions panel', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`file://${b}`)}`,
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(fileUrl(b))}`,
     );
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator('#banner-slot'))

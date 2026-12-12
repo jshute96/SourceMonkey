@@ -1,7 +1,7 @@
-# Runs the test suites: on Linux and macOS for each push to main and each
-# pull request, and on Windows too when started by hand, from the
-# Actions tab or with `gh workflow run tests.yml`. A run started by hand can
-# also pick some of the tests, or run a command in their place.
+# Runs the test suites on Linux, macOS and Windows for each push to main and
+# each pull request. It can also be started by hand, from the Actions tab or
+# with `gh workflow run tests.yml`. A run started by hand can pick the
+# systems, some of the tests, or a command to run in their place.
 # See docs/testing.md#github-actions.
 name: Tests
 # Names what a run started by hand picked. Others get GitHub's own name.
@@ -63,8 +63,8 @@ jobs:
       # One system's failure doesn't cancel the others.
       fail-fast: false
       matrix:
-        # Only a run started by hand has inputs. The others leave out Windows.
-        os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest","macos-latest"]' || inputs.os == 'all' && '["ubuntu-latest","macos-latest","windows-latest"]' || format('["{0}"]', inputs.os)) }}
+        # Only a run started by hand has inputs. The others run on all systems.
+        os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.os == 'all') && '["ubuntu-latest","macos-latest","windows-latest"]' || format('["{0}"]', inputs.os)) }}
     runs-on: ${{ matrix.os }}
     # The browser suites use half the cores, which is one worker on macOS.
     timeout-minutes: 180
@@ -89,6 +89,15 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+
+      # The usual temp folder's path there has a short name, `RUNNER~1`,
+      # which Chrome and Node give back in different spellings.
+      - name: Use a temp folder with a plain path
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
       - name: Build
         id: build

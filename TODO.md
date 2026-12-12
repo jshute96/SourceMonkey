@@ -1375,11 +1375,6 @@ the items with a trade-off worth recording:
   copies collection and scanned in as a script of its own on the next
   refresh. A dependency subdirectory the scan skips would fix it, but
   that is exactly what the local-override suffix rule searches.
-- **Windows paths.** `downloadsDirFromSaved` and `dirKey` assume `/`
-  separators, so every copy on Windows would report "saved outside the
-  collection directory". The rest of the extension is POSIX-first too
-  (`isNonPosixFileUrl` aside), so this is a note rather than a
-  regression.
 - **The Downloads-folder field takes any absolute path**, with no
   readability probe — unlike the search-roots box above it, which
   checks. Same probe would do.

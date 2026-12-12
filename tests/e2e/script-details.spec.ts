@@ -138,7 +138,7 @@ test.describe('userscript viewer details panel', () => {
     });
     const collection = await sm.addCollection(scriptsDir.path);
     const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
-    const file = path.join(scriptsDir.path, 'a.user.js');
+    const file = path.posix.join(scriptsDir.path, 'a.user.js');
 
     const page = await extensionContext.newPage();
 

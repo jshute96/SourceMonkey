@@ -237,6 +237,16 @@ def parse_library_metadata(text, filename, label):
   return filename, m.group(1).strip()
 
 
+def relative_url(path, base):
+  """`path` as a link from `base`, with `/` on Windows too."""
+  return os.path.relpath(path, base).replace(os.sep, '/')
+
+
+def write_file(path, text):
+  """Write text with `\\n` line ends on every system."""
+  path.write_bytes(text.encode('utf-8'))
+
+
 def escape_cell(text):
   """Escape what a Markdown table cell would otherwise eat."""
   return text.replace('|', '\\|').replace('<', '&lt;').replace('>', '&gt;')
@@ -269,7 +279,7 @@ def icons_html(entry, size, base='.', sep=' ', src=None):
   `src`, for another collection's entry, maps each icon path to its
   link instead.
   """
-  src = src or (lambda icon: os.path.relpath(icon, base))
+  src = src or (lambda icon: relative_url(icon, base))
   tags = [f'<img src="{src(icon)}" width="{size}" height="{size}" alt="">'
           for icon in entry.get('site_icons', [])]
   return sep.join(tags) + ' ' if tags else ''
@@ -424,7 +434,7 @@ class FileManifest:
     return (self.dir / rel).exists()
 
   def link(self, rel):
-    return os.path.relpath(self.dir / rel, REPO_ROOT)
+    return relative_url(self.dir / rel, REPO_ROOT)
 
   doc_link = link
   icon_src = link
@@ -621,10 +631,10 @@ def main():
     print(f'Out of date: {", ".join(stale)}; run update_readme.py.', file=sys.stderr)
   else:
     if new != old:
-      README.write_text(new, encoding='utf-8')
+      write_file(README, new)
       print('README.md updated.')
     for doc, text in docs.items():
-      doc.write_text(text, encoding='utf-8')
+      write_file(doc, text)
       print(f'{doc.relative_to(REPO_ROOT)}: title updated.')
   if left_out_line:
     print(left_out_line)

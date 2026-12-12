@@ -3,7 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test, expect } from '../../../tests/fixtures/manager';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -132,7 +132,7 @@ test.describe('examples / gm-info', () => {
     await setup.installScriptsFrom(__dirname);
 
     const page = await extensionContext.newPage();
-    await page.goto(`file://${path.join(__dirname, 'gm-info.html')}`);
+    await page.goto(pathToFileURL(path.join(__dirname, 'gm-info.html')).href);
 
     await expect(page.locator('#runStatus')).toHaveText(/Userscript ran/);
     const text = await page.locator('#output').textContent();

@@ -10,7 +10,7 @@
 // Node-only: no Playwright, so `list`, `stop` and the commands sent to
 // a run work anywhere.
 
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
@@ -78,11 +78,16 @@ function recordPath(id: string): string {
   return path.join(runsDir(), `${id}.json`);
 }
 
-/** Where run `id` listens. Windows has no socket files; a named pipe stands in. */
+/**
+ * Where run `id` listens. Windows has no socket files; a named pipe
+ * stands in. Pipe names are shared by the whole machine, so a runs
+ * directory of one's own (`SM_DEV_RUNS_DIR`) goes in the name, hashed.
+ */
 export function socketPath(id: string): string {
-  return process.platform === 'win32'
-    ? `\\\\.\\pipe\\sm-dev-${owner()}-${id}`
-    : path.join(runsDir(), `${id}.sock`);
+  if (process.platform !== 'win32') return path.join(runsDir(), `${id}.sock`);
+  const own = process.env.SM_DEV_RUNS_DIR;
+  const dir = own ? `-${createHash('sha256').update(path.resolve(own).toLowerCase()).digest('hex').slice(0, 12)}` : '';
+  return `\\\\.\\pipe\\sm-dev-${owner()}${dir}-${id}`;
 }
 
 // Runs are named D1, D2, as tabs are T1 and menu commands M1: the

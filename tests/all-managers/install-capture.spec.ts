@@ -24,6 +24,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { launchAllManagers, type AllManagers, type AllManagersOptions } from '../fixtures/all-managers-launch';
 import { UserscriptServer, userscriptText } from '../fixtures/userscript-server';
 
@@ -89,7 +90,7 @@ function writeFiles(dir: string, way: Way): { listing: string; script: string } 
   fs.writeFileSync(script, userscriptText(`All Managers ${slug}`));
   const listing = path.join(dir, `${slug}.html`);
   fs.writeFileSync(listing, `<!doctype html><title>Listing</title><a id="install" href="${slug}.user.js">Install</a>`);
-  return { listing: `file://${listing}`, script: `file://${script}` };
+  return { listing: pathToFileURL(listing).href, script: pathToFileURL(script).href };
 }
 
 for (const combo of COMBOS) {

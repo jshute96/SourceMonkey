@@ -100,23 +100,13 @@ export function locationNotReadableMessage(location: string, fileAccess: boolean
 }
 
 // The shapes a location may be typed in: an http(s) URL, a file:// URL,
-// or an absolute POSIX path that isn't the filesystem root. Shared by
+// or an absolute path that isn't the top of the filesystem. Shared by
 // every surface that accepts one, so the rule and the message
 // (`LOCATION_SHAPES`) can't drift apart.
 export function isValidLocationShape(input: string): boolean {
   if (isHttpUrl(input)) return true;
   if (isFileUrl(input)) return !isFilesystemRoot(locationFsPath(input));
-  return input.startsWith('/') && !isFilesystemRoot(input);
-}
-
-// Whether a POSIX path names the filesystem root, however it is
-// spelled. Scanning `/` would walk the whole disk, so every spelling
-// has to be refused — not just the bare one: `//`, `/.` and `/../..`
-// all land in the same place, and a length test (what this used to be)
-// lets each of them through. A path built only from separators and
-// dots can't name anything else.
-function isFilesystemRoot(path: string): boolean {
-  return /^[/.]*$/.test(path.trim());
+  return isAbsolutePath(input) && !isFilesystemRoot(input);
 }
 
 // Decide what a location IS, reading it where we can rather than
@@ -145,9 +135,8 @@ export async function classifyLocation(input: string): Promise<LocationVerdict> 
     return { kind: 'invalid', message: HTTP_URL_NOT_A_COLLECTION };
   }
   // Local. Probe through the canonical URL rather than a filesystem
-  // path: `locationFsPath` mangles the Windows shapes `pathToFileUrl`
-  // can't rebuild, and a URL the user typed is already in the form the
-  // read wants.
+  // path: `locationFsPath` drops the host of a network URL, and a URL
+  // the user typed is already in the form the read wants.
   // Safe to strip: the shape check above refused everything that
   // collapses to `/`, so this can't eat `file://`'s own slashes.
   const url = collectionCanonicalUrl(value).replace(/\/+$/, '');
@@ -204,7 +193,9 @@ import {
   collectionCanonicalUrl,
   type DirectoryListingCache,
   isContainerCollection,
+  isAbsolutePath,
   isFileUrl,
+  isFilesystemRoot,
   isHttpUrl,
   isManifestCollection,
   isSingleFileInput,
@@ -333,7 +324,7 @@ export type HttpFetchResult =
 // URL, and an `ftp://…` would otherwise fail with a baffling
 // `file:///ftp%3A//…` error instead of being named.
 export function isSingleFileLocation(input: string): boolean {
-  return isHttpUrl(input) || isFileUrl(input) || input.startsWith('/');
+  return isHttpUrl(input) || isFileUrl(input) || isAbsolutePath(input);
 }
 
 // The text at a single-file location — the two shapes one can take once

@@ -157,21 +157,32 @@ export function isPrivateHost(hostname) {
     /^\[(::1?|::ffff:[0-9a-f:.]+|f[cd][0-9a-f:]*|fe[89ab][0-9a-f:]*)\]$/.test(host);
 }
 
+// A name Windows can't give a file or folder.
+const UNWRITABLE_ON_WINDOWS = /[<>:"|?*\\\u0000-\u001f]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
+
 /**
  * Where sm-dev looks for a stand-in for a remote URL under `root`, or null when
  * it wouldn't: `localFileCandidates` in src/local-file-overrides.ts, whose
- * longest candidate this is. The URL parser has resolved any `..` in the path.
+ * longest candidate this is. On Windows, it's the longest one that can be
+ * written: a host with a port can't, for its `:`, so that leaves out the host.
+ * The URL parser has resolved any `..` in the path.
  */
-export function standInPath(root, url) {
+export function standInPath(root, url, platform = process.platform) {
   if (url.pathname.endsWith('/') || /%2f|%5c/i.test(url.pathname)) return null;
-  let file;
+  let names;
   try {
-    file = path.join(root, url.host, ...url.pathname.split('/').filter(Boolean).map(decodeURIComponent));
+    names = [url.host, ...url.pathname.split('/').filter(Boolean).map(decodeURIComponent)];
   } catch {
     return null;
   }
+  if (platform === 'win32') {
+    names = names.slice(names.findLastIndex((name) => UNWRITABLE_ON_WINDOWS.test(name)) + 1);
+    if (!names.length) return null;
+  }
+  const dir = path.resolve(root);
+  const file = path.join(dir, ...names);
   // The parser doesn't normalize a host: `https://../x.js` has the host `..`.
-  return file.startsWith(path.resolve(root) + path.sep) ? file : null;
+  return file.startsWith(dir + path.sep) ? file : null;
 }
 
 /** URLs of the scripts a page links to: Greasy Fork script pages and .user.js files. */
@@ -464,10 +475,13 @@ class Gatherer {
     const dependencies = [];
     for (const [file, urls] of urlsByFile) {
       const [url, ...others] = urls;
-      // URLs differing by query have one local path. A run would use one's copy
-      // for both, so neither gets a copy, and it fetches each.
+      // URLs differing by query have one local path, as do ones differing by a
+      // host left out on Windows. A run would use one's copy for both, so
+      // neither gets a copy, and it fetches each.
       if (others.length) {
-        for (const each of urls) report(each, 'Another dependency of this script has the same local path, differing only by query, so neither was downloaded');
+        const byQuery = new Set([...urls].map((each) => new URL(each)).map((each) => each.host + each.pathname)).size === 1;
+        const why = byQuery ? 'differing only by query' : 'since Windows can\'t write part of their URLs as a folder';
+        for (const each of urls) report(each, `Another dependency of this script has the same local path, ${why}, so neither was downloaded`);
         continue;
       }
       try {

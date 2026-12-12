@@ -365,9 +365,9 @@ needed for I/O — used everywhere instead of branching on scheme):
   throw on rate-limit / 404.
 - `canonicalCollectionInput(s)` — runs right after it, and picks one
   spelling per location so every entry point stores the same
-  `relativePath`: a plain POSIX `file://` URL collapses to its bare
-  path; http(s), raw paths, and Windows drive-letter / UNC file URLs
-  pass through. See
+  `relativePath`: a `file://` URL collapses to its bare path, and a
+  Windows path gets `/` separators; http(s) URLs, POSIX paths and
+  `file://` URLs naming another computer pass through. See
   [install-capture.md](install-capture.md#one-file-one-installed-row).
 
 GitHub helpers (live in `src/extension/github-provider.ts`):

@@ -51,6 +51,7 @@ import { collectionAnchorId, EDIT_COLLECTION_HASH_PREFIX, makeCollectionTypeBubb
 import {
   namedPageUrl, openBackgroundTab, openExtensionTab, openExtensionWindow, openHow, openNamedTab, openScriptTab, type NamedPage,
   type OpenHow,
+  stopAutoscroll,
 } from './page-links.js';
 import { touchesStructuralRows } from './structural-keys.js';
 import { enableTitle, watchSoloModifier } from './solo-click.js';
@@ -757,6 +758,7 @@ function onOpenClick(
   };
   target.addEventListener('click', handle);
   target.addEventListener('auxclick', handle);
+  stopAutoscroll(target);
 }
 
 // ---------- Actions ----------

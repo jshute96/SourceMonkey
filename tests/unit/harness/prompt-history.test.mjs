@@ -46,7 +46,8 @@ test('a line cut short is ended, so the next entry is kept', () => {
   assert.deepEqual(loadHistory(file), ['b', 'a']);
 });
 
-test('every write leaves the file readable only by its owner', () => {
+// Windows has no such modes. A file in the person's own folder is theirs alone.
+test('every write leaves the file readable only by its owner', { skip: process.platform === 'win32' }, () => {
   const mode = (file) => statSync(file).mode & 0o777;
   const made = fresh();
   appendHistory(made, 'a');
@@ -92,7 +93,7 @@ test('SM_DEV_HISTORY moves the file, and empty turns it off', () => {
     delete process.env.SM_DEV_HISTORY;
     assert.equal(historyFile(), path.join(os.homedir(), '.sm-dev-history'));
     process.env.SM_DEV_HISTORY = '/x/h';
-    assert.equal(historyFile(), '/x/h');
+    assert.equal(historyFile(), path.resolve('/x/h'));
     process.env.SM_DEV_HISTORY = 'rel/h';
     assert.equal(historyFile(), path.resolve('rel/h'));
     process.env.SM_DEV_HISTORY = '';

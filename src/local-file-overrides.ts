@@ -87,7 +87,8 @@ import {
   isSingleFileInput,
   collectionCanonicalUrl,
   locationFsPath,
-  isNonPosixFileUrl,
+  isAbsolutePath,
+  isNetworkFileUrl,
   listDirectory,
   type DirectoryListingCache,
   type ListingEntry,
@@ -114,7 +115,7 @@ export const LOCAL_ROOTS_KEY = 'smLocalFileRoots';
 // on purpose: a root names a directory on this machine. Unexported:
 // unlike `LOCATION_SHAPES` there is only one validator, so the whole
 // message is what callers see.
-const ROOT_SHAPES = 'must be an absolute path starting with / or a file:// URL';
+const ROOT_SHAPES = 'must be an absolute path or a file:// URL';
 
 export interface ParsedRoot {
   lineNumber: number; // 1-based, so an error can say which line
@@ -165,7 +166,7 @@ function canonicalRootUrl(typed: string): string | null {
   if (isHttpUrl(typed)) return null;
   let raw: string;
   if (isFileUrl(typed)) raw = typed;
-  else if (typed.startsWith('/')) raw = pathToFileUrl(typed);
+  else if (isAbsolutePath(typed)) raw = pathToFileUrl(typed);
   else return null;
   try {
     const url = new URL(raw.endsWith('/') ? raw : raw + '/');
@@ -173,6 +174,9 @@ function canonicalRootUrl(typed: string): string | null {
     if (url.hostname) return null;
     if (url.hash || url.search) return null;
     if (ENCODED_SEPARATOR_RE.test(url.pathname)) return null;
+    // A Windows drive gets the spelling a typed path does, so one folder
+    // is one root.
+    if (/^\/[a-z](:|%3a)\//i.test(url.pathname)) return pathToFileUrl(locationFsPath(`file://${url.pathname}`)) + '/';
     // Rebuild from `pathname` rather than `toString()` so nothing but
     // the path can survive into the stored root.
     return `file://${url.pathname}`;
@@ -575,10 +579,10 @@ async function listRoot(
   root: string,
   listings: DirectoryListingCache,
 ): Promise<readonly ListingEntry[] | null> {
-  // `locationFsPath` drops the host of a UNC / drive-letter URL, so the
+  // `locationFsPath` drops the host of a network URL, so the
   // listing would describe some other directory. Those roots skip the
   // gate rather than filter against the wrong tree.
-  if (isNonPosixFileUrl(root)) return null;
+  if (isNetworkFileUrl(root)) return null;
   let failed = failedRoots.get(listings);
   if (!failed) {
     failed = new Set();

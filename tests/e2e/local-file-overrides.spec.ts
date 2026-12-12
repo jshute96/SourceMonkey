@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
 test.describe('local file overrides', () => {
@@ -125,7 +125,7 @@ test.describe('local file overrides', () => {
   // An opportunistic refresh is what a navigation triggers, and it
   // normally reuses every cached dependency verbatim.
   test('editing the local file surfaces on an opportunistic refresh', async ({ sm }) => {
-    const libPath = path.join(scriptsDir.path, 'util.js');
+    const libPath = path.posix.join(scriptsDir.path, 'util.js');
     fs.writeFileSync(libPath, 'window.__SM_LOCAL = "v1";');
     writeScript();
     const collection = await sm.addCollection(scriptsDir.path);
@@ -150,7 +150,7 @@ test.describe('local file overrides', () => {
   });
 
   test('the local file going away falls back to the declared URL', async ({ sm }) => {
-    const libPath = path.join(scriptsDir.path, 'util.js');
+    const libPath = path.posix.join(scriptsDir.path, 'util.js');
     fs.writeFileSync(libPath, 'window.__SM_LOCAL = "local";');
     writeScript();
     const collection = await sm.addCollection(scriptsDir.path);
@@ -248,7 +248,7 @@ test.describe('local file overrides', () => {
       },
       body: '',
     });
-    const manifest = path.join(scriptsDir.path, 'script_manifest.json');
+    const manifest = path.posix.join(scriptsDir.path, 'script_manifest.json');
     fs.writeFileSync(manifest, JSON.stringify(['sites/example.com/main.user.js']));
     const collection = await sm.addCollection(manifest);
     const req = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].requires?.[0];
@@ -260,7 +260,7 @@ test.describe('local file overrides', () => {
   // edit, one when it stops — and nothing in between, or the many
   // opportunistic refreshes between edits would bury the log.
   test('the Log records a stand-in starting, changing, and stopping', async ({ sm }) => {
-    const libPath = path.join(scriptsDir.path, 'util.js');
+    const libPath = path.posix.join(scriptsDir.path, 'util.js');
     fs.writeFileSync(libPath, 'window.__SM_LOCAL = "v1";');
     writeScript();
     const collection = await sm.addCollection(scriptsDir.path);
@@ -312,7 +312,7 @@ test.describe('local file overrides', () => {
     fs.writeFileSync(path.join(scriptsDir.path, 'util.js'), 'window.__SM_LOCAL = "local";');
     writeScript([]);
     // Rewrite the declaration to carry the fragment.
-    const scriptPath = path.join(scriptsDir.path, 'main.user.js');
+    const scriptPath = path.posix.join(scriptsDir.path, 'main.user.js');
     fs.writeFileSync(
       scriptPath,
       fs.readFileSync(scriptPath, 'utf8').replace('/lib/util.js', `/lib/util.js${hash}`),
@@ -508,14 +508,14 @@ test.describe('local file overrides', () => {
     await expect(items).toHaveCount(2);
     // Each entry names the kind it stood in for and the file we read.
     await expect(items.nth(0)).toContainText('@require');
-    await expect(items.nth(0)).toContainText(path.join(scriptsDir.path, 'util.js'));
+    await expect(items.nth(0)).toContainText(path.posix.join(scriptsDir.path, 'util.js'));
     await expect(items.nth(1)).toContainText('@resource');
-    await expect(items.nth(1)).toContainText(path.join(scriptsDir.path, 'style.css'));
+    await expect(items.nth(1)).toContainText(path.posix.join(scriptsDir.path, 'style.css'));
     // A BARE filesystem path, not the `file://` URL — the Location row
     // renders its own local collection the same way, and two path styles in
     // one panel would read as two different kinds of thing.
     await expect(items.nth(0).locator('.local-override-path'))
-      .toHaveText(path.join(scriptsDir.path, 'util.js'));
+      .toHaveText(path.posix.join(scriptsDir.path, 'util.js'));
     // The declaration it replaced is the tooltip — the "asked for this,
     // got that" pairing, same as the code tab's.
     await expect(items.nth(1).locator('.local-override-path')).toHaveAttribute(
@@ -537,7 +537,7 @@ test.describe('local file overrides', () => {
     fs.writeFileSync(path.join(scriptsDir.path, 'util.js'), 'window.__SM_LOCAL = "local";');
     fs.writeFileSync(path.join(scriptsDir.path, 'style.css'), '.local{}');
     writeScript([`// @resource    css ${server.baseUrl}/assets/style.css`]);
-    const file = path.join(scriptsDir.path, 'main.user.js');
+    const file = path.posix.join(scriptsDir.path, 'main.user.js');
 
     const page = await extensionContext.newPage();
     await page.goto(
@@ -553,7 +553,7 @@ test.describe('local file overrides', () => {
       .locator('+ dd').locator('li');
     await expect(items).toHaveCount(2);
     await expect(items.nth(1)).toContainText('@resource');
-    await expect(items.nth(1)).toContainText(path.join(scriptsDir.path, 'style.css'));
+    await expect(items.nth(1)).toContainText(path.posix.join(scriptsDir.path, 'style.css'));
     await page.close();
   });
 
@@ -585,7 +585,7 @@ test.describe('local file overrides', () => {
   }) => {
     fs.writeFileSync(path.join(scriptsDir.path, 'util.js'), 'window.__SM_LOCAL = "local";');
     writeScript();
-    const file = path.join(scriptsDir.path, 'main.user.js');
+    const file = path.posix.join(scriptsDir.path, 'main.user.js');
 
     const page = await extensionContext.newPage();
     await page.goto(
@@ -614,7 +614,7 @@ test.describe('local file overrides', () => {
   }) => {
     fs.writeFileSync(path.join(scriptsDir.path, 'util.js'), 'window.__SM_LOCAL = "local";');
     writeScript([`// @require     ${server.baseUrl}/missing/gone.js`]);
-    const file = path.join(scriptsDir.path, 'main.user.js');
+    const file = path.posix.join(scriptsDir.path, 'main.user.js');
 
     const page = await extensionContext.newPage();
     await page.goto(
@@ -680,7 +680,7 @@ test.describe('local file overrides', () => {
       const collection = await sm.addCollection(scriptsDir.path);
       const req = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].requires?.[0];
       expect(req?.source).toBe('window.__SM_LOCAL = "configured";');
-      expect(req?.localUrl).toBe(`file://${libDir.path}/lib/util.js`);
+      expect(req?.localUrl).toBe(fileUrl(`${libDir.path}/lib/util.js`));
       expect(server.countResponses('/lib/util.js', 200)).toBe(0);
     });
 
@@ -702,6 +702,7 @@ test.describe('local file overrides', () => {
     // qualified form is the longest suffix, so it beats the same path
     // sitting loose in the root.
     test('a site directory under a configured root wins over a bare path', async ({ sm }) => {
+      test.skip(process.platform === 'win32', 'Windows allows no `:` in a folder name, so none for a host with a port');
       const host = new URL(server.baseUrl).host;
       writeLib(`${host}/lib/util.js`, 'window.__SM_LOCAL = "mirror";');
       writeLib('lib/util.js', 'window.__SM_LOCAL = "configured";');
@@ -710,7 +711,7 @@ test.describe('local file overrides', () => {
       const collection = await sm.addCollection(scriptsDir.path);
       const req = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].requires?.[0];
       expect(req?.source).toBe('window.__SM_LOCAL = "mirror";');
-      expect(req?.localUrl).toBe(`file://${libDir.path}/${host}/lib/util.js`);
+      expect(req?.localUrl).toBe(fileUrl(`${libDir.path}/${host}/lib/util.js`));
       expect(server.countResponses('/lib/util.js', 200)).toBe(0);
     });
 

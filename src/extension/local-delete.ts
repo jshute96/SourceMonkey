@@ -9,7 +9,7 @@
 //
 // See docs/local-delete.md.
 
-import { isFileUrl, locationFsPath } from '../file-locations.js';
+import { isFileUrl, locationFsPath, nativePath } from '../file-locations.js';
 import {
   describeError,
   type StoredCollection,
@@ -179,7 +179,7 @@ function localDependencyPaths(script: ScriptMeta, copiesDir: string): Map<string
 // on is shown as one we can't delete, before anything is pressed,
 // rather than failing half way through.
 function completedDownloads(path: string): Promise<chrome.downloads.DownloadItem[]> {
-  return chrome.downloads.search({ filename: path, state: 'complete', exists: true });
+  return chrome.downloads.search({ filename: nativePath(path), state: 'complete', exists: true });
 }
 
 // The subset of `paths` Chrome still holds a download record for — the

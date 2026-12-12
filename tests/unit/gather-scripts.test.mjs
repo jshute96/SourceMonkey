@@ -249,14 +249,23 @@ test('declaredDependencies reads @require and @resource from the header only', (
   assert.deepEqual(declaredDependencies(`${body}// @require not-header.js\n`), ['a.js', 'https://x.test/c.css', 'https://x.test/bare.css']);
 });
 
+// The folder for the server's host, which Windows can't make: it has a port.
+const hostFolder = () => (process.platform === 'win32' ? [] : [new URL(origin).host]);
+
 test('standInPath gives the path sm-dev looks in for a URL', () => {
-  const at = (url) => standInPath('/r', new URL(url));
-  assert.equal(at('https://cdn.test:8080/npm/@a/b%20c.js?v=1#sha256=x'), path.join('/r', 'cdn.test:8080', 'npm', '@a', 'b c.js'));
-  assert.equal(at('https://cdn.test/a/../../../b.js'), path.join('/r', 'cdn.test', 'b.js'));
+  const root = path.resolve('/r');
+  const at = (url, platform = 'linux') => standInPath(root, new URL(url), platform);
+  assert.equal(at('https://cdn.test:8080/npm/@a/b%20c.js?v=1#sha256=x'), path.join(root, 'cdn.test:8080', 'npm', '@a', 'b c.js'));
+  assert.equal(at('https://cdn.test/a/../../../b.js'), path.join(root, 'cdn.test', 'b.js'));
   assert.equal(at('https://cdn.test/'), null);
   assert.equal(at('https://cdn.test/dir/'), null);
   assert.equal(at('https://cdn.test/a%2fb.js'), null);
   assert.equal(at('https://../x.js'), null);
+  // On Windows, the longest path it can write.
+  assert.equal(at('https://cdn.test/npm/b.js', 'win32'), path.join(root, 'cdn.test', 'npm', 'b.js'));
+  assert.equal(at('https://cdn.test:8080/npm/b.js', 'win32'), path.join(root, 'npm', 'b.js'));
+  assert.equal(at('https://cdn.test/npm:x/aux/b.js', 'win32'), path.join(root, 'b.js'));
+  assert.equal(at('https://cdn.test/npm/b%3F.js', 'win32'), null);
 });
 
 test('isPrivateHost picks out this machine and its local network', () => {
@@ -279,11 +288,11 @@ test('a downloaded script gets its dependencies where sm-dev finds them', async 
   const result = await gather([`${origin}/d/deps.user.js`], { out });
   const [s] = result.scripts;
   const scriptDir = path.dirname(s.file);
-  const host = new URL(origin).host;
+  const host = hostFolder();
   assert.deepEqual(s.dependencies.map((d) => path.relative(scriptDir, d.file)), [
     path.join('lib', 'util.js'),
-    path.join(host, 'd', 'lib', 'util.js'),
-    path.join(host, 'd', 'my data.bin'),
+    path.join(...host, 'd', 'lib', 'util.js'),
+    path.join(...host, 'd', 'my data.bin'),
   ]);
   assert.equal(s.localRoot, undefined);
   assert.equal(await readFile(s.dependencies[1].file, 'utf8'), '// util');
@@ -331,7 +340,7 @@ test('a local script\'s remote dependencies go under --out, with a localRoot', a
   assert.equal(path.dirname(s.localRoot), out);
   assert.deepEqual(s.dependencies, [{
     url: `${origin}/d/lib/util.js`,
-    file: path.join(s.localRoot, new URL(origin).host, 'd', 'lib', 'util.js'),
+    file: path.join(s.localRoot, ...hostFolder(), 'd', 'lib', 'util.js'),
   }]);
   assert.equal(await readFile(s.dependencies[0].file, 'utf8'), '// util');
 });
@@ -356,7 +365,7 @@ test('URLs differing only by query both stay unsaved, and a repeat with a hash i
   const result = await gather([`${origin}/d/query.user.js`], { out: path.join(dir, 'query') });
   assert.deepEqual(result.scripts[0].dependencies.map((d) => d.url), [`${origin}/d/lib/util.js`]);
   assert.deepEqual(result.errors.map((e) => e.source), [`${origin}/d/q?name=a`, `${origin}/d/q?name=b`]);
-  assert.match(result.errors[0].message, /same local path/);
+  assert.match(result.errors[0].message, /same local path, differing only by query,/);
 });
 
 test('a web page showing a metadata block is read for its links', async () => {

@@ -9,7 +9,7 @@
 
 import { test, expect } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
 const DIALOG = 'dialog.collection-dialog';
@@ -539,7 +539,7 @@ test.describe('collection dialog', () => {
     const opened = extensionContext.waitForEvent('page');
     await dialog.locator('button.dlg-open-location').click();
     const listing = await opened;
-    await expect.poll(() => listing.url()).toMatch(new RegExp(`^file://${scriptsDir.path}/?$`));
+    await expect.poll(() => listing.url()).toMatch(new RegExp(`^${fileUrl(scriptsDir.path)}/?$`));
     await listing.close();
 
     // Blank → the inferred name (the path), as the Add field always did.

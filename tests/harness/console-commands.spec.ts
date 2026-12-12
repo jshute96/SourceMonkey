@@ -51,25 +51,25 @@ test.describe('sm-dev typed commands', () => {
     expect(await run('get who')).toEqual(['  who = "one"']);
     expect(await run('scripts')).toEqual([
       'Loaded scripts:',
-      `* 1: First (${scriptsDir.path}/first.user.js)`, '     T1: Running', '     1 stored value',
-      `  2: Second (${scriptsDir.path}/second.user.js)`, '     T1: Running', '     1 stored value',
+      `* 1: First (${path.join(scriptsDir.path, 'first.user.js')})`, '     T1: Running', '     1 stored value',
+      `  2: Second (${path.join(scriptsDir.path, 'second.user.js')})`, '     T1: Running', '     1 stored value',
     ]);
-    expect(await run('script 2')).toEqual([`[sm-dev] Selected Second (${scriptsDir.path}/second.user.js)`]);
+    expect(await run('script 2')).toEqual([`[sm-dev] Selected Second (${path.join(scriptsDir.path, 'second.user.js')})`]);
     expect(await run('get who')).toEqual(['  who = "two"']);
     expect(await run('set who "changed"')).toEqual(['[sm-dev] Set `who` (Second)']);
     expect(host.getValue(second.id!, 'who')).toBe('changed');
     expect(host.getValue(first.id!, 'who')).toBe('one');
     // By exact file name, or by a piece of a name that only one has.
-    expect(await run('scripts first.user.js')).toEqual([`[sm-dev] Selected First (${scriptsDir.path}/first.user.js)`]);
-    expect(await run('scripts cond')).toEqual([`[sm-dev] Selected Second (${scriptsDir.path}/second.user.js)`]);
+    expect(await run('scripts first.user.js')).toEqual([`[sm-dev] Selected First (${path.join(scriptsDir.path, 'first.user.js')})`]);
+    expect(await run('scripts cond')).toEqual([`[sm-dev] Selected Second (${path.join(scriptsDir.path, 'second.user.js')})`]);
     expect(await run('scripts user.js')).toEqual(['[sm-dev] Multiple loaded scripts match user.js (1, 2). Name one by its number.']);
     expect(await run('scripts Nobody')).toEqual(['[sm-dev] No loaded script matches Nobody. Use `scripts` to list them.']);
     expect(await run('scripts 3')).toEqual(['[sm-dev] There is no script 3. Use `scripts` to list them.']);
 
     expect(await run('values')).toEqual([
-      'Stored values:', `  1: First (${scriptsDir.path}/first.user.js)`, '    who = "one"', `* 2: Second (${scriptsDir.path}/second.user.js)`, '    who = "changed"',
+      'Stored values:', `  1: First (${path.join(scriptsDir.path, 'first.user.js')})`, '    who = "one"', `* 2: Second (${path.join(scriptsDir.path, 'second.user.js')})`, '    who = "changed"',
     ]);
-    expect(await run('values 1')).toEqual(['Stored values:', `  1: First (${scriptsDir.path}/first.user.js)`, '    who = "one"']);
+    expect(await run('values 1')).toEqual(['Stored values:', `  1: First (${path.join(scriptsDir.path, 'first.user.js')})`, '    who = "one"']);
     // Written whole, for --values-file and set --file to read back.
     expect(await run('values --out vals.json')).toEqual(['[sm-dev] Wrote 1 value (Second) to vals.json']);
     expect(JSON.parse(readFileSync(path.join(scriptsDir.path, 'vals.json'), 'utf8'))).toEqual({ who: 'changed' });
@@ -130,7 +130,7 @@ test.describe('sm-dev typed commands', () => {
       return [...lines];
     };
 
-    expect(await run('menu')).toEqual(['Menu commands:', `* 1: Menus (${scriptsDir.path}/menus.user.js)`, '    M1: Say one', '    M2: Say two']);
+    expect(await run('menu')).toEqual(['Menu commands:', `* 1: Menus (${path.join(scriptsDir.path, 'menus.user.js')})`, '    M1: Say one', '    M2: Say two']);
     expect(await run('menu M2')).toEqual(['[sm-dev] Fired "Say two"']);
     await expect.poll(() => host.getValue(script.id!, 'said')).toBe(2);
     expect(await run('menu Say one')).toEqual(['[sm-dev] Fired "Say one"']);
@@ -196,7 +196,7 @@ test.describe('sm-dev typed commands', () => {
       return [...lines];
     };
 
-    expect(await run('menu')).toEqual(['Menu commands:', `* 1: Menus (${scriptsDir.path}/menus.user.js)`, '    M1: Same', '    M2: Other']);
+    expect(await run('menu')).toEqual(['Menu commands:', `* 1: Menus (${path.join(scriptsDir.path, 'menus.user.js')})`, '    M1: Same', '    M2: Other']);
     expect(await run('menu M1')).toEqual(['[sm-dev] Fired "Same"']);
     await expect.poll(() => host.getValue(script.id!, 'said')).toEqual([1, 2]);
   });
@@ -222,7 +222,7 @@ test.describe('sm-dev typed commands', () => {
       await runConsoleCommand(line, ctx);
       return [...lines];
     };
-    const row = `* 1: Manual (${scriptsDir.path}/manual.user.js)`;
+    const row = `* 1: Manual (${path.join(scriptsDir.path, 'manual.user.js')})`;
 
     expect(await run('scripts')).toEqual([
       'Loaded scripts:', row, '     T1: Waiting for menu to run it (@run-at context-menu)',
@@ -319,7 +319,7 @@ test.describe('sm-dev typed commands', () => {
       await runConsoleCommand(line, ctx);
       return [...lines];
     };
-    const rows = [`* 1: A (${scriptsDir.path}/a.user.js)`, `  2: B (${scriptsDir.path}/b.user.js)`];
+    const rows = [`* 1: A (${path.join(scriptsDir.path, 'a.user.js')})`, `  2: B (${path.join(scriptsDir.path, 'b.user.js')})`];
     const tabsJson = async () => {
       const [line] = await run('scripts --json');
       // The flag sets the context's JSON mode, as a run's sender keeps it.
@@ -389,7 +389,7 @@ test.describe('sm-dev typed commands', () => {
         await runConsoleCommand(line, ctx);
         return [...lines];
       };
-      const row = `* 1: Menus (${scriptsDir.path}/menus.user.js)`;
+      const row = `* 1: Menus (${path.join(scriptsDir.path, 'menus.user.js')})`;
       // The reload re-registers T2's command for its new document.
       const fromT2Menus = () => host.reports.menuCommands.filter((m) => host.pageOf(m) === attachment2).length;
 
@@ -455,7 +455,7 @@ test.describe('sm-dev typed commands', () => {
       // Picking a tab moves the page commands and the default for menu.
       expect(await run('tabs T2')).toEqual([`[sm-dev] The page commands now act on T2 (${other})`]);
       expect(await run('menu M1')).toEqual(['[sm-dev] Fired "Hit /other.html"']);
-      expect(await run('scripts T1.1')).toEqual([`[sm-dev] Selected Menus (${scriptsDir.path}/menus.user.js), and T1 for the page commands`]);
+      expect(await run('scripts T1.1')).toEqual([`[sm-dev] Selected Menus (${path.join(scriptsDir.path, 'menus.user.js')}), and T1 for the page commands`]);
       expect(await run('menu')).toEqual(['Menu commands on T1:', row, '    M1: Hit /target.html']);
 
       // `newtab` opens one, with a bare host given a scheme, and
@@ -651,7 +651,7 @@ test.describe('sm-dev typed commands', () => {
       await runConsoleCommand(line, ctx);
       return [...lines];
     };
-    const noPage = `[sm-dev] Wild (${scriptsDir.path}/wild.user.js): Its @match names no page to open. Give a URL instead.`;
+    const noPage = `[sm-dev] Wild (${path.join(scriptsDir.path, 'wild.user.js')}): Its @match names no page to open. Give a URL instead.`;
 
     // Bare, the selected script's page; by number or T<n>.<n>, that script's.
     expect(await run('open')).toEqual([]);
@@ -699,7 +699,7 @@ test.describe('sm-dev typed commands', () => {
     expect(opened).toEqual([target]);
     opened.length = 0;
     // One tab per script that has a page, and the rest listed after.
-    const skipped = `[sm-dev] Skipped script 2, Wild (${scriptsDir.path}/wild.user.js): Its @match names no page to open`;
+    const skipped = `[sm-dev] Skipped script 2, Wild (${path.join(scriptsDir.path, 'wild.user.js')}): Its @match names no page to open`;
     expect(await run('newtab all')).toEqual([skipped]);
     expect(opened).toEqual([target]);
     opened.length = 0;
@@ -711,8 +711,8 @@ test.describe('sm-dev typed commands', () => {
     expect(await run('tabs')).toEqual(['Tabs:', '  No active tabs']);
     expect(await run('status')).toEqual([
       'Tabs:', '  No active tabs', 'Scripts:',
-      `  1: Pages (${scriptsDir.path}/pages.user.js)`,
-      `* 2: Wild (${scriptsDir.path}/wild.user.js)`,
+      `  1: Pages (${path.join(scriptsDir.path, 'pages.user.js')})`,
+      `* 2: Wild (${path.join(scriptsDir.path, 'wild.user.js')})`,
     ]);
     // With no scripts loaded, the lists say so.
     const scripts = ctx.scripts;

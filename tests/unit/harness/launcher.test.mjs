@@ -12,7 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LAUNCHER = fileURLToPath(new URL('../../../lib/harness/launcher.js', import.meta.url));
-const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url)).replace(/[\\/]$/, '');
+const CLI_FILE = path.join('lib', 'harness', 'cli.js');
 
 function tmpDir(t) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sm-launcher-')));
@@ -66,7 +67,7 @@ test('reports an unbuilt installed copy, with where to install', (t) => {
   fakeCopy(path.join(project, 'node_modules', 'sourcemonkey'), { built: false });
   const r = launch(project, ['--version']);
   assert.equal(r.status, 1);
-  assert.ok(r.stderr.includes(`is incomplete: The file lib/harness/cli.js is missing. Run \`npm install\` in ${project},`), r.stderr);
+  assert.ok(r.stderr.includes(`is incomplete: The file ${CLI_FILE} is missing. Run \`npm install\` in ${project},`), r.stderr);
   fs.writeFileSync(path.join(project, 'pnpm-lock.yaml'), '');
   assert.ok(launch(project, ['--version']).stderr.includes(`Run \`pnpm install\` in ${project},`));
 });
@@ -103,7 +104,7 @@ test('a package.json with another name is not a checkout', (t) => {
   const dir = tmpDir(t);
   fakeCopy(dir, { name: 'other' });
   const r = launch(dir, ['--json=single', '--version']);
-  assert.equal(JSON.parse(r.stdout).dir, REPO_ROOT.replace(/\/$/, ''));
+  assert.equal(JSON.parse(r.stdout).dir, REPO_ROOT);
 });
 
 test('runs its own copy outside a project, or with SM_DEV_NO_LOCAL', (t) => {
@@ -113,7 +114,7 @@ test('runs its own copy outside a project, or with SM_DEV_NO_LOCAL', (t) => {
   for (const [cwd, env] of [[plain, {}], [project, { SM_DEV_NO_LOCAL: '1' }]]) {
     const r = launch(cwd, ['--json=single', '--version'], env);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout).dir, REPO_ROOT.replace(/\/$/, ''));
+    assert.equal(JSON.parse(r.stdout).dir, REPO_ROOT);
   }
 });
 
@@ -190,5 +191,5 @@ test('reports an unbuilt checkout an installed copy links to', (t) => {
   fs.mkdirSync(path.join(project, 'node_modules'));
   fs.symlinkSync(checkout, path.join(project, 'node_modules', 'sourcemonkey'));
   const r = launch(project, ['x']);
-  assert.ok(r.stderr.includes(`copy in ${checkout} isn't built: The file lib/harness/cli.js is missing. Run \`pnpm run build\` there,`), r.stderr);
+  assert.ok(r.stderr.includes(`copy in ${checkout} isn't built: The file ${CLI_FILE} is missing. Run \`pnpm run build\` there,`), r.stderr);
 });

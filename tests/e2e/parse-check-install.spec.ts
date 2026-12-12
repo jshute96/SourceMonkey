@@ -90,7 +90,7 @@ test.describe('parse check at install time', () => {
     // can open; this asserts it comes back as a line of the library
     // the user would actually go and edit.
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'lib.js'),
+      path.posix.join(scriptsDir.path, 'lib.js'),
       'function ok() {\n  return 1;\n}\nlet broken = ;\n',
     );
     scriptsDir.write({
@@ -172,7 +172,7 @@ test.describe('parse check at install time', () => {
     // judge that arrangement, not a same-scope one that would call this
     // a duplicate declaration. (It runs, too: see wrapper-scope.spec.ts.)
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'lib.js'),
+      path.posix.join(scriptsDir.path, 'lib.js'),
       'const unsafeWindow = window.wrappedJSObject || window;',
     );
     scriptsDir.write({

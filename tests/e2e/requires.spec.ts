@@ -420,7 +420,7 @@ test.describe('@require', () => {
     // regardless of the script's declared @run-at; concatenated, it
     // runs with the body inside the gate.
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'lib.js'),
+      path.posix.join(scriptsDir.path, 'lib.js'),
       'const readyAtRequire = document.readyState;',
     );
     scriptsDir.write({
@@ -588,7 +588,7 @@ test.describe('@require', () => {
     // abort the same way; the previous separate-entries arrangement
     // let the body run anyway.
     fs.writeFileSync(
-      path.join(scriptsDir.path, 'lib.js'),
+      path.posix.join(scriptsDir.path, 'lib.js'),
       'throw new Error("lib-exploded: intentional top-level failure");',
     );
     scriptsDir.write({

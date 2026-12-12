@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { test, expect } from '../fixtures/extension';
-import { ScriptsDir } from '../fixtures/scripts-dir';
+import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
 test.describe('options: local file overrides', () => {
@@ -45,11 +45,11 @@ test.describe('options: local file overrides', () => {
 
     // The setting stores the parsed array, so the box re-renders in the
     // canonical form it saved — what's shown is what's searched.
-    await expect(box).toHaveValue(`file://${dir.path}/`);
+    await expect(box).toHaveValue(fileUrl(`${dir.path}/`));
 
     // …and survives a reload, since that array is what's persisted.
     await page.reload();
-    await expect(page.locator('#local-roots-text')).toHaveValue(`file://${dir.path}/`);
+    await expect(page.locator('#local-roots-text')).toHaveValue(fileUrl(`${dir.path}/`));
     await page.close();
   });
 
@@ -90,7 +90,7 @@ test.describe('options: local file overrides', () => {
     const problems = page.locator('#local-roots-problems li');
     await expect(problems).toHaveCount(1);
     await expect(problems.first()).toHaveText(
-      'Line 2: Local file root must be an absolute path starting with / or a file:// URL',
+      'Line 2: Local file root must be an absolute path or a file:// URL',
     );
     await page.close();
   });

@@ -118,6 +118,21 @@ Chrome's directory-listing HTML is an **undocumented format**:
   switching to a different enumeration strategy entirely; FSA is the
   obvious fallback at the cost of per-session re-grants).
 
+## Windows paths
+
+- The code has one spelling for a Windows path: `/` between its parts
+  and a capital drive letter (`C:/Users/me`). Everything that splits,
+  joins or compares paths can then use `/` on all systems.
+- `locationFsPath` and `canonicalCollectionInput` give that spelling,
+  for `C:\Users\me`, `c:/Users/me` and `file:///C:/Users/me`.
+- What is stored and shown has that spelling too.
+- `nativePath` gives the `\` spelling back, for a Chrome API that
+  compares a path with its own.
+- `isAbsolutePath` tests for either system's absolute path. Use it
+  rather than testing for a leading `/`.
+- Windows network paths (`\\server\share`, `file://server/…`) aren't
+  supported.
+
 ## Module surface
 
 Both export only I/O helpers, no persistence. `directories.ts`
@@ -127,7 +142,7 @@ re-exports `file-locations.ts`, so callers can import either.
 which the development harness runs under Node.
 
 - `pathToFileUrl(absolutePath)` — percent-encode + add `file://`.
-- `joinPath(base, child)` — POSIX path join.
+- `joinPath(base, child)` — join two path parts with `/`.
 - `parentDir(path)` / `baseName(path)` — split an absolute path.
 - `isSingleFileInput(path)` — true iff the path ends in `.user.js`.
   Used at add-collection time to route the input into the matching

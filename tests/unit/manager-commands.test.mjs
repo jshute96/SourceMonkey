@@ -6,6 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 
 import { collectionList, managerVerb, pickCollection, pickManagedScript, runOfLinkId, scriptList } from '../../lib/harness/manager-commands.js';
 import { linkRunId } from '../../lib/harness/extension-link.js';
@@ -216,7 +217,7 @@ test('another manager\'s scripts: one collection, C0, and a run\'s scripts by th
     '  E3: Mine',
     '      https://example.org/mine.user.js',
     '* E5: Run one (run D1\'s script 1)',
-    '      /home/me/run.user.js',
+    `      ${path.normalize('/home/me/run.user.js')}`,
     '  E6: Left (disabled, left by run D2, which ended)',
   ]);
   assert.equal(pickCollection(all, 'C0'), all[0]);
@@ -286,6 +287,9 @@ test('script print --out writes the file', async () => {
   }
 });
 
+// A path as this system writes it.
+const native = (file) => file.replaceAll('/', process.platform === 'win32' ? '\\' : '/');
+
 test('script save writes the script and its files by URL, flat, or some of them, and replaces only with --force', async () => {
   const { existsSync, mkdtempSync, readFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -296,12 +300,12 @@ test('script save writes the script and its files by URL, flat, or some of them,
     assert.deepEqual(saved, {
       ok: true,
       out: [
-        'Saved E4: Dark mode to out/sub: 5 files',
-        '  out/sub/dark.user.js',
-        '  out/sub/cdn.example.com/npm/jquery@3/jquery.min.js',
-        '  out/sub/other.example.com/lib/util.js',
-        '  out/sub/cdn.example.com/img/icon.png',
-        '  out/sub/other.example.com/x/util.js',
+        `Saved E4: Dark mode to ${native('out/sub')}: 5 files`,
+        `  ${native('out/sub/dark.user.js')}`,
+        `  ${native('out/sub/cdn.example.com/npm/jquery@3/jquery.min.js')}`,
+        `  ${native('out/sub/other.example.com/lib/util.js')}`,
+        `  ${native('out/sub/cdn.example.com/img/icon.png')}`,
+        `  ${native('out/sub/other.example.com/x/util.js')}`,
       ],
     });
     assert.equal(readFileSync(path.join(cwd, 'out/sub/other.example.com/lib/util.js'), 'utf8'), 'util();\n');
@@ -311,30 +315,30 @@ test('script save writes the script and its files by URL, flat, or some of them,
       ok: false,
       out: [
         '[sm-dev] ERROR: These files already exist. Use --force to replace them:',
-        '  out/sub/dark.user.js',
-        '  out/sub/cdn.example.com/img/icon.png',
-        '  out/sub/other.example.com/x/util.js',
+        `  ${native('out/sub/dark.user.js')}`,
+        `  ${native('out/sub/cdn.example.com/img/icon.png')}`,
+        `  ${native('out/sub/other.example.com/x/util.js')}`,
       ],
     });
     assert.equal((await verb('save', ['out/sub'], { '--include': 'script,resources', '--force': true }, { cwd })).ok, true);
     // Flat: two util.js files clash.
     const flat = await verb('save', ['flat'], { '--flat': true }, { cwd });
-    assert.deepEqual(flat.out, ['[sm-dev] Multiple files of E4: Dark mode would be saved under the same name. Leave out --flat to save them in folders by URL:', '  flat/util.js']);
+    assert.deepEqual(flat.out, ['[sm-dev] Multiple files of E4: Dark mode would be saved under the same name. Leave out --flat to save them in folders by URL:', `  ${native('flat/util.js')}`]);
     assert.equal(existsSync(path.join(cwd, 'flat')), false);
     const flatRequires = await verb('save', ['flat'], { '--flat': true, '--include': 'requires' }, { cwd });
-    assert.deepEqual(flatRequires.out, ['Saved E4: Dark mode to flat: 2 files', '  flat/jquery.min.js', '  flat/util.js']);
+    assert.deepEqual(flatRequires.out, ['Saved E4: Dark mode to flat: 2 files', `  ${native('flat/jquery.min.js')}`, `  ${native('flat/util.js')}`]);
     assert.match((await verb('save', ['x'], { '--include': 'script,deps' }, { cwd })).out[0], /^\[sm-dev\] ERROR: The --include flag takes `script`, `requires`, `resources`, `icon`, `site-icons`, `all`, comma-separated, and not `deps`$/);
     // Under a manager that doesn't give the files: the script alone, said.
     const { scriptFiles: _, ...tm } = { ...withFiles, label: 'Tampermonkey' };
     const tmSaved = await verb('save', ['tm'], {}, { cwd, control: tm });
     assert.deepEqual(tmSaved.out, [
       'Saved E4: Dark mode to tm: 1 file',
-      '  tm/dark.user.js',
+      `  ${native('tm/dark.user.js')}`,
       '  Tampermonkey doesn\'t give sm-dev its scripts\' @require, @resource and @icon files, so only the script itself can be printed or saved',
     ]);
     // A file where the directory would go.
     const blocked = await verb('save', ['out/sub/dark.user.js'], { '--include': 'script' }, { cwd });
-    assert.match(blocked.out[0], /^\[sm-dev\] Could not create the directory out\/sub\/dark\.user\.js: /);
+    assert.match(blocked.out[0], /^\[sm-dev\] Could not create the directory out[\\/]sub[\\/]dark\.user\.js: /);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -358,9 +362,9 @@ test('script save puts a local file where a relative @require finds it, and skip
   try {
     assert.deepEqual((await verb('save', ['out'], {}, { cwd, control })).out, [
       'Saved E4: Dark mode to out: 3 files',
-      '  out/dark.user.js',
-      '  out/lib/util.js',
-      '  out/other.js',
+      `  ${native('out/dark.user.js')}`,
+      `  ${native('out/lib/util.js')}`,
+      `  ${native('out/other.js')}`,
       '  Skipped @require data:text/javascript;base64,...: It has no file name to save it as',
     ]);
     assert.equal(readFileSync(path.join(cwd, 'out/lib/util.js'), 'utf8'), 'util();\n');
@@ -425,12 +429,12 @@ test('script save --include all,site-icons saves the @icon and the site icons, l
   try {
     assert.deepEqual((await verb('save', ['out'], { '--include': 'all,site-icons' }, { cwd, control })).out, [
       'Saved E4: Dark mode to out: 3 files and 2 site icons',
-      '  out/dark.user.js',
-      '  out/cdn.example.com/npm/jquery@3/jquery.min.js',
-      '  out/cdn.example.com/img/logo.png',
+      `  ${native('out/dark.user.js')}`,
+      `  ${native('out/cdn.example.com/npm/jquery@3/jquery.min.js')}`,
+      `  ${native('out/cdn.example.com/img/logo.png')}`,
       'Site icons, in page order:',
-      '  out/site-icons/github.com.svg         github.com, gist.github.com',
-      '  out/site-icons/npmjs.com/package.ico  npmjs.com/package/',
+      `  ${native('out/site-icons/github.com.svg')}         github.com, gist.github.com`,
+      `  ${native('out/site-icons/npmjs.com/package.ico')}  npmjs.com/package/`,
       '  No icon                               example.org',
     ]);
     assert.deepEqual([...readFileSync(path.join(cwd, 'out/site-icons/github.com.svg'))], [0x89, 0x50, 0x4e, 0x47, 2]);

@@ -100,7 +100,7 @@ test('a file chooser is caught, shown as a dialog, and answered with files', asy
   // Multiple files, set first, a glob among them.
   await run('click #many');
   await expect.poll(() => dialogs.waiting.length).toBe(1);
-  expect(await run('dialog set files *.json')).toEqual([`[sm-dev] Set files to "${dir}/a.json" "${dir}/b.json" on File chooser dialog T1.2`]);
+  expect(await run('dialog set files *.json')).toEqual([`[sm-dev] Set files to ${JSON.stringify(path.join(dir, 'a.json'))} ${JSON.stringify(path.join(dir, 'b.json'))} on File chooser dialog T1.2`]);
   const shown = jsonResultData((await (async () => {
     ctx.json = true;
     try {
@@ -109,7 +109,7 @@ test('a file chooser is caught, shown as a dialog, and answered with files', asy
       ctx.json = undefined;
     }
   })())[0])!.data as { dialogs: { fields: { name: string; value: string[]; multiple: boolean }[] }[] };
-  expect(shown.dialogs[0].fields[0]).toMatchObject({ name: 'files', multiple: true, value: [`${dir}/a.json`, `${dir}/b.json`] });
+  expect(shown.dialogs[0].fields[0]).toMatchObject({ name: 'files', multiple: true, value: [path.join(dir, 'a.json'), path.join(dir, 'b.json')] });
   await run('dialog accept');
   await expect.poll(chosen).toEqual(['a.json={"a":1}', 'a.json={"a":1}', 'b.json={"b":2}']);
 

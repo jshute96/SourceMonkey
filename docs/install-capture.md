@@ -131,10 +131,12 @@ navigation. Capturing it hijacks a page the user opened to *read*.
   see [script-identity.md](script-identity.md). Install is still
   offered in that case: a copy in someone else's collection is not a
   copy of your own.
-- **Not applied** to Windows drive-letter (`file:///C:/…`) or UNC
-  (`file://server/…`) URLs: the bare-path conversion drops the host and
-  turns the drive letter into a path segment. Those keep the URL
-  spelling. The rest of the path handling is POSIX-only anyway.
+- A Windows path gets one spelling too, `C:/Users/me/foo.user.js`:
+  `C:\Users\me\foo.user.js` and `file:///C:/…` both become it. See
+  [file-access.md](file-access.md#windows-paths).
+- **Not applied** to a URL naming another computer
+  (`file://server/…`): the bare path would drop the host. It keeps the
+  URL spelling.
 - The captured URL still travels verbatim in `?preview=` — a bypass has
   to be keyed on the URL the browser will actually navigate to.
 

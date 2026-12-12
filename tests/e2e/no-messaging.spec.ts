@@ -46,7 +46,7 @@ test.describe('a tab with no messaging', () => {
       meta: { name: 'Early', match: [url], grant: ['none'], runAt: 'document-start' },
       body: `document.documentElement.dataset.early = 'yes';`,
     });
-    await sm.addCollection(path.join(scriptsDir.path, 'main'));
+    await sm.addCollection(path.posix.join(scriptsDir.path, 'main'));
     await sm.syncNow();
     const scripts = await allScripts(sm);
     const ids = ['idle.user.js', 'early.user.js'].map((f) => scripts.find((r) => r.relativePath.endsWith(f))!.id);

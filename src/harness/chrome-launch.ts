@@ -29,8 +29,9 @@ import { loadPlaywright } from './playwright-chromium.js';
 
 // A hidden Chrome's window, whose own UI takes 87px, so its pages get the
 // 1280x720 a hidden temp Chromium's do. Its default is much narrower
-// (780x493), where some sites show their phone layout.
-const HIDDEN_WINDOW_SIZE = '--window-size=1280,807';
+// (780x493), where some sites show their phone layout. On Windows, the
+// window's borders take 16x8 more.
+const HIDDEN_WINDOW_SIZE = process.platform === 'win32' ? '--window-size=1296,815' : '--window-size=1280,807';
 
 // On macOS, Chrome encrypts cookies and passwords with a key from the
 // Keychain, and macOS can ask the person to allow that. A profile that's
@@ -84,7 +85,7 @@ export async function launchTempChrome(options: TempChromeOptions): Promise<{ en
   // Not when that path is too long, as macOS's temp directory makes it:
   // they're left in the temp directory then.
   const temp = path.join(profile, 'tmp');
-  const ownTemp = temp.length <= MAX_TEMP_LENGTH;
+  const ownTemp = process.platform === 'win32' || temp.length <= MAX_TEMP_LENGTH;
   if (ownTemp) mkdirSync(temp);
   let child: ChildProcess | undefined;
   const removeProfile = (): void => {
@@ -127,7 +128,7 @@ export async function launchTempChrome(options: TempChromeOptions): Promise<{ en
     const endpoint = `http://127.0.0.1:${port ?? await freePort()}`;
     await startBrowser({
       file, name, dir: profile, endpoint,
-      env: ownTemp ? { ...process.env, TMPDIR: temp } : undefined,
+      env: ownTemp ? { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp } : undefined,
       onSpawn: (spawned) => { child = spawned; },
       throwaway: true,
       args: [

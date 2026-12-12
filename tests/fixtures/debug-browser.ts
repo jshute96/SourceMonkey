@@ -62,7 +62,8 @@ export async function launchDebugBrowser({ downloads = false }: { downloads?: bo
     close: async () => {
       const gone = new Promise((r) => browser.once('exit', r));
       try {
-        process.kill(-browser.pid!, 'SIGKILL');
+        // Windows has no process groups.
+        process.kill(process.platform === 'win32' ? browser.pid! : -browser.pid!, 'SIGKILL');
       } catch {
         // Gone already.
       }

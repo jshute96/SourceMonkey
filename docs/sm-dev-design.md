@@ -123,7 +123,8 @@ Serves `sm-dev list`, `stop`, `attach` and the commands sent to a run.
 
 - A run waiting for commands writes a record file (id, pid, start time,
   browser and whether it's owned or headless, scripts).
-- It listens on a Unix socket (a named pipe on Windows).
+- It listens on a Unix socket (a named pipe on Windows, whose name
+  includes a hash of `SM_DEV_RUNS_DIR` when that is set).
 - Both live in a per-user temp directory, `sm-dev-runs-<user>` (by user
   name, or uid where there is none). `SM_DEV_RUNS_DIR` moves it, for
   tests.
@@ -1181,6 +1182,8 @@ A browser that outlives sm-dev, started before the line's commands.
     own debugging port.
   - A lock whose process is alive is refused, naming that browser's
     port (from its command line, via `ps`).
+  - Windows has no such link. There, Chrome's own exit code says that
+    the profile is in use, and the error can't name the port.
 - Google Chrome's usual install paths first, then Playwright's
   Chromium. `SM_DEV_BROWSER_BINARY` names another binary, and
   `SM_DEV_BROWSER_ARGS` adds arguments. The tests use them for a headless

@@ -57,7 +57,7 @@ export const test = base.extend<HarnessFixtures, HarnessWorkerFixtures>({
   }, { scope: 'worker' }],
 
   scriptsDir: async ({}, use) => {
-    const dir = ScriptsDir.create('sourcemonkey-harness-');
+    const dir = ScriptsDir.create('sourcemonkey-harness-', true);
     await use(dir);
     dir.cleanup();
   },

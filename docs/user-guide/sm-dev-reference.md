@@ -242,7 +242,7 @@ sm-dev --open-browser --browser 9300            # another one, on port 9300
     installed, else Chromium.
   - Each browser and port gets its own profile. Only one browser at a
     time can use a profile. sm-dev refuses a profile already in use and
-    reports the port its browser is on.
+    reports the port its browser is on (except on Windows).
 - If a browser already answers on the port, sm-dev uses it as it is.
   That lets `--open-browser` go on any command line.
   - With `--profile`, that browser must be the one using that profile.

@@ -7,13 +7,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const CONVERT = fileURLToPath(new URL('../../skills/install-in-Tampermonkey/scripts/convert-to-file-pointer.py', import.meta.url));
 
 // Runs the converter from the script's folder, on a relative path.
 function convert(t, text, name = 'a.user.js') {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'file-pointer-')));
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'file-pointer-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   if (text !== null) fs.writeFileSync(path.join(dir, name), text);
   const result = spawnSync('python3', [CONVERT, name], { cwd: dir, encoding: 'utf8' });
@@ -40,7 +40,7 @@ console.log('body');
 // @match        https://example.com/*
 // @require      https://example.com/lib.js
 // @grant        GM_getValue
-// @require      file://${file}
+// @require      ${pathToFileURL(file)}
 // ==/UserScript==
 `);
 });
@@ -48,7 +48,8 @@ console.log('body');
 test('percent-encodes the path', (t) => {
   const { status, stdout, file } = convert(t, '// ==UserScript==\n// @name A\n// ==/UserScript==\n', 'a #1 100%.user.js');
   assert.equal(status, 0);
-  assert.match(stdout, new RegExp(`^// @require +file://${path.dirname(file)}/a%20%231%20100%25\\.user\\.js$`, 'm'));
+  const line = stdout.split('\n').find((l) => l.startsWith('// @require'));
+  assert.equal(line, `// @require      ${pathToFileURL(path.dirname(file))}/a%20%231%20100%25.user.js`);
 });
 
 test('refuses a script it cannot convert, and prints nothing to install', (t) => {

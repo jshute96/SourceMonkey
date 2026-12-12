@@ -231,7 +231,7 @@ test.describe('backups across managers', () => {
     // The bundled dependency is in the zip, where TM sets it aside.
     expect(readZip(fs.readFileSync(saved)).some((e) => e.path.endsWith('set-page-global.js'))).toBe(true);
 
-    const tm = await launchManager('tampermonkey', 'options.html', path.join(dir.path, 'downloads'));
+    const tm = await launchManager('tampermonkey', 'options.html', path.posix.join(dir.path, 'downloads'));
     try {
       await tmImport(tm, saved, 3);
       const inTm = await tmScripts(tm);
@@ -274,7 +274,7 @@ test.describe('backups across managers', () => {
     test.skip(fetchedVersion('tampermonkey') === null, 'No Tampermonkey fetched: run sm-dev --manager tm manager fetch');
     const pageUrl = `${fixtureServer.baseUrl}/blank.html`;
     const lib = `${fixtureServer.baseUrl}/set-page-global.js`;
-    const tm = await launchManager('tampermonkey', 'options.html', path.join(dir.path, 'downloads'));
+    const tm = await launchManager('tampermonkey', 'options.html', path.posix.join(dir.path, 'downloads'));
     let json: string;
     let zip: string;
     const uuids: Record<string, string> = {};
@@ -291,7 +291,7 @@ test.describe('backups across managers', () => {
       await tm.close();
     }
 
-    const jsonFile = path.join(dir.path, 'tampermonkey-backup.txt');
+    const jsonFile = path.posix.join(dir.path, 'tampermonkey-backup.txt');
     fs.writeFileSync(jsonFile, json);
     const page = await smPage(extensionContext, extensionId);
     await openImport(page, '#page-menu', jsonFile);
@@ -332,7 +332,7 @@ test.describe('backups across managers', () => {
     const saved = await exportVia(page, '#page-menu');
     await closeExport(page);
 
-    const vm = await launchManager('violentmonkey', 'options/index.html', path.join(dir.path, 'downloads'));
+    const vm = await launchManager('violentmonkey', 'options/index.html', path.posix.join(dir.path, 'downloads'));
     let back: string;
     try {
       await vmImport(vm, saved, 2);

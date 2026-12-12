@@ -389,9 +389,15 @@ export function wireOpenButton(btn: HTMLElement, url: string, openPlain: () => P
   };
   btn.addEventListener('click', handle);
   btn.addEventListener('auxclick', handle);
-  // Where middle-click autoscroll is on (Windows), it starts on the
-  // press, too early for the `auxclick` above to stop it.
-  btn.addEventListener('mousedown', (ev) => { if (ev.button === 1) ev.preventDefault(); });
+  stopAutoscroll(btn);
+}
+
+// Keep a middle click on `el` from scrolling the page instead. Where
+// middle-click autoscroll is on (Windows), it starts on the press, and
+// then no `auxclick` comes. Links don't need this. `handles` limits it to
+// the presses that `el`'s own `auxclick` handler acts on.
+export function stopAutoscroll(el: HTMLElement, handles: (ev: MouseEvent) => boolean = () => true): void {
+  el.addEventListener('mousedown', (ev) => { if (ev.button === 1 && handles(ev)) ev.preventDefault(); });
 }
 
 // Open `url` in a new tab right after this page's tab, where Chrome

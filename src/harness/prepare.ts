@@ -428,7 +428,7 @@ function isLocalPath(input: string, cwd: string): boolean {
   } catch {
     // Not a file here; the first part decides.
   }
-  const first = input.split('/')[0];
+  const first = input.split(process.platform === 'win32' ? /[\\/]/ : '/')[0];
   return !(first.includes('.') || /^localhost$/i.test(first) || /:\d+$/.test(first) || first.startsWith('['));
 }
 

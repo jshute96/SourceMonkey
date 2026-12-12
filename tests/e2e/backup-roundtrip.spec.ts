@@ -123,7 +123,7 @@ test.describe('backup round trip', () => {
   }) => {
     await routeFakeHosts(extensionContext);
     const write = (d: ScriptsDir, rel: string, text: string): string => {
-      const file = path.join(d.path, rel);
+      const file = path.posix.join(d.path, rel);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, text);
       return file;

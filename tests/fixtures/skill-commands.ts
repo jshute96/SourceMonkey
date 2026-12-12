@@ -40,7 +40,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium, expect, test as base, type Page } from '@playwright/test';
 
@@ -115,7 +115,7 @@ async function violentmonkeyReady(browser: LaunchedExtensionBrowser, dir: string
   const page = await browser.context.newPage();
   for (let tries = 0; tries < 15; tries++) {
     // VM's install page can cut off this navigation.
-    await page.goto(`file://${file}`).catch(() => undefined);
+    await page.goto(pathToFileURL(file).href).catch(() => undefined);
     const caught = await page.waitForURL(/\/confirm\/index\.html/, { timeout: 1000 }).then(() => true, () => false);
     if (caught) return page.close();
   }

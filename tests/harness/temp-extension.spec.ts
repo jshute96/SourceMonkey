@@ -2,6 +2,7 @@
 // the built extension (dist/), and the script runs in it, in the tab
 // the run opened before pushing it (see warmUp in extension-launch.ts).
 
+import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -162,7 +163,7 @@ test('an extension run takes the run commands: status, values, set, menu, eval, 
   const { lines, left } = await driveCli(['start', file, `${fixtureServer.baseUrl}/target.html`], steps);
   const text = lines.join('\n');
   expect(left, text).toEqual([]);
-  expect(text).toContain('/cmds.user.js');
+  expect(text).toContain(`${path.sep}cmds.user.js`);
   expect(text).toMatch(/\* 1: Cmds \(.*cmds\.user\.js\)/);
   expect(text).toMatch(/ {5}T1: Running\n {7}2 menu commands\n {5}1 stored value/);
   // The run's own test collection, by its unique id.
@@ -478,7 +479,7 @@ async function installScript(context: BrowserContext, text: string): Promise<voi
 // steps that never got sent.
 async function driveCli(args: string[], steps: [string, string][]): Promise<{ lines: string[]; left: [string, string][] }> {
   const { spawn } = await import('node:child_process');
-  const cli = new URL('../../lib/harness/cli.js', import.meta.url).pathname;
+  const cli = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
   const child = spawn(process.execPath, [cli, '--stdin', ...args, '--stop-after-seconds', '70'], { stdio: ['pipe', 'pipe', 'pipe'] });
   const left = [...steps];
   const lines: string[] = [];

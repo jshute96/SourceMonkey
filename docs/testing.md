@@ -95,8 +95,8 @@ with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
 ### GitHub Actions
 
 `.github/workflows/tests.yml` runs the unit, e2e and sm-dev suites. Each
-push to `main` and each pull request runs them on Linux and macOS.
-Windows runs only when started by hand:
+push to `main` and each pull request runs them on Linux, macOS and
+Windows. A run can also be started by hand:
 
 ```sh
 gh workflow run tests.yml                            # all systems and suites

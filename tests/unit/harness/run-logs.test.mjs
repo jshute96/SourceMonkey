@@ -10,6 +10,9 @@ import {
 } from '../../../lib/harness/run-logs.js';
 import { paintOutput, plainLine } from '../../../lib/harness/output-style.js';
 
+// The quotes a suggested command uses, which cmd.exe takes only as double ones.
+const Q = process.platform === 'win32' ? '"' : '\'';
+
 test('--log-source takes a comma list, or all', () => {
   assert.deepEqual([...parseLogSources('sm,page')], ['sm', 'page']);
   assert.deepEqual([...parseLogSources('all')], ['sm', 'event', 'script', 'page']);
@@ -199,8 +202,8 @@ test('an iframe start folds by script and tab, and its count line says how to li
   const start = { source: 'event', kind: 'started', tab: 2, scriptId: 's1', subject: 'Ad Remover', text: 'Ad Remover started in a frame on https://ads.test/' };
   const fold = frameStartFold(start, (id) => (id === 's1' ? 1 : undefined));
   assert.equal(fold.key, 'T2 s1');
-  assert.equal(plainLine(fold.report(29)), "[sm-dev] Ad Remover also started in 29 more frames on T2. Use `logs --tab T2 --script 1 --find 'started in a frame'` to list them.");
-  assert.equal(plainLine(fold.report(1)), "[sm-dev] Ad Remover also started in 1 more frame on T2. Use `logs --tab T2 --script 1 --find 'started in a frame'` to list them.");
+  assert.equal(plainLine(fold.report(29)), `[sm-dev] Ad Remover also started in 29 more frames on T2. Use \`logs --tab T2 --script 1 --find ${Q}started in a frame${Q}\` to list them.`);
+  assert.equal(plainLine(fold.report(1)), `[sm-dev] Ad Remover also started in 1 more frame on T2. Use \`logs --tab T2 --script 1 --find ${Q}started in a frame${Q}\` to list them.`);
   // The top frame's start, and other events, aren't folded.
   assert.equal(frameStartFold({ ...start, text: 'Ad Remover started on https://x.test/' }), null);
   assert.equal(frameStartFold({ ...start, kind: 'skipped', text: 'Ad Remover skipped in a frame on u: x' }), null);

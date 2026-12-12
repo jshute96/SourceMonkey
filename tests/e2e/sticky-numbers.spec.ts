@@ -17,7 +17,7 @@ test.describe('collection numbers', () => {
   test('stay put as collections come and go, and a dropped one is not reused at once', async ({ sm }) => {
     const meta = { name: 'S', match: ['https://example.com/*'] };
     for (const dir of ['a', 'b', 'c']) scriptsDir.write({ relativePath: `${dir}/s.user.js`, meta, body: '' });
-    const add = async (dir: string) => (await sm.addCollection(path.join(scriptsDir.path, dir)))!.id;
+    const add = async (dir: string) => (await sm.addCollection(path.posix.join(scriptsDir.path, dir)))!.id;
 
     const b = await add('b');
     expect(await sm.collectionNumbers()).toEqual({ [b]: 1 });
