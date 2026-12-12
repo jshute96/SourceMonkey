@@ -79,6 +79,17 @@ with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
     too, each worker in its own new browser with the manager loaded
     (see [cross-manager-testing.md](cross-manager-testing.md#the-test-browser)).
     They use the same worker count.
+- **Temp files** of the tests, and of the browsers and sm-dev runs they
+  start, go in `sm-tests` in the system's temp folder (`sm-tests-<user>`
+  on Linux). `scripts/test-tmpdir.mjs` sets TMPDIR for Playwright and
+  the unit tests.
+  - Browsers that die early leave files there, such as Chromium's
+    `org.chromium.Chromium.*` socket folders.
+  - `scripts/clean-stale-test-profiles.mjs`, run before the e2e suites,
+    deletes stale profiles and data dirs, and other entries there over
+    a day old.
+  - On macOS, where that path would be too long for Chromium's socket,
+    the tests use the system's temp folder.
 - Typecheck: `pnpm run typecheck` — `tsconfig.json` builds the extension
   and covers `src/` only, so this runs `tsconfig.tests.json` over the
   tests as well. Playwright transpiles specs without checking types, so

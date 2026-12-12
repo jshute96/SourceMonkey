@@ -8,8 +8,8 @@
 // Best-effort by design: this is a janitor, not a gate. Any failure is
 // swallowed so it can never stop someone running the tests.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { SYSTEM_TMPDIR, TEST_TMPDIR } from './test-tmpdir.mjs';
 
 // Chromium profiles, checked for liveness before removal: the launcher's
 // (src/harness/extension-launch.ts, which an sm-dev run's temp browser
@@ -30,6 +30,12 @@ const DATA_PREFIXES = ['sourcemonkey-scripts-', 'sm-parent-', 'sm-test-runs-', '
 // filling up over a day's work. Only a backstop for the data dirs — for
 // profiles, `isLiveProfile` is what actually answers the question.
 const MAX_AGE_MS = 60 * 60 * 1000;
+
+// Everything in the test temp folder (scripts/test-tmpdir.mjs) is the
+// tests', so the sweep also deletes entries there with other names once
+// they are this old: browsers' own temp folders, and files a killed test
+// didn't delete. No test runs anywhere near this long.
+const OTHER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 // Is a Chromium still using this profile? Chromium writes
 // `SingletonLock` as a symlink to `<hostname>-<pid>` and leaves it for
@@ -66,28 +72,32 @@ function liveNestedProfile(dir) {
   return names.some((n) => n.startsWith('browser-profile-') && isLiveProfile(path.join(dir, 'sm-dev', n)));
 }
 
-function sweep() {
-  const tmp = os.tmpdir();
+// Removes the stale test dirs in `tmp`. In the test temp folder
+// (`testDir`), it removes other old entries too.
+function sweep(tmp, testDir) {
   const now = Date.now();
   let removed = 0;
 
   for (const name of fs.readdirSync(tmp)) {
     const isProfile = PROFILE_PREFIXES.some((p) => name.startsWith(p));
     const isData = DATA_PREFIXES.some((p) => name.startsWith(p));
-    if (!isProfile && !isData) continue;
+    if (!isProfile && !isData && !testDir) continue;
 
     const dir = path.join(tmp, name);
     try {
       // lstat, not stat: a symlink planted under one of our prefixes
       // should be unlinked, never followed and walked.
       const stat = fs.lstatSync(dir);
+      const maxAge = isProfile || isData ? MAX_AGE_MS : OTHER_MAX_AGE_MS;
       if (!stat.isDirectory()) {
+        if (testDir && now - stat.mtimeMs < maxAge) continue;
         fs.rmSync(dir, { force: true });
         continue;
       }
-      if (isProfile && isLiveProfile(dir)) continue;
+      // Any dir in the test folder could be a browser's profile.
+      if ((isProfile || testDir) && isLiveProfile(dir)) continue;
       if (name.startsWith('sm-dev-launch-') && liveNestedProfile(dir)) continue;
-      if (now - stat.mtimeMs < MAX_AGE_MS) continue;
+      if (now - stat.mtimeMs < maxAge) continue;
       fs.rmSync(dir, { recursive: true, force: true });
       removed++;
     } catch {
@@ -98,7 +108,9 @@ function sweep() {
 }
 
 try {
-  const removed = sweep();
+  // The system's temp folder holds the leftovers of sm-dev runs.
+  let removed = sweep(SYSTEM_TMPDIR, false);
+  if (TEST_TMPDIR && fs.existsSync(TEST_TMPDIR)) removed += sweep(TEST_TMPDIR, true);
   if (removed > 0) {
     console.log(`[clean] removed ${removed} stale test ${removed === 1 ? 'dir' : 'dirs'}`);
   }

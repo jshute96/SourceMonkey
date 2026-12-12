@@ -1113,6 +1113,11 @@ for commands without a run, the browser they act on.
     taken first, and the run would connect to whatever took it.
   - Playwright's own signal handlers are off, so on Ctrl-C or `stop` the
     run closes the browser itself and ends quietly.
+  - `TMPDIR` is a `tmp` folder in the profile (`profileTempEnv`), as for
+    [Chrome](#--temp-browser---browser-type-chrome-chrome-launchts).
+    When the browser is killed, it leaves an `org.chromium.Chromium.*`
+    folder holding its singleton socket. That folder is then in the
+    profile, and is deleted with it.
 - Two launches: a first one sets the extension's `firstRunComplete`, so
   the run's own launch doesn't open a collections tab.
   - It also turns off "Show suggested scripts", so the collections page
@@ -1236,9 +1241,10 @@ Chromium. It behaves like a temp browser, but is built like an
     again.
   - It stands aside while the run's own handler is there, which closes
     Chrome as a `stop` does.
-- **Chrome's temp files in the profile**: `TMPDIR` is a `tmp` folder there.
-  Chrome leaves its `com.google.Chrome.*` folders (with its singleton socket)
-  in the temp directory otherwise.
+- **Chrome's temp files in the profile**: `TMPDIR` is a `tmp` folder there
+  (`profileTempEnv`, which the Chromium temp browser shares). Otherwise
+  Chrome leaves a `com.google.Chrome.*` folder holding its singleton socket
+  in the temp directory.
   - Not when that path is too long for the socket (104 bytes on macOS), as
     macOS's long temp directory makes it. Chrome won't start then.
 - **SIGKILL can't be covered**: Chrome keeps running, and its profile stays.

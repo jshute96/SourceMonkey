@@ -13,7 +13,7 @@
 //   profile, which has that prefix, so that is how to find both.
 
 import type { ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, type RmOptions } from 'node:fs';
+import { mkdtempSync, rmSync, type RmOptions } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,7 +22,7 @@ import { allowUserScripts, loadUnpacked } from './browser-extensions.js';
 import { browserBinary, startBrowser } from './browser-launch.js';
 import { ExtensionMissingError, sourceMonkeyExtensionId } from './extension-backend.js';
 import {
-  extensionNotLoaded, fetchedId, managerDir, markFirstRunDone, MOUSE_SETTINGS, portFree, portInUse, quietTampermonkey, warmUp, windowedUserAgent, writePreferences,
+  extensionNotLoaded, fetchedId, managerDir, markFirstRunDone, MOUSE_SETTINGS, portFree, portInUse, profileTempEnv, quietTampermonkey, warmUp, windowedUserAgent, writePreferences,
 } from './extension-launch.js';
 import type { ManagerName } from './managers.js';
 import { loadPlaywright } from './playwright-chromium.js';
@@ -44,11 +44,6 @@ const QUIT_TIMEOUT_MS = 5_000;
 
 // Chrome can still be writing to the profile for a moment after it exits.
 const REMOVE_PROFILE: RmOptions = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 };
-
-// The longest temp directory Chrome can be given. Its singleton socket
-// goes in a folder there, and Chrome fails to start when that socket's
-// path is longer than a socket's can be (104 bytes on macOS, 108 on Linux).
-const MAX_TEMP_LENGTH = 104 - '/com.google.Chrome.XXXXXX/SingletonSocket'.length;
 
 // The signals that would end a run with Chrome still running. Windows has
 // no SIGHUP.
@@ -80,13 +75,7 @@ export async function launchTempChrome(options: TempChromeOptions): Promise<{ en
   const { file, name } = await browserBinary('chrome');
   if (port !== undefined && !await portFree(port)) throw new Error(portInUse(port));
   const profile = mkdtempSync(path.join(os.tmpdir(), 'sm-dev-chrome-'));
-  // Chrome's own temp files, which it leaves when it quits (its
-  // `SingletonSocket`, say), go in the profile, to be deleted with it.
-  // Not when that path is too long, as macOS's temp directory makes it:
-  // they're left in the temp directory then.
-  const temp = path.join(profile, 'tmp');
-  const ownTemp = process.platform === 'win32' || temp.length <= MAX_TEMP_LENGTH;
-  if (ownTemp) mkdirSync(temp);
+  const env = profileTempEnv(profile);
   let child: ChildProcess | undefined;
   const removeProfile = (): void => {
     try { rmSync(profile, REMOVE_PROFILE); } catch { /* Chrome may hold a file */ }
@@ -128,7 +117,7 @@ export async function launchTempChrome(options: TempChromeOptions): Promise<{ en
     const endpoint = `http://127.0.0.1:${port ?? await freePort()}`;
     await startBrowser({
       file, name, dir: profile, endpoint,
-      env: ownTemp ? { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp } : undefined,
+      env,
       onSpawn: (spawned) => { child = spawned; },
       throwaway: true,
       args: [

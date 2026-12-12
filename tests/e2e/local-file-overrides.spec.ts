@@ -735,21 +735,26 @@ test.describe('local file overrides', () => {
     // other way to reach: a declared URL cannot walk out of one.
     test('a configured root cannot be climbed out of', async ({ sm }) => {
       // `secret.js` is a sibling of the root, reachable only by going up.
-      fs.writeFileSync(path.join(path.dirname(libDir.path), 'sm-secret.js'), 'window.__SM_LOCAL = "leaked";');
-      await sm.setLocalRoots([path.join(libDir.path, 'lib')]);
-      scriptsDir.write({
-        relativePath: 'main.user.js',
-        meta: {
-          name: 'Climb',
-          match: ['https://example.com/*'],
-          extra: [`// @require     ${server.baseUrl}/..%2f..%2fsm-secret.js`],
-        },
-        body: '',
-      });
-      const collection = await sm.addCollection(scriptsDir.path);
-      const req = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].requires?.[0];
-      expect(req?.localUrl).toBeUndefined();
-      expect(req?.source ?? '').not.toContain('leaked');
+      const secret = path.join(path.dirname(libDir.path), 'sm-secret.js');
+      fs.writeFileSync(secret, 'window.__SM_LOCAL = "leaked";');
+      try {
+        await sm.setLocalRoots([path.join(libDir.path, 'lib')]);
+        scriptsDir.write({
+          relativePath: 'main.user.js',
+          meta: {
+            name: 'Climb',
+            match: ['https://example.com/*'],
+            extra: [`// @require     ${server.baseUrl}/..%2f..%2fsm-secret.js`],
+          },
+          body: '',
+        });
+        const collection = await sm.addCollection(scriptsDir.path);
+        const req = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].requires?.[0];
+        expect(req?.localUrl).toBeUndefined();
+        expect(req?.source ?? '').not.toContain('leaked');
+      } finally {
+        fs.rmSync(secret, { force: true });
+      }
     });
 
     // The `file://`-host gate covers configured roots too: a script

@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import { chromium } from '@playwright/test';
 
-import { extensionArgs, prepareProfile, warmUp } from '../../lib/harness/extension-launch.js';
+import { extensionArgs, prepareProfile, profileTempEnv, warmUp } from '../../lib/harness/extension-launch.js';
 
 export interface DebugBrowser {
   port: number;
@@ -41,11 +41,12 @@ export async function launchDebugBrowser({ downloads = false }: { downloads?: bo
   await prepareProfile(profile, downloads ? path.join(dir, 'downloads') : undefined);
   const port = await freePort();
   // In a process group of its own, so its helper processes can be
-  // stopped with it.
+  // stopped with it. Its temp folder is in `dir`, since `close` kills it
+  // and it then leaves its singleton socket's folder behind.
   const browser = spawn(chromium.executablePath(), [
     '--headless=new', '--mute-audio', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', ...extensionArgs(), 'about:blank',
-  ], { stdio: 'ignore', detached: true });
+  ], { stdio: 'ignore', detached: true, env: profileTempEnv(dir) });
   let up = false;
   for (let i = 0; i < 100 && !up; i++) {
     up = await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false);

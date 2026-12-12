@@ -58,7 +58,9 @@ One-line descriptions of every source file, grouped by directory.
 | `scripts/release.sh` | Cut a `vX.Y.Z` release: checks, zips and package `.tgz`s, tag, GitHub release (draft by default), npm publish |
 | `scripts/serve-examples.mjs` | Local HTTP server for `userscripts/examples/`, including the `/__slow/?ms=N` delay route the `headers-run-at` demo needs |
 | `scripts/update-public-suffixes.mjs` | Regenerates `src/public-suffixes.ts` from the ICANN section of the Public Suffix List (run by hand, output committed) |
-| `scripts/clean-stale-test-profiles.mjs` | Sweep, run before the e2e suites, of `/tmp` profiles and data dirs left by test runs and temp browsers that died early |
+| `scripts/clean-stale-test-profiles.mjs` | Sweep, run before the e2e suites, of temp profiles, data dirs and old test temp files left by runs and browsers that died early |
+| `scripts/test-tmpdir.mjs` | The tests' temp folder (`sm-tests[-<user>]` in the system's), and `useTestTmpdir` to point TMPDIR at it |
+| `scripts/use-test-tmpdir.mjs` | Gives the process the tests' temp folder; loaded with `node --import` by `test:unit` |
 | `scripts/ci-selected-tests.mjs` | Runs the test files, names and repeats picked for a GitHub Actions run started by hand |
 
 ## Source (`src/`)

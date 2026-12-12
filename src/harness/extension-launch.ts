@@ -228,6 +228,34 @@ export function fetchedId(dir: string, manager: ManagerName): string {
 // fine pointer 4.
 export const MOUSE_SETTINGS = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4';
 
+// The longest path `profileTempEnv` gives a browser for its temp folder.
+// - At startup, the browser makes a folder in its temp folder
+//   (`org.chromium.Chromium.*` for Chromium, `com.google.Chrome.*` for
+//   Chrome) and puts its singleton socket there. That socket is how a
+//   second launch on the profile finds the running browser.
+// - The OS limits a Unix socket's path to 104 bytes on macOS and 108 on
+//   Linux, with the closing null byte (`sun_path` in `sockaddr_un`). The
+//   browser fails to start when the path is longer.
+// - The 103 below is macOS's limit, the smaller one, less the null byte.
+//   macOS is also where the limit matters, since its temp folder's path
+//   is long. The browser on Windows has no singleton socket, so the check
+//   is skipped there.
+const MAX_TEMP_LENGTH = 103 - '/org.chromium.Chromium.XXXXXX/SingletonSocket'.length;
+
+/**
+ * Creates a `tmp` folder in `profile` and returns an environment that
+ * makes it a browser's temp directory. The browser's own temp files, which
+ * it leaves when it is killed (its singleton socket's folder), are then
+ * deleted with the profile. Returns undefined, for the usual environment,
+ * when that path is too long, as macOS's temp directory makes it.
+ */
+export function profileTempEnv(profile: string): NodeJS.ProcessEnv | undefined {
+  const temp = path.join(profile, 'tmp');
+  if (process.platform !== 'win32' && temp.length > MAX_TEMP_LENGTH) return undefined;
+  mkdirSync(temp, { recursive: true });
+  return { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp };
+}
+
 async function launch(
   profile: string, headed: boolean, args: string[] = [], dir = EXTENSION_DIR, backForwardCache = false,
 ): Promise<BrowserContext> {
@@ -242,6 +270,7 @@ async function launch(
       // flag (the old mode, which doesn't load extensions); a hidden
       // browser gets `--headless=new` instead.
       headless: false,
+      env: profileTempEnv(profile),
       // The run closes it as it stops, on the signals it handles itself.
       // Playwright's own handlers would close it first, and the run would
       // report the browser gone. It still closes it if sm-dev exits.
