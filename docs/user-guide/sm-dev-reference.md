@@ -1211,11 +1211,9 @@ do. Like the listings, they work with no run too, against `--browser`.
     lists, since it comes from that collection's files;
   - uninstalling the run's own scripts: the run removes them when it
     ends.
-- **One copy runs.** Installing, moving or enabling a script turns off
-  its other running copies, as the viewer does, and prints a line for
-  each:
-  `Another version of this script was disabled: Version 1.0 (E7) in
-  collection C3: Mine`.
+- **One copy runs.** Adding or enabling a script disables its other
+  copies, as SourceMonkey does, and prints a line for each one it
+  disabled.
 - **Changed on disk.** A local script file modified or deleted since
   it loaded, and a local collection a refresh would change, are marked
   as on the collections page: `(modified on disk)`, `Refresh pending:

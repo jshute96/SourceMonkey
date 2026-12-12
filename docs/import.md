@@ -378,8 +378,12 @@ Import.
   - A check of the script, or a refresh of its collection, that was
     fetching while the import moved it doesn't write its row, which is
     for the old location.
-  - Enabled state goes through `setScriptsEnabled`; values are
-    replaced whole.
+  - Enabled state: turning one off goes through `setScriptsEnabled`.
+    Turning one on follows the rule new copies follow
+    (`enableImported`): it stays off when its script has an active
+    copy elsewhere, or a ticked copy in its own collection, and the
+    results list it with the new ones left off.
+  - Values are replaced whole.
 - What failed is reported per script; the rest still apply.
 
 ## Testing

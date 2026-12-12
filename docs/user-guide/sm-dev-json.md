@@ -1447,7 +1447,7 @@ interface CollectionChangeData { collection: Collection }
 interface ScriptChangeData {
   script: Script;
   removed?: true;        // script uninstall: the script as it was
-  turnedOff?: Script[];  // enable, move, install: its other running copies, now off
+  turnedOff?: Script[];  // enable, move, install: the other copies it disabled
   collectionDisabled?: true; // enabled, but its collection is disabled
 }
 interface ScriptInstallData {

@@ -3,7 +3,8 @@
 How SourceMonkey keeps one copy of each script active, and which copy
 it offers when none is.
 
-- Rules: [`src/extension/script-enablement.ts`](../src/extension/script-enablement.ts)
+- Toggles: [`src/extension/script-enablement.ts`](../src/extension/script-enablement.ts)
+- Which copies compete: [`src/extension/copy-rivals.ts`](../src/extension/copy-rivals.ts)
 - Preference order: [`src/extension/copy-preference.ts`](../src/extension/copy-preference.ts)
 - Active times: `writeEnablement` in [`src/extension/script-store.ts`](../src/extension/script-store.ts)
 - "Copies of one script" means what [script-identity.md](script-identity.md)
@@ -31,13 +32,24 @@ In normal use, at most one copy of a script is active.
 - **Ctrl/Cmd-click** opts out, on any enable checkbox or the "Enable
   all" button. It changes only what was clicked, so two copies can be
   active together on purpose (say, two `@match`-disjoint edits).
-- A copy in a disabled collection is never turned off by this. It
-  isn't active, and its flag is the person's intent for when that
-  collection comes back.
-- Ticking a copy in a disabled collection turns nothing off: it doesn't
-  make the copy active.
+- A copy in a disabled collection is never turned off by a copy
+  elsewhere. It isn't active, and its flag is the person's intent for
+  when that collection comes back.
+- **Inside one collection, at most one copy of a script is ticked**,
+  even while the collection is disabled. So turning it on later starts
+  one copy, not two.
+  - Ticking a copy in a disabled collection (a click, an install, a
+    local copy or a move into it) unticks the other ticked copies of
+    its script in that collection.
+  - It turns off nothing elsewhere: it doesn't make the copy active.
+  - The rules are in `copy-rivals.ts` (see [The rules in code](#the-rules-in-code)).
+  - A refresh that finds a new file in a disabled collection follows
+    the same rule (see [New copies](#new-copies)).
 - An sm-dev run's test collection is left out both ways (see
   [script-identity.md](script-identity.md#enabling-is-exclusive-disabling-is-not)).
+- A refresh checks only files it finds for the first time. One whose
+  `@name` changes to match another ticked copy's stays ticked; the next
+  enable of either sorts it out.
 
 ### Where it applies
 
@@ -51,6 +63,28 @@ In normal use, at most one copy of a script is active.
 - sm-dev's `script enable`, `collection enable`, `install` and `move`.
 - Adding a collection, and a refresh that finds a new file (see
   [New copies](#new-copies)).
+
+### The rules in code
+
+`src/extension/copy-rivals.ts` holds them, for every path that turns a
+copy on or brings one in:
+
+- **Taking over** (`copiesToTurnOff`): a copy someone turns on,
+  installs, copies or moves wins.
+  - In an enabled collection, every other active copy goes off.
+  - In a disabled collection, only the other ticked copies in that
+    collection go off.
+  - Used by checkboxes, installs, local copies, moves and sm-dev's
+    `script enable`, `install` and `move`.
+- **Yielding** (`copiesThatKeepOff`): a copy a refresh or an import
+  brings in loses to one already there.
+  - An active copy elsewhere, or a ticked copy in its own collection,
+    keeps it off.
+  - Used by refreshes, imported new scripts, and an import that turns
+    an existing script on.
+- Collection toggles and "Enable all" use `otherActiveCopies` from the
+  same module.
+- An sm-dev run's collection is left out of all of them.
 
 ### Decided at write time
 
@@ -158,8 +192,9 @@ Each copy records when it last became active and last went inactive:
   [A copy that can't run](#a-copy-that-cant-run)).
 - Two ticked copies of one script inside the collection both stay
   ticked, as their own boxes say.
-  - They can come from a Ctrl/Cmd-click, or from a folder holding two
-    files with the same `@name`.
+  - They come from a Ctrl/Cmd-click, which skips the rule that keeps
+    one ticked copy per collection, from a refresh that changed a file's
+    `@name` to match another's, or from rows stored before that rule.
 
 ## New copies
 
@@ -173,6 +208,8 @@ register first and get turned off after.
 - **A later refresh** that finds a new file: if its script already has
   an active copy (here or elsewhere), the new copy lands unticked and
   the active one stays active. Otherwise it lands ticked, as before.
+  - A ticked copy in the same collection counts even while that
+    collection is disabled.
 - Two new copies of one script in the same scan: only the first by
   `@version` (highest), then location, stays ticked.
 - The full scan for copies elsewhere runs before the refresh takes its

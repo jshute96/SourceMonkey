@@ -201,6 +201,36 @@ test.describe('install target dropdown', () => {
     await page.close();
   });
 
+  // A disabled collection keeps one ticked copy of a script, so turning
+  // it on later doesn't start two. Copies elsewhere keep running: the
+  // new copy isn't active, so it displaces nothing outside.
+  test('installing into a disabled collection unticks the copy already there, and spares the rest', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    server.setRoute('/mirror.user.js', userscriptText('Hello'));
+    const mirrorUrl = `${server.baseUrl}/mirror.user.js`;
+    const running = await sm.addCollection(scriptUrl);
+    const parked = await sm.createCollection({ kind: 'scripts', name: 'Parked' });
+    await sm.setCollectionEnabled(parked!.id, false);
+    await sm.syncNow();
+
+    const page = await extensionContext.newPage();
+    for (const url of [scriptUrl, mirrorUrl]) {
+      await page.goto(previewUrl(extensionId, url));
+      // A copy of the script exists each time, so the offer is in the panel.
+      await page.locator(`${PANEL} tr.is-offer select`).selectOption({ label: 'Parked (disabled)' });
+      await page.locator(`${PANEL} tr.is-offer button`).click();
+      await page.waitForURL(/userscript\.html\?script=/);
+    }
+
+    const inParked = (await sm.getCollectionWithScripts(parked!.id))!.scripts;
+    const enabledAt = (url: string) => inParked.find((s) => s.relativePath === url)!.enabled !== false;
+    expect(enabledAt(scriptUrl)).toBe(false);
+    expect(enabledAt(mirrorUrl)).toBe(true);
+    expect((await sm.getCollectionWithScripts(running!.id))!.scripts[0].enabled).not.toBe(false);
+    await page.close();
+  });
+
   // Selecting the entry must NOT open the dialog: Chrome fires `change`
   // on every arrow key over a closed select, so a keyboard user
   // cursoring past it would get a modal in the face.

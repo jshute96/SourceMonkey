@@ -183,8 +183,9 @@ the *other* rows.
     panel's offer section.
   - And so does the collections page's **Add** field, which previews any
     single-file location the user types rather than adding it directly.
-  - **Only when the new copy is active**: its container collection
-    must be enabled.
+  - **Copies in other collections go off only when the new copy is
+    active**: its container collection must be enabled. In a disabled
+    one, it unticks only the other ticked copies in that collection.
   - **Even when the new copy landed `invalid`**: it is the one asked
     for ([script-enablement.md](script-enablement.md#a-copy-that-cant-run)).
   - **A duplicate Install doesn't sweep.** Nothing new landed, so
@@ -199,17 +200,24 @@ the *other* rows.
     where the sweep is the whole effect of the click. Two copies that
     really are meant to run together are one checkbox away on the page
     Install lands on.
-- **One sweep for a copy newly active.** Install, local copy, a move
-  into an enabled collection, and sm-dev's `script enable`, `install`
+- **One sweep for a copy newly ticked.** Install, local copy, a move,
+  and sm-dev's `script enable`, `install`
   and `move` ([sm-dev-managers.md](sm-dev-managers.md)) all call
   `turnOffOtherCopies` (`script-identity.ts`).
   - A run's test collection is left out both ways: the run keeps its
     scripts off other tabs itself, and only the run changes them.
-- **A copy under a disabled collection is spared.** It isn't active, so it
-  isn't competing — and its own checkbox is rendered disabled, so a
-  flip made here could not be undone from this panel at all. Turning it
-  off would silently destroy the user's stored intent for whenever they
-  re-enable that collection.
+  - A copy that lands in a disabled collection unticks only the
+    other ticked copies in that collection (see
+    [script-enablement.md](script-enablement.md#the-invariant)).
+- **A copy under a disabled collection is spared** by a copy
+  elsewhere. It isn't active, so it isn't competing — and its own
+  checkbox is rendered disabled, so a flip made here could not be
+  undone from this panel at all. Turning it off would silently destroy
+  the user's stored intent for whenever they re-enable that collection.
+  - A copy in the same disabled collection is the exception: the
+    collection keeps one ticked copy of the script, so turning it on
+    later starts one. The collections page can still tick the other
+    one back.
 - **Ctrl/Cmd-click opts out** and toggles only that box, for the rare
   case where two copies really are meant to run together (say, two
   `@match`-disjoint edits of one script). Read from the `click` event,

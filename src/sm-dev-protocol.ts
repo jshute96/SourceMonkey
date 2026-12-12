@@ -298,7 +298,10 @@ export interface CollectionRefresh {
  */
 export interface ScriptEnable {
   script: ManagedScript;
-  /** Its other copies that were running, turned off as the viewer does. */
+  /**
+   * Its other copies that were running, turned off as the viewer does.
+   * In a disabled collection, the other enabled copies there.
+   */
   turnedOff: ManagedScript[];
 }
 

@@ -181,6 +181,22 @@ test.describe('script enablement', () => {
     expect((await row(sm, two, 'other.user.js')).enabled).toBe(true);
   });
 
+  // A disabled collection keeps one ticked copy of a script too, so
+  // turning it on later doesn't start two.
+  test('a refresh of a disabled collection leaves a new copy off beside a ticked one there', async ({ sm }) => {
+    const dir = folder([{ path: 'a.user.js' }]);
+    const id = await addFolder(sm, dir);
+    await sm.setCollectionEnabled(id, false);
+    dir.write({
+      relativePath: 'b.user.js',
+      meta: { name: 'Shared Script', match: ['https://example.com/*'] },
+      body: 'console.log("hi");\n',
+    });
+    await sm.updateCollection(id, 'manual');
+    await expect.poll(async () => (await row(sm, id, 'b.user.js'))?.enabled).toBe(false);
+    expect((await row(sm, id)).enabled).toBe(true);
+  });
+
   test('a folder holding two copies of one script lands with only the highest version on', async ({ sm }) => {
     const id = await addFolder(sm, folder([
       { path: 'a.user.js', version: '1.2' },

@@ -5,7 +5,8 @@
 // The collections page's, the viewer's and the toolbar popup's enable
 // controls, and sm-dev's `collection enable`, go through here, all in
 // the service worker (worker-ops.ts), so they apply the same rules:
-//   - Turning a copy on turns its other active copies off.
+//   - Turning a copy on turns its other active copies off, or in a
+//     disabled collection, the other ticked copies there.
 //   - Turning a collection on does the same for each copy it activates.
 //   - Turning a collection off brings back the copies its own copies
 //     displaced, when nothing has changed them since.
@@ -32,7 +33,7 @@ import {
   type EnablementTimesMap, type StoredCollection, type ScriptMeta,
 } from './script-store.js';
 import {
-  allRelatedRows, enableChanges, findRelatedVersions, isActive, otherActiveCopies, relatedCopyIds,
+  allRelatedRows, enableChanges, findRelatedVersions, otherActiveCopies, relatedCopyIds,
   type RelatedScript,
 } from './script-identity.js';
 import { compareInCollection, preferredCopy, type CopyFacts } from './copy-preference.js';
@@ -41,6 +42,7 @@ import { effectiveDisplayName } from './collection-display.js';
 import { getValue } from '../userscript-header.js';
 import { startPhaseTimer, type PhaseTimer } from '../phase-timing.js';
 import { scriptIdsInCollection } from './row-cache.js';
+import { inRunCollection } from './copy-rivals.js';
 
 // Rows to plan from: the related copies, re-read inside the write lock
 // (`writeEnablementFrom`).
@@ -99,7 +101,8 @@ export function copyFacts(
 
 // Turn one copy on or off. On, without `solo`, turns its other active
 // copies off in the same write, when that makes it active. Ticked under
-// a disabled collection it isn't active, so it displaces nothing. Off
+// a disabled collection it isn't active, so it turns off only the other
+// ticked copies in that collection (`copiesToTurnOff`). Off
 // changes only this copy: nothing is promoted in its place.
 //
 // Returns the copy as stored after the write, and every row the write
@@ -132,13 +135,13 @@ export async function setScriptEnabledExclusive(
   return { script, changed: written.scripts };
 }
 
-// Turn copy `id` on, and every other active copy in `scope` off,
-// planned inside the write lock from those rows as stored then. `scope`
-// is the copies the caller counts as this one's: every copy related to
-// it, or for the viewer's versions table, every copy the table shows
-// (related to the script on screen, which the clicked one may not be in
-// both ways). For a caller that already knows them, so it needs no read
-// of its own.
+// Turn copy `id` on, and the copies in `scope` it competes with off
+// (`copiesToTurnOff`), planned inside the write lock from those rows as
+// stored then. `scope` is the copies the caller counts as this one's:
+// every copy related to it, or for the viewer's versions table, every
+// copy the table shows (related to the script on screen, which the
+// clicked one may not be in both ways). For a caller that already knows
+// them, so it needs no read of its own.
 //
 // `clicked` is the copy as stored after the write.
 export async function enableWithin(
@@ -152,8 +155,7 @@ export async function enableWithin(
     let changes = [{ id, enabled: true }];
     const script = fresh.scripts.find((s) => s.id === id);
     clicked = script ?? null;
-    const collection = fresh.collections.find((c) => c.id === script?.collectionId);
-    if (script && (!collection || isCollectionEnabled(collection))) {
+    if (script) {
       changes = enableChanges(id, true, asRows(fresh))
         .map((c) => ({ id: c.scriptId, enabled: c.enabled }));
     }
@@ -245,13 +247,13 @@ function restoredFor(
     const rows = relatedRows(snap, script).filter((r) => r.script.collectionId !== id);
     // Another copy is still active: bringing one back would make two.
     // An sm-dev run's copies don't count, as everywhere.
-    if (rows.some((r) => isActive(r) && !(r.collection && isSmDevCollection(r.collection.path)))) continue;
+    if (otherActiveCopies(rows, script.id).length > 0) continue;
     for (const r of rows) {
       if (
         !isScriptEnabled(r.script)
         && snap.times[r.script.id]?.inactiveSince === activeSince
         && (r.collection ? isCollectionEnabled(r.collection) : true)
-        && !(r.collection && isSmDevCollection(r.collection.path))
+        && !inRunCollection(r)
       ) on.add(r.script.id);
     }
   }

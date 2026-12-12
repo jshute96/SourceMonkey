@@ -123,6 +123,9 @@ import {
   type SweepResult,
 } from './script-blobs.js';
 import { sameScript } from './script-keys.js';
+import {
+  copiesThatKeepOff, isActive as isActiveCopy, isCollectionEnabled, isScriptEnabled,
+} from './copy-rivals.js';
 import { compareInCollection, preferredCopy } from './copy-preference.js';
 import { readValues, scriptValuesSaved, valueWritesSaved, wipeValues, writeValuesFromWorker, type WireValueWrite } from './value-store.js';
 import { connectGrantsKey } from './connect-grants.js';
@@ -406,16 +409,8 @@ export function localFileScope(collection: StoredCollection): LocalFileScope {
   return { enabled: collectionUsesLocalFiles(collection), collectionPath: collection.path };
 }
 
-// Treat any pre-`enabled`-era stored entry as enabled. The schema now
-// requires `enabled: boolean`, but rows persisted before this field was
-// introduced will read back as undefined; only an explicit `false`
-// should count as disabled.
-export function isCollectionEnabled(collection: StoredCollection): boolean {
-  return collection.enabled !== false;
-}
-export function isScriptEnabled(script: ScriptMeta): boolean {
-  return script.enabled !== false;
-}
+// Whether a collection's or a script's own flag is on (copy-rivals.ts).
+export { isCollectionEnabled, isScriptEnabled };
 
 // Re-derive the parse verdict for rows that carry none, and persist
 // what comes back.
@@ -1930,7 +1925,7 @@ export async function importScripts(request: ImportRequest): Promise<ImportOutco
   let updated = 0;
   for (const update of request.updates) {
     try {
-      if (await applyImportUpdate(update, request.source, now, keptAsText)) updated++;
+      if (await applyImportUpdate(update, request.source, now, keptAsText, leftOff)) updated++;
     } catch (err) {
       const row = await getScriptMeta(update.scriptId);
       failed.push({ name: row ? scriptDisplayName(row) : update.scriptId, message: describeError(err) });
@@ -2117,7 +2112,9 @@ async function installImported(
 }
 
 // Applies one update. False when it changed nothing.
-async function applyImportUpdate(update: ImportUpdate, source: ImportSource, now: number, keptAsText: string[]): Promise<boolean> {
+async function applyImportUpdate(
+  update: ImportUpdate, source: ImportSource, now: number, keptAsText: string[], leftOff: string[],
+): Promise<boolean> {
   const row = await getScriptMeta(update.scriptId);
   if (!row) throw new Error(SCRIPT_GONE);
   let changed = false;
@@ -2125,9 +2122,15 @@ async function applyImportUpdate(update: ImportUpdate, source: ImportSource, now
     await replaceImportedText(row, update.text, update, source, now, keptAsText);
     changed = true;
   }
-  if (update.enabled !== undefined && update.enabled !== row.enabled) {
-    await setScriptsEnabled([{ id: update.scriptId, enabled: update.enabled }]);
+  if (update.enabled === false && isScriptEnabled(row)) {
+    await setScriptsEnabled([{ id: update.scriptId, enabled: false }]);
     changed = true;
+  } else if (update.enabled === true && !isScriptEnabled(row)) {
+    // Read again: new text may have changed its name, and with it which
+    // copies it has.
+    const current = (await getScriptMeta(update.scriptId)) ?? row;
+    if (await enableImported(current)) changed = true;
+    else leftOff.push(scriptDisplayName(current));
   }
   if (update.values !== undefined) {
     await replaceValues(update.scriptId, update.values);
@@ -3365,10 +3368,8 @@ async function settleNewCopies(
     if (c) collections.set(cid, c);
   }
   const counts = (c: StoredCollection | undefined) => !c || !isSmDevCollection(c.path);
-  const isActive = (row: ScriptMeta) => {
-    const c = collections.get(row.collectionId);
-    return isScriptEnabled(row) && (c ? isCollectionEnabled(c) : true);
-  };
+  const withCollection = (row: ScriptMeta) => ({ script: row, collection: collections.get(row.collectionId) });
+  const isActive = (row: ScriptMeta) => isActiveCopy(withCollection(row));
   const newRows = finalScripts.filter((s) => newIds.has(s.id));
   // Rows of this collection that were already there count as "already
   // active" copies too, as their refreshed rows say.
@@ -3388,8 +3389,13 @@ async function settleNewCopies(
     }
     for (const row of newRows) {
       if (!isScriptEnabled(row)) continue;
-      const rivals = [...others, ...existing].filter((o) =>
-        isActive(o) && counts(collections.get(o.collectionId)) && sameScript(o, row));
+      // The copies that keep it off (copy-rivals.ts): an active one
+      // elsewhere, or a ticked one in this collection even while it is
+      // disabled.
+      const rivals = copiesThatKeepOff(
+        withCollection(row),
+        [...others, ...existing].filter((o) => sameScript(o, row)).map(withCollection),
+      ).map((r) => r.script);
       if (rivals.length === 0) continue;
       if (!adding) {
         row.enabled = false;
@@ -3410,6 +3416,26 @@ async function settleNewCopies(
   }
   if (timesChanged) out[ENABLEMENT_TIMES_KEY] = times;
   return out;
+}
+
+// Turns on an existing script whose backup has it enabled, unless a copy
+// already there keeps it off (`copiesThatKeepOff`), as a new imported
+// copy would be left off (`settleNewCopies`). False when it was left off.
+async function enableImported(row: ScriptMeta): Promise<boolean> {
+  const copyIds = (await getAllScriptMetas('imported copies'))
+    .filter((o) => o.id !== row.id && sameScript(o, row))
+    .map((o) => o.id);
+  let enabled = false;
+  await writeEnablementFrom({ scriptIds: [row.id, ...copyIds] }, (fresh) => {
+    const own = fresh.scripts.find((s) => s.id === row.id);
+    if (!own) return null;
+    const collections = new Map(fresh.collections.map((c) => [c.id, c]));
+    const withCollection = (s: ScriptMeta) => ({ script: s, collection: collections.get(s.collectionId) });
+    if (copiesThatKeepOff(withCollection(own), fresh.scripts.map(withCollection)).length > 0) return null;
+    enabled = true;
+    return { scripts: [{ id: own.id, enabled: true }] };
+  });
+  return enabled;
 }
 
 // ---------- Batched single-script refreshes ----------

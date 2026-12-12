@@ -352,7 +352,8 @@ added to or removed.
   into one is too.
 - **Turning one copy on turns the others off.** `script enable`,
   `install` and `move` turn off the script's other running copies, as
-  the viewer does (`turnOffOtherCopies`, see
+  the viewer does. In a disabled collection, they turn off only the
+  other enabled copies in that collection (`turnOffOtherCopies`, see
   [script-identity.md](script-identity.md)).
   - Each one turned off gets a line: `Another version of this script
     was disabled: Version 1.0 (E7) in collection C3: Mine`.

@@ -875,7 +875,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         summary: 'Manage installed scripts',
         text: [
           'The script comes before the verb: `script E4 enable`. Left out, it is the selected script (not for `uninstall`).',
-          'Turning a script on, by `enable`, `install` or `move`, turns off its other copies that were running, as SourceMonkey\'s script page does. Each one turned off is listed.',
+          'Adding or enabling a script disables its other copies, as SourceMonkey does, and lists the ones it disabled.',
           '',
         ],
         commands: [

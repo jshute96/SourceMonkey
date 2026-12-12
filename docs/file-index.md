@@ -176,6 +176,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/scripts-switch.ts` | The global switch that turns script injection off: its storage key, reader and worker-side writer |
 | `src/extension/script-blobs.ts` | Storage format 2: splits script rows from their bodies in shared `blob:<sha256>` rows, reads them back, migrates format 1, deletes unused blobs |
 | `src/extension/script-keys.ts` | The identity and location keys that say two rows are copies of one script, shared with the store |
+| `src/extension/copy-rivals.ts` | Pure rules for which copies of a script compete: what an enable turns off, what keeps a new copy off |
 | `src/extension/copy-preference.ts` | Pure order between copies of a script: within one collection, and anywhere (the popup's shown copy) |
 | `src/extension/solo-click.ts` | Enable checkbox tooltip with its multi-enable hint, and the Ctrl/Cmd-click reader that opts out of the sweep |
 | `src/extension/options.ts` | Options page controller — boolean setting checkboxes, local search-roots box (parse + existence checks, refresh on save), Downloads-folder field, GitHub-token controls, storage-usage table |

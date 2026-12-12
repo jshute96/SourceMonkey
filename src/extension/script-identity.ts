@@ -56,6 +56,11 @@ import { getValues, type ParsedHeader } from '../userscript-header.js';
 import { identityKey, locationKey } from './script-keys.js';
 import { startPhaseTimer } from '../phase-timing.js';
 import { relatedScriptIds } from './row-cache.js';
+import { copiesToTurnOff, inRunCollection, isActive, otherActiveCopies } from './copy-rivals.js';
+
+// Re-exported for the pages and the enable code that already take them
+// from here.
+export { isActive, otherActiveCopies };
 
 // `identityKey` and `locationKey` live in script-keys.ts, so the store
 // can use them too; re-exported here, where the rest of the lookup is.
@@ -238,8 +243,8 @@ export interface ScriptEnableChange {
 }
 
 // One click's worth of enable/disable writes: the copy that was
-// clicked, plus — when it is being turned ON — every other copy that
-// is currently active. Pass an empty `rows` to opt out.
+// clicked, plus — when it is being turned ON — the copies it competes
+// with (`competingCopies`). Pass an empty `rows` to opt out.
 //
 // Disabling is never exclusive: it leaves none active, which is an
 // ordinary thing to want, and there is no other copy that should be
@@ -254,60 +259,31 @@ export function enableChanges(
 ): ScriptEnableChange[] {
   const changes: ScriptEnableChange[] = [{ scriptId, enabled }];
   if (!enabled) return changes;
-  const own = rows.find((r) => r.script.id === scriptId);
-  if (own && inRunCollection(own)) return changes;
-  for (const other of otherActiveCopies(rows, scriptId)) {
+  for (const other of competingCopies(rows, scriptId)) {
     changes.push({ scriptId: other.script.id, enabled: false });
   }
   return changes;
 }
 
-// Whether a row is active: its own flag AND its collection's, so it
-// fires on the pages it matches. `turnOffOtherCopies` asks it of the
-// copy being enabled too: that copy has to be active itself before it
-// is worth switching the others off.
-export function isActive(rel: RelatedScript): boolean {
-  if (!isScriptEnabled(rel.script)) return false;
-  return rel.collection ? isCollectionEnabled(rel.collection) : true;
-}
-
-// The copies an exclusive enable of `keepId` has to switch off: every
-// OTHER row that is currently active.
-//
-// Shared by both checkboxes the viewer puts on screen — the panel row's
-// and the controls row's — so "enabling one copy turns the rest off"
-// means the same thing wherever it is clicked.
-//
-// The exclusions, all deliberate:
-//   - **Rows that aren't active already.** Nothing to gain by
-//     rewriting a value they effectively hold.
-//   - **Rows under a disabled collection.** Not competing with the copy
-//     being enabled, and their own checkbox renders disabled — so a
-//     flip made here could not be undone from the panel at all, and
-//     would silently destroy the user's stored intent for whenever
-//     they re-enable that collection.
-//   - **An sm-dev run's scripts.** Only their run changes them, and it
-//     keeps them off other tabs itself.
-export function otherActiveCopies(
+// The copies that turning `keepId` on has to switch off, among `rows`
+// (`copiesToTurnOff` in copy-rivals.ts, which has the rule).
+export function competingCopies(
   rows: readonly RelatedScript[],
   keepId: string,
 ): RelatedScript[] {
-  return rows.filter((r) => r.script.id !== keepId && isActive(r) && !inRunCollection(r));
+  const own = rows.find((r) => r.script.id === keepId);
+  return own ? copiesToTurnOff(own, rows) : otherActiveCopies(rows, keepId);
 }
 
-function inRunCollection(rel: RelatedScript): boolean {
-  return rel.collection !== null && isSmDevCollection(rel.collection.path);
-}
-
-// A copy that just became active follows the same exclusive rule as
-// the panel's checkboxes: it is the one wanted active, and leaving an
+// A copy that was just ticked follows the same exclusive rule as the
+// panel's checkboxes: it is the one wanted active, and leaving an
 // older copy of the same script on means both register and both run on
 // every page they match. Returns the copies it turned off.
 //
-// For a copy that is newly active: an install, a local copy, a move
-// into an enabled collection, and sm-dev's `script enable`. With no
-// other copy active, it does nothing. Skipped when the copy's
-// collection is disabled, so it isn't active itself.
+// For a copy that is newly ticked: an install, a local copy, a move,
+// and sm-dev's `script enable`. With nothing competing, it does nothing.
+// In a disabled collection the copy isn't active, so it turns off only
+// the other ticked copies in that collection (`competingCopies`).
 //
 // A copy that landed `invalid` still takes over: it is the one asked
 // for, and leaving a working copy on beside it would make two enabled
@@ -329,7 +305,7 @@ export async function turnOffOtherCopies(scriptId: string): Promise<ScriptMeta[]
   let off: ScriptMeta[] = [];
   // Skipped when this read shows nothing to turn off, the usual case
   // after an install or a move, so it doesn't take the lock for nothing.
-  if (copy && otherActiveCopies(related, scriptId).length > 0) {
+  if (copy && competingCopies(related, scriptId).length > 0) {
     // Which copies are related comes from this read; which of them are
     // active is decided again inside the write lock (`writeEnablementFrom`).
     const scope = related.map((r) => r.script.id);
@@ -338,14 +314,18 @@ export async function turnOffOtherCopies(scriptId: string): Promise<ScriptMeta[]
       if (!own) return null;
       const rows = relatedRowsOf(fresh.scripts, fresh.collections, own);
       const ownRow = rows.find((r) => r.script.id === scriptId);
-      if (!ownRow || !isActive(ownRow) || inRunCollection(ownRow)) return null;
-      const others = otherActiveCopies(rows, scriptId);
+      if (!ownRow || !isScriptEnabled(ownRow.script) || inRunCollection(ownRow)) return null;
+      const others = competingCopies(rows, scriptId);
       if (others.length === 0) return null;
       off = others.map((r) => r.script);
       // `started`: the copy became active in an earlier write, but it is
       // stamped as becoming active now, the moment the copies it
-      // displaces go inactive (docs/script-enablement.md).
-      return { scripts: off.map((s) => ({ id: s.id, enabled: false })), started: [scriptId] };
+      // displaces go inactive (docs/script-enablement.md). Not for a
+      // copy in a disabled collection, which isn't active.
+      return {
+        scripts: off.map((s) => ({ id: s.id, enabled: false })),
+        started: isActive(ownRow) ? [scriptId] : [],
+      };
     }, timer);
   }
   timer.note(`${off.length} cop${off.length === 1 ? 'y' : 'ies'} turned off`);

@@ -119,7 +119,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
   // `known`: the numbers, when the caller has them already.
   const shownScript = async (script: ScriptMeta, known?: Numbers): Promise<ManagedScript> =>
     managedScript(script, (known ?? await numbers()).scripts[script.id], await scratchSourceOf(script));
-  // `sweep`: it may have started running, so its other copies go off.
+  // `sweep`: it was just ticked, so the copies it competes with go off.
   const shownEnable = async (script: ScriptMeta, sweep: boolean): Promise<ScriptEnable> => {
     const turnedOff = sweep ? await turnOffOtherCopies(script.id) : [];
     const known = await numbers();

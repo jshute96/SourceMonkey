@@ -636,7 +636,7 @@ async function downloadOneChecked(
 }
 
 // A copy is meant to be the version that runs, and the caller's
-// exclusive-enable sweep only acts on a row that is already running.
+// exclusive-enable sweep only acts on a row that is already ticked.
 // A REPLACED file inherits the row it replaced — including a prior
 // `enabled: false`, which `rebuildCollection` deliberately preserves
 // across a refresh — so without this, replacing a copy the user had

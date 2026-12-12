@@ -361,6 +361,42 @@ test.describe('backup import', () => {
     await page.close();
   });
 
+  // Turning on an existing script from the backup follows the same rule
+  // as a new imported copy: it stays off while another copy is on.
+  test('an existing script the backup has on stays off while another copy is on', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    dir.write({ relativePath: 'alpha.user.js', meta: { name: 'Alpha', match: ['https://example.com/*'] }, body: 'void 1;\n' });
+    const added = await sm.addCollection(dir.path);
+    const [alpha] = (await sm.getCollectionWithScripts(added!.id))!.scripts;
+    await sm.syncNow();
+
+    const page = await extensionContext.newPage();
+    await collectionsPage(page, extensionId);
+    const saved = await exportVia(page, '#page-menu');
+    await closeExport(page);
+    // Another copy of Alpha, on, in a second collection: adding it turns
+    // the first one off.
+    const other = ScriptsDir.create();
+    try {
+      other.write({ relativePath: 'alpha.user.js', meta: { name: 'Alpha', match: ['https://example.com/*'] }, body: 'void 2;\n' });
+      const second = await sm.addCollection(other.path);
+      await sm.syncNow();
+      expect((await sm.getCollectionWithScripts(added!.id))!.scripts[0].enabled).toBe(false);
+
+      await openImport(page, '#page-menu', saved);
+      await chooseImport(page, { existingEnabled: true });
+      expect(await confirmImport(page)).toContain('These scripts were imported turned off, since another copy of each is already on:');
+      await closeImport(page);
+
+      expect((await sm.getCollectionWithScripts(added!.id))!.scripts.map((s) => [s.id, s.enabled])).toEqual([[alpha.id, false]]);
+      expect((await sm.getCollectionWithScripts(second!.id))!.scripts[0].enabled).not.toBe(false);
+    } finally {
+      other.cleanup();
+    }
+    await page.close();
+  });
+
   test('a Tampermonkey backup: text kept with its bundled @require, then a newer version replaces it', async ({
     extensionContext, extensionId, sm, fixtureServer,
   }) => {

@@ -3306,8 +3306,9 @@ function makeMoveControl(
     // list with the wrong `current`. The repaint is already on its
     // way; retiring the button is what covers the gap.
     button.disabled = true;
-    // A move out of a disabled collection into an enabled one starts
-    // the script, which makes it the copy that should be running.
+    // The moved copy is the one wanted: into an enabled collection it
+    // starts running, and into a disabled one it is the collection's
+    // one ticked copy of the script.
     await soloRunningCopy(script.id);
     // Nothing to repaint by hand: the row's `collectionId` changed, so
     // the page's own `storage.onChanged` listener rehydrates the
@@ -3322,9 +3323,9 @@ function makeMoveControl(
 const MOVE_NOT_AVAILABLE =
   'Internal error: this script has no single-file location to move';
 
-// The exclusive-enable sweep for a copy that just started running (see
-// `turnOffOtherCopies`): after an install, and after a move into an
-// enabled collection.
+// The exclusive-enable sweep for a copy that was just ticked (see
+// `turnOffOtherCopies`): after an install, a local copy and a move. In
+// a disabled collection it unticks only the other copies there.
 //
 // Fails open and never blocks the navigation to the new script's page.
 // The install itself succeeded; if the sweep didn't, the panel on that
