@@ -529,19 +529,6 @@ The next items came from the 2026-10-31 batch (the `top-rated` and
     to `chrome.downloads` requests, and whether a URL fragment tag
     survives into the download request. Otherwise, fetch in the worker
     and save the bytes, at least when forbidden headers are given.
-- **`GM_download` refuses a `Blob` or `File` as `url`**
-  (`gm-download-blob-url`: 602169).
-  - `normalizeDownloadArgs` in `src/wrapper-gm-runtime.js` wants a
-    string, so a Blob throws a plain `Error`, "GM_download: url
-    required". 602169 falls back to its own save only on a `TypeError`
-    or a `not_supported` error, so its export stops there.
-  - VM and TM don't throw on the same call. VM fired `onload` but saved
-    the page's HTML, not the Blob. TM's save went unconfirmed: its
-    `downloads` permission prompt got no answer in the test browser.
-  - A copy passing `URL.createObjectURL(blob)` works under SourceMonkey.
-  - Possible fix: accept a Blob or File, make an object URL for it in
-    the page and send it through the existing `blob:` anchor path,
-    revoking the URL after the anchor's load delay.
 
 The next items came from re-testing newer script versions, checked with
 `sm-dev --manager tm` and `--manager vm` on YouTube (2026-11-05).

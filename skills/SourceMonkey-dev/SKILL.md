@@ -595,6 +595,9 @@ $R savehtml pages/some-page.html              # the DOM, with the URL recorded
   alone.
   - Such a tab is set up after its first load, so console lines from
     that load aren't shown. Starts, errors and other reports are.
+  - It can take a few seconds to show in `tabs`. If `--tab T2` finds no
+    such tab right after the click or menu command that opened it,
+    `wait 3s` and try again.
   - When the run reports that it could not attach to a tab (one stuck on a
     dialog, say), close it with `closetab <tab>`. If it shows a dialog,
     other tabs of the same site stop responding, and commands on them
@@ -841,11 +844,15 @@ and whatever the script does with its response wait.
 
 ### Downloads
 
-- Find a downloaded file at the path its `Download saved: <path>` line
-  names (for an http(s) `GM_download`, the `GM_download` line's
-  `-> <path>`).
+- Find a downloaded file at the path its `Download saved: <path>` event
+  in the run's output names (for an http(s) `GM_download`, the
+  `-> <path>` in its `[event] GM_download ...` log entry).
 - In a temp browser, `status` shows the folder as `Downloads:` once
   something was downloaded.
+- In a temp browser, an http(s) `GM_download` is saved under the name
+  from its URL, not the `name` the script gives. Its
+  `[event] GM_download ...` log entry in the run's output shows the
+  name the script asked for, after `as`.
 
 ### Turning it into a spec
 

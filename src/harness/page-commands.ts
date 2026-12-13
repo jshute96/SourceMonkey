@@ -782,6 +782,9 @@ export function cdpCallsTyped(raw: string, lines?: { first: number; name: (n: nu
  */
 function cdpCallLine(text: string): CdpCall | string {
   const [method] = text.split(/\s/, 1);
+  // A `{{` block reaches here only from the command line, where
+  // blocks aren't read.
+  if (method === '{{') return `A ${quoted('{{')} block can't be given on the command line. Put the calls in a file for ${quoted('cdp --file')}, or send the commands with ${quoted('--stdin')}.`;
   if (!CDP_METHOD.test(method)) return notAMethod(method);
   let params = text.slice(method.length).trim();
   if (CDP_METHOD.test(params.split(/\s/, 1)[0])) return ONE_CALL;

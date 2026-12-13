@@ -52,6 +52,7 @@ test('cdp reads one method with its JSON params', () => {
 test('cdp says what is wrong with its call', () => {
   assert.match(cdpCallsTyped([].join(' ')), /^The `cdp` command needs a method/);
   assert.equal(cdpCallsTyped(['{"x": 1}'].join(' ')), '`{"x":` is not a CDP method. Methods are named Domain.method, as in `Page.reload`.');
+  assert.equal(cdpCallsTyped('{{'), 'A `{{` block can\'t be given on the command line. Put the calls in a file for `cdp --file`, or send the commands with `--stdin`.');
   assert.match(cdpCallsTyped(['Page.reload', '{nope}'].join(' ')), /^The params for `Page.reload` are not valid JSON/);
   assert.match(cdpCallsTyped('Page.reload [1]'), /^The params for `Page.reload` must be a JSON object/);
   assert.match(cdpCallsTyped(['Page.enable', 'Page.reload'].join(' ')), /^A `cdp` command makes one call/);

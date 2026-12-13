@@ -957,6 +957,8 @@ The page-side runtime picks by URL scheme:
   `chrome.downloads` (`src/extension/gm-download.ts`).
 - `blob:` / `data:` → an `<a download>` click in the page; the SW is
   never involved.
+- A `Blob` or `File` as `url` → a `blob:` URL minted in the page, then
+  the same click. The runtime revokes that URL a minute later.
 
 Why the split:
 

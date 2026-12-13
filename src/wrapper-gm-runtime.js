@@ -192,9 +192,13 @@
      we hand back. */
   var _Blob = (typeof Blob === "function") ? Blob : null;
   var _URL_createObjectURL = null;
+  var _URL_revokeObjectURL = null;
   try {
     if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
       _URL_createObjectURL = URL.createObjectURL.bind(URL);
+    }
+    if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      _URL_revokeObjectURL = URL.revokeObjectURL.bind(URL);
     }
   } catch (_urlE) {}
   /* Capture chrome.runtime.sendMessage now so an ASYNC API body still
@@ -3135,6 +3139,23 @@
      grab of the blob. A short delay costs nothing perceptible and
      keeps that pattern working. */
   var ANCHOR_LOAD_DELAY_MS = 250;
+  /* How long a blob: URL we made for a Blob `url` lasts before it's
+     revoked. The anchor click hands the Blob to the browser at once;
+     the wait only leaves room for a slow start. */
+  var OWN_BLOB_URL_MS = 60000;
+
+  /* A Blob or File given as `url`, as a blob: URL of our own, or null
+     for anything else. TM and VM take one there, and scripts that
+     build a file in memory pass it straight in. Checked by its tag,
+     not `instanceof`: a Blob made in the page's world is from another
+     realm than an isolated-world script's. */
+  function blobUrlFor(v) {
+    if (v === null || typeof v !== "object" || !_URL_createObjectURL) return null;
+    var tag = "";
+    try { tag = _ReflectApply(_objToString, v, []); } catch (_te) { return null; }
+    if (tag !== "[object Blob]" && tag !== "[object File]") return null;
+    try { return _URL_createObjectURL(v); } catch (_ce) { return null; }
+  }
 
   /* TM's `details` normalized into one shape, plus the per-call
      callbacks. Throws (synchronously, like GM_xmlhttpRequest) when
@@ -3150,6 +3171,20 @@
       throw new _Error("[SourceMonkey] GM_download: details object or url required");
     }
     var url = urlArg(d.url);
+    var ownBlobUrl = blobUrlFor(url);
+    if (ownBlobUrl) {
+      /* A File keeps its own name when the script gives none. Read
+         through the captured getter, so a page can't pick the name by
+         redefining `File.prototype.name`; a Blob makes it throw. */
+      var fileName = "";
+      if (d.name == null && _fileNameGet) {
+        try { fileName = _ReflectApply(_fileNameGet, url, []); } catch (_fne) {}
+      }
+      name = fileName || d.name;
+      url = ownBlobUrl;
+    } else {
+      name = d.name;
+    }
     if (typeof url !== "string" || !url) {
       throw new _Error("[SourceMonkey] GM_download: url required");
     }
@@ -3160,7 +3195,9 @@
          is what the transport check below keys off. An unparseable URL
          falls through unchanged and is refused SW-side. */
       url: resolvePageUrl(url),
-      name: d.name != null ? String(d.name) : "",
+      /* Set when `url` was a Blob: the blob: URL to revoke later. */
+      ownBlobUrl: ownBlobUrl,
+      name: name != null ? String(name) : "",
       headers: plainHeaders(d.headers),
       saveAs: !!d.saveAs,
       timeout: typeof d.timeout === "number" ? d.timeout : 0,
@@ -3303,6 +3340,12 @@
       };
       if (inPage) {
         var failure = downloadViaAnchor(d.url, d.name);
+        if (d.ownBlobUrl && _URL_revokeObjectURL) {
+          var ownUrl = d.ownBlobUrl;
+          _setTimeout(function () {
+            try { _URL_revokeObjectURL(ownUrl); } catch (_rve) {}
+          }, OWN_BLOB_URL_MS);
+        }
         if (failure !== null) {
           /* Deferred, not inline: firing onerror during the
              GM_download(...) call would run the handler before the

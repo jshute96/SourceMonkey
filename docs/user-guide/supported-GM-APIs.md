@@ -1135,6 +1135,9 @@ GM.download(details)       // → a Promise, with abort on it
 - `details` has these fields:
   - `url`: required; without it, the call throws. A `URL` object works
     too, and a relative URL is read relative to the page, as in TM.
+    - A `Blob` or `File` works too, as in TM and VM. Without a `name`, a
+      `File` is saved under its own name, and a `Blob` under a name the
+      browser makes up.
   - `name`: the file name. It's optional (TM requires it). Without it,
     the browser picks the name from the URL or the server's response.
     - It can include folders (`pics/cat.png`), under the download
@@ -1159,7 +1162,7 @@ GM.download(details)       // → a Promise, with abort on it
 | URL | How it's downloaded | What works |
 |-----|---------------------|------------|
 | `http:` / `https:` | Chrome's download manager | Everything: the `saveAs` dialog, `headers`, `timeout`, progress, and Chrome's warnings for dangerous files. |
-| `blob:` / `data:` | A download link clicked in the page | `saveAs`, `headers`, `timeout` and progress are ignored. `onload` runs once the browser has the download, not when it's finished. |
+| `blob:` / `data:`, or a `Blob` / `File` | A download link clicked in the page | `saveAs`, `headers`, `timeout` and progress are ignored. `onload` runs once the browser has the download, not when it's finished. |
 | anything else | refused | `onerror` with `not_permitted`. |
 
 Most scripts that save media build the file in the page and pass a

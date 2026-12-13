@@ -966,6 +966,13 @@ Rules:
   - An http(s) `GM_download` has its own line from the extension. A
     `blob:` or `data:` one is an `<a download>` click in the page, so it
     gets this line.
+- In a launched browser, downloads go to the run's own folder
+  (`Browser.setDownloadBehavior` with `allow`), which skips Chrome's
+  prompts for dangerous files.
+  - Chrome then seems to ignore the file name a `GM_download` asks for,
+    and saves under the URL's name (TODO.md).
+  - So the extension's `[event] GM_download ...` log entry shows the
+    requested name too, as `as "name"`.
 - Chrome reports downloads over CDP only to a client that asks
   (`Browser.setDownloadBehavior` with `eventsEnabled`), and to all such
   clients for all tabs. So a download's frame is traced to a run tab:

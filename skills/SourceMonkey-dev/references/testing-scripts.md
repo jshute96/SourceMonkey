@@ -182,6 +182,13 @@ What happens next:
   unless it can still be judged elsewhere. Don't solve captchas.
 - Headless also has overlay scrollbars, no clipboard access, and background tabs
   that stay visible and focused.
+- No run's tab can be made hidden, headless or headed: background tabs and a
+  minimized window still report `visible`. To test what a script does when
+  its tab is hidden, fake it in the page:
+
+  ```sh
+  sm-dev --run Dname eval --page "Object.defineProperty(document, 'hidden', {get: () => true}); Object.defineProperty(document, 'visibilityState', {get: () => 'hidden'}); document.dispatchEvent(new Event('visibilitychange'))"
+  ```
 - A `--headed` browser's background tabs are throttled. If a script's timers
   seem stalled or a `click` shows the element wasn't ready, `focus` the run's tab.
 - Always `stop` your runs.

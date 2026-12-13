@@ -328,6 +328,50 @@ test.describe('GM_download', () => {
     await page.close();
   });
 
+  test('a Blob or File as the url is downloaded in-page', async ({
+    extensionContext,
+    fixtureServer,
+    sm,
+  }) => {
+    // TM and VM take the Blob itself, and scripts that build a file in
+    // memory pass it straight in. A File keeps its own name when the
+    // script gives none.
+    scriptsDir.write({
+      relativePath: 'a.user.js',
+      meta: {
+        name: 'DownloadBlobObject',
+        match: [`${fixtureServer.baseUrl}/*`],
+        runAt: 'document-end',
+        grant: ['GM_download'],
+      },
+      body: `${REPORTER}
+        const results = [];
+        const done = (what) => { results.push(what); if (results.length === 2) report(results.sort().join(',')); };
+        GM_download({
+          url: new Blob(['from a blob'], { type: 'text/plain' }),
+          name: 'sm-blob-object.txt',
+          onload: (r) => done('blob:' + r.finalUrl.slice(0, 5)),
+          onerror: (e) => done('blob-error:' + (e && e.error)),
+        });
+        GM_download({
+          url: new File(['from a file'], 'sm-file-object.txt', { type: 'text/plain' }),
+          onload: (r) => done('file:' + r.filename),
+          onerror: (e) => done('file-error:' + (e && e.error)),
+        });
+      `,
+    });
+    await sm.addCollection(scriptsDir.path);
+    await sm.syncNow();
+
+    const page = await extensionContext.newPage();
+    const names: string[] = [];
+    page.on('download', (d) => { names.push(d.suggestedFilename()); });
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-download', 'blob:blob:,file:sm-file-object.txt');
+    await expect.poll(() => names.sort()).toEqual(['sm-blob-object.txt', 'sm-file-object.txt']);
+    await page.close();
+  });
+
   test('a file:// URL is refused with not_permitted and logged', async ({
     extensionContext,
     fixtureServer,

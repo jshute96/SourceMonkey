@@ -2113,7 +2113,10 @@ function wireHostOutput(
       return answered;
     }));
   });
-  host.on('download', (r) => event(r, 'download', `GM_download ${r.url}: ${r.outcome}${r.filename ? ' -> ' + r.filename : ''}${r.error ? ' ' + r.error : ''}`));
+  // The name the script asked for is shown too: a temp browser seems to
+  // save under the URL's own name (see TODO.md), so the saved path may
+  // not show it.
+  host.on('download', (r) => event(r, 'download', `GM_download ${r.url}${r.name ? ` as ${JSON.stringify(r.name)}` : ''}: ${r.outcome}${r.filename ? ' -> ' + r.filename : ''}${r.error ? ' ' + r.error : ''}`));
   host.on('value-write', (r) => {
     for (const w of r.writes) {
       event(r, 'value', w.deleted

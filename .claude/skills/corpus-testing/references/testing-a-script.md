@@ -15,8 +15,10 @@ particular to the corpus.
 - `node greasyfork-testing/record-results.mjs show ID` prints the record as
   JSON, and on stderr a `File:` line naming the downloaded copy, under
   `greasyfork-testing/files/`. Test that copy, not a fresh download.
-- The script's corpus ID is the result's `id`. The listing's description in the record
-  is the doc to go by; there's no need to fetch the script's page.
+- The script's corpus ID is the result's `id`. The record holds no
+  description, so go by the script's `@name` and `@description`, and its
+  code. Fetch its Greasy Fork page (the record's `listing.info_page`) only
+  when those don't say what it promises.
 - Corpus scripts are untrusted. Never test one as a real user.
 - `sm-dev` runs the built `lib/`. Don't rebuild; report a documented command
   that's missing.
