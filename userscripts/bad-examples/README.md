@@ -17,9 +17,6 @@ Deliberately broken userscripts (bad headers, syntax errors, failing
 
 ## Scripts
 
-Generated from this directory's `script_manifest.json` (see
-[Updating the tables](../README.md#updating-the-tables)).
-
 <!-- update_readme.py category=default -->
 | Script | Description |
 | --- | --- |

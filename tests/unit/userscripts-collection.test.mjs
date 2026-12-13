@@ -1,7 +1,9 @@
 // Checks on userscripts/ as a collection (see userscripts/README.md): its
 // script_manifest.json lists every userscript there, categorized by its
-// top-level directory, and the generated README tables are up to date
-// in userscripts/ and in the examples' and bad-examples' own READMEs.
+// top-level directory, each of those directories has a manifest of its
+// own listing its scripts, and the generated README tables are up to
+// date in userscripts/ and in the example.com, examples and bad-examples
+// directories' own READMEs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +29,26 @@ test('userscripts/script_manifest.json lists every userscript, by directory', ()
   }
 });
 
-for (const dir of ['.', 'examples', 'bad-examples']) {
+// Each category's directory has its own script_manifest.json, listing
+// every userscript under it, sorted. The README gives its URL above the
+// category's table, so a person can install just that group.
+const listScripts = (dir) => fs.readdirSync(dir, { recursive: true })
+  .map((f) => String(f).split(path.sep).join('/'))
+  .filter((f) => f.endsWith('.user.js'))
+  .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+const { scripts: allScripts } = JSON.parse(fs.readFileSync(path.join(USERSCRIPTS, 'script_manifest.json'), 'utf8'));
+for (const category of [...new Set(allScripts.map((e) => e.category))]) {
+  test(`userscripts/${category}/script_manifest.json lists every userscript there`, () => {
+    const dir = path.join(USERSCRIPTS, category);
+    // A manifest is a list of paths, or `{scripts: [{path, ...}]}`.
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'script_manifest.json'), 'utf8'));
+    const listed = Array.isArray(manifest) ? manifest : manifest.scripts.map((e) => e.path);
+    assert.deepEqual(listed, listScripts(dir),
+      `Out of date: run pnpm sm-dev manifest userscripts/${category} --prune`);
+  });
+}
+
+for (const dir of ['.', 'example.com', 'examples', 'bad-examples']) {
   test(`${path.join('userscripts', dir)}: README tables are up to date`, () => {
     try {
       execFileSync('python3', [UPDATE_README, '--check', '--root', path.join(USERSCRIPTS, dir)],

@@ -11,8 +11,13 @@ This can be used for testing SourceMonkey's toolbar popup, to see state
 changes when the page navigates, without clicking on the page, which
 closes the popup.
 
-A label at the bottom right of every page lists the controls, and shows
-a countdown while a navigation is pending.
+It's a manual script (`@run-at context-menu`), so it doesn't run until
+you start it. Start it on a page with "Run now" on its row in
+SourceMonkey's toolbar popup. It stops when the page navigates, so start
+it again on the next page if needed.
+
+Once started, a label at the bottom right of the page lists the
+controls, and shows a countdown while a navigation is pending.
 
 ### Controls
 
@@ -29,13 +34,14 @@ a countdown while a navigation is pending.
 
 ## Visible changes
 
-- A label fixed at the bottom right of every page, with a Back button.
+- Once started, a label fixed at the bottom right of the page, with a
+  Back button.
 - Hovering a link starts a countdown to following it.
 
 ## Implementation
 
-- Runs on all pages (`*://*/*` and `file:///*`); it doesn't depend on
-  any page's DOM.
+- Can be started on any page (`*://*/*` and `file:///*`); it doesn't
+  depend on any page's DOM.
 - The label is a custom element (`sm-no-click-nav`) holding a closed
   shadow root, so page CSS can't restyle it.
   - It sits on the right, clear of Chrome's link-URL bubble at the

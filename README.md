@@ -137,20 +137,20 @@ the Chrome DevTools Protocol (CDP).
   tests. For example, tests that catch when the site changed and broke your
   scripts.
 
-*Example:* This starts a test browser (Chromium) running SourceMonkey's
+*Example:* This starts a test browser (Chromium) running one of SourceMonkey's
 [example userscripts](#example-userscripts):
 
 ```sh
-# Start a test browser running a collection of userscripts, on a target page.
+# Start a test browser running a userscript, on a target page.
 # This works without installing anything except Node (for npx).
 # sm-dev prints the command to install Chromium, if needed.
 npx sm-dev@latest start \
-  https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json \
-  https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html
+  https://jshute96.github.io/SourceMonkey/userscripts/example.com/show-gm-info.user.js \
+  https://example.com/
 ```
 
 - `sm-dev start` takes scripts, directories or manifests, as paths or URLs, and an optional page to open.
-- You can also use `--manager tm` or `--manager vm` to launch scripts in a browser with Tampermonkey or Violentmonkey.
+- You can use `--manager tm` or `--manager vm` to launch a browser with Tampermonkey or Violentmonkey instead of SourceMonkey.
 
 See [Testing userscripts with sm-dev](docs/user-guide/sm-dev.md) and
 [Writing tests for userscripts](docs/user-guide/writing-tests.md) for
@@ -209,22 +209,34 @@ See [Test results on Greasy Fork scripts](#test-results-on-greasy-fork-scripts) 
 
 ## Example userscripts
 
-[`userscripts/examples`](userscripts/examples/README.md) includes example scripts
-that interactively demonstrate supported `GM` APIs and other
-functionality.
+There are two collections of example userscripts:
 
-To try them:
+- **[Scripts that run on example.com](userscripts/README.md#examples-that-run-on-examplecom)**
+  show storage, context menu commands, `@require` libraries, errors and
+  updates. Each one adds a line to a list on the page.
+  - Install by adding this collection on the collections page:
+    `https://jshute96.github.io/SourceMonkey/userscripts/example.com/script_manifest.json`.
+  - Then open [example.com](https://example.com/).
+  - Or launch them in a test browser with `sm-dev`:
+    ```sh
+    npx sm-dev@latest start \
+      https://jshute96.github.io/SourceMonkey/userscripts/example.com/script_manifest.json \
+      https://example.com/
+    ```
+- **[Demo pages and scripts for each `GM` API and header](userscripts/README.md#userscript-api-and-header-demos)**
+  each run on a page of their own, which shows what they did.
+  - Install by adding this collection on the collections page:
+    `https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json`.
+    After install, the collections page suggests adding it.
+  - Then open the [examples index page](https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html).
+  - Or launch them in a test browser with `sm-dev`:
+    ```sh
+    npx sm-dev@latest start \
+      https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json \
+      https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html
+    ```
 
-1. On the collections page, add the examples collection:
-   `https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json`.  
-   (After install, the collections page will suggest adding this.)
-2. Open the [examples index page](https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html).  
-   Each example page runs one or more userscripts and shows what they did.
-
-You can also run these examples without installing SourceMonkey by using the `sm-dev` command shown in
-[Testing userscripts](#testing-userscripts). You can try them in other managers using `sm-dev --manager tm|vm`, or by installing the scripts in those managers.
-
-These example scripts form the beginnings of a **compliance test
+The demo scripts form the beginnings of a **compliance test
 suite** for userscript managers, with tests (`*.spec.ts` files in the
 same directory) that compare behavior across SourceMonkey, Tampermonkey,
 and Violentmonkey.

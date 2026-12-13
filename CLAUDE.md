@@ -244,17 +244,17 @@ user before elaborating further. Default to action over planning.
   `userscripts/examples/README.md`: the footer, the `@name` prefix, the
   `index.html` link and the regenerated `script_manifest.json` are easy
   to miss. `tests/unit/examples.test.mjs` checks them.
-- Adding, removing or renaming a script in `userscripts/examples/` or
-  `userscripts/bad-examples/` means updating that directory's
-  `script_manifest.json`: `pnpm sm-dev manifest userscripts/examples
-  --prune` (or `bad-examples`).
+- Adding, removing or renaming a script in a top-level directory of
+  `userscripts/` (such as `examples/` or `example.com/`) means updating
+  that directory's own `script_manifest.json`: `pnpm sm-dev manifest
+  userscripts/<dir> --prune`.
 - Any script added, removed or renamed under `userscripts/`, or a changed
   `@name` / `@description`, also means updating
   `userscripts/script_manifest.json` (category = top-level directory)
   and regenerating the README tables, as in
-  [userscripts/README.md](userscripts/README.md#updating-the-tables).
+  [docs/development.md](docs/development.md#updating-the-userscript-manifests-and-tables).
   `tests/unit/userscripts-collection.test.mjs` checks it.
-- When changing the body of any `userscripts/examples/**/*.user.js`, bump
+- When changing the body of any `userscripts/**/*.user.js`, bump
   its `@version` header. Managers update an installed script only when
   the file's `@version` is newer (dotted-numeric ordering), so without
   a bump, a browser that already has the script (a person's own, or an

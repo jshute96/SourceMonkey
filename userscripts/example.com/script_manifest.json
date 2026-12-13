@@ -1,0 +1,52 @@
+{
+  "scripts": [
+    {
+      "path": "bold-on-hover.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "config-value.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "error-buttons.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "error-on-load.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "hide-translations.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "run-at-context-menu.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "show-gm-info.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "updated-script.user.js",
+      "site_icons": [
+        "../site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    }
+  ]
+}

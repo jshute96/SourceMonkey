@@ -13,7 +13,7 @@ The typical shape:
 
 Worked examples, simplest first:
 
-- [`config-value.user.js`](https://github.com/jshute96/userscripts/blob/main/sites/example.com/config-value.user.js): minimal single-scalar
+- [`config-value.user.js`](https://github.com/jshute96/SourceMonkey/blob/main/userscripts/example.com/config-value.user.js): minimal single-scalar
   case. One string setting with an unset sentinel, italic *unset*
   rendering, conditional Clear menu item, and a validation loop that
   re-prompts with the rejected input prepopulated. Read this first

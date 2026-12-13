@@ -61,7 +61,7 @@ async function hoverBack(page: Page) {
 }
 
 test.describe('no-click-nav', () => {
-  test.beforeEach(async ({ page, loadUserscript }) => {
+  test.beforeEach(async ({ page, loadUserscript, gm }) => {
     await page.route(/^https?:\/\/example\.test\//, (route) => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'home';
       return route.fulfill({ contentType: 'text/html', body: pageHtml(name) });
@@ -69,6 +69,9 @@ test.describe('no-click-nav', () => {
     await page.clock.install();
     await loadUserscript(SCRIPT, { url: `${ORIGIN}/one` });
     await page.goto(`${ORIGIN}/one`);
+    // It's a manual script (@run-at context-menu), so it waits to be run.
+    expect(await badgeText(page)).toBe('');
+    await gm.runScript();
     await expect.poll(() => badgeText(page)).toContain('Hover a link 2s');
     await page.mouse.move(400, 400);
   });
@@ -93,8 +96,9 @@ test.describe('no-click-nav', () => {
     expect(page.url()).toBe(`${ORIGIN}/one`);
   });
 
-  test('hovering Back goes back, and moving off it cancels', async ({ page }) => {
+  test('hovering Back goes back, and moving off it cancels', async ({ page, gm }) => {
     await page.goto(`${ORIGIN}/two`);
+    await gm.runScript();
     await expect.poll(() => badgeText(page)).toContain('Hover a link 2s');
     await hoverBack(page);
     await expect.poll(() => badgeText(page)).toBe('Going back in 2s');
@@ -121,8 +125,9 @@ test.describe('no-click-nav', () => {
     await page.waitForURL(`${ORIGIN}/two`);
   });
 
-  test('Alt-B goes back after 3s', async ({ page }) => {
+  test('Alt-B goes back after 3s', async ({ page, gm }) => {
     await page.goto(`${ORIGIN}/two`);
+    await gm.runScript();
     await expect.poll(() => badgeText(page)).toContain('Hover a link 2s');
     await page.keyboard.press('Alt+b');
     await expect.poll(() => badgeText(page)).toBe('Going back in 3s');

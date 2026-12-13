@@ -3,6 +3,8 @@
 // @namespace    https://github.com/jshute96/SourceMonkey
 // @version      0.8.4
 // @description  On Greasy Fork script pages, for scripts that have been tested with SourceMonkey, show the test results
+// @author       Jeff Shute <jshute@gmail.com>
+// @license      MIT
 // @match        https://greasyfork.org/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_addStyle

@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         Navigate without clicking (test helper)
 // @namespace    sourcemonkey-test
-// @version      1.4.2
+// @version      1.5.0
 // @description  Hovering a link 2s follows it, hovering Back goes back; Alt-C (hovered link), Alt-B (back) and Alt-L (asks for a URL) navigate after 3s
 // @match        *://*/*
 // @match        file:///*
+// @run-at       context-menu
 // @grant        none
 // ==/UserScript==
 

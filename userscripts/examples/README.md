@@ -172,9 +172,7 @@ events.
 
 ## Scripts
 
-All the example userscripts, by directory, generated from this directory's
-`script_manifest.json` (see
-[Updating the tables](../README.md#updating-the-tables)).
+All the example userscripts, by directory.
 
 <!-- update_readme.py category=default -->
 | Script | Description |
@@ -253,9 +251,10 @@ side-by-side. From the top:
   API has several variants on the page.
 - **Output area** — a `<pre id="output">` or `<ul id="log">` the
   userscript writes into.
-- **Footer** — `← all examples` link back to the index, plus a
-  `userscript source` link to the paired `<api>.user.js` so a reader
-  can jump straight to the script.
+- **Footer** — `← all examples` link back to the index, plus a link to
+  each userscript that runs on the page, showing its filename (or its
+  path, for one in a subdirectory). A reader can jump straight to a
+  script, and clicking the link installs it.
 
 Hard rule for the `Details` and `APIs` sections: bullets, not
 prose paragraphs. Mirrors the project-wide doc convention.
@@ -282,7 +281,7 @@ prose paragraphs. Mirrors the project-wide doc convention.
    script: `pnpm sm-dev manifest userscripts/examples --prune` from the
    repo root. Do the same for `userscripts/bad-examples` when adding a
    script there. Then update `../script_manifest.json` and the README
-   tables, as in [Updating the tables](../README.md#updating-the-tables).
+   tables, as in [Updating the userscript manifests and tables](../../docs/development.md#updating-the-userscript-manifests-and-tables).
 7. In `<api>.spec.ts`, import the fixture from
    `../../fixtures/manager` and call
    `await setup.installScriptsFrom(__dirname)` — that registers the

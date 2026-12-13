@@ -27,6 +27,10 @@ for (const dir of dirs) {
     assert.ok(footer, 'no <footer>');
     assert.match(footer, /href="\.\.\/index\.html"/);
     assert.match(footer, /href="[^"]+\.user\.js"/);
+    // Each script link shows its path, as in the href.
+    for (const [, href, text] of footer.matchAll(/<a href="([^"]+\.user\.js)">([^<]*)<\/a>/g)) {
+      assert.equal(text.trim(), href, `link text for ${href}`);
+    }
   });
 
   test(`${dir}: linked from the index`, () => {

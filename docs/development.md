@@ -183,6 +183,8 @@ those runs passing.
   - `userscripts/examples/`: example pages with their userscripts, which
     also serve as a test suite for comparing managers. See
     [userscripts/examples/README.md](../userscripts/examples/README.md).
+  - `userscripts/example.com/`: example userscripts that run on
+    example.com.
   - `userscripts/bad-examples/`: example userscripts with errors.
 - `docs/`: design docs. Start with [architecture.md](architecture.md)
   for the component map.
@@ -193,6 +195,32 @@ those runs passing.
 
 [file-index.md](file-index.md) has a one-line description of each source
 file, and [docs/README.md](README.md) lists the design docs.
+
+## Updating the userscript manifests and tables
+
+`userscripts/README.md` and the READMEs in some of its directories have
+tables generated from the `script_manifest.json` files. From the repo
+root, after adding, removing or renaming a script under `userscripts/`,
+or changing its `@name` or `@description`:
+
+```sh
+SKILL=skills/userscript-collections/scripts
+# userscripts/script_manifest.json: add new scripts, drop removed ones.
+# Then set each new entry's "category" to its directory.
+pnpm sm-dev manifest --dir userscripts userscripts --prune
+# Each directory's own manifest.
+for dir in example.com greasyfork examples debugging bad-examples; do
+  pnpm sm-dev manifest userscripts/$dir --prune
+done
+# Icons for new scripts, then the tables.
+$SKILL/update_site_icons.py --root userscripts userscripts/<dir>/<script>.user.js
+for root in userscripts userscripts/example.com userscripts/examples userscripts/bad-examples; do
+  $SKILL/update_readme.py --root $root
+done
+```
+
+`tests/unit/userscripts-collection.test.mjs` checks the manifests and
+tables are up to date.
 
 ## Releases
 

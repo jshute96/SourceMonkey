@@ -107,7 +107,7 @@ MANIFEST = REPO_ROOT / 'script_manifest.json'
 README = REPO_ROOT / 'README.md'
 
 PLACEHOLDER_RE = re.compile(r'<!--\s*update_readme\.py\s+(.*?)\s*-->')
-CATEGORY_RE = re.compile(r'[\w-]+')
+CATEGORY_RE = re.compile(r'[\w.-]+')
 
 
 def parse_placeholder(text):

@@ -106,6 +106,62 @@
       "category": "debugging"
     },
     {
+      "path": "example.com/bold-on-hover.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "example.com/config-value.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "example.com/error-buttons.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "example.com/error-on-load.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "example.com/hide-translations.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "example.com/run-at-context-menu.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "example.com/show-gm-info.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
+      "path": "example.com/updated-script.user.js",
+      "category": "example.com",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
+      ]
+    },
+    {
       "path": "examples/dialogs/dialogs.user.js",
       "category": "examples",
       "site_icons": [

@@ -2,21 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>SourceMonkey userscript examples</title>
+  <title>SourceMonkey: Userscript API and header demos</title>
   <link rel="stylesheet" href="examples.css" />
 </head>
 <body>
   <header>
-    <h1>Userscript examples</h1>
+    <h1>Userscript API and header demos</h1>
     <p class="hint">
-      Interactive examples for SourceMonkey&rsquo;s <code>GM_*</code>
-      APIs, other granted APIs, and metadata headers. Each example
-      pairs a static <code>page.html</code> with a
-      <code>script.user.js</code> that drives it. Load this directory
-      as a directory collection in SourceMonkey, or install individual
-      <code>*.user.js</code> files in another userscript manager to
-      compare behavior side-by-side.
+      Each page here demonstrates a <code>GM_*</code> API or a metadata
+      header. Its userscripts run on the page and show what they did,
+      and many pages have buttons and forms for calling the APIs.
     </p>
+    <p class="hint">
+      To try them in SourceMonkey, add
+      <code>https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json</code>
+      in the Add box on the collections page, then open an example
+      below.
+    </p>
+    <p class="hint">
+      Each page has a link to the userscripts that run on that page.
+      Clicking one of those links installs that script on its own.
+    </p>
+    <p class="hint">
+      Or start all of them in a test browser with
+      <a href="https://github.com/jshute96/SourceMonkey#testing-userscripts"><code>sm-dev</code></a>:
+    </p>
+    <pre>npx sm-dev@latest start \
+  https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json \
+  https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html</pre>
   </header>
   <main>
     <ul>

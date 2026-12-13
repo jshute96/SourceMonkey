@@ -1,20 +1,38 @@
-# Userscripts
+# SourceMonkey userscript collections
 
-Userscripts kept in this repo, by directory. The tables below are
-generated from [`script_manifest.json`](script_manifest.json), which
-lists every script here, so SourceMonkey can load them all as one
-collection. Each table's category is the script's directory.
+SourceMonkey provides these collections as examples, as helpers for
+Greasy Fork, and for testing.
 
-- Loading the whole collection also installs the debugging helpers,
-  which run on all sites, and the broken bad examples. To load only
-  some, use the manifests of their own in `examples/` and
-  `bad-examples/`, each a separate collection.
-- Regenerate the tables with the `userscript-collections` skill's
-  `update_readme.py` (see [Updating the tables](#updating-the-tables)).
+To install a collection in SourceMonkey, add its manifest URL in the
+Add box on the collections page.  
+To install individual scripts (in any manager), click the script link, then the **Raw** file link.
 
-## `greasyfork/`
+## Examples that run on [example.com](https://example.com/)
 
-Userscripts for Greasy Fork pages.
+These examples run on a real site and show various userscript features
+and manager behaviors.
+
+Each one adds a line to an "Installed userscripts" list at the bottom of the page,
+built by `installed-list.js`, a shared `@require` helper
+([doc](example.com/installed-list.md)). See the [example.com README](example.com/README.md).
+
+Manifest: [`script_manifest.json`](https://jshute96.github.io/SourceMonkey/userscripts/example.com/script_manifest.json), Source dir: [`example.com/`](example.com/)
+
+<!-- update_readme.py category=example.com -->
+| Site | Script | Doc | Description |
+| :---: | --- | --- | --- |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Bold word on hover](example.com/bold-on-hover.user.js) | [doc](example.com/bold-on-hover.md) | Bolds and reddens the single word under the mouse cursor while hovering over text. |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Config value with context-menu update](example.com/config-value.user.js) | [doc](example.com/config-value.md) | Adds a "shows the stored message_value: &lt;value&gt;" bullet whose value is set via the userscript context menu and saved in GM storage. |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Error buttons](example.com/error-buttons.user.js) | [doc](example.com/error-buttons.md) | Adds "Error" buttons that throw when clicked (one from the script body, one from @require'd code), and a "Warning" button that makes the manager log a warning. |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Error on load](example.com/error-on-load.user.js) | [doc](example.com/error-on-load.md) | Throws an unhandled error during initial injection. |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Hide translated text](example.com/hide-translations.user.js) | [doc](example.com/hide-translations.md) | Removes the copies of the page's text in other languages, keeping only the one in your browser's language. |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Run from context menu](example.com/run-at-context-menu.user.js) | [doc](example.com/run-at-context-menu.md) | Runs only when chosen from the right-click menu, and shows how many times it has run on the page. |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Show GM_info](example.com/show-gm-info.user.js) | [doc](example.com/show-gm-info.md) | Adds a "Show GM_info" button that prints the GM_info payload under the bullet. |
+| <img src="site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png" width="16" height="16" alt=""> | [example.com: Updated script](example.com/updated-script.user.js) | [doc](example.com/updated-script.md) | Bullet text includes a version constant so manual edits to the source file are visible on reload. |
+
+## Greasy Fork helpers
+
+These userscripts run on Greasy Fork pages.
 
 - `show-test-results.user.js` shows the results of testing each script
   with SourceMonkey. See the
@@ -23,10 +41,12 @@ Userscripts for Greasy Fork pages.
   parameters. The
   [publish-on-GreasyFork](../skills/publish-on-GreasyFork/SKILL.md)
   skill builds those URLs.
-- Install them from their GitHub Pages URLs, such as
+- Install them from their GitHub Pages URLs,
   [`show-test-results.user.js`](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/show-test-results.user.js)
   and
   [`prefill-forms-from-hash.user.js`](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/prefill-forms-from-hash.user.js).
+
+Manifest: [`script_manifest.json`](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/script_manifest.json), Source dir: [`greasyfork/`](greasyfork/)
 
 <!-- update_readme.py category=greasyfork -->
 | Site | Script | Doc | Description |
@@ -34,22 +54,15 @@ Userscripts for Greasy Fork pages.
 | <img src="site-icons/greasyfork.org_script_versions_new.png" width="16" height="16" alt=""> | [Greasy Fork: Fill post/update/import forms from URL parameters](greasyfork/prefill-forms-from-hash.user.js) | [doc](greasyfork/prefill-forms-from-hash.md) | Fills Greasy Fork's new script, new version, and import script forms from URL parameters, so they can be opened pre-filled. |
 | <img src="site-icons/greasyfork.org.png" width="16" height="16" alt=""> | [Greasy Fork: Show SourceMonkey's userscript test results](greasyfork/show-test-results.user.js) | [doc](greasyfork/show-test-results.md) | On Greasy Fork script pages, for scripts that have been tested with SourceMonkey, show the test results |
 
-## `debugging/`
+## Userscript API and header demos
 
-Helpers for manual testing. They aren't installed or kept enabled by
-default; enable them when needed.
+These scripts demonstrate using `GM_*` APIs and metadata
+headers, with forms to call the APIs interactively.
 
-<!-- update_readme.py category=debugging -->
-| Script | Doc | Description |
-| --- | --- | --- |
-| [Navigate without clicking (test helper)](debugging/no-click-nav.user.js) | [doc](debugging/no-click-nav.md) | Hovering a link 2s follows it, hovering Back goes back; Alt-C (hovered link), Alt-B (back) and Alt-L (asks for a URL) navigate after 3s |
+These scripts have tests that compare API behavior across SourceMonkey,
+Tampermonkey and Violentmonkey. See the [examples README](examples/README.md).
 
-## `examples/`
-
-Interactive example pages, each with the userscripts that drive it and
-a Playwright spec. They demonstrate the `GM_*` APIs and metadata
-headers, and their specs compare SourceMonkey, Tampermonkey and
-Violentmonkey. See the [examples README](examples/README.md).
+Manifest: [`script_manifest.json`](https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json), Source dir: [`examples/`](examples/)
 
 <!-- update_readme.py category=examples -->
 | Site | Script | Description |
@@ -107,12 +120,26 @@ Violentmonkey. See the [examples README](examples/README.md).
 | <img src="site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png" width="16" height="16" alt=""> | [SourceMonkey example: xmlhttp-connect: GM_xmlhttpRequest with @connect example.com](examples/xmlhttp-connect/connect-example-com.user.js) | Declares @connect example.com, so requests there go without asking, and SourceMonkey asks before the others. |
 | <img src="site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png" width="16" height="16" alt=""> | [SourceMonkey example: xmlhttp-connect: GM_xmlhttpRequest with no @connect lines](examples/xmlhttp-connect/connect-none.user.js) | Declares no @connect lines, so SourceMonkey asks before each request to another site. |
 
-## `bad-examples/`
+## Debugging helpers
 
-Deliberately broken userscripts (bad headers, syntax errors, failing
-`@require`s), plus a few that only warn. SourceMonkey's e2e and CLI
-tests check the errors reported for each. See the
-[bad-examples README](bad-examples/README.md).
+These helpers are for manual testing. They don't run on page load.
+Start one on a page with "Run now" on its row in SourceMonkey's toolbar
+popup.
+
+Manifest: [`script_manifest.json`](https://jshute96.github.io/SourceMonkey/userscripts/debugging/script_manifest.json), Source dir: [`debugging/`](debugging/)
+
+<!-- update_readme.py category=debugging -->
+| Script | Doc | Description |
+| --- | --- | --- |
+| [Navigate without clicking (test helper)](debugging/no-click-nav.user.js) | [doc](debugging/no-click-nav.md) | Hovering a link 2s follows it, hovering Back goes back; Alt-C (hovered link), Alt-B (back) and Alt-L (asks for a URL) navigate after 3s |
+
+## Broken scripts for testing
+
+These userscripts are deliberately broken (bad headers, syntax errors,
+etc.). SourceMonkey's e2e and CLI tests check the errors reported for each.
+See the [bad-examples README](bad-examples/README.md).
+
+Manifest: [`script_manifest.json`](https://jshute96.github.io/SourceMonkey/userscripts/bad-examples/script_manifest.json), Source dir: [`bad-examples/`](bad-examples/)
 
 <!-- update_readme.py category=bad-examples -->
 | Site | Script | Description |
@@ -137,25 +164,3 @@ tests check the errors reported for each. See the
 | <img src="site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png" width="16" height="16" alt=""> | [Unknown Grant](bad-examples/unknown-grant.user.js) | @grant of APIs that don't exist, which are dropped with a warning |
 |  | [Unparsable Require](bad-examples/unparsable-require.user.js) | A @require library with an unterminated comment, so the script is invalid |
 |  | [Unusable Match](bad-examples/unusable-match.user.js) | Its only @match is one Chrome refuses, so it could never run and is invalid |
-
-## Updating the tables
-
-From the repo root, after adding, removing or renaming a script:
-
-```sh
-SKILL=skills/userscript-collections/scripts
-# This directory's manifest: add new scripts, drop removed ones.
-# Then set each new entry's "category" to its directory.
-pnpm sm-dev manifest --dir userscripts userscripts --prune
-# The examples' and bad-examples' own manifests.
-pnpm sm-dev manifest userscripts/examples --prune
-pnpm sm-dev manifest userscripts/bad-examples --prune
-# Icons for new scripts, then the tables.
-$SKILL/update_site_icons.py --root userscripts userscripts/<dir>/<script>.user.js
-for root in userscripts userscripts/examples userscripts/bad-examples; do
-  $SKILL/update_readme.py --root $root
-done
-```
-
-`tests/unit/userscripts-collection.test.mjs` checks the manifests and
-tables are up to date.
