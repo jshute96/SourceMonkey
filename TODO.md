@@ -1146,18 +1146,34 @@ See [docs/harness-design.md](docs/harness-design.md).
   temp browser run, the first `start`'s downloads go to the run's
   `...-downloads/` folder beside its log; after another `start` in the
   same run, they land in the person's real `~/Downloads`. Reproduced
-  in a corpus run (2026-10-04). The download behavior is probably set
-  up only for the first start's browser context or tab.
-- **`GM_download`'s `name` is ignored in temp-browser runs.** The file
-  is saved under the name from its URL. This affects test runs only,
-  not users.
-  - Four agents saw it in the 2026-12-12 corpus batch, and one
-    confirmed it with a probe.
-  - Likely cause, unconfirmed: `src/harness/download-watch.ts` sets
-    `Browser.setDownloadBehavior` to `allow` with a download path, which
-    seems to override the filename the extension passes to
-    `chrome.downloads.download`. Confirm it with a run that leaves the
-    behavior unset.
+  in a corpus run (2026-10-04).
+  - Not reproduced on 2026-12-12: a second `start` launched a new
+    browser with a new downloads folder, and files went there.
+  - On Linux, Chrome briefly creates `~/Downloads/.org.chromium.Chromium.XXXXXX`
+    for every download, whatever the download folder, then deletes it.
+    A browser killed mid-download could leave one behind. Launching
+    Chrome with `XDG_CONFIG_HOME` pointing at a `user-dirs.dirs` that
+    sets `XDG_DOWNLOAD_DIR` moved those files, but it also changes
+    where GTK and fontconfig read their settings.
+- **Real hidden tabs in the default temp Chromium.** Every tab there
+  reports `visible` and focused: Playwright turns on focus emulation
+  (`Emulation.setFocusEmulationEnabled`) in `launchPersistentContext`
+  and in a `connectOverCDP` without `noDefaults`, and in Chromium that
+  also forces the page visible. `--browser-type chrome` and
+  `--open-browser` don't, so `newtab` and `focus` really hide and show
+  tabs there. Found 2026-12-12; 6 corpus agents needed it.
+  - CDP has no visibility override. The levers are a real tab switch,
+    minimizing the window (hides all its tabs, even headless), and
+    `Page.setWebLifecycleState` `frozen` then `active` (fires
+    `freeze`/`resume` too).
+  - Possible design: an opt-in launch that spawns Playwright's Chromium
+    as `launchTempChrome` does (`loadUnpacked` over CDP, `noDefaults`),
+    plus a `visibility [T<n>] hidden|visible` command that activates a
+    blank cover tab in front of the tab and closes it again.
+  - Costs: background tabs then get no animation frames and slowed
+    timers (`--disable-background-timer-throttling` keeps timers), and
+    `click` in a background tab hangs on Playwright's stability check.
+    Not as the default, because of `--all` and comparison tabs.
 - **A way to trim a saved page.** A raw SeeWhatISee snapshot of Code
   Search was 1.46 MB, mostly a file-tree subtree and inline `<svg>`
   icons, and trimmed by hand to 34 KB. A `savehtml` option (or a

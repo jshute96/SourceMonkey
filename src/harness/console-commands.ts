@@ -44,7 +44,7 @@ import { representativeMatch } from '../match-targets.js';
 import { RUN_SCRIPT_LABEL, isContextMenuRunAt } from '../userscript-header.js';
 import { currentTab, defaultOf, dialogWaitingError, dialogWaitingMessage, NO_TABS, pickTab, runTrackers, showCommand, tabName } from './tab-refs.js';
 import {
-  buttonList, dialogBlock, dialogJson, dialogMessageTail, dialogName, dialogSummary, firstToAnswer, namesDialog, parseDialogId, setRunningCommand, setTrackersListening,
+  allWaiting, buttonList, dialogBlock, dialogJson, dialogMessageTail, dialogName, dialogSummary, firstToAnswer, namesDialog, parseDialogId, setRunningCommand, setTrackersListening,
   settingUpTracker, type DialogButton, type DialogTracker, type WaitingDialog,
 } from './dialogs.js';
 import { runLogLabel } from './run-log.js';
@@ -297,6 +297,69 @@ export function waitingReminders(ctx: ConsoleContext, before: WaitingState, said
     lines.push(S.SM_DEV_PREFIX + ui`*DIALOG* still waiting: ${dialogSummary(d)}. Use ${S.cmd(showCommand(ctx, d))} to see how to answer it.`);
   }
   return lines;
+}
+
+// Tabs a run's page or script opened that the run is still finding and
+// setting up, until each is listed (or given up on), with when the
+// extension said each opened. See `trackOpening`.
+const opening = new Map<Promise<unknown>, number>();
+// Called by `trackOpening`, for `nextOpening`.
+const openingWaiters = new Set<() => void>();
+
+// The longest the commands wait, in all, for one opened tab to be
+// listed. A tab is usually found and set up well inside it.
+const OPENED_TAB_WAIT_MS = 5000;
+
+// How long `menu` waits for the extension to say a tab opened.
+const MENU_OPENING_MS = 300;
+
+/**
+ * Note a tab the run is finding and setting up, from when the extension
+ * says it opened until it's listed, so a command that opened it can
+ * wait for it (`openedTabsListed`). Without that, `menu` returns before
+ * its `GM_openInTab` tab is in `tabs`, and a `--tab` for it fails.
+ */
+export function trackOpening(work: Promise<unknown>): void {
+  const settled: Promise<unknown> = work.catch(() => undefined).finally(() => opening.delete(settled));
+  opening.set(settled, Date.now());
+  for (const wake of [...openingWaiters]) wake();
+}
+
+/**
+ * Wait up to `ms` for the extension to say a tab opened, when none is
+ * being opened yet. For `menu`: `GM_openInTab` returns before the
+ * extension has made the tab, so the command can end first.
+ */
+export async function nextOpening(ms: number): Promise<void> {
+  if (opening.size > 0) return;
+  let wake!: () => void;
+  const woken = new Promise<void>((resolve) => { wake = resolve; });
+  openingWaiters.add(wake);
+  try {
+    await within(woken, ms);
+  } finally {
+    openingWaiters.delete(wake);
+  }
+}
+
+/**
+ * Wait for the tabs being opened to be listed: each for up to
+ * `OPENED_TAB_WAIT_MS` from when it opened, so a tab the run never finds
+ * holds up the commands for that long in all, not each command.
+ * - Not while a dialog waits: it stops the pages of its process, and
+ *   with them the search and setup, until it's answered.
+ * - Tabs opened by something else (a page's timer) are waited for too,
+ *   since the extension's event doesn't say what opened a tab.
+ */
+export async function openedTabsListed(): Promise<void> {
+  for (;;) {
+    const now = Date.now();
+    const open = [...opening].filter(([, at]) => now - at < OPENED_TAB_WAIT_MS);
+    if (open.length === 0 || allWaiting().length > 0) return;
+    const until = Math.min(...open.map(([, at]) => at + OPENED_TAB_WAIT_MS));
+    // Checked again every 100 ms, for a dialog that opened meanwhile.
+    await within(Promise.all(open.map(([work]) => work)), Math.min(100, until - now));
+  }
 }
 
 // The dialogs that opened during a command and still wait, as its last
@@ -3018,6 +3081,9 @@ async function fireMenu(ctx: ConsoleContext, tab: ControlledTab, argument: strin
       // A MAIN-world handler runs in a later task than the push, so the
       // command ends once the page has run it, with what it printed.
       if (!tab.dialogs?.current) await fire(tab, tab.link.drain().then(() => true));
+      // A handler's `GM_openInTab` returns before the extension has made
+      // the tab, so a moment for that, for the wait in `commandRunner`.
+      await nextOpening(MENU_OPENING_MS);
       return true;
     }
     // Registered on another tab is an answer too, not worth waiting past.
@@ -3654,6 +3720,10 @@ export function commandRunner(shared: ConsoleContext, { limitMs }: { limitMs?: n
         // Not after a command that ends the run, nor a line saying the
         // same thing already (a command refused for an open dialog).
         if (!ENDS_RUN.has(typed)) {
+          // Tabs the command opened (a link, `window.open`, a menu
+          // command's `GM_openInTab`) are listed before it ends, so the
+          // next command can name them.
+          await openedTabsListed();
           await Promise.all(runTrackers(ctx).map((t) => t.listed()));
           for (const reminder of waitingReminders(ctx, before, said)) ctx.out(reminder);
           for (const notice of openedNotices(ctx, before, said)) ctx.out(notice);

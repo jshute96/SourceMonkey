@@ -11,7 +11,6 @@
     "dom-at-start": "Uses document.head or document.body at top level under @run-at document-start, before they exist; SourceMonkey runs at the true start, and Tampermonkey sometimes runs late enough to get away with it",
     "domain-moved": "Matches only a domain the site has left (like discordapp.com, now discord.com), so it never runs on the real pages",
     "gm-addelement-trusted-types": "Uses GM_addElement to insert a script with textContent where the site enforces Trusted Types; SourceMonkey's GM_addElement throws, where Tampermonkey and Violentmonkey insert it",
-    "gm-download-blob-url": "Passes a Blob or File object as GM_download's url, which Tampermonkey accepts and SourceMonkey refuses with `url required`",
     "gm-download-forbidden-header": "Passes a forbidden header (Referer, Origin, User-Agent) to GM_download, which SourceMonkey's download refuses (TODO.md); the file is saved only when the script has a fallback of its own",
     "gm-info-options": "Reads GM_info.script.options, which Tampermonkey provides and SourceMonkey doesn't",
     "gm-reassign": "Assigns to a granted GM_* name (GM_xmlhttpRequest = GM.xmlHttpRequest). Works in the page world since c2dbb1f; still throws under @inject-into content, where SourceMonkey declares those names const",
@@ -140519,19 +140518,20 @@
         "version": "3.4.0"
       },
       "test": {
-        "status": "fail",
-        "blame": "sourcemonkey",
+        "status": "pass",
         "date": "2026-12-12",
         "version": "3.4.0"
       },
-      "tags": [
-        "gm-download-blob-url"
-      ],
       "notes": [
         {
           "date": "2026-12-12",
           "version": "3.4.0",
           "text": "On `youtube.com/watch?v=jNQXAC9IVRw`, the Cave Miner panel (closed shadow root) opened; \"Download with WebDownloader\" fetched the video from `save.brianrianrehan.com` (200) but the job ended `failed`: `[SourceMonkey] GM_download: url required`.\n- Script: `saveVerified` calls `GM_download({url: blob, ...})` with a `Blob` object. It falls back to an `<a download>` only on a `TypeError` or a `not_supported`-style error, so SourceMonkey's plain `Error` ends the job.\n- SourceMonkey: a probe script calling `GM_download({url: new Blob(...)})` threw `url required` under SourceMonkey, while Tampermonkey and Violentmonkey both accepted the call without throwing (VM called `onload`).\n- A copy passing `URL.createObjectURL(blob)` instead completed under SourceMonkey: it saved `[save.brianrianrehan.com]_Me_at_the_zoo_jNQXAC9IVRw.mp4` (534 KB) and the job read \"download complete\"."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "3.4.0",
+          "text": "Re-tested after 3360542b (GM_download takes a Blob or File as url): now passes. On `youtube.com/watch?v=jNQXAC9IVRw`, the Cave Miner panel opened; \"Download with WebDownloader\" fetched the video and `GM_download` saved `[save.brianrianrehan.com]_Me_at_the_zoo_jNQXAC9IVRw.mp4` (534 KB) to the run's downloads folder. The job ended `completed` with \"Video checked and download complete\"."
         }
       ]
     },

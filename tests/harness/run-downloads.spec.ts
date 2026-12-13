@@ -1,9 +1,10 @@
 // A download from one of a run's tabs gets a line saying where it was
 // saved: a page's own, one from a new tab it opened, and one from a
 // cross-site iframe. A temp browser saves beside the run's log under
-// the file's own name, rather than in Playwright's temp folder, and
-// `status` names that folder once something is in it; a connected
-// browser keeps its own download setting.
+// the file's own name (or a GM_download's `name`), rather than in
+// Playwright's temp folder, and `status` names that folder once
+// something is in it; a connected browser keeps its own download
+// setting.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -35,8 +36,11 @@ function saver(now: boolean) {
   };
 }
 
-// Run until a download's line, or 25s.
-async function runUntilSaved(opts: Omit<RunOptions, 'out' | 'until' | 'localRoots'>): Promise<string[]> {
+// Run until a download's line (or the line `done` picks), or 25s.
+async function runUntilSaved(
+  opts: Omit<RunOptions, 'out' | 'until' | 'localRoots'>,
+  done: (line: string) => boolean = (line) => line.includes('Download saved'),
+): Promise<string[]> {
   const lines: string[] = [];
   let stop!: () => void;
   const until = new Promise<void>((resolve) => { stop = resolve; });
@@ -47,7 +51,7 @@ async function runUntilSaved(opts: Omit<RunOptions, 'out' | 'until' | 'localRoot
       localRoots: [],
       out: (line) => {
         lines.push(line);
-        if (line.includes('Download saved')) stop();
+        if (done(line)) stop();
       },
       until,
     });
@@ -134,6 +138,31 @@ test('a download from a new tab the page opened is reported', async ({ fixtureSe
     const saved = path.join(logs, 'sm-dev-test-downloads', 'popup.txt');
     expect(lines).toContainEqual(expect.stringMatching(savedLine(saved, escaped(`${fixtureServer.baseUrl}/__attachment/popup.txt`))));
     expect(readFileSync(saved, 'utf8')).toBe('attachment popup.txt');
+  } finally {
+    rmSync(logs, { recursive: true, force: true });
+  }
+});
+
+test('a temp browser saves an http(s) GM_download under the name the script gave', async ({ fixtureServer, scriptsDir }) => {
+  // The server names the file `served.txt` too, so only the extension's
+  // `filename` gives `renamed.txt`.
+  const file = scriptsDir.write({
+    relativePath: 'named.user.js',
+    meta: { name: 'Named', match: ['*://*/target.html'], grant: ['GM_download'] },
+    body: `GM_download({ url: '/__attachment/served.txt', name: 'renamed.txt' });`,
+  });
+  const logs = mkdtempSync(path.join(os.tmpdir(), 'sm-dev-downloads-test-'));
+  try {
+    const lines = await runUntilSaved({
+      files: [file],
+      urls: [`${fixtureServer.baseUrl}/target.html`],
+      collectionRoot: scriptsDir.path,
+      tempBrowser: true,
+      log: path.join(logs, 'sm-dev-test.log'),
+    }, (line) => line.includes('[event] GM_download '));
+    const saved = path.join(logs, 'sm-dev-test-downloads', 'renamed.txt');
+    expect(lines).toContainEqual(expect.stringContaining(`as "renamed.txt": load -> ${saved}`));
+    expect(readFileSync(saved, 'utf8')).toBe('attachment served.txt');
   } finally {
     rmSync(logs, { recursive: true, force: true });
   }

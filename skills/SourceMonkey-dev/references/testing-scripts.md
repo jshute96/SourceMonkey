@@ -180,15 +180,19 @@ What happens next:
 - A bot check that stops Chrome too (a captcha, a Cloudflare checkbox, a
   firewall's "Access Blocked") makes the script `n/a`, reason `bot-blocked`,
   unless it can still be judged elsewhere. Don't solve captchas.
-- Headless also has overlay scrollbars, no clipboard access, and background tabs
-  that stay visible and focused.
-- No run's tab can be made hidden, headless or headed: background tabs and a
-  minimized window still report `visible`. To test what a script does when
-  its tab is hidden, fake it in the page:
+- Headless also has overlay scrollbars and no clipboard access.
+- In the default temp browser, every tab reports `visible` and focused, even a
+  background tab or a minimized window, headless or headed. To test what a
+  script does when its tab is hidden:
+  - Start the run with `--browser-type chrome` (headless works too) or use
+    `--open-browser`. There, `newtab` hides the tab behind it, as switching
+    tabs would, and `focus T1` shows T1 again. Background tabs then get no
+    animation frames, and `click` on one fails until it's in front.
+  - Or fake it in the page:
 
-  ```sh
-  sm-dev --run Dname eval --page "Object.defineProperty(document, 'hidden', {get: () => true}); Object.defineProperty(document, 'visibilityState', {get: () => 'hidden'}); document.dispatchEvent(new Event('visibilitychange'))"
-  ```
+    ```sh
+    sm-dev --run Dname eval --page "Object.defineProperty(document, 'hidden', {get: () => true}); Object.defineProperty(document, 'visibilityState', {get: () => 'hidden'}); document.dispatchEvent(new Event('visibilitychange'))"
+    ```
 - A `--headed` browser's background tabs are throttled. If a script's timers
   seem stalled or a `click` shows the element wasn't ready, `focus` the run's tab.
 - Always `stop` your runs.

@@ -1007,9 +1007,15 @@ const api: SourceMonkeyApi = {
   forgetSmDevMarksInMemory: forgetMarkedTabs,
   tabDocument: async (tabId) => {
     try {
+      // `injectImmediately`: by default Chrome holds the call until the
+      // document is idle, and sm-dev can't list a tab a page opened
+      // until this answers. This way it answers at once: from the
+      // committed document, or before that from the tab's initial blank
+      // one, which sm-dev reads the same way and so still matches.
       const [frame] = await chrome.scripting.executeScript({
         target: { tabId, frameIds: [0] },
         world: 'MAIN',
+        injectImmediately: true,
         func: () => ({ url: location.href, timeOrigin: performance.timeOrigin }),
       });
       return (frame?.result as { url: string; timeOrigin: number } | undefined) ?? null;

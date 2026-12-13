@@ -593,11 +593,11 @@ $R savehtml pages/some-page.html              # the DOM, with the URL recorded
 - Tabs the run's tab opens (links, `window.open`, `GM_openInTab`) get
   the scripts too, as `T2`, `T3`. Tabs the person opens are left
   alone.
-  - Such a tab is set up after its first load, so console lines from
-    that load aren't shown. Starts, errors and other reports are.
-  - It can take a few seconds to show in `tabs`. If `--tab T2` finds no
-    such tab right after the click or menu command that opened it,
-    `wait 3s` and try again.
+  - Such a tab is set up once its first load has begun, so console
+    lines from early in that load may be missing. Starts, errors and
+    other reports aren't.
+  - The command that opened it waits up to 5 s for it to be listed. On
+    a site slower than that, `wait 3s` before naming it with `--tab`.
   - When the run reports that it could not attach to a tab (one stuck on a
     dialog, say), close it with `closetab <tab>`. If it shows a dialog,
     other tabs of the same site stop responding, and commands on them
@@ -849,10 +849,8 @@ and whatever the script does with its response wait.
   `-> <path>` in its `[event] GM_download ...` log entry).
 - In a temp browser, `status` shows the folder as `Downloads:` once
   something was downloaded.
-- In a temp browser, an http(s) `GM_download` is saved under the name
-  from its URL, not the `name` the script gives. Its
-  `[event] GM_download ...` log entry in the run's output shows the
-  name the script asked for, after `as`.
+- An http(s) `GM_download`'s `[event] GM_download ...` log entry in the
+  run's output shows the `name` the script asked for, after `as`.
 
 ### Turning it into a spec
 

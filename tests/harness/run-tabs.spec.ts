@@ -464,6 +464,23 @@ test('a followed tab keeps its menu commands, and menu fires them there', async 
   expect(lines).toContain('[T2] [script log] [menu] fired on /other.html');
 });
 
+test('a command that opens a tab waits for it to be listed, so the next command can name it', async ({ fixtureServer, scriptsDir }) => {
+  // The tab's page commits at once and finishes 1.5s later. `menu`
+  // returns as soon as the handler ran, so only the wait for the tab
+  // lets the `eval --tab T2` queued behind it find T2.
+  const file = scriptsDir.write({
+    relativePath: 'open.user.js',
+    meta: { name: 'Open', match: ['*://*/target.html'], grant: ['GM_registerMenuCommand', 'GM_openInTab'] },
+    body: `GM_registerMenuCommand('Open', () => GM_openInTab(location.origin + '/__slowbody/other.html?ms=1500'));`,
+  });
+  const lines = await driveCli([file, `${fixtureServer.baseUrl}/target.html`], [
+    ['[event] Open started on', 'menu Open\neval --tab T2 location.pathname'],
+    ['"/__slowbody/other.html"', 'exit'],
+  ]);
+  expect(lines).toContain('[sm-dev] Fired "Open"');
+  expect(lines).toContain('"/__slowbody/other.html"');
+});
+
 test('start with no scripts: a blank page, and the lists say there are no scripts', async () => {
   const lines = await driveCli([], [
     ['Started as run', 'status'],

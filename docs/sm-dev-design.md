@@ -966,13 +966,6 @@ Rules:
   - An http(s) `GM_download` has its own line from the extension. A
     `blob:` or `data:` one is an `<a download>` click in the page, so it
     gets this line.
-- In a launched browser, downloads go to the run's own folder
-  (`Browser.setDownloadBehavior` with `allow`), which skips Chrome's
-  prompts for dangerous files.
-  - Chrome then seems to ignore the file name a `GM_download` asks for,
-    and saves under the URL's name (TODO.md).
-  - So the extension's `[event] GM_download ...` log entry shows the
-    requested name too, as `as "name"`.
 - Chrome reports downloads over CDP only to a client that asks
   (`Browser.setDownloadBehavior` with `eventsEnabled`), and to all such
   clients for all tabs. So a download's frame is traced to a run tab:
@@ -983,14 +976,23 @@ Rules:
   - a cross-site iframe is a target naming its parent frame, and a
     same-site one is in its tab's frame tree.
   - Another run's downloads in a shared browser aren't said.
-- What it asks Chrome to do with downloads:
-  - A connected browser gets `default`: its own setting, and its own
-    prompts (a dangerous file, Save As) for its person to answer.
-  - A temp browser gets `allow` into a folder in the logs folder,
-    named after the run's log (`sm-dev-<timestamp>-downloads`), kept
-    after the run as the log is. `allow` keeps the files' own names, and
-    skips Chrome's prompts, which nobody could answer in a hidden
-    browser. `status` names the folder once it exists.
+- What it asks Chrome to do with downloads: `default`, Chrome's own
+  handling, in every browser. It also undoes the `allowAndName` that
+  Playwright's connection sets up.
+  - A connected browser keeps its own setting, and its own prompts (a
+    dangerous file, Save As) for its person to answer.
+  - A temp browser's profile points downloads at a folder in the logs
+    folder, named after the run's log (`sm-dev-<timestamp>-downloads`)
+    and kept after the run as the log is, with no Save As prompt
+    (`writePreferences` in `extension-launch.ts`). `status` names the
+    folder once it exists.
+  - Not `allow`, though it would skip Chrome's warnings: with it, Chrome
+    picks the path itself and drops the file name an extension passes
+    to `chrome.downloads.download`, so a `GM_download`'s `name` was
+    lost, and so was `uniquify` for a name already taken.
+  - So a download Chrome warns about (an http download from a non-local
+    http page, a `.crx`) waits on the warning in a temp browser too, as
+    it would for a person. The run prints nothing for it until then.
 - The last client to set the behavior wins. Another Playwright client
   connecting to the browser (another run, `collection list --browser`)
   sets its own, which saves under GUID names in its temp folder, deleted
@@ -1994,7 +1996,11 @@ collection, which holds exactly the scripts the run pushed.
   page is the new tab is matched by document (`adoptOpened` in run.ts):
   - the worker reads the tab's top-frame URL and
     `performance.timeOrigin` (`tabDocument`, with
-    `chrome.scripting.executeScript` in the page's world);
+    `chrome.scripting.executeScript` in the page's world). It passes
+    `injectImmediately`, so the read answers at once, from the committed
+    document or, before that, the tab's initial blank one. By default
+    Chrome would hold it until the document is idle, and the tab would
+    be listed only once its page had loaded;
   - sm-dev reads the same from each page not yet accounted for, and
     takes the one that agrees. The time origin is the document's start
     to the microsecond, so two pages don't share it.
@@ -2036,6 +2042,20 @@ collection, which holds exactly the scripts the run pushed.
       the calls that set it up, and Chrome doesn't tell a later
       session about a dialog already open. That dialog freezes the
       other tabs of its process until the tab closes.
+- A command that opens a tab (a link `click`, an `eval` of
+  `window.open`, a `menu` command whose handler calls `GM_openInTab`)
+  waits after its own work for the tabs being opened to be listed
+  (`trackOpening` and `openedTabsListed` in `console-commands.ts`). The
+  next command can then name the tab, and its `[event] Tab opened`
+  entry prints in the command's output.
+  - Each tab is waited for up to 5 s from when it opened, in all, so a
+    tab the run never finds doesn't hold up each command after it.
+  - Not while a dialog waits, since it stops the search.
+  - The extension's event doesn't say what opened a tab, so a tab a
+    page's timer opened holds up whichever command is running.
+  - `GM_openInTab` returns before the extension has made the tab, so
+    `menu` waits up to 300 ms for the event (`nextOpening`). A `click`
+    waits for the page to settle, which covers a link's tab.
 - The new tab's events wait until it's set up (`expectTab`), and then
   print under it. They're held for as long as the search goes on, and
   dropped when it ends without the tab (`forgetTab`).

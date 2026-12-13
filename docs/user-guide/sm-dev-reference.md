@@ -1486,9 +1486,12 @@ A tab the run's tab opens is the run's too: it runs the run's scripts
   that tab as their opener.
 - A followed tab's output lines, from its page and the run's reports
   alike, are prefixed with its name, as in `[T2]`.
-- The scripts run there from its first load. sm-dev finds the tab just
-  after that load. Console lines from the first load aren't shown, but
-  the scripts' reports are.
+- The scripts run there from its first load. sm-dev finds the tab once
+  that load has begun, so console lines from early in it may be
+  missing. The scripts' reports aren't.
+- A command that opens such a tab (a `click`, an `eval`, a `menu`
+  command) waits a few seconds for sm-dev to find it, so the next
+  command can name it with `--tab`.
 - When the run ends, these tabs stay open.
 - Rarely, sm-dev can't attach to such a tab: its page never stops
   running, or shows a dialog before sm-dev has it. The run reports it
@@ -2222,8 +2225,9 @@ The file records what the page and scripts do, not all the replies:
     reverse.
   - The person's own scripts wait for the check in every tab of a
     browser a run is connected to.
-- A tab a run tab opens is found just after its first load, so console
-  lines from that load aren't shown; the scripts' reports are (see
+- A tab a run tab opens is found once its first load has begun, so
+  console lines from early in that load may be missing; the scripts'
+  reports aren't (see
   [Tabs the page opens](#tabs-the-page-opens)).
 - When Chrome restarts SourceMonkey's service worker (its background
   script) during a run, what the scripts did meanwhile may be missing

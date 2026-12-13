@@ -14,7 +14,7 @@ import type { Browser, BrowserContext, ConsoleMessage, Frame, Page } from '@play
 
 import { shellWord } from './command-lines.js';
 import {
-  commandOutput, commandRunner, type LoadOptions, DialogTracker, dismissSettingUpDialogs, gotoInTab, hasUntrackedDialog, leaveDialogsOpen, trackSettingUp, onlyInspects, reloadTab, reloadable, serveSavedPage, setCommandsListening, shortValue, skippedScriptLine, targetIdSuffix, withoutQuery,
+  commandOutput, commandRunner, type LoadOptions, DialogTracker, dismissSettingUpDialogs, gotoInTab, hasUntrackedDialog, leaveDialogsOpen, trackOpening, trackSettingUp, onlyInspects, reloadTab, reloadable, serveSavedPage, setCommandsListening, shortValue, skippedScriptLine, targetIdSuffix, withoutQuery,
   type CommandRunner, type ConsoleContext, type ControlledTab, type UnattachedTab,
 } from './console-commands.js';
 import { applyLang, langLaunchArgs } from './browser-lang.js';
@@ -1070,7 +1070,7 @@ async function runInBrowser(
     return (list.find((t) => t.n === n) ?? list[0])?.dialogs;
   };
   wireHostOutput(host, opts.emit!, (record) => tabs.tabOf(record), trackerOf);
-  held.downloads = await watchDownloads(session.browser, () => tabs.list(), (n, text) => tabEvent(opts.emit!, n, 'download')(text), opts.out, { downloadsDir: session.downloadsDir });
+  held.downloads = await watchDownloads(session.browser, () => tabs.list(), (n, text) => tabEvent(opts.emit!, n, 'download')(text), opts.out);
   // T1, unless `--notab`; then the first tab `newtab` opens is T1.
   if (page) {
     // Claimed first, before it loads the run's page; the run can't do
@@ -1459,7 +1459,8 @@ class FollowedTabs {
   ) {
     for (const p of context.pages()) this.notOpenedByScripts.add(p);
     link.onEvent((event) => {
-      if (event.kind === 'tab-opened') void this.adoptOpened(event);
+      // Tracked until it's listed: its setup (in `adopting`) included.
+      if (event.kind === 'tab-opened') trackOpening(this.adoptOpened(event).then(() => Promise.all([...this.adopting])));
     });
   }
 
@@ -2113,9 +2114,8 @@ function wireHostOutput(
       return answered;
     }));
   });
-  // The name the script asked for is shown too: a temp browser seems to
-  // save under the URL's own name (see TODO.md), so the saved path may
-  // not show it.
+  // The name the script asked for is shown too, for when the browser
+  // saved it under another (a name already taken, say).
   host.on('download', (r) => event(r, 'download', `GM_download ${r.url}${r.name ? ` as ${JSON.stringify(r.name)}` : ''}: ${r.outcome}${r.filename ? ' -> ' + r.filename : ''}${r.error ? ' ' + r.error : ''}`));
   host.on('value-write', (r) => {
     for (const w of r.writes) {

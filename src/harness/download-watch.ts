@@ -24,8 +24,8 @@ export interface DownloadWatch {
  * a failure to watch at all through `out`. `tabs` is read as each
  * download starts, so a tab opened later counts.
  *
- * With `downloadsDir` (a launched browser), downloads are saved there.
- * Without, they keep the browser's own setting, as its person set it.
+ * Downloads are saved where the browser's own settings say: for a
+ * launched browser, the run's folder, set in its profile.
  *
  * Never throws: reporting downloads is a side feature, so a browser
  * that refuses it gets a note, and the run goes on without it.
@@ -35,7 +35,6 @@ export async function watchDownloads(
   tabs: () => ControlledTab[],
   said: (tab: number, text: string) => void,
   out: (line: string) => void,
-  { downloadsDir }: { downloadsDir?: string } = {},
 ): Promise<DownloadWatch> {
   let cdp: CDPSession | undefined;
   let stopped = false;
@@ -83,18 +82,19 @@ export async function watchDownloads(
         }
       });
     });
-    // `allow` into a folder of ours for a launched browser: unlike
-    // `default`, it skips Chrome's prompts for a dangerous or insecure
-    // download, which nobody could answer in a hidden browser, so the
-    // download would wait forever. It keeps the file's own name, where
-    // Playwright's `allowAndName` (which its connection sets up) uses a
-    // GUID.
-    //
-    // `default` for a connected browser: its own setting, and its own
-    // prompts for a person to answer.
-    await session.send('Browser.setDownloadBehavior', downloadsDir
-      ? { behavior: 'allow', downloadPath: downloadsDir, eventsEnabled: true }
-      : { behavior: 'default', eventsEnabled: true });
+    // `default`: Chrome's own handling. A launched browser's profile
+    // already points it at the run's folder, with no Save As prompt
+    // (`writePreferences` in extension-launch.ts). This also undoes the
+    // `allowAndName` Playwright's connection sets up, since the last
+    // client to set a behavior wins.
+    // - Not `allow`, though it skips Chrome's warnings for dangerous or
+    //   insecure downloads: with it, Chrome picks the path itself and
+    //   drops the file name an extension passes to
+    //   `chrome.downloads.download`, so `GM_download`'s `name` was lost.
+    // - So a download Chrome warns about (an http download from a
+    //   non-local http page, a `.crx`) waits on its warning in a
+    //   launched browser, as it would for a person.
+    await session.send('Browser.setDownloadBehavior', { behavior: 'default', eventsEnabled: true });
   } catch (err) {
     out(`[sm-dev] Downloads from the run's tabs won't be reported: ${(err as Error).message}`);
     if (cdp) await detach(cdp);
