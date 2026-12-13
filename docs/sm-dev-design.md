@@ -1120,6 +1120,8 @@ for commands without a run, the browser they act on.
   - The port is Chrome's pick (`--remote-debugging-port=0`, read from
     the profile's `DevToolsActivePort`). One picked beforehand could be
     taken first, and the run would connect to whatever took it.
+    - Chrome can write that file just after Playwright's launch
+      returns. `pickedPort` waits for it.
   - Playwright's own signal handlers are off, so on Ctrl-C or `stop` the
     run closes the browser itself and ends quietly.
   - `TMPDIR` is a `tmp` folder in the profile (`profileTempEnv`), as for

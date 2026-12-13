@@ -81,6 +81,9 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
 - A small popup window of the extension's own, not something drawn in
   the page, so the page can neither fake nor click it. No button
   starts focused, so a key meant for the page can't answer it.
+- The buttons start disabled in the HTML, and the page's script
+  enables each one as it attaches its click handler. A click that
+  lands before the script runs would otherwise do nothing.
 - It names the script (linked to its page) and the site (linked at its
   root), and says that allowing lets the script act as the user there.
   The site link's tooltip has the request's method and URL, without the

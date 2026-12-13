@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, test, expect, type BrowserContext } from '@playwright/test';
 import { fetchedVersion } from '../../lib/harness/manager-fetch.js';
 import { createFixtureServer } from '../fixtures/sourcemonkey-launch.js';
+import { pickedPort } from '../../lib/harness/extension-launch.js';
 
 const CLI = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
 const EXAMPLES = fileURLToPath(new URL('../../userscripts/examples', import.meta.url));
@@ -34,7 +35,7 @@ test.beforeEach(async () => {
   browser = await chromium.launchPersistentContext(profile, {
     headless: false, ignoreDefaultArgs: ['--disable-extensions'], args: ['--headless=new', '--remote-debugging-port=0'],
   });
-  endpoint = `http://127.0.0.1:${readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]}`;
+  endpoint = `http://127.0.0.1:${await pickedPort(profile)}`;
   expect((await cli('--manager', 'tm', 'manager', 'install')).code).toBe(0);
   writeFileSync(path.join(dir, 'lib.js'), 'var libValue = 42;\n');
   writeFileSync(path.join(dir, 'hello.user.js'), script('Hello', 'https://example.com/*', "console.log('hello', libValue);", '// @require     lib.js\n'));

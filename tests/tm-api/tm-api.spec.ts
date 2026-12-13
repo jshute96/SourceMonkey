@@ -9,7 +9,7 @@
 // - One failing doesn't stop the rest: the test ends listing every one
 //   that failed.
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -20,6 +20,7 @@ import { installUrlOf } from '../../lib/harness/external-manager.js';
 import { fetchedDir, fetchedVersion } from '../../lib/harness/manager-fetch.js';
 import { markedText, readMark } from '../../lib/harness/script-mark.js';
 import { Tampermonkey } from '../../lib/harness/tampermonkey.js';
+import { pickedPort } from '../../lib/harness/extension-launch.js';
 
 test('Tampermonkey answers every call sm-dev makes', async () => {
   test.setTimeout(120_000);
@@ -50,7 +51,7 @@ test('Tampermonkey answers every call sm-dev makes', async () => {
   };
   let tm: Tampermonkey | undefined;
   try {
-    const endpoint = `http://127.0.0.1:${readFileSync(path.join(dir, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0]}`;
+    const endpoint = `http://127.0.0.1:${await pickedPort(path.join(dir, 'profile'))}`;
     const copy = (await installedManagers(endpoint)).find((m) => m.manager === 'tampermonkey');
     if (!copy) throw new Error(`Tampermonkey ${version} isn't found in the browser by its name or Web Store id`);
     await allowUserScripts(endpoint, copy.id);

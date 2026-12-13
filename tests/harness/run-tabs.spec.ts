@@ -918,18 +918,25 @@ test('--watch re-pushes on a save and reloads the tab it runs in', async ({ fixt
   const lines: string[] = [];
   let stop!: () => void;
   const until = new Promise<void>((resolve) => { stop = resolve; });
+  // macOS's file events can miss a save made just as the watch starts,
+  // so the save is repeated until the run sees one.
+  let saving: NodeJS.Timeout | undefined;
   const done = run({
     files: [file], urls: [`${fixtureServer.baseUrl}/target.html`], watch: true, tempBrowser: true,
     collectionRoot: scriptsDir.path, localRoots: [], until,
     out: (line) => {
       lines.push(line);
       // Once the watcher is up; the page can log before it is.
-      if (line.startsWith('[sm-dev] Watching')) scriptsDir.write(spec('after'));
+      if (line.startsWith('[sm-dev] Watching')) {
+        scriptsDir.write(spec('after'));
+        saving = setInterval(() => scriptsDir.write(spec('after')), 1000);
+      }
+      if (line === '[sm-dev] Change detected, re-pushing') clearInterval(saving);
       if (line === '[script log] [saved] after') stop();
     },
   });
   const timer = setTimeout(stop, RUN_DEADLINE_MS);
-  await done.finally(() => clearTimeout(timer));
+  await done.finally(() => { clearTimeout(timer); clearInterval(saving); });
   expect(lines).toContain('[sm-dev] Change detected, re-pushing');
   expect(lines).toContain('[sm-dev] Reloading T1');
   expect(lines).toContain('[script log] [saved] after');

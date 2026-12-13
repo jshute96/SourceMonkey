@@ -104,7 +104,7 @@ export async function launchAllManagers(options: AllManagersOptions): Promise<Al
       const ours = (w: { url(): string }) => w.url().startsWith(`chrome-extension://${id}/`);
       return ctx.serviceWorkers().find(ours) ?? ctx.waitForEvent('serviceworker', { predicate: ours, timeout: 15_000 });
     };
-    const endpoint = `http://127.0.0.1:${pickedPort(profile)}`;
+    const endpoint = `http://127.0.0.1:${await pickedPort(profile)}`;
     for (const id of [ids.tm, ids.vm].filter(Boolean)) await allowUserScripts(endpoint, id);
     // TM opens an "installed" page shortly after each start; its
     // `notification_showUpdate` setting turns that off.

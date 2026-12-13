@@ -117,7 +117,7 @@ export async function launchExtensionBrowser(options: ExtensionLaunchOptions = {
     }
     context = await launch(profile, headed, [`--remote-debugging-port=${options.port ?? 0}`, ...(options.muted === false ? [] : ['--mute-audio']), ...(options.args ?? [])], dir, options.backForwardCache === true);
     // Chrome writes the port it picked; one given, it doesn't.
-    const endpoint = `http://127.0.0.1:${options.port ?? pickedPort(profile)}`;
+    const endpoint = `http://127.0.0.1:${options.port ?? await pickedPort(profile)}`;
     // SourceMonkey's was turned on with its first run (prepareProfile).
     if (manager !== 'sourcemonkey') await allowUserScripts(endpoint, fetchedId(dir, manager));
     if (options.connectedElsewhere) leaveDialogsOpen(context);
@@ -138,9 +138,29 @@ export async function launchExtensionBrowser(options: ExtensionLaunchOptions = {
   }
 }
 
-/** The debugging port Chrome picked, which it writes to the profile. */
-export function pickedPort(profile: string): string {
-  return readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim();
+const PICKED_PORT_WAIT_MS = 10_000;
+
+/**
+ * The debugging port Chrome picked, which it writes to the profile.
+ * Chrome writes the file once the port is open. That can be just after
+ * Playwright's launch returns, and this waits for it. A first line
+ * without its newline is still being written.
+ */
+export async function pickedPort(profile: string): Promise<string> {
+  const file = path.join(profile, 'DevToolsActivePort');
+  const deadline = Date.now() + PICKED_PORT_WAIT_MS;
+  for (;;) {
+    let port = '';
+    try {
+      const text = readFileSync(file, 'utf8');
+      if (text.includes('\n')) port = text.split('\n')[0].trim();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+    if (port) return port;
+    if (Date.now() > deadline) throw new Error(`Chrome didn't write its debugging port to ${file} within ${PICKED_PORT_WAIT_MS / 1000}s`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 /** The folder a temp browser loads the manager from. Throws when it isn't there. */
@@ -402,7 +422,7 @@ async function primeFirstRun(profile: string): Promise<void> {
   const context = await launch(profile, false, ['--remote-debugging-port=0']);
   try {
     await markFirstRunDone(context);
-    await allowUserScripts(`http://127.0.0.1:${pickedPort(profile)}`, await sourceMonkeyExtensionId());
+    await allowUserScripts(`http://127.0.0.1:${await pickedPort(profile)}`, await sourceMonkeyExtensionId());
   } finally {
     // A clean close is what writes the storage to disk.
     await context.close();

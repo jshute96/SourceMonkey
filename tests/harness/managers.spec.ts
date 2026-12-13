@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, test, expect, type BrowserContext } from '@playwright/test';
 import { playwrightBrowsersDir } from '../fixtures/playwright-browsers.js';
 import { installedManagers, managerState, managersIn } from '../../lib/harness/browser-extensions.js';
+import { pickedPort } from '../../lib/harness/extension-launch.js';
 
 const CLI = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
 // The built extension's version, which sm-dev names it by.
@@ -37,7 +38,7 @@ test.beforeEach(async () => {
   browser = await chromium.launchPersistentContext(profile, {
     headless: false, ignoreDefaultArgs: ['--disable-extensions'], args: ['--headless=new', '--remote-debugging-port=0'],
   });
-  endpoint = `http://127.0.0.1:${readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]}`;
+  endpoint = `http://127.0.0.1:${await pickedPort(profile)}`;
   // The stand-in, where `manager fetch` would put Violentmonkey.
   const vm = path.join(dir, 'cache', 'sm-dev', 'managers', 'violentmonkey');
   mkdirSync(vm, { recursive: true });

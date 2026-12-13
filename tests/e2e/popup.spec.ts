@@ -223,7 +223,7 @@ test.describe('toolbar popup', () => {
     // Disable Alpha: it stays where it is (the layout holds while the
     // popup is open), greyed, still running until a reload.
     const alphaBox = popup.locator('.row', { hasText: 'Alpha' }).locator('input[type="checkbox"]');
-    const boxTop = async () => (await alphaBox.boundingBox())!.y;
+    const boxTop = async () => (await alphaBox.boundingBox())?.y;
     const topBefore = await boxTop();
     const heightBefore = await bodyHeight(popup);
     const widthsBefore = await widths(popup);
@@ -238,7 +238,7 @@ test.describe('toolbar popup', () => {
     // The banner covers the top of the list rather than pushing it
     // down, so the checkbox just clicked stays under the pointer, and
     // the popup keeps its height.
-    expect(await boxTop()).toBe(topBefore);
+    await expect.poll(boxTop).toBe(topBefore);
     expect(await bodyHeight(popup)).toBe(heightBefore);
     const bannerHeight = await popup.locator('.banner-row.reload').evaluate((e) => (e as HTMLElement).offsetHeight);
     expect(await listState(popup)).toEqual({ scrollTop: bannerHeight, pinned: true });
@@ -322,14 +322,14 @@ test.describe('toolbar popup', () => {
     await expect(popup.locator('.banner-row.reload')).toBeVisible();
     const bannerHeight = await popup.locator('.banner-row.reload').evaluate((e) => (e as HTMLElement).offsetHeight);
     // The list gives up its top to the banner; nothing else moves.
-    expect((await box.boundingBox())!.y).toBe(y);
+    await expect.poll(async () => (await box.boundingBox())?.y).toBe(y);
     expect(await bodyHeight(popup)).toBe(height);
     expect(await listState(popup)).toEqual({ scrollTop: 200 + bannerHeight, pinned: false });
     expect(await widths(popup)).toEqual(w);
     // Ticking it back scrolls the list back as the banner goes.
     await box.check();
     await expect(popup.locator('.banner-row.reload')).toHaveCount(0);
-    expect((await box.boundingBox())!.y).toBe(y);
+    await expect.poll(async () => (await box.boundingBox())?.y).toBe(y);
     expect(await listState(popup)).toEqual({ scrollTop: 200, pinned: false });
     await popup.close();
     await page.close();
@@ -367,13 +367,13 @@ test.describe('toolbar popup', () => {
     await sm.setScriptEnabled(s10.id, false);
     await sm.syncNow();
     await expect(popup.locator('.banner-row.reload')).toBeVisible();
-    expect((await inView.boundingBox())!.y).toBe(y);
+    await expect.poll(async () => (await inView.boundingBox())?.y).toBe(y);
     // The reload takes the banner away and the first row's command with
     // it, so that row gets shorter. The rows in view still stay put.
     await page.reload();
     await expect(first.locator('button.command')).toHaveCount(0);
     await expect(popup.locator('.banner-row.reload')).toHaveCount(0);
-    expect((await inView.boundingBox())!.y).toBe(y);
+    await expect.poll(async () => (await inView.boundingBox())?.y).toBe(y);
     await popup.close();
     await page.close();
   });

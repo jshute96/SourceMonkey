@@ -80,7 +80,13 @@ async function answer(choice: ConnectChoice): Promise<void> {
   error.hidden = false;
 }
 
-for (const id of BUTTONS) byId(id).addEventListener('click', () => void answer(id));
+// The buttons start disabled in the HTML. Each is enabled here once its
+// handler is attached, and a click can't land before then.
+for (const id of BUTTONS) {
+  const button = byId<HTMLButtonElement>(id);
+  button.addEventListener('click', () => void answer(id));
+  button.disabled = false;
+}
 
 // No button starts focused: the window takes focus as it opens, and a
 // key pressed for the page underneath mustn't answer it.
