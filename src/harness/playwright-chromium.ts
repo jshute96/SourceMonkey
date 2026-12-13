@@ -92,5 +92,5 @@ export function missingChromium(executable: string, install = REPO_INSTALL): str
   } catch { /* No browsers folder yet. */ }
   const have = installed.length ? `(Installed builds: ${installed.join(', ')}.)` : '(No Chromium builds are installed.)';
   return `${using} needs Chromium build ${build}, which isn't installed. ${have} `
-    + `Install it with ${quoted(install)}. Run that again after each Playwright update.`;
+    + `Install it with ${quoted(install)}.`;
 }

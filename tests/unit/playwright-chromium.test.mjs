@@ -26,7 +26,7 @@ test('null when the executable is there', (t) => {
 test('names the build wanted, the builds installed and the fix', (t) => {
   const dir = browsersDir(t, 'chromium-1100', 'chromium-1243', 'chromium_headless_shell-1248', 'ffmpeg-1011');
   const msg = missingChromium(wanted(dir));
-  assert.match(msg, /^Playwright \d+\.\d+\.\d+ needs Chromium build 1248, which isn't installed\. \(Installed builds: (1100, 1243|1243, 1100)\.\) Install it with `pnpm exec playwright install chromium`\. /);
+  assert.match(msg, /^Playwright \d+\.\d+\.\d+ needs Chromium build 1248, which isn't installed\. \(Installed builds: (1100, 1243|1243, 1100)\.\) Install it with `pnpm exec playwright install chromium`\.$/);
 });
 
 test('says when no builds are installed, leaving out a half-installed wanted one', (t) => {
@@ -43,5 +43,5 @@ test('gives the path when it has no build folder', () => {
 test('gives the install command it is handed, as for sm-dev\'s own Playwright', (t) => {
   const dir = browsersDir(t);
   const msg = missingChromium(wanted(dir), 'npx playwright-core@1.64.1 install chromium');
-  assert.match(msg, /Install it with `npx playwright-core@1\.64\.1 install chromium`\. /);
+  assert.match(msg, /Install it with `npx playwright-core@1\.64\.1 install chromium`\.$/);
 });
