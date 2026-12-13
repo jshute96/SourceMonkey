@@ -552,7 +552,7 @@ async function dialogCommand(ctx: ConsoleContext, parsed: ParsedArgs, cwd: strin
   const left = DIALOG_LIMIT_MS - GRACE_MS - (Date.now() - started);
   const settleMs = budgeted(Math.max(1, Math.min(SETTLE_TIMEOUT_MS, left)));
   const settled = await settleTab(tab, tab.link.host, settleMs);
-  if (!settled.settled && 'busy' in settled) ctx.out(`[sm-dev] ${notSettledMessage(tab, settleMs, settled.busy)}`);
+  if (!settled.settled && 'busy' in settled) ctx.out(`[sm-dev] ${notSettledMessage(tab, settleMs, settled.busy, settled.learned)}`);
 }
 
 // `values` as `field` takes them: files resolved from `cwd`, the
@@ -2307,7 +2307,7 @@ async function loadInTab(
     if (noWait || ended) return true;
     const settleMs = budgeted(SETTLE_TIMEOUT_MS);
     const outcome = await settleTab(tab, host, settleMs);
-    if (!outcome.settled && 'busy' in outcome) say(`[sm-dev] ${notSettledMessage(tab, settleMs, outcome.busy)}`);
+    if (!outcome.settled && 'busy' in outcome) say(`[sm-dev] ${notSettledMessage(tab, settleMs, outcome.busy, outcome.learned)}`);
     // What the scripts' bodies printed comes through another session.
     await within(tab.link.drain(), PAGE_ROUND_TRIP_MS);
     return true;

@@ -24,22 +24,51 @@ const WATCH_WORLD = 'sm-dev-watch';
 
 // When the DOM last changed, and where, for `wait` (see wait.ts): a
 // MutationObserver from the document's start, in the watch world.
+// `recent` keeps when each element last changed, so a wait can tell a
+// page's steady background changes (a progress bar) from others.
+// - A burst of records names at most RECORDS_NAMED of its elements.
+// - Entries older than RECENT_MS go, and past RECENT_LIMIT the oldest
+//   go too, so a page changing thousands of elements stays cheap.
 const ACTIVITY_KEY = 'sm-dev-activity';
+const RECENT_MS = 1000;
+const RECORDS_NAMED = 50;
+const RECENT_LIMIT = 500;
 const ACTIVITY_TRACKER = `(function(){
   if (self !== top) return;
   var key = Symbol.for(${JSON.stringify(ACTIVITY_KEY)});
   if (globalThis[key]) return;
-  var state = globalThis[key] = { last: Date.now(), target: '' };
+  var state = globalThis[key] = { last: Date.now(), recent: new Map() };
+  // An element as \`div#id\`, or \`div.class\` when it has no id (an id
+  // stays put while a ticker toggles its classes). One with neither is
+  // named under its nearest ancestor that has one (\`div#hud > div\`),
+  // up to a few levels, so a bare \`div\` doesn't stand for every one
+  // on the page. Empty for a node with no element, the document's own.
   function describe(node) {
     var el = node.nodeType === 1 ? node : node.parentElement;
-    if (!el) return '';
-    var classes = typeof el.className === 'string' && el.className.trim()
-      ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '';
-    return el.localName + (el.id ? '#' + el.id : '') + classes;
+    var path = '';
+    for (var depth = 0; el && depth < 4; depth++, el = el.parentElement) {
+      var classes = !el.id && typeof el.className === 'string' && el.className.trim()
+        ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '';
+      var name = el.localName + (el.id ? '#' + el.id : '') + classes;
+      path = path ? name + ' > ' + path : name;
+      if (el.id || classes || el === document.body || el === document.documentElement) break;
+    }
+    return path;
   }
   new MutationObserver(function(records){
-    state.last = Date.now();
-    state.target = describe(records[records.length - 1].target);
+    var now = state.last = Date.now();
+    var from = Math.max(0, records.length - ${RECORDS_NAMED});
+    for (var i = from; i < records.length; i++) {
+      var d = describe(records[i].target);
+      if (!d) continue;
+      state.recent.delete(d);
+      state.recent.set(d, now);
+    }
+    // Oldest first, since each one is moved to the end when it changes.
+    for (var [k, t] of state.recent) {
+      if (now - t < ${RECENT_MS} && state.recent.size <= ${RECENT_LIMIT}) break;
+      state.recent.delete(k);
+    }
   }).observe(document, { childList: true, subtree: true, attributes: true, characterData: true });
 })()`;
 
@@ -48,8 +77,8 @@ export interface PageActivity {
   readyState: string;
   /** Milliseconds since the DOM last changed. */
   sinceDom: number;
-  /** The element that changed last, as `div#id.class`. */
-  lastChanged: string;
+  /** Each element changed within the window asked for, newest last, with milliseconds since. */
+  changed: [string, number][];
 }
 
 /** A request the page has in flight, and for how long. */
@@ -183,10 +212,14 @@ export class PageAttachment implements PageLink {
   private frameSessions?: Promise<FrameSessions | null>;
   // Requests in flight, by when each started; see `network`.
   private readonly requests = new Map<Request, number>();
-  private lastRequestEnd = 0;
+  // Requests that ended in the last RECENT_MS, oldest first.
+  private recentEnds: { url: string; at: number }[] = [];
   private readonly onRequest = (request: Request): void => { this.requests.set(request, Date.now()); };
   private readonly onRequestEnd = (request: Request): void => {
-    if (this.requests.delete(request)) this.lastRequestEnd = Date.now();
+    if (!this.requests.delete(request)) return;
+    const now = Date.now();
+    this.recentEnds = this.recentEnds.filter((e) => now - e.at < RECENT_MS);
+    this.recentEnds.push({ url: request.url(), at: now });
   };
   private readonly onClose = (): void => {
     this.closed = true;
@@ -333,7 +366,7 @@ export class PageAttachment implements PageLink {
    * Null when there is no document to ask. Can wait on a page busy in
    * a long script, so the caller bounds it.
    */
-  async activity(): Promise<PageActivity | null> {
+  async activity(windowMs = RECENT_MS): Promise<PageActivity | null> {
     const contextId = this.contextFor(WATCH_WORLD);
     if (contextId === null || this.closed) return null;
     const { result, exceptionDetails } = await this.cdp.send('Runtime.evaluate', {
@@ -341,7 +374,9 @@ export class PageAttachment implements PageLink {
       returnByValue: true,
       expression: `(() => {
         const s = globalThis[Symbol.for(${JSON.stringify(ACTIVITY_KEY)})];
-        return { readyState: document.readyState, sinceDom: s ? Date.now() - s.last : 0, lastChanged: s ? s.target : '' };
+        const now = Date.now();
+        const changed = s ? [...s.recent].filter(([, t]) => now - t < ${Math.min(windowMs, RECENT_MS)}).map(([k, t]) => [k, now - t]) : [];
+        return { readyState: document.readyState, sinceDom: s ? now - s.last : 0, changed };
       })()`,
     });
     if (exceptionDetails) return null;
@@ -362,12 +397,12 @@ export class PageAttachment implements PageLink {
     });
   }
 
-  /** The page's requests in flight, and milliseconds since one last ended. */
-  network(): { pending: PendingRequest[]; sinceLast: number } {
+  /** The page's requests in flight, and the requests that ended in the last second. */
+  network(): { pending: PendingRequest[]; ended: PendingRequest[] } {
     const now = Date.now();
     return {
       pending: [...this.requests].map(([request, at]) => ({ url: request.url(), ms: now - at })),
-      sinceLast: this.lastRequestEnd === 0 ? Infinity : now - this.lastRequestEnd,
+      ended: this.recentEnds.filter((e) => now - e.at < RECENT_MS).map((e) => ({ url: e.url, ms: now - e.at })),
     };
   }
 

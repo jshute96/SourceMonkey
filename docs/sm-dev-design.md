@@ -2436,7 +2436,8 @@ where each comes from.
   page is waited for.
 - **The DOM**: a `MutationObserver` the attachment adds to each
   top-frame document at its start, in an isolated world of its own,
-  recording when the DOM last changed and where.
+  recording when the DOM last changed, and when each element last
+  changed over the last second.
 - **The page's requests**: Playwright's request events, tracked per
   page by the attachment from the start, so a wait on a quiet page
   returns at once.
@@ -2453,6 +2454,26 @@ where each comes from.
   script). A dialog ends the wait, since the page stops on it.
 - A tab whose load already gave up (`stalled`, set by `loadInTab`)
   isn't waited on again after it.
+- **What a page does in the background** (`Background` in wait.ts):
+  when a wait of at least 1s times out, `settleTab` learns for the
+  document what kept the page busy from 1s before the end until the
+  last half second of it. Later waits on that document ignore it.
+  - The 1s condition keeps a one-off change an action set off from
+    being learned along with a ticker. A page still loading learns
+    nothing, since its load is what keeps it busy.
+  - Requests are tracked by folder (`requestPlace`: host and path
+    without its last part). A folder with at least 3 paths seen is
+    learned whole (a stream's segments); otherwise only the paths seen
+    (a poll), so a sibling path an action calls still counts.
+  - Elements go by the tracker's description (page-watch.ts): the id
+    when there is one, else up to two classes, else named under the
+    nearest ancestor that has either, so a bare `div` doesn't stand for
+    all of them. A burst of records names only its last 50.
+  - `<html>`, `<head>` and `<body>` are never learned, so a modal a
+    click appends to `<body>` is still waited for.
+  - A new document starts with nothing learned. Same-document
+    navigations keep it, and a page the back/forward cache restores
+    learns again.
 - A load (`loadPage`, for `open`, `reload` and the tabs `start` opens)
   ends at the page's `load` event, or when its `readyState` is
   `complete` without one: a page that calls `window.stop()` never

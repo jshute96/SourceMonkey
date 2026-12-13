@@ -1991,6 +1991,15 @@ Limits of the heuristic:
   there and reports that the rest weren't run.
 - When a command's own wait gives up, sm-dev only reports it. The
   command itself worked.
+- A page that keeps making the same requests or changing the same
+  elements (a live stream, a ticking counter) would hold up every
+  wait. So when a wait of a second or more gives up, sm-dev remembers
+  what kept the page busy for its last second, and later waits on that
+  page ignore it. The message names what they ignore.
+  - Requests to other paths and changes to other elements still count.
+    A stream of requests to many paths in one folder (video segments)
+    is remembered as the folder.
+  - A reload or a new page starts afresh.
 - A command still running past its limit fails, and the run takes the
   next command. `wait`, `cdp`, `start` and `attach` have no such limit.
   - A page stuck running JavaScript is stopped at that point, and then

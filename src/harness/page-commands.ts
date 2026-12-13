@@ -158,7 +158,7 @@ export async function runPageCommand(
       return;
     }
     say(what);
-    if (!settled.settled && 'busy' in settled) say(notSettledMessage(tab, settleMs, settled.busy));
+    if (!settled.settled && 'busy' in settled) say(notSettledMessage(tab, settleMs, settled.busy, settled.learned));
   };
   try {
     switch (command) {

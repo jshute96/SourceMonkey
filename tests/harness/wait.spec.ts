@@ -148,9 +148,17 @@ test('wait and the actions settle the page, and say what kept it busy', async ({
   await expect.poll(() => page.evaluate(() => document.getElementById('ticker')!.textContent)).not.toBe('');
   const busy = await run('wait T1 --timeout-seconds 0.5');
   expect(busy.ok).toBe(false);
+  // Too short a wait to learn from.
   expect(busy.lines).toEqual(['[sm-dev] T1 did not settle within 0.5s: The DOM is still changing (span#ticker)']);
-  // An action on it still counts as done.
-  expect((await run('click #go')).lines).toContainEqual(expect.stringMatching(/^\[sm-dev\] T1 did not settle within 5s: The DOM is still changing/));
+  expect((await run('wait T1 --timeout-seconds 2')).lines).toEqual(['[sm-dev] T1 did not settle within 2s: The DOM is still changing (span#ticker). Later waits on this page ignore changes to span#ticker, since it keeps making them.']);
+  // Learned, the ticker no longer holds up the waits after it.
+  expect((await run('wait T1 --timeout-seconds 2')).lines).toEqual([expect.stringMatching(/^\[sm-dev\] T1 settled in /)]);
+  // A change elsewhere still counts.
+  await run('eval document.body.insertAdjacentHTML("beforeend", "<b id=other></b>"); setInterval(() => { other.textContent = String(Date.now()); }, 50), 0');
+  await expect.poll(() => page.evaluate(() => document.getElementById('other')!.textContent)).not.toBe('');
+  expect((await run('wait T1 --timeout-seconds 2')).lines).toEqual(['[sm-dev] T1 did not settle within 2s: The DOM is still changing (b#other). Later waits on this page ignore changes to b#other, since it keeps making them.']);
+  // An action on it settles, both tickers learned.
+  expect((await run('click #go')).lines.join('\n')).not.toMatch(/did not settle/);
 
   // Mistakes.
   expect(await run('wait sometime')).toEqual({ ok: false, lines: ['[sm-dev] ERROR: The `wait` command takes a tab, `all`, `selector`, `selector-gone`, `log`, or a delay such as 500ms or 2s, not `sometime`'] });

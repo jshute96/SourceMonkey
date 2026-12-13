@@ -43,6 +43,13 @@ function waitFailedOnDialog(ctx: ConsoleContext, tab: ControlledTab): string {
 
 /** How long every signal must stay quiet. */
 const QUIET_MS = 200;
+// How long something must keep a page busy, up to the end of a wait
+// that times out, to count as what the page does in the background. A
+// wait shorter than this learns nothing.
+const BACKGROUND_MS = 1000;
+// How many paths in one folder make a stream of requests to the folder
+// (a live stream's segments) rather than to one path (a poll).
+const FOLDER_PATHS = 3;
 
 /** How long a wait lasts before it says what is still busy. */
 export const SETTLE_TIMEOUT_MS = 5000;
@@ -132,12 +139,78 @@ const JS_BUSY = 'the page\'s JavaScript is busy';
 
 export type SettleOutcome =
   | { settled: true }
-  /** Still busy at the deadline: what with, as the message lists it. */
-  | { settled: false; busy: string[] }
+  /**
+   * Still busy at the deadline: what with, as the message lists it,
+   * and what later waits on the page now ignore (see `Background`).
+   */
+  | { settled: false; busy: string[]; learned?: string[] }
   /** A dialog opened, which stops the page until it is answered. */
   | { settled: false; dialog: true }
   /** The tab closed. */
   | { settled: false; closed: true };
+
+/**
+ * What a page does without pause, learned when a wait on it times out:
+ * the requests and elements that kept it busy for the wait's last
+ * second (`settleTab`). Later waits on the same document don't count
+ * those, so a live stream's next segment or a ticking counter doesn't
+ * hold up every command. A request to another path, or a change to
+ * another element, is still waited for. A new document starts afresh.
+ *
+ * - `requests` holds paths (`host/v1/poll`) and folders
+ *   (`host/v1/segment/`, from `requestPlace`). A folder is learned only
+ *   when FOLDER_PATHS of its paths kept the page busy, as a stream's
+ *   segments do; a poll learns just its own path.
+ * - `<html>`, `<head>` and `<body>` are never learned: a modal or toast
+ *   a click appends to `<body>` would go unwaited.
+ */
+interface Background {
+  document: number;
+  requests: Set<string>;
+  elements: Set<string>;
+}
+const backgrounds = new WeakMap<object, Background>();
+
+function backgroundOf(tab: ControlledTab): Background {
+  const document = tab.link.documentFirstStart();
+  let known = backgrounds.get(tab.link);
+  if (!known || known.document !== document) {
+    known = { document, requests: new Set(), elements: new Set() };
+    backgrounds.set(tab.link, known);
+  }
+  return known;
+}
+
+/**
+ * Where a request goes, for telling one stream of them apart: its
+ * path, as the host and path (`host/v1/segment/abc`), and its folder,
+ * the path without its last part (`host/v1/segment/`). Other schemes
+ * go by their origin, for both (`blob:https://host`).
+ */
+export function requestPlace(url: string): { path: string; folder: string } {
+  try {
+    const u = new URL(url);
+    if (!u.protocol.startsWith('http')) {
+      const origin = `${u.protocol}${u.origin === 'null' ? '' : u.origin}`;
+      return { path: origin, folder: origin };
+    }
+    const path = `${u.host}${u.pathname}`;
+    return { path, folder: path.slice(0, path.lastIndexOf('/') + 1) };
+  } catch {
+    return { path: url.slice(0, 80), folder: url.slice(0, 80) };
+  }
+}
+
+// Whether a request is one `known` counts as the page's background.
+function inBackground(known: Background | undefined, url: string): boolean {
+  if (!known) return false;
+  const { path, folder } = requestPlace(url);
+  return known.requests.has(path) || known.requests.has(folder);
+}
+
+// Elements never learned: `describe` (page-watch.ts) names these
+// alone, `body#app` included.
+const NEVER_LEARNED = /^(?:html|head|body)(?:[#.][^ ]*)?$/;
 
 /** Waits for `tab` to settle, up to `timeoutMs`. */
 export async function settleTab(tab: ControlledTab, host: HarnessHost, timeoutMs = SETTLE_TIMEOUT_MS): Promise<SettleOutcome> {
@@ -150,31 +223,102 @@ export async function settleTab(tab: ControlledTab, host: HarnessHost, timeoutMs
   // time. A look the deadline cut short can miss an answer that is only
   // slow, as on a loaded machine, so when it gets none, the look before
   // it says what kept the page busy.
-  let lastFull: string[] = [];
-  const lookInto = async (): Promise<string[]> => {
+  let lastFull: Busy = { busy: [], requests: [], elements: [] };
+  // What kept the page busy during this wait, for a timeout to learn
+  // from: when each request folder and element first and last did, and
+  // the paths seen in each folder. Started again if the document
+  // changes mid-wait.
+  const seen = new Map<string, { first: number; last: number }>();
+  const paths = new Map<string, Set<string>>();
+  let document = tab.link.documentFirstStart();
+  const note = (key: string, now: number): void => {
+    const was = seen.get(key);
+    if (was) was.last = now;
+    else seen.set(key, { first: now, last: now });
+  };
+  const lookInto = async (): Promise<Busy> => {
     const lookMs = look();
-    const busy = await busyWith(tab, host, lookMs, started);
-    if (busy[0] !== JS_BUSY || lookMs >= LOOK_MS) lastFull = busy;
-    else if (lastFull.length > 0) return lastFull;
-    return busy;
+    const found = await busyWith(tab, host, lookMs, started, backgroundOf(tab));
+    const now = Date.now();
+    if (tab.link.documentFirstStart() !== document) {
+      document = tab.link.documentFirstStart();
+      seen.clear();
+      paths.clear();
+    }
+    for (const url of found.requests) {
+      const { path, folder } = requestPlace(url);
+      note(`r ${folder}`, now);
+      if (!paths.has(folder)) paths.set(folder, new Set());
+      paths.get(folder)!.add(path);
+    }
+    for (const element of found.elements) note(`e ${element}`, now);
+    if (found.busy[0] !== JS_BUSY || lookMs >= LOOK_MS) lastFull = found;
+    else if (lastFull.busy.length > 0) return lastFull;
+    return found;
   };
   for (;;) {
     if (tab.page.isClosed()) return { settled: false, closed: true };
     if (tab.dialogs?.current) return { settled: false, dialog: true };
-    let busy = await lookInto();
-    if (busy.length === 0) {
+    let found = await lookInto();
+    if (found.busy.length === 0) {
       // Last, once the rest is quiet: the main thread free, and nothing
       // changed while it got there. A document that went away meanwhile
       // just makes the next look busy.
       await within(tab.link.idle(look()).catch(() => undefined), look());
-      busy = await lookInto();
-      if (busy.length === 0) return { settled: true };
+      found = await lookInto();
+      if (found.busy.length === 0) return { settled: true };
     }
     if (Date.now() >= deadline) {
-      return tab.page.isClosed() ? { settled: false, closed: true } : { settled: false, busy };
+      if (tab.page.isClosed()) return { settled: false, closed: true };
+      // Nothing is learned from a short wait, or a page still loading,
+      // whose own load keeps it busy.
+      const learning = timeoutMs >= BACKGROUND_MS && !found.busy.includes(STILL_LOADING);
+      return { settled: false, busy: found.busy, learned: learning ? learn(tab, seen, paths) : undefined };
     }
     await sleep(Math.min(POLL_MS, Math.max(0, deadline - Date.now())));
   }
+}
+
+// Adds what kept `tab` busy for the wait's last second to what its
+// document does in the background, and says what that is, for the
+// message: kept busy since BACKGROUND_MS before the end, and still
+// within half of that.
+function learn(tab: ControlledTab, seen: Map<string, { first: number; last: number }>, paths: Map<string, Set<string>>): string[] | undefined {
+  const known = backgroundOf(tab);
+  const now = Date.now();
+  const requests: string[] = [];
+  const elements: string[] = [];
+  for (const [key, { first, last }] of seen) {
+    if (first > now - BACKGROUND_MS || last < now - BACKGROUND_MS / 2) continue;
+    const name = key.slice(2);
+    if (key.startsWith('e ')) {
+      if (!NEVER_LEARNED.test(name) && !known.elements.has(name)) elements.push(name);
+      continue;
+    }
+    const inFolder = [...paths.get(name) ?? []];
+    for (const place of inFolder.length >= FOLDER_PATHS ? [name] : inFolder) {
+      if (!known.requests.has(place)) requests.push(place);
+    }
+  }
+  for (const r of requests) known.requests.add(r);
+  for (const e of elements) known.elements.add(e);
+  const said: string[] = [];
+  if (requests.length) said.push(`requests to ${listed(requests)}`);
+  if (elements.length) said.push(`changes to ${listed(elements)}`);
+  return said.length ? said : undefined;
+}
+
+// A few items, and a count of the rest.
+function listed(items: string[]): string {
+  return items.length > 3 ? `${items.slice(0, 3).join(', ')} (and ${items.length - 3} more)` : items.join(', ');
+}
+
+// What a look found: the messages, and the URLs of the requests and the
+// elements behind them, which a timeout can learn.
+interface Busy {
+  busy: string[];
+  requests: string[];
+  elements: string[];
 }
 
 /**
@@ -184,12 +328,13 @@ export async function settleTab(tab: ControlledTab, host: HarnessHost, timeoutMs
  * can't start before, so what an action sets off a moment later is
  * waited for even on a page that was quiet.
  */
-async function busyWith(tab: ControlledTab, host: HarnessHost, lookMs: number, started: number): Promise<string[]> {
+async function busyWith(tab: ControlledTab, host: HarnessHost, lookMs: number, started: number, background?: Background): Promise<Busy> {
   const busy: string[] = [];
+  const found: Busy = { busy, requests: [], elements: [] };
   const { link } = tab;
-  const activity = await within(link.activity().catch(() => null), lookMs);
-  if (activity === 'timeout') return [JS_BUSY];
-  if (activity === null) return tab.page.isClosed() ? [] : ['the page has no document yet'];
+  const activity = await within(link.activity(QUIET_MS).catch(() => null), lookMs);
+  if (activity === 'timeout') return { ...found, busy: [JS_BUSY] };
+  if (activity === null) return { ...found, busy: tab.page.isClosed() ? [] : ['the page has no document yet'] };
   if (activity.readyState !== 'complete') busy.push(STILL_LOADING);
   // The scripts the document runs report once there; one whose rules
   // don't cover the page may say nothing (as on about:blank), and has
@@ -207,14 +352,27 @@ async function busyWith(tab: ControlledTab, host: HarnessHost, lookMs: number, s
     && r.at >= link.documentFirstStart() && now - r.at < LONG_REQUEST_MS);
   if (xhrs.length > 0) busy.push(`${count(xhrs.length, 'GM_xmlhttpRequest')} pending (${urls(xhrs.map((r) => r.url))})`);
   const network = link.network();
-  const pending = network.pending.filter((r) => r.ms < LONG_REQUEST_MS);
+  // Requests and changes the page makes in the background don't count.
+  const foreground = (url: string): boolean => !inBackground(background, url);
+  const pending = network.pending.filter((r) => r.ms < LONG_REQUEST_MS && foreground(r.url));
+  const ended = network.ended.filter((r) => r.ms < QUIET_MS && foreground(r.url));
   if (pending.length > 0) busy.push(`${count(pending.length, 'request')} pending (${urls(pending.map((r) => r.url))})`);
-  else if (network.sinceLast < QUIET_MS) busy.push('a request just finished');
-  if (activity.sinceDom < QUIET_MS) busy.push(`the DOM is still changing${activity.lastChanged ? ` (${activity.lastChanged})` : ''}`);
+  else if (ended.length > 0) busy.push('a request just finished');
+  found.requests = [...pending, ...ended].map((r) => r.url);
+  if (activity.sinceDom < QUIET_MS) {
+    const changed = activity.changed.filter(([element]) => !background?.elements.has(element));
+    // A change with no element named (the document's own) counts, as
+    // any change did.
+    if (changed.length > 0 || activity.changed.length === 0) {
+      const shown = changed.length > 0 ? ` (${changed[changed.length - 1][0]})` : '';
+      busy.push(`the DOM is still changing${shown}`);
+    }
+    found.elements = changed.map(([element]) => element);
+  }
   // Nothing else to say, but the window hasn't passed since the wait
   // began (only a timeout shorter than the window shows it).
   if (busy.length === 0 && now - started < QUIET_MS) busy.push('the quiet moment it waits for hasn\'t passed yet');
-  return busy;
+  return found;
 }
 
 /** How long a load (`open`, `reload`, the tabs `start` opens) may take, settling included. */
@@ -290,15 +448,19 @@ export async function loadPage(
  * time: what it was still waiting on, as `busy` lists it.
  */
 export async function notLoadedMessage(tab: ControlledTab, host: HarnessHost, timeoutMs: number): Promise<string> {
-  const busy = (await busyWith(tab, host, LOOK_MS, 0)).filter((b) => b !== STILL_LOADING);
+  const busy = (await busyWith(tab, host, LOOK_MS, 0)).busy.filter((b) => b !== STILL_LOADING);
   const list = busy.join('; ');
   return `${tabName(tab)} did not finish loading within ${seconds(shownMs(timeoutMs))}${list ? `: ${list.charAt(0).toUpperCase()}${list.slice(1)}` : ''}`;
 }
 
-/** The message when `tab` didn't settle in time, as every wait says it. */
-export function notSettledMessage(tab: { n: number }, timeoutMs: number, busy: string[]): string {
+/**
+ * The message when `tab` didn't settle in time, as every wait says it,
+ * with what later waits on its page now ignore.
+ */
+export function notSettledMessage(tab: { n: number }, timeoutMs: number, busy: string[], learned?: string[]): string {
   const list = busy.join('; ');
-  return `T${tab.n} did not settle within ${seconds(shownMs(timeoutMs))}: ${list.charAt(0).toUpperCase()}${list.slice(1)}`;
+  const ignored = learned?.length ? ` Later waits on this page ignore ${learned.join(' and ')}, since it keeps making them.` : '';
+  return `T${tab.n} did not settle within ${seconds(shownMs(timeoutMs))}: ${list.charAt(0).toUpperCase()}${list.slice(1)}${ignored ? `.${ignored}` : ''}`;
 }
 
 // ---------- The wait command ----------
@@ -387,7 +549,7 @@ async function waitToSettle(ctx: ConsoleContext, tabs: ControlledTab[], timeoutM
     const t = tabs[i];
     ctx.out('dialog' in outcome ? waitFailedOnDialog(ctx, t)
       : 'closed' in outcome ? `${WAIT_FAILED}${tabName(t)} closed`
-        : `[sm-dev] ${notSettledMessage(t, timeoutMs, outcome.busy)}`);
+        : `[sm-dev] ${notSettledMessage(t, timeoutMs, outcome.busy, outcome.learned)}`);
   });
   if (ok) {
     const took = seconds(Date.now() - started);

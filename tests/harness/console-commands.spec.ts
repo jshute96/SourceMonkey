@@ -689,8 +689,28 @@ test.describe('sm-dev typed commands', () => {
       contentType: 'text/html', body: '<p id="t"></p><script>setInterval(() => { t.textContent = Date.now(); }, 50)</script>',
     }));
     expect(await run(`open ${fixtureServer.baseUrl}/ticking.html`)).toEqual([
-      expect.stringMatching(/^\[sm-dev\] T1 did not settle within 5s: The DOM is still changing/),
+      expect.stringMatching(/^\[sm-dev\] T1 did not settle within 5s: The DOM is still changing \(p#t\)\. Later waits on this page ignore changes to p#t/),
     ]);
+    // Learned, the ticker doesn't hold up the next wait; a new document
+    // learns afresh.
+    expect(await run('wait')).toEqual([expect.stringMatching(/^\[sm-dev\] T1 settled in /)]);
+    expect(await run('reload')).toEqual([expect.stringMatching(/^\[sm-dev\] T1 did not settle within 5s: The DOM is still changing \(p#t\)\. Later waits/)]);
+    // A stream of requests to one folder is learned as the folder; a
+    // request elsewhere is still waited for.
+    await page.route('**/streaming.html', (route) => route.fulfill({
+      contentType: 'text/html', body: '<script>let n = 0; setInterval(() => fetch("/segment/" + n++), 50)</script>',
+    }));
+    await page.route('**/segment/*', (route) => route.fulfill({ body: 'x' }));
+    await page.route('**/slow/*', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.fulfill({ body: 'done' });
+    });
+    expect(await run(`open ${fixtureServer.baseUrl}/streaming.html`)).toEqual([
+      expect.stringMatching(/^\[sm-dev\] T1 did not settle within 5s: .*Later waits on this page ignore requests to [^ ]+\/segment\/, since it keeps making them\.$/),
+    ]);
+    expect(await run('wait')).toEqual([expect.stringMatching(/^\[sm-dev\] T1 settled in /)]);
+    await run('eval --page fetch("/slow/1"), 0');
+    expect(await run('wait')).toEqual([expect.stringMatching(/^\[sm-dev\] T1 settled in (1\.[3-9]|[2-4](\.\d)?)s$/)]);
     expect(await run('reload --timeout-seconds 0')).toEqual([expect.stringMatching(/^\[sm-dev\] ERROR: The --timeout-seconds flag needs a number of seconds/)]);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.goto(target);

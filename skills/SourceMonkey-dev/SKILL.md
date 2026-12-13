@@ -81,6 +81,11 @@ Where to look:
     it fails after 60 seconds.
   - With no signal to wait for (sampling something over time), use
     `wait 2s`, not `sleep`.
+  - On a page that never goes quiet (a live stream, a script's ticking
+    counter), usually only the first wait gives up after 5 seconds.
+    Later ones ignore what kept it busy, as its message says. Use
+    `wait selector` or `wait log` for anything that comes from that
+    same activity.
 - **Don't use `--stop-after-seconds`.** A run that expires mid-test leaves pages
   with no script, and results that look like bugs. Use `--detach`, and
   `stop` when done.
