@@ -1756,8 +1756,8 @@ sm-dev knows a tab by its CDP target id; the extension knows it by its
   the tab on `about:blank` for the run to load its page in. The claim is
   in place before the first document the scripts could run in.
   - Not a navigation: one to `about:blank` would swap the tab's main
-    frame, and Playwright would then number the page's snapshot refs
-    as an iframe's (`f1e5`).
+    frame, and Playwright would then give the page's snapshot refs an
+    `f1` prefix (`f1e5`) from its first document.
 - sm-dev keeps the tab id, which also names the tab in the extension's
   events and per-tab calls.
 

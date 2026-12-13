@@ -257,6 +257,11 @@ inside a tab's iframes.
   (`f2e4`): it works in any command as it is, with no `--frame`.
   - Playwright prefixes a frame's refs with its own frame number,
     which isn't the `F` id.
+  - The top frame's refs get one too after the page navigates:
+    Playwright numbers the top frame anew for each new document
+    (except one replacing `about:blank`), which keeps an old
+    document's refs apart from the new one's. So a prefix doesn't mean
+    an iframe.
 - `snapshot --frame F2` shows that frame alone. Its refs are the same
   as in a whole-page snapshot, and are noted as that frame's, added to
   the page's earlier refs rather than replacing them

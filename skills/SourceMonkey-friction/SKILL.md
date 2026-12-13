@@ -124,7 +124,7 @@ When the person asks to compact the friction log, or to clean it up,
 do the following. "Items" means both friction and missing-tools items.
 
 1. Make sure a backup exists first. If the person hasn't made one,
-   copy the log to `SourceMonkey-friction.md-MMDD.md` (today's date).
+   copy the log to `SourceMonkey-friction-MMDD.md` (today's date).
 2. Move each struck-through item, with its notes, to
    `SourceMonkey-friction-done.md`, under the heading of the entry it
    came from (add the heading there if it's new). An item from an

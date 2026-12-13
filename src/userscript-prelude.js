@@ -1075,7 +1075,7 @@
     var root = document.documentElement;
     if (!root || document.head || document.readyState !== "loading") return;
     if (root.namespaceURI !== "http://www.w3.org/1999/xhtml" || root.localName !== "html") return;
-    var d = _getOwnPropertyDescriptor(_DocumentProto, "head");
+    var d = _DocumentProto && _getOwnPropertyDescriptor(_DocumentProto, "head");
     var realHead = d && d.get;
     if (typeof realHead !== "function") return;
     var getter = function () {
@@ -1375,7 +1375,8 @@
   var _ReflectSet = Reflect.set;
   var _getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
   var _getPrototypeOf = Object.getPrototypeOf;
-  var _DocumentProto = Document.prototype;
+  /* Guarded for the unit tests' stand-in page, which has no `Document`. */
+  var _DocumentProto = typeof Document === "function" ? Document.prototype : null;
   var _defineProperty = Object.defineProperty;
   var _ownKeys = Reflect.ownKeys;
   var _fnToString = Function.prototype.toString;

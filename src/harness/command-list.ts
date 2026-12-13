@@ -447,7 +447,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Working in a frame:',
       '- `frames`: Show the frames tree, and the scripts running in each.',
       '- `tabs` or `status` with `--frames`: Include the frames tree.',
-      '- `snapshot`: Show refs in frames too (`f2e4`), which work in any command as they are.',
+      '- `snapshot`: Show refs in frames too, which work in any command as they are.',
       '- `--frame F2`: Make a command act on a frame.',
       '  - A selector looks inside `F2`: `click`, `hover`, `type`, `probe`, `snapshot`, `screenshot`, `wait selector`.',
       '  - `eval` runs there: in the script\'s copy in `F2`, or with `--page` in its page.',

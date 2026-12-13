@@ -310,9 +310,14 @@ $R click e14                        # refs work anywhere a selector does
 ```
 
 - `snapshot` is the accessibility tree: roles, names, and a ref like
-  `e14`, or `f2e6` with a frame number. `snapshot --selector <sel>` shows
-  each of its matches (the first 5; `--limit 0` for all); `--out file`
-  saves a large one.
+  `e14` or `f2e6`. `snapshot --selector <sel>` shows each of its
+  matches (the first 5; `--limit 0` for all); `--out file` saves a
+  large one.
+  - A ref's `f2` prefix doesn't mean an iframe. Iframes' refs have
+    one, but so do the page's own once the tab has navigated, since
+    Playwright numbers the top frame anew for each page it loads. Use
+    any ref as it's shown.
+  - To see which frame an element is in, use `probe --css <ref>`.
 - When you know some text on the page (from a screenshot, the person,
   or an earlier look), use `snapshot --find <text>` instead of a full
   snapshot piped to `grep`. It shows the matching elements with refs.
@@ -627,7 +632,7 @@ of the script; they share stored values, and can talk to each other with
 ```sh
 $R frames                     # List the tab's frames as a tree, with the scripts running in each
 $R match --frames             # Check which frames the script's rules match
-$R snapshot --find Save       # Find elements in all frames; refs in frames look like f2e4
+$R snapshot --find Save       # Find elements in all frames, with their refs
 $R click f2e4                 # Use a ref from any frame directly, with no --frame
 $R probe --css f2e4           # Get a CSS selector for the element, and which frame it's in
 $R eval --frame F2 'state'    # Run code in the script instance in F2 (--page: in F2's page)

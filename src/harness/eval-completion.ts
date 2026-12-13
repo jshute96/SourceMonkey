@@ -50,8 +50,11 @@ export function returningLastExpression(code: string): string | null {
     // nothing ends that one (`f\n(1)` is a call), so a split there
     // would change what the code does.
     if (cut > 0 && text[cut - 1] === '\n' && /^[([`+\-/]/.test(last) && !/;\s*$/.test(before)) continue;
-    // A declaration is hoisted; as an expression it wouldn't be.
-    if (/^(?:async\s+)?function\b|^class\b/.test(last)) return null;
+    // A declaration is hoisted; as an expression it wouldn't be. Code
+    // that starts with one can still end in an expression, so a later
+    // cut is tried. A cut inside the declaration's body leaves a
+    // `before` that doesn't parse, so the declaration is never split.
+    if (/^(?:async\s+)?function\b|^class\b/.test(last)) continue;
     const body = `${before}\nreturn (\n${last}\n);`;
     if (!parses(body)) continue;
     // What's before the cut must be whole statements on its own: not a

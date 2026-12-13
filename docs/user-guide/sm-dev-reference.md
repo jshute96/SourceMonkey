@@ -1719,7 +1719,9 @@ acts on the current tab, or the one `--tab` names (`--tab T2`,
 
 - Anywhere a command takes a selector, it also takes a ref from the
   latest `snapshot`: `click e4` (or `ref=e4`, `[ref=e4]`).
-  - Playwright makes the refs; `f2e4` is one it numbered for a frame.
+  - Playwright makes the refs. A prefix like `f2e4` doesn't mean an
+    iframe: the page's own refs get one too after it navigates. Use
+    `probe --css f2e4` to see which frame an element is in.
 - A command's output shows what a ref named, from its snapshot line:
   `Clicked e5 (link "past")`.
 - A ref names the same element in later snapshots, until its role or

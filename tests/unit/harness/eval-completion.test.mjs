@@ -31,6 +31,10 @@ test('returningLastExpression: the last expression statement is the value', asyn
     // A statement with its own `return` keeps its meaning.
     ['await 0\nif (false) return 1;\n2', 2],
     ['for (let i = 0; i < 3; i++) await i;\n"after"', 'after'],
+    // A declaration first, then the expression.
+    ['async function f() { let n = 0; for await (const x of [Promise.resolve(1), 2]) n += x; return n }; await f()', 3],
+    ['function g() { return 1; }\nawait 0\ng() + 1', 2],
+    ['class C { v() { return 4; } }\nawait 0; new C().v()', 4],
   ];
   for (const [code, want] of cases) assert.equal(await run(code), want, code);
 });
@@ -46,6 +50,7 @@ test('returningLastExpression: null when the last statement is no expression', (
     // A declaration at the end stays one, so it's still hoisted.
     'await 0\nf()\nfunction f() {}',
     'await 0\nclass C {}',
+    'await 0\nfunction g() { a; b; }',
   ]) assert.equal(returningLastExpression(code), null, code);
 });
 
