@@ -507,7 +507,8 @@ The next items came from the 2026-10-31 batch (the `top-rated` and
     DOM (`addStyle`/`addElement`). Probe others (tabs, bulk storage)
     under `--manager tm` before relying on them.
 - **`GM_download` fails on forbidden request headers**
-  (586881, which falls back to `GM_xmlhttpRequest` and still saves).
+  (`gm-download-forbidden-header`: 610577, which has no fallback and
+  fails; 586881 and 603316 fall back to their own fetch and still save).
   - A `headers` object with `Referer`, `Origin` or `User-Agent` makes
     `chrome.downloads.download` refuse the whole download: "Unsafe
     request header name". `headerPairs` in `src/extension/gm-download.ts`
@@ -528,6 +529,19 @@ The next items came from the 2026-10-31 batch (the `top-rated` and
     to `chrome.downloads` requests, and whether a URL fragment tag
     survives into the download request. Otherwise, fetch in the worker
     and save the bytes, at least when forbidden headers are given.
+- **`GM_download` refuses a `Blob` or `File` as `url`**
+  (`gm-download-blob-url`: 602169).
+  - `normalizeDownloadArgs` in `src/wrapper-gm-runtime.js` wants a
+    string, so a Blob throws a plain `Error`, "GM_download: url
+    required". 602169 falls back to its own save only on a `TypeError`
+    or a `not_supported` error, so its export stops there.
+  - VM and TM don't throw on the same call. VM fired `onload` but saved
+    the page's HTML, not the Blob. TM's save went unconfirmed: its
+    `downloads` permission prompt got no answer in the test browser.
+  - A copy passing `URL.createObjectURL(blob)` works under SourceMonkey.
+  - Possible fix: accept a Blob or File, make an object URL for it in
+    the page and send it through the existing `blob:` anchor path,
+    revoking the URL after the anchor's load delay.
 
 The next items came from re-testing newer script versions, checked with
 `sm-dev --manager tm` and `--manager vm` on YouTube (2026-11-05).
@@ -545,17 +559,24 @@ The next items came from re-testing newer script versions, checked with
     Types don't apply there. Our own policy may not work, since a site's
     CSP can limit policy names.
 - **`document.head` is null for a `document-start` script on a fresh
-  load** (`dom-at-start`: 440613).
+  load** (`dom-at-start`: 440613, 547326, 591520, 592294).
   - `document.head.appendChild(...)` at the start of its setup throws, and
     none of its changes apply. A `reload` in the same tab starts late
     enough to have a `<head>`.
-  - TM ran it through on 3 loads of 3, and VM on 1 of 1. A copy using
+  - All four run in TM: 440613 on 3 loads of 3. 440613, 547326 and
+    591520 also run in VM. A copy of 440613 using
     `document.head || document.documentElement` works under SourceMonkey.
   - Running at the true start is deliberate (see "`document-start` that
     really runs first"), so waiting for `<head>` would give up what
-    scripts that hook the page need. Only worth revisiting if more scripts
-    show this: the other `dom-at-start` failures are blamed on the script,
-    though they may not all have been compared across managers.
+    scripts that hook the page need.
+  - Now worth fixing: the 2026-12-12 corpus batch added three scripts
+    to 440613. Other `dom-at-start` failures (such as 553718, where
+    `document.body` is null) fail the same way in TM and stay blamed on
+    the script.
+  - Possible fix, untried: when `document.head` is null at
+    `document-start`, give the sandbox a `head` getter that falls back
+    to `document.documentElement` (or creates the `<head>` early), so
+    scripts that hook the page still run first.
 
 ## Cross-manager coverage
 
@@ -1140,6 +1161,16 @@ See [docs/harness-design.md](docs/harness-design.md).
   same run, they land in the person's real `~/Downloads`. Reproduced
   in a corpus run (2026-10-04). The download behavior is probably set
   up only for the first start's browser context or tab.
+- **`GM_download`'s `name` is ignored in temp-browser runs.** The file
+  is saved under the name from its URL. This affects test runs only,
+  not users.
+  - Four agents saw it in the 2026-12-12 corpus batch, and one
+    confirmed it with a probe.
+  - Likely cause, unconfirmed: `src/harness/download-watch.ts` sets
+    `Browser.setDownloadBehavior` to `allow` with a download path, which
+    seems to override the filename the extension passes to
+    `chrome.downloads.download`. Confirm it with a run that leaves the
+    behavior unset.
 - **A way to trim a saved page.** A raw SeeWhatISee snapshot of Code
   Search was 1.46 MB, mostly a file-tree subtree and inline `<svg>`
   icons, and trimmed by hand to 34 KB. A `savehtml` option (or a
