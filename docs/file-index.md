@@ -61,6 +61,7 @@ One-line descriptions of every source file, grouped by directory.
 | `scripts/clean-stale-test-profiles.mjs` | Sweep, run before the e2e suites, of temp profiles, data dirs and old test temp files left by runs and browsers that died early |
 | `scripts/test-tmpdir.mjs` | The tests' temp folder (`sm-tests[-<user>]` in the system's), and `useTestTmpdir` to point TMPDIR at it |
 | `scripts/use-test-tmpdir.mjs` | Gives the process the tests' temp folder; loaded with `node --import` by `test:unit` |
+| `scripts/ci-flaky-summary.mjs` | Lists the flaky tests from a GitHub Actions run's Playwright reports on its summary page |
 | `scripts/ci-selected-tests.mjs` | Runs the test files, names and repeats picked for a GitHub Actions run started by hand |
 
 ## Source (`src/`)

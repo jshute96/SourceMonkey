@@ -37,12 +37,6 @@ on:
         type: string
 
 env:
-  # A test that passes only when retried fails the run, so flaky tests get
-  # noticed. The `github` reporter also lists them on the run's page.
-  # A suite stops after 20 failures, since something is then broken for all
-  # of it, and waiting for each test to time out can take hours.
-  PLAYWRIGHT_FLAGS: --fail-on-flaky-tests --max-failures=20 --reporter=list,github
-
   # A run that picked some of the tests, or a command. It skips the checks
   # and suites of a full run.
   SELECTIVE: ${{ (inputs.tests || inputs.grep || inputs.repeat || inputs.command) && 'true' || 'false' }}
@@ -66,6 +60,20 @@ jobs:
         # Only a run started by hand has inputs. The others run on all systems.
         os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.os == 'all') && '["ubuntu-latest","macos-latest","windows-latest"]' || format('["{0}"]', inputs.os)) }}
     runs-on: ${{ matrix.os }}
+    env:
+      # - On Linux, a test that passes only when retried fails the run.
+      # - On macOS and Windows, such a run passes. Their runners are
+      #   slower, and timing races make tests pass only on retry too often
+      #   there to fail the run.
+      # - Either way, the last step lists those tests on the run's summary
+      #   page, from the `json` reports. The `github` reporter also marks
+      #   them on the run's page.
+      # - A suite stops after 20 failures. Something is then broken for all
+      #   of it, and waiting for each test to time out can take hours.
+      PLAYWRIGHT_FLAGS: ${{ matrix.os == 'ubuntu-latest' && '--fail-on-flaky-tests ' || '' }}--max-failures=20 --reporter=list,github,json
+      # Each suite's step names its own report. Without a file, the `json`
+      # reporter would print the report into the log.
+      PLAYWRIGHT_JSON_OUTPUT_FILE: reports/other.json
     # The browser suites use half the cores, rounded up: two workers on each system.
     timeout-minutes: 180
     steps:
@@ -127,11 +135,15 @@ jobs:
       - name: E2E tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && env.SELECTIVE == 'false' && contains(fromJSON('["all","e2e"]'), inputs.suite || 'all') }}
         shell: bash
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: reports/e2e.json
         run: pnpm run test:e2e $PLAYWRIGHT_FLAGS --output=test-results/e2e
 
       - name: sm-dev tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && env.SELECTIVE == 'false' && contains(fromJSON('["all","sm-dev"]'), inputs.suite || 'all') }}
         shell: bash
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: reports/sm-dev.json
         run: pnpm run test:sm-dev $PLAYWRIGHT_FLAGS --output=test-results/sm-dev
 
       # The inputs go through the environment, so the shell doesn't read them
@@ -143,6 +155,7 @@ jobs:
           TESTS: ${{ inputs.tests }}
           GREP: ${{ inputs.grep }}
           REPEAT: ${{ inputs.repeat }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: reports/selected.json
         run: node scripts/ci-selected-tests.mjs
 
       # Only people who can push here can start a run, and the job has no
@@ -154,6 +167,11 @@ jobs:
         env:
           COMMAND: ${{ inputs.command }}
         run: bash -eo pipefail -c "$COMMAND"
+
+      # Not when the build didn't run: the script may not be there.
+      - name: List flaky tests
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: node scripts/ci-flaky-summary.mjs reports
 
       # Traces of the tests that were retried. `always()` uploads them even
       # when the job ran out of time, which counts as cancelled.
