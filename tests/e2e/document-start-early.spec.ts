@@ -32,6 +32,59 @@ test.describe('document-start runs before the page', () => {
     });
   }
 
+  // Before the parser reaches <head>, `document.head` is null. Scripts
+  // see <html> in its place until then, so `document.head.appendChild`
+  // works, and the real <head> lands after what they added.
+  for (const [grant, injectInto] of [['none', undefined], ['GM_info', undefined], ['GM_info', 'content']] as const) {
+    test(`document.head stands in as <html> until the real one exists (@grant ${grant}${injectInto ? `, @inject-into ${injectInto}` : ''})`, async ({ extensionContext, fixtureServer, sm }) => {
+      scriptsDir.write({
+        relativePath: 'head.user.js',
+        meta: { name: 'Head', match: [`${fixtureServer.baseUrl}/*`], runAt: 'document-start', grant: [grant], injectInto },
+        body: [
+          `document.documentElement.dataset.headWas = document.head.tagName;`,
+          `const s = document.createElement('style');`,
+          `s.id = 'sm-early-style';`,
+          `s.textContent = 'body { --sm-early: yes; }';`,
+          `document.head.appendChild(s);`,
+          // Checked from the script's own world, which for
+          // @inject-into content isn't the one page.evaluate sees.
+          `document.addEventListener('DOMContentLoaded', () => {`,
+          `  document.documentElement.dataset.ownHead = String(!!Object.getOwnPropertyDescriptor(document, 'head'));`,
+          `});`,
+        ].join('\n'),
+      });
+      await sm.addCollection(scriptsDir.path);
+      await sm.syncNow();
+      const page = await extensionContext.newPage();
+      await page.goto(`${fixtureServer.baseUrl}/early-inline.html`);
+      const seen = await page.evaluate(() => ({
+        headWas: document.documentElement.dataset.headWas,
+        head: document.head?.tagName,
+        ownHead: document.documentElement.dataset.ownHead,
+        styleParent: document.getElementById('sm-early-style')?.parentElement?.tagName,
+        applied: getComputedStyle(document.body).getPropertyValue('--sm-early').trim(),
+        pageTitle: document.title,
+      }));
+      expect(seen).toEqual({
+        headWas: 'HTML', head: 'HEAD', ownHead: 'false', styleParent: 'HTML', applied: 'yes', pageTitle: 'early inline',
+      });
+    });
+  }
+
+  test('an SVG document, which never has a <head>, gets no stand-in', async ({ extensionContext, fixtureServer, sm }) => {
+    scriptsDir.write({
+      relativePath: 'svg-head.user.js',
+      meta: { name: 'SVG head', match: [`${fixtureServer.baseUrl}/*`], runAt: 'document-start', grant: ['none'] },
+      body: `document.documentElement.setAttribute('data-head', String(document.head));`,
+    });
+    await sm.addCollection(scriptsDir.path);
+    await sm.syncNow();
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/wide-icon.svg`);
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-head'))).toBe('null');
+    expect(await page.evaluate(() => Object.getOwnPropertyDescriptor(document, 'head'))).toBeUndefined();
+  });
+
 });
 
 test.describe('document-start runs before the page, in an sm-dev browser', () => {

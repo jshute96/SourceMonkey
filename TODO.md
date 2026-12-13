@@ -182,6 +182,19 @@ Where it can't, an early inline `<head>` script can still win the race.
     way, accepting that a skipped body has already run.
   - A per-script opt-in that always runs immediately, for scripts
     that need it more than the reload swap or the skip reload.
+- **`document.body` is null where other managers have it** (592294,
+  556889, `dom-at-start`). xTweaks (592294) calls
+  `observe(document.body, ...)` at top level under `@run-at
+  document-start`, and throws on every fresh load.
+  - A probe script on https://x.com/NASA found no `<head>` or `<body>`
+    parsed yet under SourceMonkey (3 fresh loads of 3), and both
+    present under TM (2 of 2) and VM (3 of 3). xTweaks runs in both.
+  - `document.head` already has a stand-in (`standInForHead` in
+    `src/userscript-prelude.js`). A stand-in for `<body>` would hand an
+    observer the wrong element, so it would fail silently instead.
+  - Worth finding out what TM and VM wait for, and whether a script
+    that hooks the page would lose anything if SourceMonkey waited for
+    the same thing.
 
 ## Reload fast-path — remaining cost
 
@@ -545,25 +558,6 @@ The next items came from re-testing newer script versions, checked with
     world, along with the insert. Check first that the page's Trusted
     Types don't apply there. Our own policy may not work, since a site's
     CSP can limit policy names.
-- **`document.head` is null for a `document-start` script on a fresh
-  load** (`dom-at-start`: 440613, 547326, 591520, 592294).
-  - `document.head.appendChild(...)` at the start of its setup throws, and
-    none of its changes apply. A `reload` in the same tab starts late
-    enough to have a `<head>`.
-  - All four run in TM: 440613 on 3 loads of 3. 440613, 547326 and
-    591520 also run in VM. A copy of 440613 using
-    `document.head || document.documentElement` works under SourceMonkey.
-  - Running at the true start is deliberate (see "`document-start` that
-    really runs first"), so waiting for `<head>` would give up what
-    scripts that hook the page need.
-  - Now worth fixing: the 2026-12-12 corpus batch added three scripts
-    to 440613. Other `dom-at-start` failures (such as 553718, where
-    `document.body` is null) fail the same way in TM and stay blamed on
-    the script.
-  - Possible fix, untried: when `document.head` is null at
-    `document-start`, give the sandbox a `head` getter that falls back
-    to `document.documentElement` (or creates the `<head>` early), so
-    scripts that hook the page still run first.
 
 ## Cross-manager coverage
 

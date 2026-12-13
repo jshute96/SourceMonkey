@@ -214,7 +214,9 @@ any public suffix, such as `google.com`, `google.de` or
 **Examples:** [`@run-at`](https://jshute96.github.io/SourceMonkey/userscripts/examples/headers-run-at/headers-run-at.html), [`@run-at context-menu`](https://jshute96.github.io/SourceMonkey/userscripts/examples/run-at-context-menu/run-at-context-menu.html).
 
 - `document-start`: as the page starts loading, before its DOM is
-  built.
+  built. Until the page's `<head>` exists, `document.head` gives the
+  `<html>` element, so `document.head.appendChild(style)` works right
+  away.
 - `document-body`: once `document.body` exists.
 - `document-end`: at `DOMContentLoaded`.
 - `document-idle` (the default): when the page is almost loaded (just

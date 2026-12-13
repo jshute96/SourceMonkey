@@ -1050,7 +1050,61 @@
     }
   }
 
+  /* A `document-start` script can run before the parser reaches
+     <head>, when `document.head` is null, so a script that starts with
+     `document.head.appendChild(style)` throws. Tampermonkey and
+     Violentmonkey usually start late enough to have a <head>.
+     Until the real <head> exists, this world's `document.head` returns
+     <html> instead:
+       - The parser doesn't replace what a script appends to <html>:
+         it appends the <head> it makes after those elements. A <style>
+         there still applies, and a <script> still runs.
+       - Creating a <head> ourselves would leave two, since the parser
+         still makes its own when it reaches the tag.
+       - The getter is an own property of `document`, deleted once the
+         real <head> exists, or at DOMContentLoaded. The page's own
+         scripts never see it, since the parser makes <head> before it
+         runs any page <script>. Another extension's script running in
+         the page's world at document_start can.
+       - Only an HTML document still being parsed gets one. An SVG or
+         XML document never has a <head>, and there the getter would
+         stay for good. */
+  var headStandIn = false;
+  function standInForHead() {
+    if (headStandIn) return;
+    var root = document.documentElement;
+    if (!root || document.head || document.readyState !== "loading") return;
+    if (root.namespaceURI !== "http://www.w3.org/1999/xhtml" || root.localName !== "html") return;
+    var d = _getOwnPropertyDescriptor(_DocumentProto, "head");
+    var realHead = d && d.get;
+    if (typeof realHead !== "function") return;
+    var getter = function () {
+      return _ReflectApply(realHead, document, []) || document.documentElement;
+    };
+    var desc = _ObjectCreate(null);
+    desc.get = getter;
+    desc.enumerable = true;
+    desc.configurable = true;
+    if (!_ReflectDefineProperty(document, "head", desc)) return;
+    headStandIn = true;
+    var obs = null;
+    var finish = function () {
+      if (obs) { try { obs.disconnect(); } catch (_ho) {} obs = null; }
+      try { document.removeEventListener("DOMContentLoaded", finish, true); } catch (_hr) {}
+      var own = _getOwnPropertyDescriptor(document, "head");
+      if (own && own.get === getter) _ReflectDeleteProperty(document, "head");
+    };
+    try {
+      obs = new MutationObserver(function () {
+        if (_ReflectApply(realHead, document, [])) finish();
+      });
+      obs.observe(root, { childList: true });
+      document.addEventListener("DOMContentLoaded", finish, true);
+    } catch (_he) { finish(); }
+  }
+
   function runMain(entry, fn) {
+    standInForHead();
     var cfg = entry.cfg;
     var decision = entry.decision;
     if (decision.action === "run-new" && typeof decision.body === "string") {
@@ -1321,6 +1375,7 @@
   var _ReflectSet = Reflect.set;
   var _getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
   var _getPrototypeOf = Object.getPrototypeOf;
+  var _DocumentProto = Document.prototype;
   var _defineProperty = Object.defineProperty;
   var _ownKeys = Reflect.ownKeys;
   var _fnToString = Function.prototype.toString;

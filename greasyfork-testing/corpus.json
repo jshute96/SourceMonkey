@@ -8,7 +8,7 @@
     "contextmenu-on-mousedown": "Expects the contextmenu event after mouseup, as on Windows. On Linux and macOS Chrome it comes on mousedown.",
     "csp-inline-script": "Adds its code to the page as an inline <script> element, which the site's Content Security Policy blocks in every manager",
     "dead-asset": "Loads an image, stylesheet or other asset from a URL that's gone (often an expired Discord attachment link), so its visible effect is missing in every manager",
-    "dom-at-start": "Uses document.head or document.body at top level under @run-at document-start, before they exist; SourceMonkey runs at the true start, and Tampermonkey sometimes runs late enough to get away with it",
+    "dom-at-start": "Uses document.body (or finds <head> by selector) at top level under @run-at document-start, before it exists; SourceMonkey runs at the true start, and Tampermonkey sometimes runs late enough to get away with it",
     "domain-moved": "Matches only a domain the site has left (like discordapp.com, now discord.com), so it never runs on the real pages",
     "gm-addelement-trusted-types": "Uses GM_addElement to insert a script with textContent where the site enforces Trusted Types; SourceMonkey's GM_addElement throws, where Tampermonkey and Violentmonkey insert it",
     "gm-download-forbidden-header": "Passes a forbidden header (Referer, Origin, User-Agent) to GM_download, which SourceMonkey's download refuses (TODO.md); the file is saved only when the script has a fallback of its own",
@@ -18573,19 +18573,20 @@
         "version": "2.0.1"
       },
       "test": {
-        "status": "fail",
-        "blame": "script",
-        "date": "2026-10-10",
+        "status": "pass",
+        "date": "2026-12-12",
         "version": "2.0.1"
       },
-      "tags": [
-        "dom-at-start"
-      ],
       "notes": [
         {
           "date": "2026-10-10",
           "version": "2.0.1",
           "text": "On the public `/vocabulary/一つ` page (which shows Context Sentences) the script starts with no errors but changes nothing: no `style[name=hide_context_sentence]`, no `.context-sentence-group`.\n- Script: it runs at `document-start`, where `document.head` is still null, so its CSS insert throws (caught silently); it registers its turbo listeners only if the page's importmap already exists, which it doesn't yet.\n- Script: a copy at `document-end` inserts the style but still marks nothing: it looks for `.subject-section__subtitle` \"Context Sentences\", and the page now uses `.subject-subsection__subtitle`."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "2.0.1",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): now passes. On a fresh load of `/vocabulary/一つ` the `style[name=hide_context_sentence]` was added, and its `.context-sentences .wk-text:not([lang=\"ja\"])` rule matches the current markup: the English context sentences were #ccc on #ccc, and hovering one showed it (rgb(51, 51, 51) text). The `.context-sentence-group` marking still finds nothing, but the CSS alone does the hiding."
         }
       ]
     },
@@ -34560,17 +34561,19 @@
       "test": {
         "status": "fail",
         "blame": "script",
-        "date": "2026-10-13",
+        "date": "2026-12-12",
         "version": "2.1.3"
       },
-      "tags": [
-        "dom-at-start"
-      ],
       "notes": [
         {
           "date": "2026-10-13",
           "version": "2.1.3",
           "text": "On https://www.crunchyroll.com/ and the watch page https://www.crunchyroll.com/watch/GRDQPM1ZY/ (headless got a Cloudflare \"Just a moment...\" page there; `--headed` loaded it), not signed in:\n- SourceMonkey: all seven `@require`s loaded, including video.js 7.1.0 (1.5 MB): `window.videojs.VERSION` was `7.1.0` and `window.libjass` was set in the page. video.js warned that the `reloadSourceOnError` plugin was registered twice (http-streaming on top of video.js's bundled copy), harmless.\n- Script: at `@run-at document-start` its top-level `createCSS` appends a `<link>` to `document.head`, which doesn't exist yet, so it threw `Cannot read properties of null (reading 'appendChild')` at line 34 and stopped there.\n- Script: even past that, it hooks Crunchyroll's old `vilos_player` / `affiliate_iframe_embed` scripts and `window.VilosPlayer`. The current site is a Next.js app: the watch page had 80 scripts, none of them those, and no `VilosPlayer`. Last updated 2020; out of date against the site."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "2.1.3",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): the `createCSS` error is gone: on the watch page (`--headed`, fresh load) its five `<link>`s and its style were added and it ran to its MutationObserver with no error. It still fails as before: the page loads none of the `vilos_player` / `affiliate_iframe_embed` scripts it hooks and has no `VilosPlayer`, so no video.js player appears."
         }
       ]
     },
@@ -56983,6 +56986,11 @@
           "date": "2026-10-11",
           "version": "8.1.1",
           "text": "On https://agar.io/ (headless) the script started and threw at once: `Couldn't find a style target. This probably means that the value for the 'insert' parameter is invalid.` Its bundled style-loader inserts `<style>` into `\"head\"` at top level, and the script is `@run-at document-start`, so `document.head` is still null. Nothing of its UI appeared.\n- Tampermonkey (sm-dev `--manager tm`, headless) ran it later, with the head in place: no error, and the menu became its \"Doublesplit\" panel (settings list with Minimap, Auto Respawn, Map Border..., a Connect box, a sector minimap). It also connected the page to an arena (`Connected to arena!`)."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "8.1.1",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): no change: on https://agar.io/ it threw the same `Couldn't find a style target`. Its style-loader looks up the target with `document.querySelector(\"head\")`, which the fix doesn't cover (still null before `<head>` exists; the known gap in TODO.md)."
         }
       ]
     },
@@ -78227,14 +78235,10 @@
         "version": "2.3.8"
       },
       "test": {
-        "status": "fail",
-        "blame": "sourcemonkey",
-        "date": "2026-11-05",
+        "status": "pass",
+        "date": "2026-12-12",
         "version": "2.3.8"
       },
-      "tags": [
-        "dom-at-start"
-      ],
       "notes": [
         {
           "date": "2026-09-29",
@@ -78245,6 +78249,11 @@
           "date": "2026-11-05",
           "version": "2.3.8",
           "text": "Re-tested v2.3.8: now fails on a fresh load under SourceMonkey.\n- Script: the async setup's first line (`document.head.appendChild(styles_channel)`, line 459) runs at `@run-at document-start` and throws \"Cannot read properties of null (reading 'appendChild')\". No `[YTPD]` lines, no `.desc_toggles`, no `.views-and-date`. Same on a new tab to the results page.\n- SourceMonkey: a `reload` in the same tab starts late enough to have a `<head>`: all `[YTPD]` steps through \"done\"; views and date moved up, Show more expands the description (86 px to 2153 px), Show less collapses it to 86 px.\n- Tampermonkey (`--manager tm`): 3 loads of 3 ran through \"done\" with the layout applied. Violentmonkey: 1 load of 1, same.\n- A copy under SourceMonkey changed only to `(document.head||document.documentElement).appendChild(...)` works on a fresh load.\n- The previous copy isn't kept, so whether line 459 is new in this version is unknown."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "2.3.8",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): now passes on a fresh load under SourceMonkey (headless, `/watch?v=dQw4w9WgXcQ`, then a new tab to `/watch?v=jNQXAC9IVRw`).\n- Script: no `appendChild` error; all `[YTPD]` steps through \"done\" on both loads. Its `<style>` landed under `<html>` before `<head>`, and the page kept a single `<head>`.\n- Views and date moved under the title; Show more expanded the description (86 px to 2153 px) and Show less collapsed it to 86 px."
         }
       ]
     },
@@ -111094,19 +111103,20 @@
         "version": "2.1"
       },
       "test": {
-        "status": "fail",
-        "blame": "script",
-        "date": "2026-10-14",
+        "status": "pass",
+        "date": "2026-12-12",
         "version": "2.1"
       },
-      "tags": [
-        "dom-at-start"
-      ],
       "notes": [
         {
           "date": "2026-10-14",
           "version": "2.1",
           "text": "On w3schools' HTML5 video page the top frame threw `Cannot read properties of null (reading 'appendChild')` in `injectHideCss`: at `@run-at document-start` the script calls `document.head.appendChild` before `<head>` exists, so its hiding CSS, first blocking pass and MutationObserver never ran there (the window.open and anti-adblock overrides, set before it, did). It ran fully in ad iframes, which it reached later.\n- Tampermonkey (`--manager tm`) ran it without the error on example.com and w3schools, and its style with `.banner-ad` was in the page: it injected late enough for `<head>` to exist."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "2.1",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): now passes. On a fresh load of w3schools' HTML5 video page the top frame ran through with no error: `injectHideCss` added its `<style>` (under `<html>`, as `document.head` was still the stand-in), then the first blocking pass and the MutationObserver ran. Its generic selector list matches few of w3schools' own ad containers (`#mainLeaderboard` stayed visible), which is the script's reach, not a failure."
         }
       ]
     },
@@ -115145,19 +115155,20 @@
         "version": "1.3"
       },
       "test": {
-        "status": "fail",
-        "blame": "sourcemonkey",
+        "status": "inconclusive",
         "date": "2026-12-12",
         "version": "1.3"
       },
-      "tags": [
-        "dom-at-start"
-      ],
       "notes": [
         {
           "date": "2026-12-12",
           "version": "1.3",
           "text": "Opened `/tag/cats` (headed temp browser, signed out).\n- SourceMonkey: the script threw `Cannot read properties of null (reading 'appendChild')` at line 239 (`document.head.appendChild(style)` at `@run-at document-start`, before `<head>` exists). The fetch hook comes after that line, so neither the panel nor the hook was set up.\n- Tampermonkey and Violentmonkey: the same page showed the panel (`#tiktok-scraper-panel`, count 0) and the hook caught the `/api/challenge/item_list` request.\n- Signed out, that request returned an empty body (the script logged `Unexpected end of JSON input`) and the tag page showed no videos, so collecting creators could not be checked in any manager.\n- Known gap: TODO.md \"`document.head` is null for a `document-start` script on a fresh load\"."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "1.3",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): the `appendChild` error is gone on a fresh load of `/tag/cats` (headed temp browser, signed out), and the script now behaves as under Tampermonkey and Violentmonkey.\n- Script: logged its \"loaded\" line, showed `#tiktok-scraper-panel` (count 0), and the fetch hook caught the `/api/challenge/item_list` request.\n- Signed out, that request still returned an empty body (`Unexpected end of JSON input`), and the tag page showed \"Something went wrong\" with no videos, even after scrolling. Collecting creators could not be checked, as before in every manager."
         }
       ]
     },
@@ -117641,7 +117652,7 @@
       "test": {
         "status": "fail",
         "blame": "script",
-        "date": "2026-10-11",
+        "date": "2026-12-12",
         "version": "1.1.7"
       },
       "tags": [
@@ -117652,6 +117663,11 @@
           "date": "2026-10-11",
           "version": "1.1.7",
           "text": "On https://diep.io/ the script first shows an alert: \"you are late, the script is get patched, check my greasyfork profile for more script\". After accepting it, it threw `Cannot read properties of null (reading 'appendChild')` at line 2001, `document.head.appendChild(s)`.\n\n- Script: `@run-at document-start` with no wait for `<head>`, so its menu style and GUI are never added. Its diepAPI part did load (`window.diepAPI` set).\n- Tampermonkey (sm-dev `--manager tm`): the same `appendChild` error.\n- The aimbot itself only acts in a live match; the author's own alert says it no longer works."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "1.1.7",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): the `document.head.appendChild` error at line 2001 is gone (its style was added), but it still fails one step later: line 2280, `document.body.appendChild(gui)`, threw `Cannot read properties of null (reading 'appendChild')`, since `document.body` is still null at document-start. So the GUI never appears. The alert now reads \"this script is not working, check my greasyfork profile for more script\"."
         }
       ]
     },
@@ -131873,19 +131889,20 @@
         "version": "4.1.11"
       },
       "test": {
-        "status": "fail",
-        "blame": "sourcemonkey",
+        "status": "pass",
         "date": "2026-12-12",
         "version": "4.1.11"
       },
-      "tags": [
-        "dom-at-start"
-      ],
       "notes": [
         {
           "date": "2026-12-12",
           "version": "4.1.11",
           "text": "Headless, logged out, on a live stream (`play.sooplive.com/valoranten/299275501`). Same gap as TODO.md \"`document.head` is null for a `document-start` script on a fresh load\" (440613).\n- SourceMonkey, fresh load: the MediaSource hook installs and logs both buffers, then `installControlButton` throws `Cannot read properties of null (reading 'appendChild')` at `document.head.appendChild` (line 1395). No `.btn_soop_all_record` button.\n- SourceMonkey after a `reload` in the same tab: no error, the button appears. With `showDirectoryPicker` swapped for the origin-private file system (sm-dev aborts the real picker), \"새 녹화 시작\" (start recording) wrote video and audio part files (9.3 MB of video in 10 s).\n- Tampermonkey and Violentmonkey (`--manager tm` / `vm`), fresh load: the button, style and `__SOOP_ALL_RECORD__` hook are all there."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "4.1.11",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): now passes on a fresh load under SourceMonkey (headless, logged out, `play.sooplive.com/valoranten`, live as broadcast 299275501).\n- Script: the MediaSource hook logged both buffers, with no `appendChild` error, and the `.btn_soop_all_record` button appeared in the player.\n- With `showDirectoryPicker` swapped for an origin-private file system folder, \"새 녹화 시작\" (start recording) wrote part files; after stopping, the folder held a 20.3 MB video part, a 0.4 MB audio part, a `녹화정보.json` and a `무손실병합.bat` merge script."
         }
       ]
     },
@@ -132887,6 +132904,11 @@
           "date": "2026-12-12",
           "version": "2.0.2.1",
           "text": "Logged out, on https://x.com/NASA and the post https://x.com/NASA/status/2105727882588807607.\n- SourceMonkey: on every load it threw `Cannot read properties of null (reading 'appendChild')` at line 261, `document.head.appendChild(profileStyle)` at top level under `@run-at document-start`. None of its later setup ran: 0 of its `<style>` elements were added.\n- Tampermonkey (`--manager tm`), same page: no error, and 7 of its `<style>` elements (with `[data-testid=\"primaryColumn\"]` rules) were in the page.\n- A copy using `document.head || document.documentElement` got past that and then threw at a `MutationObserver.observe` on a node that doesn't exist yet (`document.body`), so it relies on the DOM in more places.\n- Known gap: TODO.md \"`document.head` is null for a `document-start` script on a fresh load\".\n- Its features themselves target signed-in X (`data-testid` hooks), which logged-out x.com doesn't serve, so even under Tampermonkey they couldn't be judged."
+        },
+        {
+          "date": "2026-12-12",
+          "version": "2.0.2.1",
+          "text": "Re-tested after the document.head stand-in fix (uncommitted): gets past the `document.head` error, but still fails on a fresh load of https://x.com/NASA (headless, logged out), now at `document.body`.\n- SourceMonkey, 4 fresh tabs of 4: threw `Failed to execute 'observe' on 'MutationObserver': parameter 1 is not of type 'Node'` at line 1111, a top-level `new MutationObserver(...).observe(document.body, ...)` (the default `postTextVisibility` of `1line` runs it). Its styles up to there were added (6 of the 7 with `primaryColumn` rules); the setup after it didn't run.\n- A probe script at `@run-at document-start` showed why: under SourceMonkey, on a fresh load, the real `<head>` and `document.body` don't exist yet. Under Tampermonkey (2 loads) and Violentmonkey (3 loads) the same probe saw both `<head>` and `<body>` already parsed, and xTweaks ran with no error and all 7 styles.\n- A reload in the same SourceMonkey tab starts late enough to have a body, and runs with no error.\n- SourceMonkey gap: `document.body` is null for a `document-start` script on a fresh load, where Tampermonkey and Violentmonkey start after `<body>` exists on x.com. The `document.head` stand-in doesn't cover it.\n- Its features target signed-in X (`data-testid` hooks), so they still couldn't be judged logged out."
         }
       ]
     },

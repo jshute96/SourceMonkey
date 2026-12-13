@@ -682,6 +682,23 @@ the user body. This is the TM/VM pattern.
     [Skipping the check at document-start](#skipping-the-check-at-document-start).
   - If `<html>` is still missing at `DOMContentLoaded`, the body runs
     anyway.
+  - Running that early, the body can start before the parser has
+    made `<head>`, while `document.head` is null. Until the real
+    `<head>` exists, the wrapper makes `document.head` return `<html>`
+    in its world (`standInForHead` in `userscript-prelude.js`), so
+    `document.head.appendChild(style)` works.
+    - What a script appends stays in `<html>`: the parser appends the
+      `<head>` it makes after it, so a `<style>` or `<script>` there
+      still applies or runs.
+    - Creating a `<head>` instead would leave two, since the parser
+      still makes its own when it reaches the tag.
+    - The getter is an own property of `document`, removed once the
+      real `<head>` exists, or at `DOMContentLoaded`. The page's own
+      scripts never see it, since the parser makes `<head>` before it
+      runs any page `<script>`. Another extension's script in the
+      page's world at `document_start` can.
+    - Only an HTML document still being parsed gets the getter. An
+      SVG or XML document never has a `<head>`.
 - `document-body` — wrapper waits for `document.body` (via a
   `MutationObserver` on `document`, with `subtree` so it also sees a
   `<body>` added under an `<html>` that didn't exist yet).
