@@ -5,7 +5,13 @@
   "license": "MIT",
   "homepage": "https://github.com/jshute96/SourceMonkey",
   "bugs": "https://github.com/jshute96/SourceMonkey/issues",
-  "keywords": ["userscript", "chrome-extension", "playwright", "tampermonkey", "violentmonkey"],
+  "keywords": [
+    "userscript",
+    "chrome-extension",
+    "playwright",
+    "tampermonkey",
+    "violentmonkey"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/jshute96/SourceMonkey.git"
@@ -61,7 +67,7 @@
     "@types/prismjs": "^1.26.6",
     "fflate": "^0.8.3",
     "prismjs": "^1.30.0",
-    "terser": "^5.51.2",
+    "terser": "^5.51.4",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
