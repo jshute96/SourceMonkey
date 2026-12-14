@@ -3,8 +3,9 @@
 # Cut a release: the extension on GitHub, and the `sourcemonkey` and
 # `sm-dev` packages on npm, all at one version, tagged vX.Y.Z.
 #
-# Before running: bump the version in package.json, src/manifest.json and
-# packages/sm-dev/package.json to the same value, and commit and push it.
+# Before running: check that package.json, src/manifest.json and
+# packages/sm-dev/package.json all give the version to release, and that
+# it's committed and pushed. The last release's final step usually set it.
 #
 # There are two ways to release:
 #
@@ -68,8 +69,9 @@ Usage:
 
   scripts/release.sh --help  Show this help.
 
-Before running, update the version in package.json, src/manifest.json and
-packages/sm-dev/package.json to the same value, and commit and push it.
+Before running, check that package.json, src/manifest.json and
+packages/sm-dev/package.json all give the version to release, and that it's
+committed and pushed.
 See the comment at the top of this script for each step.
 EOF
 }
@@ -293,10 +295,13 @@ EOF
   fi
 } > "$NOTES_FILE"
 
-gh release create "$TAG" "$ZIP" "$PKG_TGZ" "$WRAPPER_TGZ" \
+# The subshell clears the ERR trap, so a failure prints the cleanup steps
+# once rather than once inside the subshell and again outside it.
+RELEASE_URL=$(trap - ERR; gh release create "$TAG" "$ZIP" "$PKG_TGZ" "$WRAPPER_TGZ" \
   --title "$TAG" \
   --notes-file "$NOTES_FILE" \
-  $DRAFT_FLAG
+  $DRAFT_FLAG)
+echo "$RELEASE_URL"
 
 # 7. npm, with --build-and-publish.
 NPM_CMD="scripts/release.sh --publish-npm $TAG"
@@ -312,9 +317,15 @@ trap - ERR
 
 echo
 if [[ -n "$DRAFT_FLAG" ]]; then
-  echo "Drafted $TAG. Review and publish at the URL above, then publish to npm with:"
-  echo "  $NPM_CMD"
+  echo "Drafted $TAG."
 else
-  echo "Released $TAG"
+  echo "Released $TAG."
 fi
-echo "Upload $STORE_ZIP to the Chrome Web Store developer dashboard and submit it for review."
+echo
+echo "Next steps:"
+if [[ -n "$DRAFT_FLAG" ]]; then
+  echo "- Review the draft and click Publish release: $RELEASE_URL"
+  echo "- Publish the packages to npm: $NPM_CMD"
+fi
+echo "- Upload $STORE_ZIP to the Chrome Web Store developer dashboard and submit it for review."
+echo "- Bump the version in package.json, src/manifest.json and packages/sm-dev/package.json for the next development version, then commit and push it."

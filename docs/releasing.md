@@ -28,8 +28,10 @@ to the store come after you've checked the release.
 
 ## Procedure
 
-1. Bump the version in `package.json`, `src/manifest.json` and
-   `packages/sm-dev/package.json` to the same value. Commit and push.
+1. Check that `package.json`, `src/manifest.json` and
+   `packages/sm-dev/package.json` all give the version to release, and
+   that it's committed and pushed. Step 6 of the last release usually
+   set it already.
 2. Build the release and create a draft GitHub release with its files:
    ```sh
    scripts/release.sh
@@ -42,6 +44,8 @@ to the store come after you've checked the release.
    ```
 5. Upload `/tmp/SourceMonkey-vX.Y.Z-store.zip` in the Chrome Web Store
    developer dashboard and submit it for review.
+6. Bump the version in the three files from step 1 to the next
+   development version. Commit and push.
 
 `scripts/release.sh --help` describes each command, and the comment at
 the top of the script each step it takes.
