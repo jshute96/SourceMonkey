@@ -146233,6 +146233,98 @@
           "text": "Signed out, headless.\n- On the 3-photo post https://www.instagram.com/p/DeAYvsnn4la/ its panel showed the post as public and 3 photos detected. On the reel https://www.instagram.com/nasa/reel/DeTUk4sDSp-/ it listed the 1074x1908 vp09 video track.\n- Open originals in background tabs opened all 3 images with GM_openInTab (512x640 signed out).\n- SourceMonkey: Save all photos calls `GM_download` with `headers: { Referer: ... }`; each of the 3 downloads failed with `Unsafe request header name` and nothing was saved. This script has no fallback. Known gap: TODO.md \"`GM_download` fails on forbidden request headers\", where Violentmonkey and Tampermonkey sent the headers and saved the file.\n- The FFmpeg and URL copy commands use the clipboard, which headless can't check."
         }
       ]
+    },
+    "610781": {
+      "listing": {
+        "name": "Greasy Fork: Show SourceMonkey's userscript test results",
+        "info_page": "https://greasyfork.org/en/scripts/610781-greasy-fork-show-sourcemonkey-s-userscript-test-results",
+        "script_url": "https://update.greasyfork.org/scripts/610781/Greasy%20Fork%3A%20Show%20SourceMonkey%27s%20userscript%20test%20results.user.js",
+        "total_installs": 1,
+        "daily_installs": 1,
+        "ratings_good": 0,
+        "ratings_ok": 0,
+        "ratings_bad": 0,
+        "created_date": "2026-12-14",
+        "updated_date": "2026-12-14",
+        "as_of": "2026-12-13"
+      },
+      "labels": [
+        {
+          "label": "jshute"
+        }
+      ],
+      "version": "0.8.5",
+      "file": "update.greasyfork.org/scripts/610781/Greasy%20Fork%3A%20Show%20SourceMonkey%27s%20userscript%20test%20results.user.js",
+      "sites": [
+        "greasyfork.org"
+      ],
+      "valid": {
+        "status": "ok",
+        "date": "2026-12-13",
+        "version": "0.8.5"
+      },
+      "test": {
+        "status": "pass",
+        "date": "2026-12-13",
+        "version": "0.8.5"
+      },
+      "notes": [
+        {
+          "date": "2026-12-13",
+          "version": "0.8.5",
+          "text": "On the script page for 591403, a \"SourceMonkey test status\" panel appeared beside the stats block, showing Passed and the update date, linking to results.html?q=591403. The script fetched corpus.json and corpus-help.js from GitHub Pages (within its @connect) and stored them. On the /en/scripts listing, 99 of the 101 listed scripts got a panel, and the stored copies were reused after a HEAD check. No errors in the logs."
+        }
+      ]
+    },
+    "610782": {
+      "listing": {
+        "name": "Greasy Fork: Fill post/update/import forms from URL parameters",
+        "info_page": "https://greasyfork.org/en/scripts/610782-greasy-fork-fill-post-update-import-forms-from-url-parameters",
+        "script_url": "https://update.greasyfork.org/scripts/610782/Greasy%20Fork%3A%20Fill%20postupdateimport%20forms%20from%20URL%20parameters.user.js",
+        "total_installs": 1,
+        "daily_installs": 1,
+        "ratings_good": 0,
+        "ratings_ok": 0,
+        "ratings_bad": 0,
+        "created_date": "2026-12-14",
+        "updated_date": "2026-12-14",
+        "as_of": "2026-12-13"
+      },
+      "labels": [
+        {
+          "label": "jshute"
+        }
+      ],
+      "version": "0.2.12",
+      "file": "update.greasyfork.org/scripts/610782/Greasy%20Fork%3A%20Fill%20postupdateimport%20forms%20from%20URL%20parameters.user.js",
+      "sites": [
+        "file:///*/userscripts/greasyfork/open-prefilled-form.html*",
+        "greasyfork.org",
+        "jshute96.github.io"
+      ],
+      "valid": {
+        "status": "ok",
+        "warnings": [
+          "@icon https://jshute96.github.io/SourceMonkey/userscripts/site-icons/greasyfork.org.png: The server returned HTTP 404 (in the script, line 8)"
+        ],
+        "tags": [
+          "icon-dead-link"
+        ],
+        "date": "2026-12-13",
+        "version": "0.2.12"
+      },
+      "test": {
+        "status": "pass",
+        "date": "2026-12-13",
+        "version": "0.2.12"
+      },
+      "notes": [
+        {
+          "date": "2026-12-13",
+          "version": "0.2.12",
+          "text": "The forms need a Greasy Fork sign-in, so they were tested from the saved copies of the real forms in userscripts/greasyfork/test-pages/, opened with --from-saved --offline at form URLs that greasyfork-url.py built. On the new script form, the code and Additional info fields were filled with the given text and the Preview tab clicked. On the import form, the URL list was filled and the automatic sync radio selected. Live, the open-prefilled-form.html status page on GitHub Pages showed the manager, the userscript's version, and \"not signed in\" with a sign-in link, from its request to greasyfork.org. No errors in the logs."
+        }
+      ]
     }
   }
 }

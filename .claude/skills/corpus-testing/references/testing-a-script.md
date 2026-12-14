@@ -30,9 +30,8 @@ What the method's brief leaves open, for the corpus:
   as a global flag, before the command name
   (`sm-dev --root greasyfork-testing/files start ...`), for `validate` and
   `start`. Later commands to the run don't take it.
-  - Give the script's path relative to that root, or as an absolute path.
-    The `File:` path that `record-results.mjs show` prints is relative to
-    the repo, so given as is, the root's folder appears twice.
+  - Give the script's path relative to the current directory, not the root.
+    The `File:` path that `record-results.mjs show` prints works as given.
   - Use `--root`, not `--local`. `--local` adds the folder but keeps the
     current directory (the repo) as the root that local copies are searched
     in, so a repo file whose path ends the same way can stand in for a dead
