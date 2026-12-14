@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Greasy Fork: Fill post/update/import forms from URL parameters
 // @namespace    https://github.com/jshute96/SourceMonkey
-// @version      0.2.11
-// @description  Fills Greasy Fork's new script, new version, and import script forms from URL parameters, so they can be opened pre-filled.
+// @version      0.2.12
+// @description  Fills Greasy Fork's new script, new version, and import script forms from URL parameters, so scripts can open them pre-filled.
 // @author       Jeff Shute <jshute@gmail.com>
 // @license      MIT
 // @icon         https://jshute96.github.io/SourceMonkey/userscripts/site-icons/greasyfork.org.png

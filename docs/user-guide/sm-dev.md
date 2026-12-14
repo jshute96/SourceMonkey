@@ -129,12 +129,19 @@ sm-dev start https://example.com/scripts/my-script.user.js
 - Use `--manager tm` or `--manager vm` to start the browser with
   Tampermonkey or Violentmonkey in place of SourceMonkey.
 
-To try it, run SourceMonkey's example scripts on their index page:
+To try it, run one of SourceMonkey's
+[example collections](../../userscripts/README.md):
 
 ```sh
+# Scripts that run on example.com.
 npx sm-dev@latest start \
-  https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json \
-  https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html
+  https://jshute96.github.io/SourceMonkey/userscripts/example.com/script_manifest.json \
+  https://example.com/
+
+# Demo pages for the GM APIs and headers, starting at their index page.
+npx sm-dev@latest start \
+  https://jshute96.github.io/SourceMonkey/userscripts/api-examples/script_manifest.json \
+  https://jshute96.github.io/SourceMonkey/userscripts/api-examples/index.html
 ```
 
 ### A browser that stays open

@@ -7,7 +7,7 @@
 // - Multiple dialogs at once get their own ids, a dialog that blocks
 //   the page is the default, and a chooser it blocks is refused.
 // - The last test answers the dialogs example's dialogs
-//   (userscripts/examples/dialogs/), and checks its pickers are refused.
+//   (userscripts/api-examples/dialogs/), and checks its pickers are refused.
 // The page's JavaScript dialogs and connection prompts are covered
 // further in console-commands.spec.ts and run-tabs.spec.ts.
 
@@ -22,7 +22,7 @@ import { PICKER_REFUSED } from '../../lib/harness/dialogs.js';
 import { plainLine } from '../../lib/harness/output-style.js';
 import { jsonResultData } from '../../lib/harness/json-output.js';
 
-const EXAMPLE = fileURLToPath(new URL('../../userscripts/examples/dialogs', import.meta.url));
+const EXAMPLE = fileURLToPath(new URL('../../userscripts/api-examples/dialogs', import.meta.url));
 
 let dir: string;
 test.beforeEach(() => {
@@ -248,7 +248,7 @@ test('a dialog from a cross-site iframe stays listed while the rest of the page 
   void attachment;
 });
 
-// The dialogs example (userscripts/examples/dialogs/), answered with
+// The dialogs example (userscripts/api-examples/dialogs/), answered with
 // `dialog` commands as a person at sm-dev would.
 test('the dialogs example: its dialogs answered with `dialog`, and its pickers refused', async ({ page, fixtureServer, host, attachment, loadUserscript }) => {
   const lines: string[] = [];

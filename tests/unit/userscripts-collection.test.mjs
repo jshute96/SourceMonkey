@@ -2,7 +2,7 @@
 // script_manifest.json lists every userscript there, categorized by its
 // top-level directory, each of those directories has a manifest of its
 // own listing its scripts, and the generated README tables are up to
-// date in userscripts/ and in the example.com, examples and bad-examples
+// date in userscripts/ and in the example.com, api-examples and bad-examples
 // directories' own READMEs.
 
 import { test } from 'node:test';
@@ -48,7 +48,7 @@ for (const category of [...new Set(allScripts.map((e) => e.category))]) {
   });
 }
 
-for (const dir of ['.', 'example.com', 'examples', 'bad-examples']) {
+for (const dir of ['.', 'example.com', 'api-examples', 'bad-examples']) {
   test(`${path.join('userscripts', dir)}: README tables are up to date`, () => {
     try {
       execFileSync('python3', [UPDATE_README, '--check', '--root', path.join(USERSCRIPTS, dir)],

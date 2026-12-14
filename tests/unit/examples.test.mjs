@@ -1,8 +1,9 @@
-// Checks on the example pages in userscripts/examples/: each one keeps the
+// Checks on the example pages in userscripts/api-examples/: each one keeps the
 // shared page skeleton's footer, its scripts' names start with the
 // directory, it's linked from the index page, and
 // the script_manifest.json files are up to date (see "Adding a new
-// example" in userscripts/examples/README.md).
+// example" in userscripts/api-examples/README.md). That includes the
+// manifest left at the folder's old location, userscripts/examples/.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../userscripts/examples');
+const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../userscripts/api-examples');
 const dirs = fs.readdirSync(EXAMPLES, { withFileTypes: true })
   .filter((d) => d.isDirectory() && fs.existsSync(path.join(EXAMPLES, d.name, `${d.name}.html`)))
   .map((d) => d.name);
@@ -64,7 +65,7 @@ test('example userscripts name their GitHub Pages page first', () => {
     if (!siteless) continue;
     const page = siteless[2].replace(/^\*:\/\/\*\/\*?/, '');
     assert.equal(`@${rules[0][1]} ${rules[0][2]}`,
-      `@${siteless[1]} https://jshute96.github.io/SourceMonkey/userscripts/examples/${page}`, file);
+      `@${siteless[1]} https://jshute96.github.io/SourceMonkey/userscripts/api-examples/${page}`, file);
   }
 });
 
@@ -92,3 +93,10 @@ for (const dir of [EXAMPLES, path.resolve(EXAMPLES, '../bad-examples')]) {
     assert.deepEqual(listed, files, `Out of date: run pnpm sm-dev manifest ${path.relative(process.cwd(), dir)} --prune`);
   });
 }
+
+test('the old location\'s manifest lists the same scripts by relative path', () => {
+  const read = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'script_manifest.json'), 'utf8'));
+  const old = read(path.resolve(EXAMPLES, '../examples'));
+  assert.deepEqual(old, read(EXAMPLES).map((p) => `../api-examples/${p}`),
+    'userscripts/examples/script_manifest.json is out of date: give it each entry of userscripts/api-examples/script_manifest.json, starting with ../api-examples/');
+});

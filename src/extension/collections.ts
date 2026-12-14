@@ -1763,21 +1763,61 @@ function renderSuggestionBox(pending: readonly Suggestion[]): HTMLElement {
   return box;
 }
 
+// A suggestion's description text as nodes, with each `**…**` part in
+// <strong>.
+function withBold(text: string): (string | HTMLElement)[] {
+  return text.split(/\*\*(.+?)\*\*/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const strong = document.createElement('strong');
+    strong.textContent = part;
+    return strong;
+  });
+}
+
 function renderSuggestion(suggestion: Suggestion): HTMLElement {
   const li = document.createElement('li');
   li.className = 'suggestion';
   li.dataset.suggestionId = suggestion.id;
   const text = document.createElement('div');
   text.className = 'suggestion-text';
-  const title = document.createElement('a');
+  const title = document.createElement('span');
   title.className = 'suggestion-title';
-  title.textContent = suggestion.title;
-  title.href = suggestion.infoUrl;
-  title.target = '_blank';
-  title.rel = 'noopener';
-  const desc = document.createElement('span');
+  const link = (label: string, href: string): HTMLAnchorElement => {
+    const a = document.createElement('a');
+    a.textContent = label;
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  };
+  // The site's name links to the site; the text around it links to
+  // `infoUrl`.
+  const site = suggestion.siteLink;
+  const at = site ? suggestion.title.indexOf(site.text) : -1;
+  if (site && at >= 0) {
+    const before = suggestion.title.slice(0, at);
+    const after = suggestion.title.slice(at + site.text.length);
+    if (before) title.append(link(before, suggestion.infoUrl));
+    const siteA = link(site.text, site.url);
+    siteA.className = 'suggestion-site';
+    title.append(siteA);
+    if (after) title.append(link(after, suggestion.infoUrl));
+  } else {
+    title.append(link(suggestion.title, suggestion.infoUrl));
+  }
+  let desc: HTMLElement;
+  if (typeof suggestion.description === 'string') {
+    desc = document.createElement('span');
+    desc.append(...withBold(suggestion.description));
+  } else {
+    desc = document.createElement('ul');
+    for (const item of suggestion.description) {
+      const bullet = document.createElement('li');
+      bullet.append(...withBold(item));
+      desc.appendChild(bullet);
+    }
+  }
   desc.className = 'suggestion-description';
-  desc.textContent = suggestion.description;
   text.append(title, desc);
 
   const btn = document.createElement('button');

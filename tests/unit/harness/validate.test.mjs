@@ -48,13 +48,13 @@ function validate(...args) {
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, scripts };
 }
 
-test('every script in userscripts/examples validates clean', () => {
-  const { code, stdout, scripts } = validate('userscripts/examples');
+test('every script in userscripts/api-examples validates clean', () => {
+  const { code, stdout, scripts } = validate('userscripts/api-examples');
   const bad = [...scripts].filter(([, s]) => s.status !== 'ok');
   // Except one flagged on purpose: an @match naming a #hash never runs
   // here, while Violentmonkey runs it.
   assert.deepEqual(bad.map(([name, s]) => `${name}: ${s.lines[0]}`), [
-    'match-hash.user.js: @match https://jshute96.github.io/SourceMonkey/userscripts/examples/headers-match-hash/headers-match-hash.html#part names a #hash that @match can\'t see, so this script would never run on any page; use @include to match on the hash (in userscripts/examples/headers-match-hash/match-hash.user.js, line 7)',
+    'match-hash.user.js: @match https://jshute96.github.io/SourceMonkey/userscripts/api-examples/headers-match-hash/headers-match-hash.html#part names a #hash that @match can\'t see, so this script would never run on any page; use @include to match on the hash (in userscripts/api-examples/headers-match-hash/match-hash.user.js, line 7)',
   ]);
   assert.equal(code, 1);
   // Guard against the walker silently matching nothing.

@@ -1,6 +1,367 @@
 {
   "scripts": [
     {
+      "path": "api-examples/dialogs/dialogs.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/frames/every-frame.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/frames/frame-b-only.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/frames/top-only.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-clipboard/gm-clipboard.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-dom/gm-dom.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-download/gm-download.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-info/gm-info.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-log/gm-log.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-menu/gm-menu.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-notification/gm-notification.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-open-in-tab/gm-open-in-tab.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-resource/gm-resource.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-return-values/gm-return-values.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-storage/gm-storage.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-tab/gm-tab.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-value-listeners/gm-value-listeners.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/gm-xmlhttp/gm-xmlhttp.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-include-regex/exclude-flag-i.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-include-regex/glob-case.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-include-regex/regex-case.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-include-regex/regex-escaped.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-include-regex/regex-flag-i.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-include-regex/regex-slashes.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-inject-into/content.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-inject-into/page.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-match-hash/exclude-hash.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-match-hash/include-exact.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-match-hash/include-hash.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-match-hash/match-exact.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-match-hash/match-hash.user.js",
+      "category": "api-examples"
+    },
+    {
+      "path": "api-examples/headers-match-hash/match-regex.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-run-at/end.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-run-at/idle.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/headers-run-at/start.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/require-scope/content-world.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/require-scope/page-world.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/require-scope/relative/relative-require.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/resource-missing/resource-missing.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/run-at-context-menu/run-at-context-menu.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/unsafe-window/isolated.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/unsafe-window/ungranted.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/unsafe-window/unsafe-window.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/use-strict/strict-content.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/use-strict/strict-page.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/use-strict/with-require/own-after-lib.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/use-strict/with-require/strict-lib.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/window-close-focus/window-close-focus.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/window-onurlchange/window-onurlchange.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/xmlhttp-connect/connect-any.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/xmlhttp-connect/connect-example-com.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
+      "path": "api-examples/xmlhttp-connect/connect-none.user.js",
+      "category": "api-examples",
+      "site_icons": [
+        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
+      ]
+    },
+    {
       "path": "bad-examples/blank-lines.user.js",
       "category": "bad-examples",
       "site_icons": [
@@ -102,10 +463,6 @@
       "category": "bad-examples"
     },
     {
-      "path": "debugging/no-click-nav.user.js",
-      "category": "debugging"
-    },
-    {
       "path": "example.com/bold-on-hover.user.js",
       "category": "example.com",
       "site_icons": [
@@ -159,367 +516,6 @@
       "category": "example.com",
       "site_icons": [
         "site-icons/icon-jshute96.github.io_SourceMonkey_userscripts_example.com_example-icon.png"
-      ]
-    },
-    {
-      "path": "examples/dialogs/dialogs.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/frames/every-frame.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/frames/frame-b-only.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/frames/top-only.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-clipboard/gm-clipboard.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-dom/gm-dom.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-download/gm-download.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-info/gm-info.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-log/gm-log.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-menu/gm-menu.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-notification/gm-notification.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-open-in-tab/gm-open-in-tab.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-resource/gm-resource.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-return-values/gm-return-values.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-storage/gm-storage.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-tab/gm-tab.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-value-listeners/gm-value-listeners.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/gm-xmlhttp/gm-xmlhttp.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-include-regex/exclude-flag-i.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-include-regex/glob-case.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-include-regex/regex-case.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-include-regex/regex-escaped.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-include-regex/regex-flag-i.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-include-regex/regex-slashes.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-inject-into/content.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-inject-into/page.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-match-hash/exclude-hash.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-match-hash/include-exact.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-match-hash/include-hash.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-match-hash/match-exact.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-match-hash/match-hash.user.js",
-      "category": "examples"
-    },
-    {
-      "path": "examples/headers-match-hash/match-regex.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-run-at/end.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-run-at/idle.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/headers-run-at/start.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/require-scope/content-world.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/require-scope/page-world.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/require-scope/relative/relative-require.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/resource-missing/resource-missing.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/run-at-context-menu/run-at-context-menu.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/unsafe-window/isolated.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/unsafe-window/ungranted.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/unsafe-window/unsafe-window.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/use-strict/strict-content.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/use-strict/strict-page.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/use-strict/with-require/own-after-lib.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/use-strict/with-require/strict-lib.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/window-close-focus/window-close-focus.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/window-onurlchange/window-onurlchange.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/xmlhttp-connect/connect-any.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/xmlhttp-connect/connect-example-com.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
-      ]
-    },
-    {
-      "path": "examples/xmlhttp-connect/connect-none.user.js",
-      "category": "examples",
-      "site_icons": [
-        "site-icons/icon-jshute96.github.io_SourceMonkey_src_icons_icon-48.png"
       ]
     },
     {

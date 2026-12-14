@@ -20,7 +20,7 @@ real-browser end-to-end suite for everything that touches the
   `sourcemonkey` project.
   - The examples' specs are the compliance suite
     ([below](#examples--compliance-suite)).
-  - The standalone scripts' specs (`greasyfork/`, `debugging/`) use the
+  - The standalone scripts' specs (`greasyfork/`) use the
     `sourcemonkey/harness` fixture, as a userscript repo's would, on
     saved or made-up pages.
 - `tests/harness/*.spec.ts` — sm-dev and the fixture consumers import
@@ -55,7 +55,7 @@ real-browser end-to-end suite for everything that touches the
 
 `sm-dev validate` runs the install-time pipeline over files on disk
 with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
-`userscripts/examples/` and `userscripts/bad-examples/`.
+`userscripts/api-examples/` and `userscripts/bad-examples/`.
 
 - `validate`'s `userscripts/bad-examples/` expectations live in
   `tests/fixtures/bad-script-cases.mjs` and are shared with
@@ -283,7 +283,7 @@ It runs against real headless Chromium with `chrome.userScripts`,
       opening a tab, so a test that waits for that tab calls
       `closeCollectionsTabs` first.
   - `fixtureServer` (worker-scoped) — local HTTP server serving
-    `tests/fixtures/pages/` first, with `userscripts/examples/` mounted as
+    `tests/fixtures/pages/` first, with `userscripts/api-examples/` mounted as
     a fallback root so example pages are reachable at
     `${baseUrl}/<api>/page.html`. Some routes are not files:
     - `/__slow/<name>?ms=N` — delays a tiny JS/PNG response.
@@ -666,7 +666,7 @@ because they need mutable per-test routes that the shared
 
 ### Examples / compliance suite
 
-`userscripts/examples/<api>/` pairs a `page.html` with a `script.user.js`
+`userscripts/api-examples/<api>/` pairs a `page.html` with a `script.user.js`
 for each demoed API. The pages double as a manual exploration tool
 (serve them with `http-server` and click around) and as a
 cross-manager compliance reference (install the same `*.user.js`

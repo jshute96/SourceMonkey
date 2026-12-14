@@ -201,7 +201,7 @@ user before elaborating further. Default to action over planning.
   trailing args to the script; don't use `--`, pnpm passes it through
   literally):
   - `pnpm run test:e2e tests/e2e/injection.spec.ts`
-  - `pnpm run test:e2e:tm userscripts/examples/headers-run-at/headers-run-at.spec.ts`
+  - `pnpm run test:e2e:tm userscripts/api-examples/headers-run-at/headers-run-at.spec.ts`
     (and `test:e2e:vm` for the Violentmonkey project)
   - Playwright treats the trailing arg as a path filter; useful when
     you want the script's env/config (e.g. `--project=tampermonkey`)
@@ -239,13 +239,13 @@ user before elaborating further. Default to action over planning.
   concern (see `tests/e2e/` for the current split).
 
 ## Editing example userscripts
-- When adding an example under `userscripts/examples/`, follow the page
+- When adding an example under `userscripts/api-examples/`, follow the page
   skeleton and the "Adding a new example" checklist in
-  `userscripts/examples/README.md`: the footer, the `@name` prefix, the
+  `userscripts/api-examples/README.md`: the footer, the `@name` prefix, the
   `index.html` link and the regenerated `script_manifest.json` are easy
   to miss. `tests/unit/examples.test.mjs` checks them.
 - Adding, removing or renaming a script in a top-level directory of
-  `userscripts/` (such as `examples/` or `example.com/`) means updating
+  `userscripts/` (such as `api-examples/` or `example.com/`) means updating
   that directory's own `script_manifest.json`: `pnpm sm-dev manifest
   userscripts/<dir> --prune`.
 - Any script added, removed or renamed under `userscripts/`, or a changed

@@ -9,7 +9,7 @@ Deliberately broken userscripts (bad headers, syntax errors, failing
   expected outcomes are in `tests/fixtures/bad-script-cases.mjs`.
 - A line marked `>>> the error` in a file is where its error should be
   reported.
-- They're kept outside `examples/` so loading the examples doesn't load
+- They're kept outside `api-examples/` so loading the examples doesn't load
   them. Add this directory as its own SourceMonkey collection to try
   them.
 - Scripts whose header can't be read have no description, and one with

@@ -387,7 +387,7 @@ wasn't checked.
   See "GM_* APIs not yet in the catalog".
 
 The next items were checked against Tampermonkey 5.5.0 and
-Violentmonkey 2.49.0 with a throwaway `userscripts/examples/` probe script
+Violentmonkey 2.49.0 with a throwaway `userscripts/api-examples/` probe script
 (2026-10-04).
 
 - **`GM_setClipboard` ignores its callback** (`setclipboard-callback`:
@@ -603,7 +603,7 @@ extension `Origin` is removed by default. What's still open:
 - **Defaults are unmeasured.** Only `Origin` removal is defaulted;
   `Sec-Fetch-*` is left alone unless a script asks. Whether to match
   Tampermonkey's defaults instead needs TM's actual wire headers,
-  which `userscripts/examples/gm-xmlhttp/gm-xmlhttp-wire-headers.spec.ts`
+  which `userscripts/api-examples/gm-xmlhttp/gm-xmlhttp-wire-headers.spec.ts`
   reports as a test attachment under the `tampermonkey` project
   (`SM_PRINT_WIRE_HEADERS=1` prints it; see `docs/testing.md`).
 - **Redirects skip the surgery.** The rule matches the original URL,
@@ -1179,7 +1179,7 @@ See [docs/harness-design.md](docs/harness-design.md).
 The `dialog` command answers the page's JavaScript dialogs, "Leave
 site?", SourceMonkey's connection prompts and file choosers. Design:
 [docs/sm-dev-dialogs.md](docs/sm-dev-dialogs.md). To try them, use
-`userscripts/examples/dialogs/`, which has a button for each kind.
+`userscripts/api-examples/dialogs/`, which has a button for each kind.
 
 Known limits:
 

@@ -40,7 +40,7 @@ in other repos. Neither one builds `lib/` first.
 
 ```sh
 scripts/sm-dev --help
-pnpm sm-dev validate userscripts/examples
+pnpm sm-dev validate userscripts/api-examples
 ```
 
 ## Installing an unpacked build
@@ -91,7 +91,7 @@ Linux, macOS and Windows.
 
 ### Running the examples against other managers
 
-The examples suite (`userscripts/examples/`) can also run against
+The examples suite (`userscripts/api-examples/`) can also run against
 Tampermonkey or Violentmonkey, to compare how the managers behave. Each
 run starts a new browser with the manager loaded, so there's nothing to
 set up:
@@ -180,9 +180,9 @@ those runs passing.
   [greasyfork-testing/README.md](../greasyfork-testing/README.md).
 - `userscripts/`: userscripts, including examples and test helpers. See
   [userscripts/README.md](../userscripts/README.md).
-  - `userscripts/examples/`: example pages with their userscripts, which
+  - `userscripts/api-examples/`: example pages with their userscripts, which
     also serve as a test suite for comparing managers. See
-    [userscripts/examples/README.md](../userscripts/examples/README.md).
+    [userscripts/api-examples/README.md](../userscripts/api-examples/README.md).
   - `userscripts/example.com/`: example userscripts that run on
     example.com.
   - `userscripts/bad-examples/`: example userscripts with errors.
@@ -209,12 +209,12 @@ SKILL=skills/userscript-collections/scripts
 # Then set each new entry's "category" to its directory.
 pnpm sm-dev manifest --dir userscripts userscripts --prune
 # Each directory's own manifest.
-for dir in example.com greasyfork examples debugging bad-examples; do
+for dir in example.com greasyfork api-examples bad-examples; do
   pnpm sm-dev manifest userscripts/$dir --prune
 done
 # Icons for new scripts, then the tables.
 $SKILL/update_site_icons.py --root userscripts userscripts/<dir>/<script>.user.js
-for root in userscripts userscripts/example.com userscripts/examples userscripts/bad-examples; do
+for root in userscripts userscripts/example.com userscripts/api-examples userscripts/bad-examples; do
   $SKILL/update_readme.py --root $root
 done
 ```

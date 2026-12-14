@@ -14,12 +14,12 @@ Run these first — they're fast, they need no downloaded corpus, and
 they're the check that Node still agrees with the browser:
 
 ```sh
-scripts/sm-dev validate userscripts/examples userscripts/bad-examples
+scripts/sm-dev validate userscripts/api-examples userscripts/bad-examples
 ```
 
 | Suite | Result |
 |-------|--------|
-| `userscripts/examples/` | 21 scripts, all `ok` |
+| `userscripts/api-examples/` | 21 scripts, all `ok` |
 | `userscripts/bad-examples/` | 18 scripts: 6 `ok`, 12 `invalid` |
 
 - The bad-examples verdicts match `tests/e2e/bad-scripts.spec.ts` file

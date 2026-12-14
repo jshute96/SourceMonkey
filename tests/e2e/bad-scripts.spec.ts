@@ -15,13 +15,13 @@
 //      structural assertion in test #3 (the `.userscript-header`
 //      span MUST consume the trailing newline) is what guards it.
 //
-// A valid script from userscripts/examples/gm-info/ is also exercised by
+// A valid script from userscripts/api-examples/gm-info/ is also exercised by
 // the round-trip path so the test catches a regression that affects
 // well-formed scripts too.
 //
 // The directory lives at userscripts/bad-examples/ rather than under
-// userscripts/examples/ so the TM cross-manager sync (which walks
-// userscripts/examples/ only) never sees these files — TM refuses to
+// userscripts/api-examples/ so the TM cross-manager sync (which walks
+// userscripts/api-examples/ only) never sees these files — TM refuses to
 // install most of them and installs the rest inconsistently. The
 // separation also lets a developer add the dir as its own SM collection
 // and toggle it off without losing the good examples.
@@ -45,7 +45,7 @@ import {
 } from '../fixtures/bad-script-cases.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const GM_INFO_DIR = path.resolve(__dirname, '..', '..', 'userscripts', 'examples', 'gm-info');
+const GM_INFO_DIR = path.resolve(__dirname, '..', '..', 'userscripts', 'api-examples', 'gm-info');
 
 async function openViewer(extensionContext: BrowserContext, extensionId: string, scriptId: string): Promise<Page> {
   const page = await extensionContext.newPage();

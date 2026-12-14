@@ -108,7 +108,7 @@ export default defineConfig({
     },
     {
       name: 'tampermonkey',
-      testMatch: ['userscripts/examples/**/*.spec.ts'],
+      testMatch: ['userscripts/api-examples/**/*.spec.ts'],
       metadata: { manager: 'tampermonkey' },
       // A spec file's tests stay in one worker, in order, so its
       // scripts are installed into that worker's manager once.
@@ -116,7 +116,7 @@ export default defineConfig({
     },
     {
       name: 'violentmonkey',
-      testMatch: ['userscripts/examples/**/*.spec.ts'],
+      testMatch: ['userscripts/api-examples/**/*.spec.ts'],
       metadata: { manager: 'violentmonkey' },
       fullyParallel: false,
     },

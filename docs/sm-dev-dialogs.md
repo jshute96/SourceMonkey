@@ -290,7 +290,7 @@ T1.1  Connection permission
 ### Pickers
 
 Not built. What's known, from the dialogs example
-(`userscripts/examples/dialogs/`):
+(`userscripts/api-examples/dialogs/`):
 
 - **CDP can't hand a picker to sm-dev.**
   - While `Page.setInterceptFileChooserDialog` is on, Chrome sends

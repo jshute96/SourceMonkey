@@ -7,7 +7,7 @@
 # no such link, so this is it, and the `sm-dev` package.json script
 # runs it for `pnpm sm-dev`.
 #
-#   scripts/sm-dev start userscripts/examples/gm-storage/gm-storage.user.js
+#   scripts/sm-dev start userscripts/api-examples/gm-storage/gm-storage.user.js
 #   scripts/sm-dev --help
 #
 # Runs what lib/ has, and never builds it: a build swaps in a new lib/,

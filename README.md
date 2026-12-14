@@ -216,6 +216,7 @@ There are two collections of example userscripts:
   updates. Each one adds a line to a list on the page.
   - Install by adding this collection on the collections page:
     `https://jshute96.github.io/SourceMonkey/userscripts/example.com/script_manifest.json`.
+    After install, the collections page suggests adding it.
   - Then open [example.com](https://example.com/).
   - Or launch them in a test browser with `sm-dev`:
     ```sh
@@ -226,14 +227,14 @@ There are two collections of example userscripts:
 - **[Demo pages and scripts for each `GM` API and header](userscripts/README.md#userscript-api-and-header-demos)**
   each run on a page of their own, which shows what they did.
   - Install by adding this collection on the collections page:
-    `https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json`.
+    `https://jshute96.github.io/SourceMonkey/userscripts/api-examples/script_manifest.json`.
     After install, the collections page suggests adding it.
-  - Then open the [examples index page](https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html).
+  - Then open the [examples index page](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/index.html).
   - Or launch them in a test browser with `sm-dev`:
     ```sh
     npx sm-dev@latest start \
-      https://jshute96.github.io/SourceMonkey/userscripts/examples/script_manifest.json \
-      https://jshute96.github.io/SourceMonkey/userscripts/examples/index.html
+      https://jshute96.github.io/SourceMonkey/userscripts/api-examples/script_manifest.json \
+      https://jshute96.github.io/SourceMonkey/userscripts/api-examples/index.html
     ```
 
 The demo scripts form the beginnings of a **compliance test
@@ -262,7 +263,8 @@ This is the [agentic testing](#agentic-userscript-testing) process described abo
 
 Install the userscript [`Greasy Fork: Show SourceMonkey's userscript test results`](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/show-test-results.user.js)
 to **show these test results inline on Greasy Fork**, on script pages
-and search pages.
+and search pages. It's also in the Greasy Fork collection that the
+collections page suggests adding after install.
 
 See [greasyfork-testing/README.md](greasyfork-testing/README.md) for more details.
 

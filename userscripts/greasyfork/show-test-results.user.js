@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Greasy Fork: Show SourceMonkey's userscript test results
 // @namespace    https://github.com/jshute96/SourceMonkey
-// @version      0.8.4
-// @description  On Greasy Fork script pages, for scripts that have been tested with SourceMonkey, show the test results
+// @version      0.8.5
+// @description  On Greasy Fork pages, for scripts that have been tested with SourceMonkey, show the test results
 // @author       Jeff Shute <jshute@gmail.com>
 // @license      MIT
 // @match        https://greasyfork.org/*
