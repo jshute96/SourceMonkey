@@ -513,15 +513,41 @@ async function runOwnParseChecks(
   changed: Map<string, StoredScript>,
 ): Promise<void> {
   if (own.length === 0) return;
+  // A caller's copy can be older than the stored row. The sync reads
+  // its rows first and gets here later, and another pass can have
+  // stored its verdict on the same bytes in between. That pass is no
+  // longer in flight to join. Reusing its stored verdict here stops a
+  // second compile. The rows are compared without their bodies, and
+  // only the ones handed back are loaded whole: after an extension
+  // update `own` is the whole library.
+  const stored = await getRows(own.map((s) => scriptKey(s.id)));
+  const todo: StoredScript[] = [];
+  const reused: string[] = [];
+  for (const s of own) {
+    const current = stored[scriptKey(s.id)] as ScriptRow | undefined;
+    // Deleted since the caller read it: nothing to check or hand back.
+    if (!current) continue;
+    const key = parseCheckKey(s);
+    if (current.parseCheckedHash === key && parseCheckKey(current as StoredScript) === key) reused.push(s.id);
+    else todo.push(s);
+  }
+  if (reused.length > 0) {
+    const whole = await getMany(reused.map(scriptKey));
+    for (const id of reused) {
+      const row = whole[scriptKey(id)] as StoredScript | undefined;
+      if (row) changed.set(id, row);
+    }
+  }
+  if (todo.length === 0) return;
   // `prior` is deliberately undefined: the short-circuit it exists for
   // is the one the staleness filter already applied.
   //
-  // Capped rather than `Promise.all`: `own` is normally empty or tiny,
+  // Capped rather than `Promise.all`: `todo` is normally empty or tiny,
   // but the first sync after an extension update finds the whole
   // library stale at once (the version is part of the key), and each
   // compile composes a whole program in memory.
   const checked = await mapWithConcurrency(
-    own,
+    todo,
     PARSE_RECHECK_CONCURRENCY,
     (s) => applyParseCheck({ ...s }, undefined),
   );

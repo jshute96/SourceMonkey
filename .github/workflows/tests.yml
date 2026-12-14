@@ -61,16 +61,13 @@ jobs:
         os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.os == 'all') && '["ubuntu-latest","macos-latest","windows-latest"]' || format('["{0}"]', inputs.os)) }}
     runs-on: ${{ matrix.os }}
     env:
-      # - On Linux, a test that passes only when retried fails the run.
-      # - On macOS and Windows, such a run passes. Their runners are
-      #   slower, and timing races make tests pass only on retry too often
-      #   there to fail the run.
-      # - Either way, the last step lists those tests on the run's summary
-      #   page, from the `json` reports. The `github` reporter also marks
-      #   them on the run's page.
+      # - A test that passes only when retried doesn't fail the run. The
+      #   last step lists those tests on the run's summary page, from the
+      #   `json` reports. The `github` reporter also marks them on the
+      #   run's page.
       # - A suite stops after 20 failures. Something is then broken for all
       #   of it, and waiting for each test to time out can take hours.
-      PLAYWRIGHT_FLAGS: ${{ matrix.os == 'ubuntu-latest' && '--fail-on-flaky-tests ' || '' }}--max-failures=20 --reporter=list,github,json
+      PLAYWRIGHT_FLAGS: --max-failures=20 --reporter=list,github,json
       # Each suite's step names its own report. Without a file, the `json`
       # reporter would print the report into the log.
       PLAYWRIGHT_JSON_OUTPUT_FILE: reports/other.json

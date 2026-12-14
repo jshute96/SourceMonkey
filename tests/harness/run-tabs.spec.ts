@@ -503,12 +503,15 @@ test('start, update and load give a page --timeout-seconds to load, and only war
   });
   const a = write('A');
   const b = write('B');
-  const lines = await driveCli([a, page, '--timeout-seconds', '1'], [
-    ['did not finish loading within 1s', () => { touch(a); return 'update --timeout-seconds 1'; }],
-    ['did not finish loading within 1s', `load ${b} --timeout-seconds 1`],
-    ['did not finish loading within 1s', 'exit'],
+  // 2s, not 1s. On a slow runner a reload can take a second just to
+  // start loading. sm-dev then reports that the page could not be
+  // reloaded, rather than the warning this test expects.
+  const lines = await driveCli([a, page, '--timeout-seconds', '2'], [
+    ['did not finish loading within 2s', () => { touch(a); return 'update --timeout-seconds 2'; }],
+    ['did not finish loading within 2s', `load ${b} --timeout-seconds 2`],
+    ['did not finish loading within 2s', 'exit'],
   ]);
-  expect(lines.filter((l) => /^\[sm-dev\] T1 did not finish loading within 1s: /.test(l))).toHaveLength(3);
+  expect(lines.filter((l) => /^\[sm-dev\] T1 did not finish loading within 2s: /.test(l))).toHaveLength(3);
   expect(lines.some((l) => /Navigation failed|could not be reloaded/.test(l))).toBe(false);
 });
 

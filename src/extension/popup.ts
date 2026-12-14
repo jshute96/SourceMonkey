@@ -270,9 +270,11 @@ function render(v: PopupView | null): void {
   const scrolling = scriptsEl.scrollHeight > scriptsEl.clientHeight;
   const bannersHeight = bannersEl.offsetHeight;
   const anchor = listShown ? topAnchor() : null;
+  const focus = focusedControl();
   try {
     draw(v);
   } finally {
+    restoreFocus(focus);
     scriptsEl.scrollTop = scrollTop;
     const grew = bannersEl.offsetHeight - bannersHeight;
     if (grew !== 0 && listShown && holdRows) keepListInPlace(grew, scrollTop, listHeight, scrolling);
@@ -288,6 +290,37 @@ function render(v: PopupView | null): void {
       updateVersionMenu(btn, btn && v ? versionMenuModel(v, key) : null, VERSION_MENU_ACTIONS);
     }
   }
+}
+
+// The redraw replaces every row and collection heading, which would
+// drop keyboard focus on <body> whenever the popup redraws, such as
+// from a toggle's storage write arriving after the user moved on.
+// Focus goes back to the same control in the new copy: same row or
+// heading, and the same place among its controls with that tag and
+// those classes (a row's menu commands are all alike).
+interface FocusedControl { holder: string; selector: string; index: number }
+
+function focusedControl(): FocusedControl | null {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !scriptsEl.contains(active)) return null;
+  const owner = active.closest<HTMLElement>('.row[data-script-id], .group-head[data-collection-id]');
+  if (!owner) return null;
+  const holder = owner.classList.contains('row')
+    ? `.row[data-script-id="${CSS.escape(owner.dataset.scriptId!)}"]`
+    : `.group-head[data-collection-id="${CSS.escape(owner.dataset.collectionId!)}"]`;
+  const classes = [...active.classList].map((c) => `.${CSS.escape(c)}`).join('');
+  const selector = `${active.tagName.toLowerCase()}${classes}`;
+  const index = [...owner.querySelectorAll(selector)].indexOf(active);
+  return { holder, selector, index };
+}
+
+function restoreFocus(f: FocusedControl | null): void {
+  if (!f) return;
+  const active = document.activeElement;
+  // Focus moved on to something the redraw kept.
+  if (active && active !== document.body && active.isConnected) return;
+  const owner = scriptsEl.querySelector(f.holder);
+  owner?.querySelectorAll<HTMLElement>(f.selector)[f.index]?.focus({ preventScroll: true });
 }
 
 // The redraw replaces every row, which leaves Chrome's own scroll

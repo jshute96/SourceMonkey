@@ -299,6 +299,11 @@ fingerprint, and a pass that finds one already running joins it and
 takes its result. Same row, moved again, is a different key and
 therefore different work.
 
+- The sync reads its rows before it reaches the gate. If the deferred
+  check stored its verdict in between, nothing is in flight to join.
+- Before compiling, a pass therefore re-reads the stored rows, and
+  takes a verdict already stored for the same fingerprint instead.
+
 ### If the worker dies first
 
 The row stays unchecked, and that is all: it carries no

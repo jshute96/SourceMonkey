@@ -474,6 +474,15 @@ Every pill has a tooltip:
   - Done by hand: the redraw replaces every row, which leaves Chrome's
     own scroll anchoring nothing to hold on to, so that is turned off
     for the list.
+- **A redraw keeps keyboard focus** (`restoreFocus` in `popup.ts`).
+  - The redraw moves focus to the same control in the new copy of its
+    row or collection heading: same tag and classes, and the same place
+    among the controls that share them.
+  - Otherwise focus would fall to the page whenever a redraw came, such
+    as a toggle's storage write landing after Escape had put focus back
+    on a versions button.
+  - A control whose classes change with the redraw (a pill whose
+    status changed) isn't found, and focus falls to the page.
 
 ### A banner that appears under the pointer
 

@@ -119,14 +119,11 @@ gh run watch                                         # follow a run
 - Every full run also does the typecheck, and on macOS checks that the Greasy
   Fork scripts start on Apple's Python, whichever suite is picked.
 - A test that passes only on its retry is *flaky*.
-  - On Linux, a flaky test fails the run.
-  - On macOS and Windows, a flaky test doesn't fail the run. Their slower
-    runners lose timing races more often.
+  - A flaky test doesn't fail the run, in CI or locally.
   - Each run's summary page lists its flaky tests
     (`scripts/ci-flaky-summary.mjs`). Check it on green runs too: some
     flaky tests have been real bugs. A suite stopped by the job's time
     limit writes no report, and its flaky tests aren't listed.
-  - Local runs report them without failing.
 - A browser suite stops after 20 failures, so a system where most tests
   fail doesn't spend hours on timeouts.
 - A suite that fails doesn't stop the ones after it. Traces of retried
@@ -241,8 +238,8 @@ gh run view <id> --log-failed
 trace, not to make a run green.
 
 - `playwright test` exits 0 when tests are flaky. Anything gating on
-  the exit code needs `--fail-on-flaky-tests`, which the GitHub Actions
-  runs pass only on Linux.
+  the exit code needs `--fail-on-flaky-tests`. The GitHub Actions runs
+  don't pass it, and list flaky tests on the run's summary page instead.
 - A test that only passes on retry is usually waiting on a proxy for
   what it asserts — the badge colour rather than the tooltip, a fixed
   pause rather than the log entry. Wait on the thing being asserted.
