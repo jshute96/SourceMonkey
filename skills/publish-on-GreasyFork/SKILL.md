@@ -42,12 +42,9 @@ here. Some repos also keep symlinks to them (for example in their own
 | `serve-files.py` | Serves local files (images, `--code-upload`) to the userscript for a short time. `greasyfork-url.py` starts it; don't run it yourself. |
 
 They work on the repo holding the working directory (its git root), so
-run them from inside the repo whose scripts you're publishing. Script
-paths given to `import`, `match`, `link` and `raw-url` are read relative
-to that root, the way the manifest spells them. File options
-(`--code-file`, `--extract-from-doc`, `--library` and the like) are
-ordinary paths, read relative to the working directory, so the examples
-below assume you're at the repo root.
+run them from inside the repo whose scripts you're publishing. All paths
+they're given are ordinary paths, read relative to the working
+directory. The examples below assume you're at the repo root.
 
 On Windows, put `python` before each script's path
 (`python "${CLAUDE_SKILL_DIR}/scripts/greasyfork-url.py" ...`). Running a script by
@@ -102,12 +99,18 @@ the `<id>-<slug>` from the user page's URL, like `1234567-jane-doe`.
 ## Recording IDs: with or without a manifest
 
 **Use a manifest when the repo has a `script_manifest.json`** at its
-root, or its instructions say to keep one. `link` then records each
+root or in a subdirectory (see below), or its instructions say to keep
+one. `link` then records each
 published script's id and URL there, and `--code-file` reads it to
 rewrite library `@require`s. Without one, everything except `link` and
 that rewrite still works: `match` prints each script's id, for you to
 record wherever the repo keeps such things (or nowhere; the id is also
 in the script's Greasy Fork URL).
+
+For a manifest in a subdirectory, pass `--manifest <path>` to both
+scripts (before the command, for `greasyfork-scripts.py`), as in
+`greasyfork-scripts.py --manifest userscripts/script_manifest.json link`.
+The manifest's entries are relative to its own directory.
 
 ### The manifest's Greasy Fork fields
 

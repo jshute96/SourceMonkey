@@ -71,8 +71,8 @@ Usage:
   update_readme.py --root DIR       # another collection repo with the same layout
 
 The collection is the git checkout holding the working directory, unless
---root names another. The `GF` column (links to Greasy Fork) appears
-only when some entry has a `greasyfork` field.
+--root names another. A table has the `GF` column (links to Greasy Fork)
+only when one of its entries has a `greasyfork` field.
 """
 
 import argparse
@@ -144,9 +144,6 @@ def parse_placeholder(text):
 # start with an icons column.
 SCRIPT_HEADER = [['{icons}', 'Script', 'Doc', 'GF', 'Description'],
                  [':---:', '---', '---', '---', '---']]
-# Set in main(): whether any entry is on Greasy Fork, so the GF column
-# is worth showing.
-SHOW_GF = True
 
 
 def icon_column_header(rows):
@@ -167,25 +164,26 @@ LIBRARY_HEADER = [['Library', 'Doc', 'GF', 'Description'],
                   ['---', '---', '---', '---']]
 
 
-def table_line(cells, show_doc=True):
-  """A Markdown table line from its cells, dropping `GF` unless shown,
-  and `Doc` when `show_doc` is false."""
+def table_line(cells, show_doc=True, show_gf=True):
+  """A Markdown table line from its cells, dropping `Doc` when `show_doc`
+  is false and `GF` when `show_gf` is false."""
   doc, gf, description = cells[-3:]
-  cells = cells[:-3] + ([doc] if show_doc else []) + ([gf] if SHOW_GF else []) + [description]
+  cells = cells[:-3] + ([doc] if show_doc else []) + ([gf] if show_gf else []) + [description]
   return '| ' + ' | '.join(cells) + ' |'
 
 
 def table_lines(header, rows, icons=False):
   """The header lines and `rows` (lists of cells) as one table.
 
-  The Doc column is left out when no row links a doc, and with `icons`
-  (the first column is the site icons), so is that column when no row
-  has any.
+  The Doc column is left out when no row links a doc, and the GF column
+  when no row links a Greasy Fork copy. With `icons` (the first column
+  is the site icons), so is that column when no row has any.
   """
   show_doc = any(row[-3] for row in rows)
+  show_gf = any(row[-2] for row in rows)
   if icons and not any(row[0] for row in rows):
     header, rows = [cells[1:] for cells in header], [cells[1:] for cells in rows]
-  return [table_line(cells, show_doc) for cells in header + rows]
+  return [table_line(cells, show_doc, show_gf) for cells in header + rows]
 
 
 def parse_manifest(data):
@@ -602,7 +600,7 @@ def main():
                            'the working directory)')
   args = parser.parse_args()
 
-  global REPO_ROOT, MANIFEST, README, SHOW_GF
+  global REPO_ROOT, MANIFEST, README
   if args.root:
     REPO_ROOT = args.root.resolve()
     MANIFEST = REPO_ROOT / 'script_manifest.json'
@@ -617,10 +615,6 @@ def main():
       sys.exit(f'{own.name}: {entry["path"]}: listed but not found')
   old = README.read_text(encoding='utf-8')
   tables = placeholders(old)
-  shown = [entry for p in tables
-           for entry in (manifest_libraries(p['manifest']) if p.get('libraries')
-                         else manifest_entries(p['manifest'], p['categories']))]
-  SHOW_GF = any(entry.get('greasyfork') for entry in shown)
   new = render(old, tables)
   docs = doc_title_updates(scripts)
 

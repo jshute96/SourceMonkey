@@ -49,10 +49,10 @@ These userscripts run on Greasy Fork pages.
 Manifest: [`script_manifest.json`](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/script_manifest.json), Source dir: [`greasyfork/`](greasyfork/)
 
 <!-- update_readme.py category=greasyfork -->
-| Site | Script | Doc | Description |
-| :---: | --- | --- | --- |
-| <img src="site-icons/greasyfork.org_script_versions_new.png" width="16" height="16" alt=""> | [Greasy Fork: Fill post/update/import forms from URL parameters](greasyfork/prefill-forms-from-hash.user.js) | [doc](greasyfork/prefill-forms-from-hash.md) | Fills Greasy Fork's new script, new version, and import script forms from URL parameters, so scripts can open them pre-filled. |
-| <img src="site-icons/greasyfork.org.png" width="16" height="16" alt=""> | [Greasy Fork: Show SourceMonkey's userscript test results](greasyfork/show-test-results.user.js) | [doc](greasyfork/show-test-results.md) | On Greasy Fork pages, for scripts that have been tested with SourceMonkey, show the test results |
+| Site | Script | Doc | GF | Description |
+| :---: | --- | --- | --- | --- |
+| <img src="site-icons/greasyfork.org_script_versions_new.png" width="16" height="16" alt=""> | [Greasy Fork: Fill post/update/import forms from URL parameters](greasyfork/prefill-forms-from-hash.user.js) | [doc](greasyfork/prefill-forms-from-hash.md) | [GF](https://greasyfork.org/scripts/610782-greasy-fork-fill-post-update-import-forms-from-url-parameters) | Fills Greasy Fork's new script, new version, and import script forms from URL parameters, so scripts can open them pre-filled. |
+| <img src="site-icons/greasyfork.org.png" width="16" height="16" alt=""> | [Greasy Fork: Show SourceMonkey's userscript test results](greasyfork/show-test-results.user.js) | [doc](greasyfork/show-test-results.md) | [GF](https://greasyfork.org/scripts/610781-greasy-fork-show-sourcemonkey-s-userscript-test-results) | On Greasy Fork pages, for scripts that have been tested with SourceMonkey, show the test results |
 
 ## Userscript API and header demos
 

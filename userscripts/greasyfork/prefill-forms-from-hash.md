@@ -23,7 +23,7 @@ Use the
 skill or the
 [greasyfork-url.py](https://github.com/jshute96/SourceMonkey/blob/main/skills/publish-on-GreasyFork/scripts/greasyfork-url.py)
 script to open the forms. They're installed as part of
-[SourceMonkey's development tools](https://github.com/jshute96/SourceMonkey#userscript-development-tools).
+[SourceMonkey's development tools](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development.md).
 They open each form through
 [a status page](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/open-prefilled-form.html),
 which checks that this userscript is installed and that you're signed in

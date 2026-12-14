@@ -561,6 +561,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/page-writes.test.mjs` | No page-only module imports a store writer directly or writes storage itself |
 | `tests/unit/userscripts-collection.test.mjs` | `userscripts/script_manifest.json` lists every userscript by directory, each directory has its own manifest, and the README tables are current |
 | `tests/unit/greasyfork-url-browser.test.mjs` | The browser command `greasyfork-url.py` runs on Linux, macOS and Windows, and its errors when there's no Chrome |
+| `tests/unit/greasyfork-tools.test.mjs` | The Greasy Fork publishing tools' paths and manifests: raw URLs, imports, `@require` rewrites, `match` and `link` |
 | `tests/unit/convert-to-file-pointer.test.mjs` | install-in-Tampermonkey's pointer script: the header it keeps, the local `@require` it adds, and scripts it refuses |
 | `tests/unit/examples.test.mjs` | Example pages keep the footer, scripts are named `SourceMonkey example: <dir>: …`, each dir is linked from the index |
 | `tests/unit/eval-hook.test.mjs` | Where the eval hook goes in a program, and the keys it's kept under |

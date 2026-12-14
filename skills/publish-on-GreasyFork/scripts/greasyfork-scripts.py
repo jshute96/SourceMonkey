@@ -115,6 +115,10 @@ class Manifest:
 
   def __init__(self, path: Path):
     self.path = path
+    # Entry paths are relative to the manifest's own directory, which is
+    # the repo root for the default manifest but not for one named with
+    # `--manifest` in a subdirectory.
+    self.base = Path(os.path.abspath(path)).parent
     self.data = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(self.data, dict):
       raw_scripts, raw_libraries = self.data.get("scripts"), self.data.get("libraries", [])
@@ -238,8 +242,9 @@ def rewrite_requires(source: str, manifest: "Manifest | None") -> tuple:
   if unmapped:
     where = (f"add the library to {manifest.path.name} with a github_url and a "
              "published greasyfork.latest_version_url" if manifest else
-             "with no script_manifest.json to map it from, change the @require "
-             "to the library's Greasy Fork version URL in the posted copy")
+             "with no script_manifest.json at the repo root to map it from, pass "
+             "--manifest to name the repo's manifest, or change the @require to "
+             "the library's Greasy Fork version URL in the posted copy")
     raise SystemExit("error: no Greasy Fork library recorded for @require "
                      + ", ".join(unmapped) + "\n  " + where)
   return rewritten, changed
@@ -294,21 +299,46 @@ def header_field(path: Path, pattern: re.Pattern) -> str:
   return match.group(1) if match else ""
 
 
-def local_scripts(entries: list) -> list:
-  """(manifest entry, @name, @version) for each script entry."""
+def local_scripts(entries: list, base: Path) -> list:
+  """(manifest entry, @name, @version) for each script entry.
+
+  `base` is the directory entry paths are relative to: the manifest's, or
+  the repo root when there's no manifest.
+  """
   found = []
   for entry in entries:
-    full = REPO_ROOT / entry["path"]
+    full = base / entry["path"]
     found.append((entry,
                   header_field(full, NAME_HEADER),
                   header_field(full, VERSION_HEADER)))
   return found
 
 
-def relative_path(given: str) -> str:
-  """A command-line path as the manifest spells it: relative to the repo."""
-  path = Path(given)
-  return (path.resolve().relative_to(REPO_ROOT) if path.is_absolute() else path).as_posix()
+def relative_path(given: str, base: Path) -> str:
+  """A command-line path as the manifest spells it.
+
+  Command-line paths are ordinary paths, relative to the working
+  directory, and manifest paths are relative to `base`, the manifest's
+  directory.
+  - `relpath` tidies `./` and `..` without following symlinks, so a
+    path through a linked directory keeps the spelling the manifest uses.
+  - When that spelling leaves `base`, the two may only have been spelled
+    through different symlinks, so the real paths are tried too. A path
+    that is outside `base` either way keeps its `../` spelling, which a
+    manifest entry can use too.
+  - On Windows, a path on another drive than `base` has no relative
+    spelling. It comes back absolute, and matches no entry.
+  """
+  full = local_path(given)
+  try:
+    spelled = os.path.relpath(full, base)
+    if spelled.split(os.sep)[0] == os.pardir:
+      real = os.path.relpath(full.resolve(), base.resolve())
+      if real.split(os.sep)[0] != os.pardir:
+        spelled = real
+  except ValueError:
+    return full.as_posix()
+  return Path(spelled).as_posix()
 
 
 def all_userscripts() -> list:
@@ -338,7 +368,7 @@ def selected(manifest: "Manifest | None", only: list) -> tuple:
   """
   if not only:
     return (manifest.entries, manifest.libraries) if manifest else (all_userscripts(), [])
-  wanted = [relative_path(path) for path in only]
+  wanted = [relative_path(path, manifest.base if manifest else REPO_ROOT) for path in only]
   if manifest:
     entries, library_list = manifest.entries, manifest.libraries
   else:
@@ -351,30 +381,31 @@ def selected(manifest: "Manifest | None", only: list) -> tuple:
           [libraries[path] for path in wanted if path in libraries])
 
 
-def repo_path(source: str) -> Path:
-  """A path naming a file in the repo, as the commands spell one.
+def local_path(source: str) -> Path:
+  """A file named on the command line, as an absolute path.
 
-  Relative paths are read against the repo root rather than the working
-  directory, so `sites/foo/bar.user.js` means the same thing from
-  anywhere — which is how the manifest spells a path too.
+  Like any shell path, a relative one is read against the working
+  directory. The error names the path as given, which is what the
+  person can check.
   """
-  full = (Path(source) if Path(source).is_absolute() else REPO_ROOT / source).resolve()
+  full = Path(os.path.abspath(source))
   if not full.is_file():
-    raise SystemExit(f"error: no such file: {full}")
+    raise SystemExit(f"error: no such file: {source}")
   return full
 
 
 def raw_url(source: str, branch: str) -> str:
   """Build the raw.githubusercontent.com URL that serves a local script.
 
-  `source` is a path, repo-relative or absolute inside the repo; a URL
-  passes through unchanged, so callers can take either from a user.
-  Assembled from the `origin` remote, the branch, and the path — nothing
-  is fetched, so an unpushed file gets a URL that 404s.
+  `source` is a path to a file in the repo; a URL passes through
+  unchanged, so callers can take either from a user. Assembled from the
+  `origin` remote, the branch, and the path — nothing is fetched, so an
+  unpushed file gets a URL that 404s.
   """
   if "://" in source:
     return source
-  full = repo_path(source)
+  # Resolved, since REPO_ROOT is: git reports the checkout's real path.
+  full = local_path(source).resolve()
   try:
     relative = full.relative_to(REPO_ROOT)
   except ValueError:
@@ -435,7 +466,7 @@ def same_code(posted: str, local: str) -> bool:
   return normalized(posted) == normalized(local)
 
 
-def library_code_differs(entry: dict, remote: dict):
+def library_code_differs(entry: dict, remote: dict, base: Path):
   """True/False for 'posted code differs from the local file', or None if unknown.
 
   A library edited locally and never published is the trap this catches:
@@ -443,13 +474,13 @@ def library_code_differs(entry: dict, remote: dict):
   `match` notices, and the next script posted against it silently pins a
   library version without the change.
   """
-  local_path = REPO_ROOT / entry["path"]
-  if not local_path.is_file():
+  file = base / entry["path"]
+  if not file.is_file():
     return None
   posted = fetch_text(remote["code_url"])
   if posted is None:
     return None
-  return not same_code(posted, local_path.read_text(encoding="utf-8", errors="replace"))
+  return not same_code(posted, file.read_text(encoding="utf-8", errors="replace"))
 
 
 def published(api_base: str, user: str) -> list:
@@ -606,8 +637,9 @@ def cmd_match(args) -> None:
   manifest = load_manifest(args.manifest)
   user = greasyfork_user(args, manifest)
   scripts, library_entries = selected(manifest, args.paths)
+  base = manifest.base if manifest else REPO_ROOT
   pairs, unpublished, orphans = match_up(
-      local_scripts(scripts), published(args.api_base, user))
+      local_scripts(scripts, base), published(args.api_base, user))
   libraries = match_libraries(args.api_base, library_entries,
                               args.site_base, user)
 
@@ -650,7 +682,7 @@ def cmd_match(args) -> None:
       # The recorded URLs being current says nothing about whether the code
       # behind them is: a library edited locally and never published looks
       # perfectly matched. Compare the posted code with the file on disk.
-      differs = library_code_differs(entry, remote)
+      differs = library_code_differs(entry, remote, base)
       notes = ""
       if manifest is None:
         pass
@@ -718,7 +750,7 @@ def record_library_ids(manifest: "Manifest", pairs: list, dry_run: bool) -> bool
   wrote = False
   by_path = {entry["path"]: entry for entry in manifest.libraries}
   for path, value in pairs:
-    path = relative_path(path)
+    path = relative_path(path, manifest.base)
     entry = by_path.get(path)
     if entry is None:
       raise SystemExit(
@@ -742,11 +774,12 @@ def cmd_link(args) -> None:
   if manifest is None:
     raise SystemExit(
       f"error: no manifest at {MANIFEST}, so there's nowhere to record ids. "
-      "`match` shows each script's id, to record however this repo keeps them.")
+      "Pass --manifest to name one elsewhere, or use `match` to show each "
+      "script's id, to record however this repo keeps them.")
   user = greasyfork_user(args, manifest)
   ids_recorded = record_library_ids(manifest, args.library_id or [], args.dry_run)
   scripts, library_entries = selected(manifest, args.paths)
-  pairs, _, _ = match_up(local_scripts(scripts), published(args.api_base, user))
+  pairs, _, _ = match_up(local_scripts(scripts, manifest.base), published(args.api_base, user))
   changed = []
   for entry, _, _, remote in pairs:
     if entry not in manifest.entries:
@@ -800,7 +833,8 @@ def main() -> int:
   parser.add_argument("--site-base", default=DEFAULT_SITE_BASE,
                       help=f"host serving the site's pages (default {DEFAULT_SITE_BASE})")
   parser.add_argument("--manifest", type=Path,
-                      help="script manifest to read and record ids in "
+                      help="script manifest to read and record ids in; its entries are "
+                           "relative to its own directory "
                            "(default: script_manifest.json at the repo root, if there is one)")
   # Not required: with no subcommand, show the full help — the bare
   # usage line argparse prints instead says nothing about what the
@@ -841,7 +875,7 @@ def main() -> int:
                   "path. This is what Greasy Fork's import form fetches to make "
                   "an auto-updating copy. Nothing is fetched here, so a file that "
                   "hasn't been pushed still gets a URL, one that 404s.")
-  raw_parser.add_argument("paths", nargs="+", help="local script paths, repo-relative")
+  raw_parser.add_argument("paths", nargs="+", help="local script paths")
   raw_parser.add_argument("--branch", default="main",
                           help="branch the URL points into (default main)")
   raw_parser.set_defaults(func=cmd_raw_url)

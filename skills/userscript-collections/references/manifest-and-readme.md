@@ -36,7 +36,8 @@ path string, or an object with:
   real favicon when logged in (the temp browser never is).
 * `greasyfork`: the script's Greasy Fork id and URL, for a collection
   that publishes there. Written by the `publish-on-GreasyFork` skill;
-  `update_readme.py` links it in the `GF` column.
+  `update_readme.py` links it in the `GF` column, which a table has
+  only when one of its entries is on Greasy Fork.
 
 ### `libraries`
 

@@ -14,9 +14,6 @@ otherwise it shows what to fix, such as installing the userscript, since
 nothing here can see that the form came up blank. --direct uses the form's own
 URL, as --print does unless --no-direct is given.
 
-Relative paths for import are read against the repo root: the git checkout
-holding the working directory.
-
 Each subcommand's own options are listed further down; the options above
 are shared and can go on either side of the subcommand.
 
@@ -53,10 +50,11 @@ Greasy Fork's own button.
   Greasy Fork rejects a raw.githubusercontent.com @require, so --code-file
   rewrites each one naming a library to that library's recorded
   latest_version_url before inlining the code. The mapping comes from the
-  repo's script_manifest.json, if it has one (a library's `github_url` and
-  its `greasyfork.latest_version_url`); a GitHub @require with no library
-  entry (or no manifest) is an error rather than a silent pass-through. --no-rewrite-requires posts
-  the file verbatim, unchecked.
+  repo's script_manifest.json at its root, or the one --manifest names (a
+  library's `github_url` and its `greasyfork.latest_version_url`); a GitHub
+  @require with no library entry (or no manifest) is an error rather than a
+  silent pass-through. --no-rewrite-requires posts the file verbatim,
+  unchecked.
 
   --code-upload and import hand Greasy Fork the file as it stands, with no
   chance to rewrite anything on the way, so a local path there is only
@@ -140,7 +138,7 @@ def from_doc(doc_path: str) -> tuple[str, list[str]]:
   return load_sibling("extract-description.py").description_and_images(Path(doc_path))
 
 
-def code_for_greasyfork(path_str: str, rewrite: bool) -> str:
+def code_for_greasyfork(path_str: str, rewrite: bool, manifest: str | None) -> str:
   """The script's source as it should be posted to Greasy Fork.
 
   Scripts may @require shared helpers from raw.githubusercontent.com,
@@ -149,7 +147,8 @@ def code_for_greasyfork(path_str: str, rewrite: bool) -> str:
   instead, and then the result is checked for any @require that still
   wouldn't work for someone installing from Greasy Fork. Both come from
   greasyfork-scripts.py, reading the same manifest, so the two tools
-  can't disagree about which version a script requires.
+  can't disagree about which version a script requires. `manifest` is
+  the --manifest path, or None for the one at the repo root.
   """
   source = read_text(path_str)
   if not rewrite:
@@ -157,7 +156,8 @@ def code_for_greasyfork(path_str: str, rewrite: bool) -> str:
     # don't second-guess it either.
     return source
   module = load_sibling("greasyfork-scripts.py")
-  source, changed = module.rewrite_requires(source, module.load_manifest())
+  source, changed = module.rewrite_requires(
+      source, module.load_manifest(Path(manifest) if manifest else None))
   for old_url, new_url in changed:
     print(f"@require rewritten for Greasy Fork:\n  {old_url}\n  -> {new_url}", file=sys.stderr)
   module.check_publishable(source, path_str)
@@ -192,25 +192,18 @@ def library_fields(path_str: str) -> tuple[str, str, str | None]:
   return name, description, str(doc) if doc.is_file() else None
 
 
-def check_requires_of(path_str: str, what: str, repo_relative: bool = False) -> None:
+def check_requires_of(path_str: str, what: str) -> None:
   """Check a file we're handing to Greasy Fork whole, without rewriting.
 
   Uploads and imports post the file as it stands — Greasy Fork fetches
   or reads it itself, so there's no opportunity to fix a library
-  @require on the way. A repo path is read and checked; a URL is left
+  @require on the way. A local path is read and checked; a URL is left
   alone, since checking it would mean fetching it.
-
-  `repo_relative` says how to read the path: import names files the way
-  the manifest does, relative to the repo root whatever the working
-  directory is, while --code-upload takes an ordinary path from the
-  shell. Reading an import's path the second way would break the
-  command anywhere but the repo root, where it used to work.
   """
   if "://" in path_str:
     return
   module = load_sibling("greasyfork-scripts.py")
-  path = str(module.repo_path(path_str)) if repo_relative else path_str
-  module.check_publishable(read_text(path), what)
+  module.check_publishable(read_text(str(module.local_path(path_str))), what)
 
 
 def read_text(path_str: str) -> str:
@@ -333,7 +326,7 @@ def script_params(args) -> list[tuple[str, str]]:
   if sum(code_sources) > 1:
     raise SystemExit("error: pass only one of --code-file, --code-url, --code-upload")
   if args.code_file:
-    params.append(("code", code_for_greasyfork(args.code_file, args.rewrite_requires)))
+    params.append(("code", code_for_greasyfork(args.code_file, args.rewrite_requires, args.manifest)))
   elif args.code_url:
     params.append(("code_url", args.code_url))
   elif args.code_upload:
@@ -526,6 +519,7 @@ def main() -> int:
     sub.add_argument("--print", dest="print_only", action="store_true", default=argparse.SUPPRESS, help=visible("print the URL, don't launch a browser"))
     sub.add_argument("--direct", action=argparse.BooleanOptionalAction, default=argparse.SUPPRESS, help=visible("open the form itself, skipping the status page that shows what to fix first (default: on with --print)"))
     sub.add_argument("--opener-page", metavar="URL", default=argparse.SUPPRESS, help=visible("the page to open first, as a URL or a local file, such as a changed copy to test (default: the one on GitHub Pages)"))
+    sub.add_argument("--manifest", metavar="FILE", default=argparse.SUPPRESS, help=visible("script manifest whose libraries --code-file's @require rewrite reads (default: script_manifest.json at the repo root, if there is one)"))
     sub.add_argument("--browser", default=argparse.SUPPRESS, help=visible('browser to open the URL with, as a command name or path, with no arguments (default: google-chrome on Linux, `open -a "Google Chrome"` on macOS, Chrome\'s chrome.exe on Windows)'))
 
   COMMON_DEFAULTS = {
@@ -536,6 +530,7 @@ def main() -> int:
     "direct": None,
     "opener_page": OPENER_URL,
     "browser": None,
+    "manifest": None,
   }
 
   add_common_options(parser)
@@ -599,7 +594,7 @@ def main() -> int:
   add_hidden_help(import_parser)
   add_common_options(import_parser, documented=False)
   import_parser.add_argument("urls", nargs="+", metavar="SOURCE",
-                             help="scripts to import: repo-relative paths, or source URLs")
+                             help="scripts to import: local paths, or source URLs")
   import_parser.add_argument("--branch", default="main",
                              help="branch a path's raw URL points into (default main)")
   import_parser.add_argument("--language", choices=["detect", "js", "css"], help="script language")
@@ -627,7 +622,7 @@ def main() -> int:
     # Greasy Fork fetches these from GitHub and keeps syncing from them,
     # so whatever @require lines are in the file are what its users get.
     for source in args.urls:
-      check_requires_of(source, source, repo_relative=True)
+      check_requires_of(source, source)
     params = [("urls", "\n".join(source_url(s, args.branch) for s in args.urls))]
     if args.language:
       params.append(("language", args.language))

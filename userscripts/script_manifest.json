@@ -523,14 +523,22 @@
       "category": "greasyfork",
       "site_icons": [
         "site-icons/greasyfork.org_script_versions_new.png"
-      ]
+      ],
+      "greasyfork": {
+        "id": 610782,
+        "url": "https://greasyfork.org/scripts/610782-greasy-fork-fill-post-update-import-forms-from-url-parameters"
+      }
     },
     {
       "path": "greasyfork/show-test-results.user.js",
       "category": "greasyfork",
       "site_icons": [
         "site-icons/greasyfork.org.png"
-      ]
+      ],
+      "greasyfork": {
+        "id": 610781,
+        "url": "https://greasyfork.org/scripts/610781-greasy-fork-show-sourcemonkey-s-userscript-test-results"
+      }
     }
   ]
 }

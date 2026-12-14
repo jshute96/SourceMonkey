@@ -21,7 +21,7 @@ For scripts that have been tested, the status box shows:
   - ? *Not tested* or *Inconclusive*, with the reason
 - The date tested, and the version.
 - A link to the
-  [test results page](https://jshute96.github.io/SourceMonkey/greasyfork-testing/results.html),
+  [test results page](https://jshute96.github.io/SourceMonkey/greasyfork-testing/results.html?summary),
   with more detail for that script.
 
 Tests include:
