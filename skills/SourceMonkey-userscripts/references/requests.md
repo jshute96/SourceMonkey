@@ -28,6 +28,18 @@ an unlisted host waits on the manager's permission prompt (see
 "Permission prompts" in `SourceMonkey-dev`), and a person may deny it.
 Handle the denial: log it, and say on the page what didn't load.
 
+A redirect to another host is checked too, so list the host a request
+ends up at as well as the one it starts from.
+
+## Handling failures
+
+- **An HTTP error calls `onload`**, not `onerror`. Check
+  `response.status` before using the body.
+- **Handle `onerror` and `ontimeout`, and set a `timeout`.** Without
+  one, a stalled request can take minutes to fail.
+- **Check that the body is what you asked for.** A login page or bot
+  check can come back with status 200.
+
 ## Scraping other pages
 
 A script that `fetch`es a page and parses it gets the HTML as served,
@@ -43,3 +55,22 @@ and from a saved page, which holds the DOM after scripts ran.
   `probe` or `snapshot` on the live tab.
 - When the content needs page code to run, load the page in a hidden
   same-origin iframe and read its DOM once the content appears.
+
+## Watching or changing the page's own requests
+
+`GM_webRequest` exists only in Tampermonkey, and doesn't work in Chrome.
+Wrap the page's `fetch` and `XMLHttpRequest` instead:
+
+- Run at `document-start` in the page's world, and wrap
+  `unsafeWindow.fetch` and `unsafeWindow.XMLHttpRequest.prototype`.
+  Page code may save its own reference to `fetch` as it loads, and a
+  later wrapper never sees those calls.
+- **Even at `document-start`, the page's first inline scripts can run
+  before yours**, and requests they make are missed. In SourceMonkey,
+  this can happen:
+  - on a reload, or in a frame;
+  - on any load, if the script has a storage `@grant` such as
+    `GM_getValue`. SourceMonkey fetches the stored values before it
+    starts the script, which delays the start.
+- Requests from the page's workers, and those the browser makes for
+  images, stylesheets and scripts, don't go through these functions.

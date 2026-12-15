@@ -54,32 +54,31 @@ Returns `{leadingText, headerText, bodyText, error?}`:
 Returns `ParsedHeader | null` (null when no block is found).
 `ParsedHeader` is `{tags: HeaderTag[], startLine?}` and `HeaderTag` is
 `{tag, locale?, value, line?}` — flat list of every metadata line in
-source order, tag names lowercased.
+source order, header names lowercased.
 
 - `line` and `startLine` are 1-based in the **whole source**, so they
-  match the viewer's gutter. They exist so a diagnostic about a tag can
+  match the viewer's gutter. They exist so a diagnostic about a header can
   be clicked through to it — see [diagnostics.md](diagnostics.md).
 - Both are optional because `header` is persisted: rows stored before
   the fields existed come back without them, and a refresh re-parses.
 
-Lookup helpers (callers pick the one that matches the tag they want):
+Lookup helpers (callers pick the one that matches the header they want):
 
 - `getValue(header, tag)` — first non-localized value or `undefined`.
 - `getValues(header, tag)` — every non-localized value, in order.
 - `getLocalized(header, tag)` — `{locale: value}` map (e.g. for
   `@name:de`).
-- `hasTag(header, tag)` — boolean (for flag tags like `@noframes`).
+- `hasTag(header, tag)` — boolean (for flag headers like `@noframes`).
 
-The parser is **policy-free**: it doesn't decide which tags can
+The parser is **policy-free**: it doesn't decide which headers can
 repeat (`@match`, `@grant`, …) vs which are single-valued (`@name`,
 `@version`). That policy lives in the caller. It also keeps
-every tag, known or not, so supporting a new tag needs only the code
-that reads it.
+every header, known or not, so supporting a new header needs only the
+code that reads it.
 
-- For which tags SourceMonkey reads, see
-  [user-guide/supported-headers.md](user-guide/supported-headers.md).
-- For the full tag catalog, see `references/header-reference.md` in
-  the `tampermonkey` plugin skill.
+For the headers userscript managers define, and which ones SourceMonkey
+reads, see
+[user-guide/supported-headers.md](user-guide/supported-headers.md).
 
 ## Viewer page
 

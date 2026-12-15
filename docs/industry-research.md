@@ -345,7 +345,7 @@ self-contained "describe → done" product. The full loop:
 1. **Author with Claude Code in a userscripts directory** (e.g.
    `~/dev/userscripts/sites/<domain>/foo.user.js` + sibling `foo.md`
    doc + `foo.spec.js` Playwright regression test). Claude has the
-   full repo context, a `tampermonkey` reference skill, and
+   full repo context, the `SourceMonkey-userscripts` skill, and
    project-specific conventions in `CLAUDE.md`.
 2. **Capture page context with [SeeWhatISee](https://github.com/jshute96/SeeWhatISee)**
    (Chrome extension) to send screenshots / HTML snapshots / text

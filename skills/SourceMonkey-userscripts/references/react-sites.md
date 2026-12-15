@@ -10,6 +10,28 @@
 - From a Playwright test the same `.click()` may not toggle the menu.
   `focus()` then `Enter` works there as a fallback.
 
+## Filling in form fields
+
+From the page's world (the default), setting `input.value` and
+dispatching an `input` event does nothing on a React form. React tracks
+each field's last value through the element's own `value` setter, and
+ignores an event that shows no change. Set the value with the
+prototype's setter, then dispatch the event. This works in both worlds:
+
+```js
+function setFieldValue(el, value) {
+  const proto = Object.getPrototypeOf(el);
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+```
+
+- For a `<select>`, set `el.value` directly and dispatch a bubbling
+  `change` event. `setFieldValue` doesn't work on one.
+- For a checkbox or radio button, use `.click()`.
+- Check that the form's state changed, not just the visible text: the
+  submit button enables, or the value survives the next re-render.
+
 ## Reading component state from fiber
 
 React puts a `__reactFiber$<random>` property on each DOM node it

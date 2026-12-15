@@ -1,12 +1,12 @@
 ---
 name: SourceMonkey-userscripts
-description: How to write, change and fix userscripts so they hold up on real sites. The workflow from a request to a working, installed script, triage when a script stops working, script conventions, and per-topic references on things sites do that break scripts (such as single-page navigation or React). Use when writing, changing, reviewing or debugging a userscript. Pairs with SourceMonkey-dev, which covers running and testing it.
+description: How to write, change and fix userscripts so they hold up on real sites. The workflow from a request to a working, installed script, triage when a script stops working, coding guidelines, and per-topic references on things sites do that break scripts (such as single-page navigation or React). Use when writing, changing, reviewing or debugging a userscript. Pairs with SourceMonkey-dev, which covers running and testing it.
 ---
 
 # Writing userscripts
 
 This skill covers writing a userscript, from the person's request to a
-script that works in their browser, plus conventions and tips for
+script that works in their browser, plus coding guidelines and tips for
 things sites do that break scripts.
 
 ## Related skills and instructions
@@ -34,16 +34,6 @@ things sites do that break scripts.
   - Check them before using an API or header you're unsure of, rather
     than working from memory. They're long: download and search them
     rather than reading them through.
-- **The `tampermonkey` plugin skill**, when installed, has general
-  references on userscript syntax, in its own `references/` directory:
-  `common-pitfalls.md`
-  (skim before writing a script, and when one misbehaves), `patterns.md`
-  (waiting for elements, debounced observers, keyboard shortcuts),
-  `url-matching.md`, and on demand `header-reference.md`,
-  `sandbox-modes.md` and `browser-compatibility.md`. Use them rather
-  than working from memory. Where they differ from SourceMonkey's
-  reference pages, go by SourceMonkey's pages for how a script behaves in
-  SourceMonkey.
 - **The repo's own instructions win** (`CLAUDE.md`, `AGENTS.md`): where
   scripts live, how they're named, documented, listed and published.
 
@@ -65,8 +55,9 @@ Links to `references/...` below are relative to this skill's directory
 2. **Capture the DOM you'll depend on**, in every state the script
    touches, before writing anything: closed, each menu open, each
    submenu, hover and focus states. See [Before writing](#before-writing).
-3. **Write the script**, following the repo's layout and the
-   [header defaults](#header-defaults) below.
+3. **Write the script**, following the repo's layout, and the
+   [header defaults](#header-defaults) and
+   [coding guidelines](#coding-guidelines) below.
 4. **Run it against the page**, following `SourceMonkey-dev`'s core
    loop: `validate`, `start --watch --detach`, drive and check it,
    `stop`. If you get stuck, stop and report exactly where. Don't
@@ -107,6 +98,8 @@ Sites change. Triage in this order:
      <url>` shows whether the header covers the URL and which rule
      decided. Otherwise check the manager's installed-scripts page, and
      whether the header changed since the install.
+   - No scripts run on any site: ask the person to check that "Allow
+     User Scripts" is on for the manager in `chrome://extensions`.
    - Absent under Tampermonkey only, with a matching header: the page may
      block page-world scripts. See
      [references/worlds-and-csp-sandbox.md](references/worlds-and-csp-sandbox.md).
@@ -145,6 +138,9 @@ itself.
 - **`@inject-into content` for an open-ended set of sites** (`*://*/*`,
   broad `@include` regexes, a URL shape on any host), unless the script
   needs page globals. Scripts for one known site don't need it.
+- **`@match https://example.com/*` doesn't cover `www.example.com`.**
+  `*.example.com` covers the bare domain and all its subdomains. Check
+  which hosts the site really uses.
 - **`@match` on a single-page app covers the whole site**, and the
   script gates on the path itself. See
   [references/spa-navigation.md](references/spa-navigation.md).
@@ -183,7 +179,7 @@ semantic class, walk *up* to that container and find the element
 relative to it. A long minified `<path d>` in a selector means look up
 the tree instead.
 
-## Script conventions
+## Coding guidelines
 
 ### Logging
 
@@ -193,6 +189,9 @@ Log with `console.log` and a short `[name]` prefix (two words at most):
 - when it finds the element or activity it's looking for;
 - when it makes a change;
 - on any failure.
+
+When a lookup finds nothing, return without logging if the element is
+often absent, such as on other pages of the site.
 
 If a `MutationObserver` or poll loop is also the normal startup path
 (every early tick "not found yet" is expected), log once after a few
@@ -211,30 +210,64 @@ state to compare.
 ### Idempotent changes
 
 Anything that can run more than once (on URL changes, observer
-callbacks, a second copy of the script) checks whether its work is
-already done:
+callbacks, a `@run-at context-menu` script chosen twice, a second copy
+of the script) checks whether its work is already done:
 
 - Inserters bail if `document.getElementById(MY_ID)` exists.
 - Rewrites skip what's already rewritten.
 - Injected styles check for their own `<style>`, found by a
   `data-<script-slug>` marker.
 
-### Inserting UI while the page loads
+### Waiting for elements and watching for changes
+
+Wait for content with a `MutationObserver`, not a fixed delay. Look for
+the element before observing: it may already be there, and then no
+mutation comes.
+
+- **Combine a burst of callbacks into one pass.** A busy page can fire
+  the observer many times a second, mostly for changes the script
+  doesn't care about. On the first callback, schedule the pass with a
+  short timer, and ignore the rest until it runs.
+  - `requestAnimationFrame` works too for purely visual changes. It
+    doesn't run while the tab is in the background.
+- **Write only when the value differs.** Setting an element's text
+  fires the observer again even when the text is the same, so a
+  callback that always writes can loop forever.
 
 On a large page that paints as it parses, `DOMContentLoaded` can come a
 second or more after the content is on screen, so UI added then appears
 late and moves what's around it.
 
 - To add UI as soon as its anchor exists, run at `document-start` and
-  watch with a `MutationObserver` on `document`, disconnecting once the
-  anchor is found and the UI is in.
+  watch with a `MutationObserver` on `document` (`document.body` is
+  still `null` then), disconnecting once the anchor is found and the UI
+  is in.
 - Keep `DOMContentLoaded` (or `@run-at document-end`) as the default;
   use this when the late insert is visible.
+
+### Keyboard shortcuts
+
+- **Ignore keys pressed in a text field**: `input`, `textarea`,
+  `select`, or an element whose `isContentEditable` is true. Check
+  `event.composedPath()[0]` rather than `event.target`, which names only
+  the outer element when the field is inside a web component.
+- **Ignore events with `isComposing` set**: the person is entering text
+  with an input method editor.
+- **Check for the site's own shortcuts** before picking keys. To
+  override one, listen on `window` in the capture phase and call
+  `stopImmediatePropagation()`. If the site listens there too, add the
+  listener at `document-start`, to be ahead of the site's.
 
 ### Other rules
 
 - **No personal data** in scripts, specs or docs: no account ids, user
   content or names other than the script's author.
+- **Insert text the script didn't write with `textContent`**, not
+  `innerHTML`.
+- **`innerHTML` can throw even for the script's own fixed markup.** Some
+  sites block it (with a Trusted Types policy) for scripts in the page's
+  world, the default. Build the elements with `createElement` there, or
+  use `@inject-into content`.
 - **Write scripts as they ship**: no test-only branches.
 - Register global listeners once, at startup, and have them gate
   themselves (on the path, or on what was clicked), rather than adding
@@ -247,14 +280,14 @@ Load the one that matches what the site does:
 | Reference | Load when |
 | --- | --- |
 | [spa-navigation.md](references/spa-navigation.md) | The site changes pages without reloading (most modern sites): `@match`, URL-change events, gating by path |
-| [react-sites.md](references/react-sites.md) | The page is React-rendered: clicking React menus, reading fiber state, rearranging React lists |
+| [react-sites.md](references/react-sites.md) | The page is React-rendered: clicking React menus, filling in form fields, reading fiber state, rearranging React lists |
 | [generated-class-names.md](references/generated-class-names.md) | Class names carry build hashes (CSS modules, JSS, MUI), or a new button should match the site's styling |
 | [worlds-and-csp-sandbox.md](references/worlds-and-csp-sandbox.md) | Page globals read `undefined`, choosing `@grant` / `@inject-into`, or a script doesn't run on raw-file or upload URLs |
 | [manager-portability.md](references/manager-portability.md) | Making a script work in Tampermonkey and Violentmonkey too, or it works in one manager and not another |
 | [scrolling.md](references/scrolling.md) | The script scrolls the page or reads scroll position: inner scroll containers, pages that grow mid-scroll, sticky headers |
 | [css-overrides.md](references/css-overrides.md) | A CSS override doesn't take effect, or the element to restyle is hard to find |
 | [shared-code-and-collaboration.md](references/shared-code-and-collaboration.md) | Sharing helpers through `@require`, scripts that cooperate on one page, or two installed copies fighting |
-| [requests.md](references/requests.md) | The script fetches from another site or scrapes other pages of this one, or a request works from the page but fails from the script |
+| [requests.md](references/requests.md) | The script fetches from another site or scrapes other pages of this one, a request works from the page but fails from the script, or the script changes the page's own requests |
 | [image-viewer-pages.md](references/image-viewer-pages.md) | The script runs on direct image URLs (Chrome's standalone image viewer) |
 | [config-settings.md](references/config-settings.md) | Making a value user-configurable, stored in GM storage and edited from the script's menu |
 | [naming-and-describing.md](references/naming-and-describing.md) | Writing `@name` and `@description` |

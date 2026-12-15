@@ -47,10 +47,8 @@ onUrlChange(); // initial
 - Broadening `@match` without this re-dispatch is its own bug: the
   script silently does nothing whenever the tab's first page was
   outside the gate.
-- For a manager with neither, the `tampermonkey` plugin skill's
-  `references/patterns.md` ("SPA Navigation Handling") shows the older
-  fallback: wrapping `history.pushState` / `replaceState` to fire an
-  event of your own.
+- When `urlchange` and the Navigation API are both missing, compare
+  `location.href` with its last value on a timer.
 - A script that only acts on key presses or clicks can skip the event:
   check the path in the handler, on each press.
 

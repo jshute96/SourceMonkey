@@ -146,12 +146,14 @@ user before elaborating further. Default to action over planning.
 - When committing, include ALL relevant changed files — check `git status` before committing to avoid missing files like TODO.md, documentation, or new files.
 
 ## Reference material
-- **Tampermonkey/userscript details**: the `tampermonkey` plugin skill
-  ships a reference library covering header tags, URL matching, `GM_*`
-  APIs, sandbox modes, browser quirks, and more. Invoke it via
-  `/tampermonkey:tampermonkey` (or load the on-disk files under
-  `~/.claude/plugins/cache/wookstar-claude-plugins/tampermonkey/<ver>/skills/tampermonkey/references/`)
-  when implementing anything that touches userscript semantics.
+Look here for how userscript headers and APIs behave, in SourceMonkey,
+Tampermonkey (TM) and Violentmonkey (VM):
+- **Headers**, including `@match` patterns and `@sandbox` values:
+  [docs/user-guide/supported-headers.md](docs/user-guide/supported-headers.md).
+  Differences in URL matching are in
+  [docs/match-rules.md](docs/match-rules.md).
+- **`GM_*` / `GM.*` APIs**:
+  [docs/user-guide/supported-GM-APIs.md](docs/user-guide/supported-GM-APIs.md).
 
 ## Working on userscripts with our tools
 - When developing, debugging or testing userscripts with `sm-dev` or the

@@ -752,7 +752,7 @@ For userscript repos to install, so their coding agents know how to write script
 | `skills/SourceMonkey-dev/references/testing-scripts.md` | Testing any script end to end: safety check, live run, judging, blame, logins, batches |
 | `skills/SourceMonkey-dev/references/test-results-format.md` | The JSON results format that testing produces, for callers to read or import |
 | `skills/SourceMonkey-dev/scripts/gather-scripts.mjs` | Turns files, URLs, directories, manifests and pages of links into local script copies, docs and dependencies, as JSON |
-| `skills/SourceMonkey-userscripts/SKILL.md` | Writing userscripts: the workflow from request to installed script, triage, header and logging conventions, and an index of topic references |
+| `skills/SourceMonkey-userscripts/SKILL.md` | Writing userscripts: the workflow from request to installed script, triage, header defaults, coding guidelines, and an index of topic references |
 | `skills/SourceMonkey-userscripts/references/` | Topic references on things sites do that break scripts, one file per topic; `SKILL.md` lists them and when to load each |
 | `skills/install-in-SourceMonkey/SKILL.md` | Installing and refreshing scripts in SourceMonkey from the command line, local `@require` overrides, manifest files |
 | `skills/install-in-Tampermonkey/SKILL.md` | Installing scripts in Tampermonkey: raw copies or pointers that load the local file |
