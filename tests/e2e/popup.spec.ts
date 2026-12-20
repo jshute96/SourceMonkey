@@ -41,6 +41,13 @@ async function menuButtonGaps(popup: Page, name: string): Promise<{ left: number
   });
 }
 
+// How far the header's ⋯ sits from the given row's ⋯, horizontally.
+async function headerMenuOffset(popup: Page, name: string): Promise<number> {
+  const header = (await popup.locator('#page-menu').boundingBox())!;
+  const row = (await popup.locator('.row', { hasText: name }).locator('button.more-menu').boundingBox())!;
+  return Math.round(header.x - row.x);
+}
+
 async function bodyHeight(popup: Page): Promise<number> {
   return popup.evaluate(() => document.body.offsetHeight);
 }
@@ -231,6 +238,8 @@ test.describe('toolbar popup', () => {
     // The ⋯ sits centered between the pill and the popup's edge.
     const gapsBefore = await menuButtonGaps(popup, 'Alpha');
     expect(gapsBefore.left).toBe(gapsBefore.right);
+    // The header's ⋯ lines up with the rows' ⋯, with or without a scrollbar.
+    expect(await headerMenuOffset(popup, 'Alpha')).toBe(0);
     await alphaBox.uncheck();
     await expect(popup.locator('.row', { hasText: 'Alpha' }).locator('.pill')).toHaveText('Still running');
     await expect(popup.locator('.row', { hasText: 'Alpha' })).toHaveClass(/\boff\b/);
@@ -249,6 +258,7 @@ test.describe('toolbar popup', () => {
     expect({ ...widthsPinned, scrollbar: 0 }).toEqual(widthsBefore);
     // Only the ⋯ moves, to centered between the pill and the scrollbar.
     expect(await menuButtonGaps(popup, 'Alpha')).toEqual({ left: 4, right: 4 });
+    expect(await headerMenuOffset(popup, 'Alpha')).toBe(0);
 
     // Ticking it back takes the banner away, and the rows stay put again.
     await alphaBox.check();
@@ -309,10 +319,10 @@ test.describe('toolbar popup', () => {
     // The list scrolls, its scrollbar filling the strip the popup keeps
     // for one, so the rows are as wide as without. The popup fits them to
     // the scrollbar just before it paints, so a check can come too early.
-    await expect.poll(async () => (await widths(popup)).rowMain).toBe(368);
+    await expect.poll(async () => (await widths(popup)).rowMain).toBe(468);
     const w = await widths(popup);
     expect(w.scrollbar).toBeGreaterThan(0);
-    expect(w.body).toBe(380 + w.scrollbar);
+    expect(w.body).toBe(480 + w.scrollbar);
 
     await popup.locator('#scripts').evaluate((e) => { e.scrollTop = 200; });
     const box = popup.locator('.row', { hasText: 'Script 20' }).locator('input[type="checkbox"]');

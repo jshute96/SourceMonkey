@@ -91,7 +91,7 @@ So no popup is set (`handleActionClick` in background.ts).
 
 ## Layout
 
-Fixed width (~380px). Chrome caps popups at 800×600, so height grows
+Fixed width (~480px). Chrome caps popups at 800×600, so height grows
 with content up to a cap, then the script area scrolls.
 
 - The popup is always wider by a scrollbar's width, a strip on the
@@ -106,6 +106,8 @@ with content up to a cap, then the script area scrolls.
   - A row's ⋯ is centered in the space right of the pill, strip
     included, or between the pill and the scrollbar when there is one.
     It is the only thing that moves as a scrollbar comes and goes.
+  - The header's ⋯ follows the same rule, so it stays in line with
+    the rows' ⋯. `popup.ts` sets `--gutter` on the body for that.
 - A 1px border in the header bar's brown: Chrome draws the popup with
   no frame, so it would have no edge over a white page.
   - Drawn on a fixed overlay at the viewport's edges, not as the body's
@@ -570,7 +572,9 @@ whatever its scripts' states.
       Ctrl/Cmd-click opts out.
   - **Collection name**: a link to that collection on the collections
     page.
-  - Its **type bubble**, as on the collections page.
+  - Its **type bubble**, as on the collections page. It shares an
+    inline box with the name, so a name that wraps keeps the bubble
+    right after its last word.
   - A **⋯ menu**: Collection details, Collection options (the edit
     dialog).
 - A collection that's off has its group's heading greyed.

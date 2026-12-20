@@ -8,7 +8,7 @@
       /* Full-bleed body; the header bar and `.page-body` (styles.css)
          each centre their own contents on the shared `--page-width`
          column. */
-      body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: 720px; }
+      body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: 840px; }
       /* Grid layout so a long display name that needs to wrap stays
          inside the right-hand column instead of dropping back to the
          row's left edge. Column 1 sizes to the bubble; column 2 takes
@@ -98,6 +98,18 @@
       .script-table th { font-weight: 600; color: #555; font-size: 0.9em; line-height: 16px; }
       .script-table thead th { position: sticky; top: calc(var(--sticky-top, 0px) + var(--collection-head-h, 0px)); z-index: 1; background: #fff; }
       .script-table tbody tr:last-child td { border-bottom-color: transparent; }
+      /* A tint on the row under the pointer helps the eye follow it from
+         its name across to Size and Status.
+         - The tint is a translucent layer over the row's own color, so
+           it darkens a refresh highlight's row as well as a plain one.
+         - The selector is specific enough to beat the highlights'
+           `background` shorthand, which would otherwise reset it.
+         - A faded row (disabled, or script injection off) fades every
+           cell but the toggle cell, the tint included, so that cell
+           takes a matching lighter tint. */
+      .script-table tbody tr:hover td { --row-tint: rgb(100 70 20 / 15%); background-image: linear-gradient(var(--row-tint), var(--row-tint)); }
+      .script-table tbody tr.disabled:hover td.toggle-cell,
+      body.scripts-off .collection .script-table tbody tr:hover td.toggle-cell { --row-tint: rgb(100 70 20 / calc(15% * 0.45)); }
       .script-table td.size-cell, .script-table td.status-cell, .script-table td.toggle-cell, .script-table td.action-cell, .script-table td.scheme-cell { white-space: nowrap; width: 1%; }
       /* The versions column (version-menu.ts): as narrow as its button. */
       .script-table .versions-cell { white-space: nowrap; width: 1%; padding-inline: 2px; }

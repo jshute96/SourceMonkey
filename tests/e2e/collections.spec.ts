@@ -386,7 +386,8 @@ test.describe('collections', () => {
     const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
 
     const page = await extensionContext.newPage();
-    await page.setViewportSize({ width: 900, height: 600 });
+    // Narrower than the page's 840px column, so the name has to wrap.
+    await page.setViewportSize({ width: 700, height: 600 });
     await page.goto(`chrome-extension://${extensionId}/collections.html`);
 
     const card = page.locator(`section.collection[data-collection-id="${collection!.id}"]`);

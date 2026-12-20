@@ -1842,6 +1842,10 @@ clears the previous ones before applying its own — a single-collection
 Refresh leaves every other section's tags alone. So the user can leave
 the page and come back without losing the what-changed signal.
 
+The row under the pointer gets a tint, whether it is highlighted or
+not. The tint is a translucent layer (`background-image`) over the
+row's own color, so a highlighted row darkens in its own hue.
+
 The New / Updated chips are `::after` pseudo-elements keyed off the
 row's class, not DOM nodes: the Status cell is rebuilt from stored state
 on every repaint, which would discard a chip element, while the class

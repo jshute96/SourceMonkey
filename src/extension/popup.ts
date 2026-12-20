@@ -413,17 +413,19 @@ scriptsEl.addEventListener('scroll', growPinnedList);
 // the observer sees before the frame is painted.
 const scrollbarWidth = measureScrollbar();
 document.body.style.setProperty('--scrollbar-width', `${scrollbarWidth}px`);
-// Set before the first frame too, so the first frame needs no fix-up.
+// `--gutter` is set on the body rather than the list, so the header's
+// ⋯ can line up with the rows' ⋯ (see popup.html). It is set before
+// the first frame too, so the first frame needs no fix-up.
 // Later, when a scrollbar comes or goes, the frame lays out once with
 // both scrollbar and gutter; a row can rewrap, and the observer's fix
 // resizes the list again in the same frame. Chrome reports that as a
 // ResizeObserver loop error, which is harmless and kept out of the
 // Errors panel.
-scriptsEl.style.setProperty('--gutter', `${scrollbarWidth}px`);
+document.body.style.setProperty('--gutter', `${scrollbarWidth}px`);
 ignoreResizeObserverLoopErrors();
 function fitGutter(): void {
   const scrolling = scriptsEl.offsetWidth > scriptsEl.clientWidth;
-  scriptsEl.style.setProperty('--gutter', scrolling ? '0px' : `${scrollbarWidth}px`);
+  document.body.style.setProperty('--gutter', scrolling ? '0px' : `${scrollbarWidth}px`);
 }
 new ResizeObserver(fitGutter).observe(scriptsEl);
 
@@ -605,7 +607,7 @@ function groupHead(group: PopupGroup): HTMLElement {
   // collection to open or toggle.
   if (c.id === REMOVED_GROUP_ID) {
     return el('div', { class: 'group-head', 'data-collection-id': c.id },
-      el('span', { class: 'collection-name' }, c.name));
+      el('span', { class: 'group-title' }, el('span', { class: 'collection-name' }, c.name)));
   }
   const hash = collectionAnchorId(c.id);
   const name = el('a', {
@@ -630,10 +632,11 @@ function groupHead(group: PopupGroup): HTMLElement {
   toggle.classList.add('collection-switch');
   const takeSolo = watchSoloModifier(toggle);
   toggle.addEventListener('change', () => quietly(setEnabled('collection', c.id, toggle.checked, takeSolo())));
-  const head = el('div', { class: 'group-head' + (off ? ' off' : ''), 'data-collection-id': c.id },
-    toggle, name, makeCollectionTypeBubble(c.path));
-  head.append(el('span', { class: 'spacer' }), menuBtn);
-  return head;
+  // The name and bubble share one inline box, so a name that wraps
+  // keeps the bubble right after its last word.
+  const title = el('span', { class: 'group-title' }, name, ' ', makeCollectionTypeBubble(c.path));
+  return el('div', { class: 'group-head' + (off ? ' off' : ''), 'data-collection-id': c.id },
+    toggle, title, menuBtn);
 }
 
 const PILL_CLASSES: Record<PopupStatus, string> = {
