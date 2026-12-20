@@ -112,6 +112,7 @@ export const importScripts = op('importScripts');
 
 // ---------- Change history ----------
 export const markHistorySeen = op('markHistorySeen');
+export const deleteHistory = op('deleteHistory');
 
 // ---------- Reads ----------
 export const readScriptValues = op('readScriptValues');

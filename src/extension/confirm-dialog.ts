@@ -1,15 +1,18 @@
 // A yes/no confirmation in the extension's own dialog shell, for an
 // action one click away from losing something: the script page's
-// trash can on the script it shows, and the storage debug page's on an
-// installed script's values.
+// trash can on the script it shows, the storage debug page's on an
+// installed script's values, and the Options page's history buttons.
 //
 // Resolves true for the confirm button, false for Cancel or Esc.
+// `messageDialog` is the same dialog with only an OK button.
 
 export interface ConfirmRequest {
   title: string;
   // Labelled rows under the title, saying what is going. The first is
   // the thing itself, and shows in bold.
   details?: { label: string; value: string }[];
+  // A sentence under the title, in place of `details`.
+  message?: string;
   confirmLabel: string;
 }
 
@@ -49,7 +52,15 @@ function buildDialog(): DialogElements {
   return { dialog, title, body, cancel, ok };
 }
 
+export async function messageDialog(message: string): Promise<void> {
+  await showDialog({ title: message, confirmLabel: 'OK' }, true);
+}
+
 export function confirmDialog(request: ConfirmRequest): Promise<boolean> {
+  return showDialog(request, false);
+}
+
+function showDialog(request: ConfirmRequest, messageOnly: boolean): Promise<boolean> {
   if (!elements) elements = buildDialog();
   const ui = elements;
   if (dialogInFlight) return Promise.resolve(false);
@@ -67,9 +78,17 @@ export function confirmDialog(request: ConfirmRequest): Promise<boolean> {
     valueEl.textContent = value;
     return [labelEl, valueEl];
   }));
+  if (request.message !== undefined) {
+    const p = document.createElement('div');
+    p.style.gridColumn = '1 / -1';
+    p.textContent = request.message;
+    ui.body.append(p);
+  }
   // Not `hidden`: the shell's `display: grid` would override it.
-  ui.body.style.display = details.length ? '' : 'none';
+  ui.body.style.display = ui.body.hasChildNodes() ? '' : 'none';
   ui.ok.textContent = request.confirmLabel;
+  ui.ok.className = messageOnly ? 'primary' : 'primary danger';
+  ui.cancel.hidden = messageOnly;
   return new Promise((resolve) => {
     const finish = (answer: boolean): void => {
       ui.cancel.onclick = null;
@@ -88,6 +107,6 @@ export function confirmDialog(request: ConfirmRequest): Promise<boolean> {
     };
     ui.dialog.showModal();
     // Cancel has the focus, so Enter doesn't confirm by accident.
-    ui.cancel.focus();
+    (messageOnly ? ui.ok : ui.cancel).focus();
   });
 }

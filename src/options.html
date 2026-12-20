@@ -26,7 +26,13 @@
       .settings-row input[type="checkbox"] { cursor: pointer; margin: 0; }
       .settings-hint { margin: 4px 0 0; font-size: 0.85em; line-height: 14px; color: #666; }
       .settings-section { margin-top: 2em; padding-top: 1em; border-top: 1px solid #eee; }
+      .history-intro { margin: 0 0 10px; }
+      .history-intro button { margin: 0 0.2em; }
+      .history-days { display: flex; align-items: center; gap: 0.8em; }
+      .history-days .token-status { margin: 0; }
+      .history-days input { font: inherit; width: 5.5em; padding: 0.2em 0.4em; margin: 0 0.3em; }
       .token-row { display: flex; gap: 0.5em; align-items: center; margin: 0.5em 0; }
+      .token-row.history-delete { margin-top: 18px; }
       .token-row input[type="password"],
       .token-row input[type="text"] {
         flex: 1; font: inherit; padding: 0.3em 0.5em;
@@ -100,6 +106,32 @@
           <span>Enable debug logging</span>
         </label>
         <p class="settings-hint">Logs per-navigation match lists and per-script update checks to the service-worker console. Off by default.</p>
+      </div>
+
+      <div id="history" class="settings-section">
+        <h2 class="settings-heading">History</h2>
+        <p class="history-intro">
+          This controls the
+          <button id="open-history" type="button" title="Open the history page">History</button>
+          page, which shows when scripts were installed, removed or updated.
+        </p>
+        <div class="history-days">
+          <label>
+            Keep history for
+            <input id="history-days" type="number" min="1" step="1" required />
+            days
+          </label>
+          <span id="history-days-status" class="token-status"></span>
+        </div>
+        <p class="settings-hint">
+          History is deleted after this many days, or when it exceeds
+          2000 entries or 1 MB.
+        </p>
+        <div class="token-row history-delete">
+          <button id="history-delete-old" type="button">Delete old history…</button>
+          <button id="history-delete-all" type="button">Delete all history…</button>
+        </div>
+        <p id="history-delete-status" class="token-status"></p>
       </div>
 
       <div id="local-roots" class="settings-section">

@@ -1,5 +1,6 @@
 // Options page controller. Owns the actual configurable settings
-// (link capture, debug-logging gate, local-file-override search roots,
+// (link capture, debug-logging gate, history retention,
+// local-file-override search roots,
 // GitHub auth token), plus a read-only storage-usage table. The
 // per-collection management UI lives on `collections.html` /
 // `collections.ts`; a header link points users back and forth.
@@ -22,7 +23,11 @@ import {
 } from '../local-file-overrides.js';
 import { canonicalCollectionInput, fetchFileUrlText, isAbsolutePath } from './directories.js';
 import { describeError, getCollections } from './script-store.js';
-import { updateCollection, writeSetting } from './worker-client.js';
+import { deleteHistory, updateCollection, writeSetting } from './worker-client.js';
+import {
+  HISTORY_RETENTION_KEY, historyUrl, readHistory, readRetentionDays, retentionCutoff,
+} from './change-history.js';
+import { confirmDialog, messageDialog } from './confirm-dialog.js';
 import { timeStorageRead } from './storage-scan.js';
 import { formatQuota, formatStorageUsage } from '../script-display.js';
 import {
@@ -78,10 +83,85 @@ void loadDebugLoggingFlag();
 initBooleanSetting('debug-logging', DEBUG_LOGGING_KEY, false);
 // The same setting the collections page's suggestion box turns off.
 initBooleanSetting('show-suggestions', SHOW_SUGGESTIONS_KEY, true);
+initHistoryControls();
 initGithubTokenControls();
 initLocalRootControls();
 initDownloadsDirControls();
 initStorageUsage();
+
+// How long the change history is kept, and deleting it now
+// (docs/change-history.md). The box saves when an edit is finished, not
+// on each keystroke: a number on the way to another could delete a lot.
+function initHistoryControls(): void {
+  const box = document.getElementById('history-days') as HTMLInputElement;
+  const daysStatus = document.getElementById('history-days-status') as HTMLElement;
+  const deleteStatus = document.getElementById('history-delete-status') as HTMLElement;
+  const openHistory = document.getElementById('open-history') as HTMLButtonElement;
+  wireOpenButton(openHistory, historyUrl(), () => openTabBeside(chrome.runtime.getURL(historyUrl())));
+
+  const setStatus = (status: HTMLElement, text: string, kind: '' | 'ok' | 'err'): void => {
+    status.textContent = text;
+    status.className = `token-status ${kind}`.trim();
+  };
+  const paint = (raw: unknown): void => {
+    if (!box.matches(':focus')) box.value = String(readRetentionDays(raw));
+  };
+  void chrome.storage.local.get(HISTORY_RETENTION_KEY).then((got) => paint(got[HISTORY_RETENTION_KEY]));
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && HISTORY_RETENTION_KEY in changes) paint(changes[HISTORY_RETENTION_KEY].newValue);
+  });
+
+  // The days in the box, or null with the reason shown.
+  const daysGiven = (): number | null => {
+    const days = box.valueAsNumber;
+    if (Number.isSafeInteger(days) && days >= 1) return days;
+    setStatus(daysStatus, 'The number of days must be a whole number, 1 or more', 'err');
+    return null;
+  };
+  box.addEventListener('input', () => setStatus(daysStatus, '', ''));
+  box.addEventListener('change', () => {
+    const days = daysGiven();
+    if (days === null) return;
+    writeSetting(HISTORY_RETENTION_KEY, days).then(
+      () => setStatus(daysStatus, 'Saved', 'ok'),
+      (err: unknown) => setStatus(daysStatus, `Could not save the number of days: ${describeError(err)}`, 'err'),
+    );
+  });
+
+  // `days` is null to delete all of it.
+  const onDelete = async (days: number | null): Promise<void> => {
+    const what = days === null ? 'all history' : `history older than ${days} ${days === 1 ? 'day' : 'days'}`;
+    setStatus(deleteStatus, '', '');
+    const before = days === null ? null : retentionCutoff(days, Date.now());
+    try {
+      const { entries } = await readHistory();
+      // Script changes, as the bell counts them. An entry without any,
+      // such as an empty collection added, is one change.
+      const count = entries.filter((e) => before === null || e.time < before)
+        .reduce((n, e) => n + Math.max(1, e.scripts.length), 0);
+      if (count === 0) {
+        await messageDialog(days === null ? 'There is no history to delete' : `There is no ${what}`);
+        return;
+      }
+      const changes = `${count.toLocaleString()} ${count === 1 ? 'change' : 'changes'}`;
+      const confirmed = await confirmDialog({
+        title: `Delete ${what}?`,
+        message: `${changes} will be deleted`,
+        confirmLabel: 'Delete',
+      });
+      if (!confirmed) return;
+      await deleteHistory(before);
+      setStatus(deleteStatus, `Deleted ${changes}`, 'ok');
+    } catch (err) {
+      setStatus(deleteStatus, `Could not delete the history: ${describeError(err)}`, 'err');
+    }
+  };
+  document.getElementById('history-delete-old')!.addEventListener('click', () => {
+    const days = daysGiven();
+    if (days !== null) void onDelete(days);
+  });
+  document.getElementById('history-delete-all')!.addEventListener('click', () => void onDelete(null));
+}
 
 // Read-only table of what is stored in `chrome.storage.local`, by
 // kind, against Chrome's quota. Each paint scans every row, so a burst

@@ -231,6 +231,26 @@ the latest change:
   - When two overlapping checks find the same update to a script, only
     the first is recorded.
 
+## Retention
+
+- **By age**: entries whose latest change is older than the **History**
+  setting on the Options page (`smHistoryRetentionDays`, 180 days by
+  default) are deleted.
+  - This happens after each append, and when the browser starts.
+  - Changing the setting deletes nothing right away.
+- **By size**: whole old chunks are dropped once there are more than
+  `HISTORY_MAX_CHUNKS` (20 chunks, up to about 2000 entries) or
+  `HISTORY_MAX_BYTES` (1 MB, of the 10 MB all the extension's storage
+  shares).
+  - If the newest chunk alone is over the limit, its oldest entries are
+    dropped.
+- **On request**: the Options page has **Delete old history…**, which uses
+  the number of days in the box, and **Delete all history…**.
+  - Each shows how many script changes it would delete and asks first, or
+    says there is nothing to delete. An entry with no scripts counts as one.
+  - The worker deletes them (`deleteHistory`). `nextId` and `seenId` stay,
+    so later entries still count as new.
+
 ## Storage
 
 - **`chrome.storage.local`**, since the history has to outlive a browser
@@ -240,12 +260,6 @@ the latest change:
 - **`historyMeta`**: `{ nextId, firstChunk, seenId }`.
   - `seenId` is the last entry id shown in the viewer, and drives the
     bell.
-- **Retention**: whole old chunks are dropped once there are more than
-  `HISTORY_MAX_CHUNKS` (20 chunks, up to about 2000 entries) or
-  `HISTORY_MAX_BYTES` (1 MB, of the 10 MB all the extension's storage
-  shares). See also [TODO](#todo).
-  - If the newest chunk alone is over the limit, its oldest entries are
-    dropped.
 - **Options shows its size**, as **Change history** in the storage usage
   table.
 - **Written by the worker** after the change lands, from reads of the
@@ -360,16 +374,16 @@ The filters take two lines:
   button that opens a list of checkboxes, with All and None links.
   - Action: the actions in [Actions](#actions), and Other changes for
     entries with none.
-  - Change: Added, Updated, Removed, Moved (both directions), Failed.
   - Collection type: Directory, Manifest, Scripts. A GitHub collection
     is a Directory or Manifest one whose scripts come from GitHub.
-  - Location, per script: Local disk, Web, GitHub, Imported. Scratch
+  - Script change: Add, Update, Remove, Move (both directions), Error.
+  - Script location: Local disk, Web, GitHub, Imported. Scratch
     scripts count as Imported, since neither has an update source.
 - **Filters combine with AND**: an entry or script row has to pass all
   of them. Within one menu, any checked item can match.
 - **Narrowed filters are marked.** A menu button with anything
-  unchecked is highlighted and shows what's checked (`Change:
-  Added, Moved`, or `Action: 3 of 5`). A search or dropdown
+  unchecked is highlighted and shows what's checked (`Script
+  change: Add, Move`, or `Action: 3 of 5`). A search or dropdown
   in use is highlighted the same way.
 - **Clear filters** sits at the right end of the second line, and is
   disabled while no filter is narrowed. It resets everything: the
@@ -468,14 +482,3 @@ elsewhere.
 ## Not built yet
 
 - The banner after Refresh All.
-
-## Open questions
-
-- Whether the toolbar popup should also show unseen background refreshes.
-
-## TODO
-
-- **Retention option.** Add an Option for how many days of history to
-  keep.
-- **Clear the history.** Add a way to delete the stored history on
-  request.

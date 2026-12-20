@@ -49,6 +49,7 @@ const WRITERS = {
   'script-enablement': ['setScriptEnabledExclusive', 'setCollectionEnabledExclusive', 'setAllScriptsEnabled', 'enableWithin'],
   'script-identity': ['turnOffOtherCopies'],
   'scripts-switch': ['setScriptsOn'],
+  'change-history': ['recordHistory', 'markHistorySeen', 'deleteHistory', 'expireHistory'],
   'connect-grants': ['revokeConnectHost', 'forgetDeniedHost'],
   'script-log': ['clearScriptLog'],
   'site-icon': ['ensureCachedIcon', 'refreshCachedIcon', 'deleteCachedIcon', 'deleteAllCachedIcons'],

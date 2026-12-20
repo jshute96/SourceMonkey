@@ -40,6 +40,7 @@ Key spaces in `chrome.storage.local`:
 | `"collectionNumbers"`  | `StickyNumbers`     | Each collection's number, and the removed collections' numbers held back from reuse (see [Sticky numbers](#sticky-numbers)). |
 | `"history:<n>"`        | `HistoryEntry[]`    | About 100 entries of the change history (see [change-history.md](change-history.md#storage)). |
 | `"historyMeta"`        | `HistoryMeta`       | The change history's next entry id, oldest chunk kept, and last entry seen (see [change-history.md](change-history.md#storage)). |
+| `"smHistoryRetentionDays"` | `number`          | How many days of change history to keep; absent means 180 (see [change-history.md](change-history.md#retention)). |
 | `"channelKey"`         | `{ key, version }`  | The random key our page-world code's events are named with, made again for each extension version (see [injection.md](injection.md#the-channel-key)). |
 
 Key spaces in `chrome.storage.session` — everything here is dropped on

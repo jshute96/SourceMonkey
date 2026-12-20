@@ -333,6 +333,8 @@ Options include:
 - **Enable debug logging**: log more details about matching and update
   checks to the extension's service worker console. This is for
   debugging SourceMonkey itself.
+- **History**: how many days of [change history](#change-history) to keep,
+  and buttons to delete history.
 - **Search paths for local `@require` and `@resource` files**: more
   directories where scripts from local disk look for these files. See
   [Local file overrides](local-development.md#local-file-overrides).

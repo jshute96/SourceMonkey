@@ -139,7 +139,7 @@ stay directly in `src/` so the extension's URLs have no folder in them.
 | `src/collections.html` | Collections page markup: header bar with the global switch, the history bell, Help / Options / Refresh All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
 | `src/history.html` | Change history page markup: header bar, the two filter lines, the entries list |
 | `src/popup.html` | Toolbar popup markup ("Active scripts"): header bar with a ⋯ menu (popup.ts adds the global switch), banners, script area |
-| `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), local search-roots box + file-access banner slot, Downloads-folder field, GitHub auth token, storage-usage table with links to the debug pages |
+| `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), history retention, local search-roots box + file-access banner slot, Downloads-folder field, GitHub auth token, storage-usage table with links to the debug pages |
 | `src/userscript.html` | Userscript viewer markup: header bar, status box (banner + versions panel), controls row, install callout + preview actions, details panel, tab strip, code box, log pane |
 | `src/compare.html` | Compare page markup: header bar, the fields table slot, view controls, tab strip, diff box |
 | `src/connect-prompt.html` | Connection prompt window markup: the standard header bar, the script and site, and the one-time and kept choices |
@@ -186,7 +186,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/copy-rivals.ts` | Pure rules for which copies of a script compete: what a click, a versions-list pick or an install turns off, and what keeps a new copy off |
 | `src/extension/copy-preference.ts` | Pure order between copies of a script: within one collection, and anywhere (the popup's shown copy) |
 | `src/extension/solo-click.ts` | Enable checkbox tooltip with its multi-enable and collection-disabled hints, and the Ctrl/Cmd-click reader |
-| `src/extension/options.ts` | Options page controller — boolean setting checkboxes, local search-roots box (parse + existence checks, refresh on save), Downloads-folder field, GitHub-token controls, storage-usage table |
+| `src/extension/options.ts` | Options page controller — boolean setting checkboxes, history retention and deletion, local search-roots box (parse + existence checks, refresh on save), Downloads-folder field, GitHub-token controls, storage-usage table |
 | `src/extension/page-heading.ts` | Import-free module holding the viewer heading's vocabulary and DOM, and the early paint that names the header bar before the page's first paint |
 | `src/extension/page-links.ts` | Cross-page links between extension pages: the named Collections / Options tabs, viewer tab reuse, the header bar's home link and buttons |
 | `src/extension/user-scripts-access.ts` | "Allow User Scripts" probe plus the shared heading and fix line for the collections page and popup |
@@ -202,7 +202,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/export-dialog.ts` | The export dialog opened from the collections page's ⋯ menus: what to include, Save As, the result |
 | `src/extension/import-dialog.ts` | The import dialog opened from the collections page's ⋯ menu: choose a file, preview against what's installed, choices, result |
 | `src/extension/delete-icon.ts` | Paints the two removal glyphs (record, file) and words their tooltips: Uninstall, or Delete for stored-text scripts |
-| `src/extension/confirm-dialog.ts` | A yes/no confirmation in the shared dialog shell; asks before uninstalling a script or deleting its stored values |
+| `src/extension/confirm-dialog.ts` | A yes/no confirmation in the shared dialog shell; asks before uninstalling a script, or deleting its stored values or the change history. Also a message with only OK |
 | `src/extension/delete-dialog.ts` | The delete-local-script-file confirmation: the file and its path, the dependency lists, an on-disk watch, runs the deletion |
 | `src/extension/file-changes.ts` | Paint-time "deleted" / "modified" chips and the per-collection "refresh pending" chip: listing-based probe, new-file scan, pending counts, tagging, tooltips |
 | `src/extension/local-delete.ts` | Deleting a local copy from disk: which scripts qualify, what goes with them, download-history lookup and removal |
@@ -555,6 +555,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/local-file-overrides.spec.ts` | End-to-end local stand-ins across `@require` / `@resource` / `@icon`: suffix matching, live re-read, fallback, opt-out, traversal, configured roots |
 | `tests/e2e/local-known-paths.spec.ts` | Page-load checks read the script and known stand-ins without listing; Refresh still finds new or nearer ones |
 | `tests/e2e/options-local-roots.spec.ts` | Options-page local-file-override roots box: hydration, saving, format complaints, missing-directory warnings |
+| `tests/e2e/options-history.spec.ts` | Options-page History section: the retention setting, and deleting old or all history |
 | `tests/e2e/options-storage-usage.spec.ts` | Options-page storage-usage table: per-kind rows, totals against Chrome's quota, repaint on change |
 | `tests/e2e/requires.spec.ts` | End-to-end `@require` coverage: file:// / HTTP relative path prefetch, `.js` suffix + traversal rejection, cross-script dedup, manual-vs-opportunistic refresh policy |
 | `tests/e2e/log-stack-mapping.spec.ts` | Log tab maps `err.stack` lines back to the `@require`/body they came from; clicks and the CSV export follow that mapping |

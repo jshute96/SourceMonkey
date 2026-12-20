@@ -4,9 +4,10 @@
 // - Entries live in chunked `history:<n>` rows of HISTORY_CHUNK_SIZE
 //   entries each, so an append rewrites one small row, plus a
 //   `historyMeta` row with the next id and what has been seen.
-// - Only the worker writes (`recordHistory`, `markHistorySeen`), on a
-//   queue of its own so two appends can't take the same id. Pages read
-//   the rows directly (`readHistory`).
+// - Only the worker writes (`recordHistory`, `markHistorySeen`,
+//   `deleteHistory`, `expireHistory`), on a queue of its own so two
+//   appends can't take the same id. Pages read the rows directly
+//   (`readHistory`).
 // - A change soon after another in the same collection joins its entry
 //   (`canMerge`, `mergeEntries`).
 // - Recording never throws into the change it describes: a history
@@ -118,11 +119,25 @@ export const HISTORY_META_KEY = 'historyMeta';
 export const HISTORY_CHUNK_PREFIX = 'history:';
 export const HISTORY_CHUNK_SIZE = 100;
 // Whole chunks kept: up to about 2000 entries. Fewer when merging has
-// moved entries to new ids.
+// moved entries to new ids. The Options page states this limit and the
+// next one.
 export const HISTORY_MAX_CHUNKS = 20;
 // The history shares the extension's 10 MB with everything else, and
 // one entry can list hundreds of scripts.
 export const HISTORY_MAX_BYTES = 1024 * 1024;
+
+// The setting for how many days of history to keep.
+export const HISTORY_RETENTION_KEY = 'smHistoryRetentionDays';
+export const HISTORY_RETENTION_DEFAULT_DAYS = 180;
+
+export function readRetentionDays(raw: unknown): number {
+  return Number.isSafeInteger(raw) && (raw as number) >= 1 ? raw as number : HISTORY_RETENTION_DEFAULT_DAYS;
+}
+
+// Entries whose latest change was before this are older than `days`.
+export function retentionCutoff(days: number, now: number): number {
+  return now - days * 24 * 60 * 60 * 1000;
+}
 
 // How soon after an entry's latest change another can join it.
 export const HISTORY_MERGE_MS = 60 * 60 * 1000;
@@ -571,7 +586,38 @@ async function appendLocked(given: readonly NewHistoryEntry[]): Promise<void> {
       if (identity !== null) lastRecorded.set(`${e.collection.id}/${s.scriptId}`, identity);
     }
   }
+  await deleteExpired(meta, time);
   await trimToSize(meta);
+}
+
+// Delete the entries past the retention setting.
+async function deleteExpired(meta: HistoryMeta, now: number): Promise<void> {
+  const days = readRetentionDays((await chrome.storage.local.get(HISTORY_RETENTION_KEY))[HISTORY_RETENTION_KEY]);
+  await deleteBefore(meta, retentionCutoff(days, now));
+}
+
+// Delete the entries last changed before `cutoff`. They are in time
+// order, so it stops at the first chunk with an entry to keep.
+async function deleteBefore(meta: HistoryMeta, cutoff: number): Promise<void> {
+  const writes: Record<string, unknown> = {};
+  const drop: string[] = [];
+  const last = chunkOf(meta.nextId - 1);
+  for (let c = meta.firstChunk; c <= last; c++) {
+    const key = historyChunkKey(c);
+    const row = (await chrome.storage.local.get(key))[key];
+    const list = Array.isArray(row) ? (row as HistoryEntry[]) : [];
+    const kept = list.filter((e) => e.time >= cutoff);
+    if (kept.length > 0) {
+      if (kept.length < list.length) writes[key] = kept;
+      break;
+    }
+    drop.push(key);
+    // Never past the chunk the next entry goes in.
+    meta.firstChunk = Math.min(c + 1, chunkOf(meta.nextId));
+  }
+  if (drop.length > 0) writes[HISTORY_META_KEY] = meta;
+  if (Object.keys(writes).length > 0) await chrome.storage.local.set(writes);
+  if (drop.length > 0) await chrome.storage.local.remove(drop);
 }
 
 // Bring the history under HISTORY_MAX_BYTES: whole chunks first, then
@@ -611,4 +657,17 @@ export async function markHistorySeen(id: number): Promise<void> {
     meta.seenId = Math.min(id, meta.nextId - 1);
     await chrome.storage.local.set({ [HISTORY_META_KEY]: meta });
   });
+}
+
+// Delete the entries last changed before a time, or all of them.
+export async function deleteHistory(before: number | null): Promise<void> {
+  assertWorkerContext('delete change history');
+  await serialized(async () => deleteBefore(await readHistoryMeta(), before ?? Infinity));
+}
+
+// Delete what is past the retention setting. Each append does this too;
+// this covers a browser where nothing has changed for a while.
+export async function expireHistory(): Promise<void> {
+  assertWorkerContext('delete change history');
+  await serialized(async () => deleteExpired(await readHistoryMeta(), Date.now()));
 }

@@ -32,6 +32,7 @@ globalThis.chrome = {
 
 const {
   diffScripts, entriesFromSnapshots, unseenChanges, recordHistory, readHistory, markHistorySeen,
+  deleteHistory, expireHistory, readRetentionDays, retentionCutoff, HISTORY_RETENTION_KEY,
   historyUrl, scriptChangeMatcher, withinTouched, canMerge, mergeEntries,
   HISTORY_CHUNK_SIZE, HISTORY_MAX_BYTES, HISTORY_MAX_CHUNKS, HISTORY_MERGE_MS,
 } = await import('../../dist/extension/change-history.js');
@@ -169,6 +170,53 @@ test('recordHistory drops whole chunks past the cap', async () => {
   assert.ok(entries.length <= HISTORY_CHUNK_SIZE * HISTORY_MAX_CHUNKS);
   assert.equal(entries.at(-1).id, total);
   assert.ok(!store.has('history:0'));
+});
+
+// Stored entries with the given ages in days, oldest first.
+function seedAges(ages) {
+  const now = Date.now();
+  const entries = ages.map((d, i) => ({ ...newEntry(i), id: i + 1, time: retentionCutoff(d, now) }));
+  for (const e of entries) {
+    const key = `history:${Math.floor(e.id / HISTORY_CHUNK_SIZE)}`;
+    store.set(key, [...(store.get(key) ?? []), e]);
+  }
+  store.set('historyMeta', { nextId: ages.length + 1, firstChunk: 0, seenId: 0 });
+}
+
+test('history past the retention setting is deleted on an append and by expireHistory', async () => {
+  const days = async () => (await readHistory()).entries.length;
+  // Across chunks: the first is all old, the second partly.
+  seedAges([...Array(120).fill(200), ...Array(30).fill(100)]);
+  await expireHistory();
+  assert.equal(await days(), 30);
+  assert.ok(!store.has('history:0'));
+  assert.equal((await readHistory()).meta.firstChunk, 1);
+
+  store.set(HISTORY_RETENTION_KEY, 50);
+  await recordHistory([newEntry(999)]);
+  const { entries } = await readHistory();
+  assert.deepEqual(entries.map((e) => e.id), [151]);
+
+  assert.equal(readRetentionDays(undefined), 180);
+  assert.equal(readRetentionDays(0), 180);
+  assert.equal(readRetentionDays(7), 7);
+});
+
+test('deleteHistory deletes entries before a time, or all, and recording goes on', async () => {
+  seedAges([30, 20, 10]);
+  await deleteHistory(retentionCutoff(15, Date.now()));
+  assert.deepEqual((await readHistory()).entries.map((e) => e.id), [3]);
+  await deleteHistory(null);
+  assert.deepEqual((await readHistory()).entries, []);
+  await recordHistory([newEntry(5)]);
+  assert.deepEqual((await readHistory()).entries.map((e) => e.id), [4]);
+
+  // The last entry filling its chunk: the next one starts a new chunk.
+  store.clear();
+  seedAges(Array(HISTORY_CHUNK_SIZE - 1).fill(10));
+  await deleteHistory(null);
+  await recordHistory([newEntry(6)]);
+  assert.deepEqual((await readHistory()).entries.map((e) => e.id), [HISTORY_CHUNK_SIZE]);
 });
 
 test('recordHistory keeps the history under its byte limit', async () => {

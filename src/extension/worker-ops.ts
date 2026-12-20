@@ -36,7 +36,7 @@ import { SHOW_SUGGESTIONS_KEY } from '../suggestions.js';
 import { deleteAllCachedIcons, deleteCachedIcon, ensureCachedIcon, refreshCachedIcon } from './site-icon.js';
 import { startPhaseTimer } from '../phase-timing.js';
 import { WORKER_OP_PORT, type WorkerOpReply, type WorkerOpRequest } from './worker-client.js';
-import { markHistorySeen, type HistoryTrigger } from './change-history.js';
+import { deleteHistory, HISTORY_RETENTION_KEY, markHistorySeen, type HistoryTrigger } from './change-history.js';
 import { recorded, touchAdded } from './history-recorder.js';
 
 // The settings a page may change: Options, the local copy's Downloads
@@ -45,7 +45,7 @@ import { recorded, touchAdded } from './history-recorder.js';
 // the worker does.
 const SETTING_KEYS: readonly string[] = [
   INSTALL_CAPTURE_KEY, DEBUG_LOGGING_KEY, LOCAL_ROOTS_KEY, GITHUB_AUTH_TOKEN_KEY, DOWNLOADS_COPIES_KEY,
-  SHOW_SUGGESTIONS_KEY,
+  SHOW_SUGGESTIONS_KEY, HISTORY_RETENTION_KEY,
 ];
 
 const WORKER_OPS = {
@@ -177,6 +177,8 @@ const WORKER_OPS = {
   // ---------- Change history ----------
   // The history page showed every entry up to this id.
   markHistorySeen,
+  // `null` deletes all of it.
+  deleteHistory,
 
   // ---------- Reads ----------
   // GM values come from the worker's value store, which can hold writes

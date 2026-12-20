@@ -101,16 +101,16 @@ const MENUS = {
     key: 'action', label: 'Action',
     items: [...Object.entries(ACTION_LABELS) as [HistoryAction, string][], ['other', 'Other changes']],
   } as MenuDef<ActionGroup>,
-  change: {
-    key: 'change', label: 'Change',
-    items: [['added', 'Added'], ['updated', 'Updated'], ['removed', 'Removed'], ['moved', 'Moved'], ['failed', 'Failed']],
-  } as MenuDef<ChangeGroup>,
   ctype: {
     key: 'ctype', label: 'Collection type',
     items: [['directory', 'Directory'], ['manifest', 'Manifest'], ['scripts', 'Scripts']],
   } as MenuDef<CollectionType>,
+  change: {
+    key: 'change', label: 'Script change',
+    items: [['added', 'Add'], ['updated', 'Update'], ['removed', 'Remove'], ['moved', 'Move'], ['failed', 'Error']],
+  } as MenuDef<ChangeGroup>,
   location: {
-    key: 'location', label: 'Location',
+    key: 'location', label: 'Script location',
     items: [['file', 'Local disk'], ['http', 'Web'], ['github', 'GitHub'], ['imported', 'Imported']],
   } as MenuDef<LocationKind>,
 };

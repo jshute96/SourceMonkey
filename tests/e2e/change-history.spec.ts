@@ -386,7 +386,8 @@ test.describe('change history', () => {
     await sm.seedStorage({
       historyMeta: { nextId: 2, firstChunk: 0, seenId: 1 },
       'history:0': [{
-        id: 1, time: 1, action: 'remove-collection',
+        // Recent, so adding to the history doesn't delete it as too old.
+        id: 1, time: Date.now(), action: 'remove-collection',
         collection: { id: 'c1', name: 'Mine', location: 'container:mine', settings: { enabled: true, localFiles: true } },
         scripts: [{
           change: 'removed', operation: 'remove-collection', trigger: 'ui', time: 1, scriptId: 's1',

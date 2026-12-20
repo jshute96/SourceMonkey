@@ -153,7 +153,7 @@ import {
   updateCollection,
 } from './script-updater.js';
 import type { ProbePolicy } from '../version-probe.js';
-import type { HistoryTrigger } from './change-history.js';
+import { expireHistory, type HistoryTrigger } from './change-history.js';
 import {
   getDirectoryListingFetches,
   isScratchUrl,
@@ -6342,6 +6342,9 @@ setParseChecker(compileParseChecker);
 // Move format 1 script rows to blobs, once (docs/storage.md#format-2-migration).
 // Writes wait for it.
 void storeFormatReady();
+chrome.runtime.onStartup.addListener(() => {
+  expireHistory().catch((err: unknown) => console.info('[SourceMonkey] could not delete old change history:', err));
+});
 installBlobSweep();
 void ensureLogIdsLoaded();
 // Number new scripts and collections before each registration sync
