@@ -423,6 +423,11 @@ keys would look like a wiped profile.
   and stays injectable — only the *update* failed. Cleared on the next
   clean refresh (or a proven-unchanged refetch). See
   [Refresh failures](#refresh-failures-keep-the-good-copy-running).
+- `pendingUpdate?` — `{ hash, version?, foundAt, httpEtag?,
+  httpLastModified? }`: a new copy an automatic check found at an
+  http(s) script's URL and didn't load, because automatic updates are
+  off for it. Cleared by a refresh that loads a copy or finds ours
+  unchanged, or by a check that finds the server back on our copy. See [updates.md](updates.md#when-automatic-updates-are-off).
 - `size` — UTF-8 byte length of the cached content. `0` is a valid
   value (an empty file is a real file). `null` only when the entry
   has never successfully loaded — i.e. its first fetch failed and
@@ -580,6 +585,9 @@ viewer render. Priority order (highest wins):
   script runs from its cached copy; the last update failed). Ranks
   above the log-derived levels — staleness is a distinct, specific
   signal — but below `INVALID`, which means it can't run at all. Rendered in amber, distinct from red `INVALID`.
+- `REFRESH PENDING` — `pendingUpdate` is set: a new copy is waiting
+  at the script's own URL, and Refresh loads it. Ranks under `REFRESH
+  FAILED` and above `OUTDATED`, which Refresh doesn't fix. Amber.
 - `OUTDATED` — an update probe found a newer `@version` at a URL we
   deliberately don't update from. Same rationale (and same amber) as
   `REFRESH FAILED`, and ranks just under it: a collection we can't reach at

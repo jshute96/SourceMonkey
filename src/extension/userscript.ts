@@ -128,6 +128,7 @@ import {
   fullSource,
   requireBasename,
   scriptBasename,
+  pendingUpdateHint,
   scriptStatusView,
   INSTALL_INTO_PARAM,
   previewUrl,
@@ -2062,6 +2063,8 @@ function paintScriptMessage(script: StoredScript): void {
     // No location: `refreshError` means the fetch failed, so there is
     // no new content to point into, and the running copy is fine.
     setMessage(`Refresh failed: ${script.refreshError}`, 'refresh-failed');
+  } else if (script.pendingUpdate) {
+    setMessage(pendingUpdateHint(script.pendingUpdate), 'refresh-pending');
   } else {
     setMessage('');
   }
@@ -3645,7 +3648,7 @@ function renderHeading(
 }
 
 
-function setMessage(text: string, kind: '' | 'error' | 'refresh-failed' = ''): void {
+function setMessage(text: string, kind: '' | 'error' | 'refresh-failed' | 'refresh-pending' = ''): void {
   messageEl.textContent = text;
   messageEl.className = kind ? `message ${kind}` : 'message';
 }

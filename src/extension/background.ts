@@ -147,6 +147,7 @@ import { summarizeToolbar } from './toolbar-summary.js';
 import {
   _resetUpdaterStateForTests,
   replayScriptLogsAtBoot,
+  recheckStoredCopy,
   requestOpportunisticScriptChecks,
   updateAllCollections,
   updateScript,
@@ -1317,8 +1318,10 @@ chrome.runtime.onInstalled.addListener((details) => {
   // Then re-run the header checks, so a script a newer check refuses
   // stops running instead of keeping its old `ok` row.
   //
-  // Last, refresh the rows an older build refused with a check that's
-  // gone (`@run-at context-menu`), so they come back as manual scripts.
+  // Last, check again the stored copies of the rows an older build
+  // refused with a check that's gone (`@run-at context-menu`), so they
+  // come back as manual scripts. Reads no new copy, so it runs with
+  // automatic updates off too.
   void (async () => {
     try {
       const flagged = await backfillUsesUnsafeWindow();
@@ -1330,7 +1333,7 @@ chrome.runtime.onInstalled.addListener((details) => {
       if (flagged + relogged + refused > 0) await syncRegistrations();
       for (const id of await retiredHeaderProblemIds()) {
         console.log(`[SourceMonkey] rechecking ${id}, refused by a header check that's gone`);
-        await updateScript(id, 'opportunistic');
+        await recheckStoredCopy(id);
       }
     } catch (err) {
       console.info('[SourceMonkey] script row backfill failed:', err);

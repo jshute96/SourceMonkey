@@ -19,9 +19,11 @@ asked, each time it's asked, like a bookmarklet.
   typo warning for it.
 - An older build refused these scripts (`invalid`, with what is now
   `RETIRED_CONTEXT_MENU_UNSUPPORTED`). On extension update the worker
-  refreshes those rows (`retiredHeaderProblemIds`):
-  - a refresh always refetches an invalid row, and the rebuild loads
-    the `@require` / `@resource` files an invalid row never got.
+  checks those rows again from their stored copies
+  (`retiredHeaderProblemIds`, `recheckStoredCopy`):
+  - it reads no new copy, so it runs with automatic updates off too;
+  - the rebuild loads the `@require` / `@resource` files an invalid
+    row never got.
 
 ## Never registered
 

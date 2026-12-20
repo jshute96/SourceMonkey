@@ -120,6 +120,11 @@ export interface StoredScript {
   // Cleared automatically the next time a refresh lands valid content
   // (or proves the cached content unchanged). See [docs/storage.md].
   refreshError?: string;
+  // A new copy an automatic check found at the script's http(s) URL,
+  // while automatic updates are off for it. A Refresh loads it; until
+  // then the row keeps its current copy. Cleared by a refresh, or by a
+  // check that finds the server back to our copy (docs/updates.md).
+  pendingUpdate?: PendingUpdate;
   // UTF-8 byte length of the cached content. `0` is a valid value for
   // an empty file. `null` only on a never-loaded-successfully initial-
   // error row (no body to size); `missing` rows keep their last known
@@ -225,6 +230,19 @@ export interface StoredScript {
 //
 // What such a read returns is the row as stored, so writing it back
 // with a field changed keeps its bodies as they are.
+export interface PendingUpdate {
+  // `hashSource` of the new copy's text, as `contentHash` would be.
+  hash: string;
+  // Its `@version`, if it has one.
+  version?: string;
+  // When it was first found, in epoch ms.
+  foundAt: number;
+  // The response's validators, so the next check's conditional GET
+  // answers 304 while the server still has this copy.
+  httpEtag?: string;
+  httpLastModified?: string;
+}
+
 export type ScriptMeta = Omit<StoredScript, 'bodyText' | 'requires' | 'resources'> & {
   requires?: Omit<StoredRequire, 'source'>[];
   resources?: Omit<StoredResource, 'bytesBase64'>[];
@@ -777,7 +795,12 @@ export async function applyFiles(
   // until the user clicked Refresh, which is the workflow the whole
   // feature exists for. The per-entry loaders still preserve cached
   // REMOTE entries in that case, so only local reads are paid for.
-  if (recheck === 'preserve' && prior && localRoots.length === 0 && !pushedFiles) {
+  //
+  // Skipped too when the prior used a stand-in that there are now no
+  // roots for (local files turned off): its entries have to go back to
+  // the declared URLs.
+  const priorStandIns = [...(prior?.requires ?? []), ...(prior?.resources ?? [])].some((f) => f.localUrl);
+  if (recheck === 'preserve' && prior && localRoots.length === 0 && !priorStandIns && !pushedFiles) {
     const newReqRefs = distillRequires(built.header);
     const sameReqs =
       newReqRefs.length === (prior.requires?.length ?? 0) &&

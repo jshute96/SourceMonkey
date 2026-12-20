@@ -29,7 +29,82 @@ Both run on manual Refresh and opportunistically when a matching page
 loads (rate-limited; see `UPDATE_MIN_INTERVAL_MS` in
 `script-updater.ts`), and once a day in the [background
 refresh](#daily-background-refresh). So a local edit and a published update both land
-without the user doing anything.
+without the user doing anything, unless automatic updates are off: then
+only a Refresh loads a new copy ([below](#when-automatic-updates-are-off)).
+
+## When automatic updates are off
+
+Both settings that control the [daily refresh](#daily-background-refresh)
+also cover the checks SourceMonkey starts on its own: a page load (with
+the [reload fast path](injection.md#reload-fast-path)) and a tab switch.
+Only a Refresh loads a new copy then.
+
+- **The gate** is `automaticUpdatesOn` in `collection-settings.ts`: the
+  global setting is on and the collection allows it. sm-dev's test
+  collections are always on.
+- **`refreshScript` checks it** for a call marked `automatic` (the
+  `page-load` and `tab-focus` checks) after reading the collection row.
+  - A local script isn't read at all. Its `MODIFIED` chip and the
+    collection's `refresh pending` chip already show edits, from a
+    listing when the page is shown ([file-changes.md](file-changes.md)).
+  - An http(s) script is checked for a new copy without loading it
+    (`checkForNewCopy`). A copy that differs from ours, and has a
+    metadata block, is saved on the row as `pendingUpdate`: its hash,
+    `@version`, when it was found and its validators.
+  - The next check's conditional GET sends the pending copy's
+    validators, so a server that still has it answers 304.
+- **It clears** when a refresh loads a copy, or when a check (or a
+  refresh's 304) shows the server has our copy again.
+- **The Log** gets an entry when a check or a refresh finds a new
+  copy, and when one finds the server back on ours
+  (`emitPendingLog`). Chrome's start restates a pending one.
+  - A check that loaded nothing writes no "found no change" entry: it
+    didn't look.
+- **It is an annotation** (`ANNOTATION_FIELDS`): setting or clearing
+  it doesn't register the script again.
+- **The reload fast path** gets the stored row back, so the wrapper
+  runs the copy it has.
+- **What shows**: `REFRESH PENDING` in the Status cell, the viewer's
+  message bar and the Log, and the collection's `refresh pending` chip
+  (*1 new version found online*).
+- **Not covered**:
+  - Scripts that are new to an http(s) manifest, or gone from it, show
+    only after a Refresh. A page load doesn't fetch the manifest.
+  - A failed check changes nothing. Only a refresh reports one.
+  - Version probes (`OUTDATED`) run as before.
+- **Not gated**: after a SourceMonkey update, the scripts an older
+  build refused with a header check that's gone are checked again from
+  their stored copies (`recheckStoredCopy`). That loads no new copy.
+
+### Settings changes don't update scripts
+
+A change to the local-file settings (the search paths on Options, a
+collection's local-overrides option, a move between collections that
+differ in it) decides which `@require` / `@resource` files a script
+loads. So it resolves those files again, but reads no script:
+
+- `resolveCollectionFiles` runs a refresh with `readOnly` empty: the
+  collection isn't listed, and every script keeps its stored copy
+  (`refreshScript`'s `filesOnly` for a single script).
+- A local copy reads only the new file into the Downloads collection
+  (`readOnly` with its name).
+- **What a script it doesn't read keeps** (`notRead` in
+  `rebuildCollection`):
+  - Its copy, with that copy's size and modified time. The disk's
+    would make the next refresh skip a changed file.
+  - Its `refreshError` and `pendingUpdate`.
+  - Its `@require` / `@resource` files, which aren't fetched again
+    (`'preserve'`) unless where they resolve changed.
+- **A script that couldn't load** is checked again from its stored
+  copy. A `@require` it couldn't find may now resolve to a local file.
+- **A pass writes only what it found.** A row a check replaced during
+  the pass stays as the check wrote it.
+- **It isn't an update check**: the Log gets what changed (a local file
+  found, a script loading again), but no "found no change". Version
+  probes don't run.
+- **A Refresh clicked during the pass** waits for it, then runs.
+- Deleting a script and adding it back installs from its location, so
+  it gets the current copy. That is an install, not one of these.
 
 ## Focus-triggered refresh
 
@@ -157,6 +232,8 @@ nobody watching.
   - **Refresh automatically** on the Options page (`smAutoRefresh`).
   - **Allow automatic refresh** in each collection's dialog
     (`StoredCollection.autoRefresh`).
+- **They also cover** the page-load and tab-switch checks: see [When
+  automatic updates are off](#when-automatic-updates-are-off).
 - **What it refreshes**: the collections that allow it, including ones
   that are turned off, like Refresh All. sm-dev's test collections are
   skipped.

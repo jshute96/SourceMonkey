@@ -1989,6 +1989,10 @@ Two clicks per edit gets annoying fast. The fast-path collapses it to
 one for the common "edited file is already on disk before reload"
 case.
 
+With automatic updates off for the script's collection, the check
+loads nothing and returns the stored row, so the wrapper runs the copy
+it has ([updates.md](updates.md#when-automatic-updates-are-off)).
+
 **For a local script it is now the backstop rather than the first
 line**, because the
 [focus-triggered refresh](updates.md#focus-triggered-refresh) checks

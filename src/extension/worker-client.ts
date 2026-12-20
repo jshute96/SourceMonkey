@@ -105,6 +105,7 @@ export const syncAfterUserScriptsAllowed = op('syncAfterUserScriptsAllowed');
 // ---------- Refresh, add, install ----------
 export const updateScript = op('updateScript');
 export const updateCollection = op('updateCollection');
+export const resolveCollectionFiles = op('resolveCollectionFiles');
 export const updateAllCollections = op('updateAllCollections');
 export const autoRefresh = op('autoRefresh');
 export const addCollection = op('addCollection');

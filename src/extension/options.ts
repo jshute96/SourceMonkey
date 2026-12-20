@@ -26,7 +26,7 @@ import {
 } from '../local-file-overrides.js';
 import { canonicalCollectionInput, fetchFileUrlText, isAbsolutePath } from './directories.js';
 import { describeError, getCollections } from './script-store.js';
-import { deleteHistory, updateCollection, writeSetting } from './worker-client.js';
+import { deleteHistory, resolveCollectionFiles, writeSetting } from './worker-client.js';
 import {
   HISTORY_RETENTION_KEY, historyUrl, readHistory, readRetentionDays, retentionCutoff,
 } from './change-history.js';
@@ -400,33 +400,33 @@ function initLocalRootControls(): void {
     saveBtn!.disabled = true;
     try {
       await writeSetting(LOCAL_ROOTS_KEY, roots);
-      // The roots only change what the NEXT refresh resolves to, so the
-      // refresh is part of the save — same reasoning as the collection
-      // dialog's local-overrides option, which refreshes its collection
-      // on save. Without it a newly-added root would
+      // The roots decide which files the scripts load, so the save
+      // resolves those files again, as the collection dialog's
+      // local-overrides option does. Without it a newly-added root would
       // appear to do nothing until something else happened to touch a
-      // collection.
-      setStatus('Saved, refreshing scripts', '');
-      await refreshLocalCollections();
+      // collection. Only the files: the scripts themselves aren't
+      // updated (resolveCollectionFiles).
+      setStatus('Saved, loading local files', '');
+      await resolveLocalFiles();
     } finally {
       saveBtn!.disabled = false;
     }
     await validate();
   }
 
-  // Refresh only the collections a root could possibly affect. http(s)
+  // Only the collections a root could possibly affect. http(s)
   // collections and the web / GitHub containers resolve everything over
-  // the network, so refreshing them would be cost with no possible
-  // change.
-  async function refreshLocalCollections(): Promise<void> {
+  // the network, and a collection with local files off reads none, so
+  // they could not change.
+  async function resolveLocalFiles(): Promise<void> {
     try {
       const collections = await getCollections();
       for (const collection of collections) {
-        if (!collectionSupportsLocalFiles(collection.path)) continue;
-        await updateCollection(collection.id, 'manual');
+        if (!collectionSupportsLocalFiles(collection.path) || collection.localFiles === false) continue;
+        await resolveCollectionFiles(collection.id);
       }
     } catch {
-      // A refresh that fails is not a failed save: the setting is
+      // A pass that fails is not a failed save: the setting is
       // written, and every collection re-resolves on its own next
       // refresh. Per-collection failures already surface on the
       // collections page.

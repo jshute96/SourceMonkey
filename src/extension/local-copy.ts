@@ -619,7 +619,8 @@ export async function registerLocalCopy(
 ): Promise<{ script: ScriptMeta; collection: StoredCollection }> {
   const collection = await ensureDownloadsCollection(downloadsDir, onCollection);
   onCollection?.(collection.id);
-  const refreshed = await refreshCollection(collection.id);
+  // Reads only the copy: the collection's other scripts aren't updated.
+  const refreshed = await refreshCollection(collection.id, { readOnly: new Set([fileName]) });
   const row = refreshed?.scripts.find((s) => s.relativePath === fileName);
   if (!row) throw new Error(COPY_NOT_FOUND_AFTER_REFRESH);
   // A new copy is an install, so its Log starts with one. A row that was

@@ -45,7 +45,7 @@
 // the collection row and leaves every existing script untouched — see
 // that function's docstring for the rationale.
 
-import { togglesGiven, togglesOff, type CollectionToggles } from './collection-settings.js';
+import { automaticUpdatesOn, togglesGiven, togglesOff, type CollectionToggles } from './collection-settings.js';
 import {
   canonicalCollectionInput,
   containerKind,
@@ -90,6 +90,7 @@ import {
 } from './directories.js';
 import {
   getValue,
+  joinFullSource,
   parseHeader,
 } from '../userscript-header.js';
 import {
@@ -172,6 +173,8 @@ import {
   type ParseCheckMode,
   rederivedStartupLogs,
   RETIRED_CONTEXT_MENU_UNSUPPORTED,
+  hashSource,
+  type PendingUpdate,
   type ScriptMeta,
   type ScriptStatus,
   setScriptError,
@@ -390,8 +393,9 @@ export interface StoredCollection {
   // sitting next to a script should NOT quietly stand in for the
   // library it names.
   localFiles?: boolean;
-  // Per-collection opt-out of the daily background refresh
-  // (src/extension/auto-refresh.ts). Only an explicit `false` disables it.
+  // Per-collection opt-out of automatic updates: the daily background
+  // refresh and the page-load and tab-switch checks (docs/updates.md).
+  // Only an explicit `false` disables it.
   autoRefresh?: boolean;
   // A `file://` manifest's own listing size and mtime at the last
   // successful scan, so a page can tell the manifest was edited without
@@ -756,6 +760,10 @@ function keepsPriorOnInvalid(
 }
 
 interface RebuildArgs {
+  // Scripts (relative paths) passed as `unchanged` without being read.
+  // Unlike a proven-unchanged one, such a script keeps its
+  // `refreshError` and `pendingUpdate`: nothing was learned about them.
+  notRead?: ReadonlySet<string>;
   collectionId: string;
   collectionPath: string;
   existing: StoredScript[];
@@ -906,15 +914,49 @@ export async function rebuildCollection(args: RebuildArgs): Promise<StoredScript
         // Recompute fileUrl unconditionally — if the collection's
         // path/URL ever changes (e.g. a future edit-collection UI), the
         // prior's fileUrl would silently lie. Cheap to recompute here.
+        const notRead = args.notRead?.has(found.relativePath) === true;
+        // A script that couldn't load, which a pass that doesn't read
+        // it (a settings change) checks again from the copy it has: a
+        // `@require` it couldn't find may resolve now, or a header
+        // check may be gone. A pass that doesn't read a script doesn't
+        // fetch its `@require` / `@resource` files again either
+        // (`'preserve'`), unless where they resolve changed.
+        if (notRead && prior.status !== 'ok' && prior.contentHash !== undefined) {
+          entryTasks.push(async () => {
+            const built = await buildScriptFromText({
+              id,
+              collectionId: args.collectionId,
+              relativePath: found.relativePath,
+              fileUrl,
+              text: joinFullSource(prior.leadingText ?? '', prior.headerText, prior.bodyText),
+              now: args.now,
+              prior,
+              httpEtag: prior.httpEtag,
+              httpLastModified: prior.httpLastModified,
+            });
+            built.enabled = prior.enabled;
+            if (prior.fsMtime !== undefined) built.fsMtime = prior.fsMtime;
+            return await applyFiles(
+              built, prior, 'preserve', fileFetchCache, args.now, localFiles,
+              parseCheckFor(fileUrl, prior), await pushedFilesOf(fileUrl));
+          });
+          continue;
+        }
         const next = { ...prior, fileUrl };
-        if (found.mtime !== undefined) next.fsMtime = found.mtime;
-        if (found.size !== undefined) next.size = found.size;
+        // Only from a read: a pass that didn't read the file keeps the
+        // copy it has, so it keeps that copy's size and modified time.
+        if (!notRead && found.mtime !== undefined) next.fsMtime = found.mtime;
+        if (!notRead && found.size !== undefined) next.size = found.size;
         // A proven-unchanged refetch (HTTP 304 or matching size+mtime)
         // means the collection is reachable and serving the same good
         // bytes again — clear any stale "refresh failed" annotation. If
         // a dep recheck below fails again, applyFiles re-sets
         // refreshError.
-        delete next.refreshError;
+        if (!notRead) {
+          delete next.refreshError;
+          // The server has our copy, so no other is waiting.
+          delete next.pendingUpdate;
+        }
         // Even when the body is unchanged, explicit Refresh still
         // rechecks @require + @resource bodies (the user may want to
         // pick up remote dep updates without touching the main
@@ -922,7 +964,7 @@ export async function rebuildCollection(args: RebuildArgs): Promise<StoredScript
         // short-circuits.
         entryTasks.push(
           async () => applyFiles(
-            next, prior, recheckFiles, fileFetchCache, args.now, localFiles,
+            next, prior, notRead ? 'preserve' : recheckFiles, fileFetchCache, args.now, localFiles,
             parseCheckFor(fileUrl, prior), await pushedFilesOf(fileUrl)),
         );
       } else {
@@ -2596,7 +2638,7 @@ export async function moveScript(
   if (!moved.localFilesChanged) return moved.script;
   try {
     // Outside the lock: `refreshScript` takes it itself.
-    return (await refreshScript(scriptId)) ?? moved.script;
+    return (await refreshScript(scriptId, { filesOnly: true, recheckFiles: 'preserve' })) ?? moved.script;
   } catch (err) {
     // The move itself landed and is what the caller asked for; only the
     // re-resolve of the declared files failed. Reporting it as a failed
@@ -3118,6 +3160,12 @@ export interface RefreshOptions {
   turnedOff?: ReadonlySet<string>;
   // For a scripts collection, locations to install into it.
   newScripts?: readonly string[];
+  // Read only these scripts (relative paths, new ones included). The
+  // collection isn't listed, and every other script keeps its stored
+  // copy, so nothing is updated that wasn't asked for. Their `@require`
+  // / `@resource` files are still resolved again, which is what a change
+  // to the local-file settings needs. An empty set reads no script.
+  readOnly?: ReadonlySet<string>;
 }
 
 export interface RefreshedCollection {
@@ -3142,7 +3190,13 @@ export async function refreshCollection(
   let scan: { relativePath: string; size?: number; mtime?: number }[] = [];
   let scanError: string | undefined;
   let manifestStat: ListingEntry | null = null;
-  if (isContainerCollection(collection.path)) {
+  if (opts.readOnly) {
+    const known = new Set(existingScripts.map((s) => s.relativePath));
+    scan = [
+      ...existingScripts.map((s) => ({ relativePath: s.relativePath })),
+      ...[...opts.readOnly].filter((p) => !known.has(p)).map((relativePath) => ({ relativePath })),
+    ];
+  } else if (isContainerCollection(collection.path)) {
     // Container collections have no scan step — their child scripts are
     // explicit. Build a synthetic scan from the existing rows, and any
     // being added, so the rest of the pipeline can refetch each
@@ -3213,16 +3267,18 @@ export async function refreshCollection(
 
   // Fetch every scanned file — with bounded concurrency — except those
   // whose size+mtime are already current.
-  const fetchResults = await fetchOrSkipInParallel(
-    collection.path,
-    scan,
-    existingScripts,
-  );
+  const fetchResults = opts.readOnly
+    ? await readOnlyThese(collection.path, scan, existingScripts, opts.readOnly)
+    : await fetchOrSkipInParallel(collection.path, scan, existingScripts);
   // Marked here so the breakdown says whether the time went to reading
   // files or to everything downstream of having read them (dependency
   // fetches, hashing, the parse check).
   timer.mark('fetch');
 
+  // A `readOnly` pass's scripts that it doesn't read.
+  const notRead = opts.readOnly
+    ? new Set(scan.map((s) => s.relativePath).filter((p) => !opts.readOnly!.has(p)))
+    : undefined;
   const scripts = await rebuildCollection({
     collectionId: collection.id,
     collectionPath: collection.path,
@@ -3233,6 +3289,7 @@ export async function refreshCollection(
     recheckFiles: opts.recheckFiles,
     fileFetchCache: opts.fileFetchCache,
     localFiles: localFileScope(collection),
+    ...(notRead ? { notRead } : {}),
   });
   timer.mark('rebuild');
   // Thunked: counting the skips walks every fetch result, which a
@@ -3340,16 +3397,22 @@ export async function refreshCollection(
 
       const nextCollection: StoredCollection = {
         ...curCollection,
-        lastRefreshedAt: now,
         scriptIds: [...rebuiltIds, ...joinedDuringRefresh],
       };
-      // Clear any scanError left by a previous failed refresh — control
-      // only reaches here when the scan succeeded (the early-return above
-      // handles the failure case).
-      delete nextCollection.scanError;
+      // A `readOnly` pass didn't list the collection, so what the last
+      // listing recorded stands.
+      if (!opts.readOnly) {
+        nextCollection.lastRefreshedAt = now;
+        // Clear any scanError left by a previous failed refresh — control
+        // only reaches here when the scan succeeded (the early-return above
+        // handles the failure case).
+        delete nextCollection.scanError;
+      }
       // Both or neither, like a script row's size + fsMtime: a lone
       // value can't be compared against a listing.
-      if (manifestStat?.size !== undefined && manifestStat.mtime !== undefined) {
+      if (opts.readOnly) {
+        // Kept as it was.
+      } else if (manifestStat?.size !== undefined && manifestStat.mtime !== undefined) {
         nextCollection.manifestSize = manifestStat.size;
         nextCollection.manifestMtime = manifestStat.mtime;
       } else {
@@ -3366,9 +3429,9 @@ export async function refreshCollection(
       const droppedIds = [...priorIds]
         .filter((sid) => !rebuilt.has(sid) && !departed.has(sid));
 
-      // The collection row always goes: `lastRefreshedAt` moved, and
-      // that's the record of the check having happened at all. The
-      // script rows only go if they actually changed — see
+      // The collection row always goes: on a refresh `lastRefreshedAt`
+      // moved, and that's the record of the check having happened at
+      // all. The script rows only go if they actually changed — see
       // `changedScriptRows`.
       const toSet: Record<string, unknown> = { [collectionKey(id)]: nextCollection };
       // Scripts the scan found for the first time: one active copy per
@@ -3390,9 +3453,14 @@ export async function refreshCollection(
       // it at text rows that are gone. It stays listed, unwritten, and
       // the next refresh loads it from where it is now, as
       // `refreshScript` does.
+      //
+      // A row this pass didn't read, whose copy a check replaced during
+      // the pass, stays unwritten too: what we built is the old copy.
       const writable = finalScripts.filter((s) => {
         const cur = curScripts[scriptKey(s.id)] as ScriptMeta | undefined;
         const prior = priorById.get(s.id);
+        if (cur && prior && notRead?.has(s.relativePath)
+          && (cur.contentHash !== prior.contentHash || cur.loadedAt !== prior.loadedAt)) return false;
         return !cur || !prior || cur.relativePath === prior.relativePath;
       });
       const changed = await changedScriptRows(writable, curScripts, (sid) => priorById.get(sid));
@@ -3682,6 +3750,16 @@ export interface ScriptRefreshOptions extends RefreshOptions {
   // Called when the check drops the script, its file being gone. A null
   // result alone can also mean something else removed or moved it.
   onDropped?: () => void;
+  // Don't read the script: keep its stored copy and resolve its
+  // `@require` / `@resource` files again. See `RefreshOptions.readOnly`.
+  filesOnly?: boolean;
+  // Started by SourceMonkey itself (a page load or tab switch), not a
+  // Refresh. With automatic updates off for the collection it loads
+  // nothing: an http(s) script is only checked for a new copy
+  // (`pendingUpdate`), and a local one isn't read at all.
+  automatic?: boolean;
+  // Called when `automatic` found automatic updates off.
+  onAutomaticOff?: () => void;
 }
 
 // Refetch a single script. Goes through the same per-file pipeline as
@@ -3776,6 +3854,16 @@ export async function refreshScript(
   else timer.note(() => `gets: script ${formatMs(scriptReadMs)}, collection ${formatMs(collection.ownReadMs)}`);
   timer.note(meta.relativePath);
   timer.note(() => `${Math.round((meta.size ?? 0) / 1024)} KB row`);
+  if (opts.automatic && !(await automaticUpdatesOn(collectionRow))) {
+    timer.note('automatic updates are off');
+    opts.onAutomaticOff?.();
+    const prior = await priorRead;
+    const fileUrl = scriptFileUrl(collectionRow.path, meta.relativePath);
+    const checked = prior && isHttpUrl(fileUrl) && prior.status === 'ok' ? await checkForNewCopy(prior, fileUrl) : prior;
+    timer.mark('check');
+    timer.done();
+    return checked ?? null;
+  }
 
   // Build a single-entry scan. Any `file://` script gets the size+mtime
   // its collection's refresh would give it, from a listing of its
@@ -3804,7 +3892,10 @@ export async function refreshScript(
   // folder: the read reports the same size and modified time, and the
   // body comes with it. Only a read that fails lists the folder, below,
   // to tell a deleted file from one that wouldn't read.
-  if (usesListingStat && knownPaths) {
+  // A files-only pass reads nothing of the script's own, its size and
+  // modified time included: recording the disk's on the old copy would
+  // make the next refresh skip the file.
+  if (usesListingStat && knownPaths && !opts.filesOnly) {
     try {
       const read = await fetchScriptFileWithStat(fileUrl);
       scan[0].size = read.size;
@@ -3815,7 +3906,7 @@ export async function refreshScript(
       timer.note('direct read failed; listed the folder');
     }
   }
-  if (usesListingStat && scan[0].text === undefined) {
+  if (usesListingStat && scan[0].text === undefined && !opts.filesOnly) {
     const fsPath = locationFsPath(fileUrl);
     const dirAbs = parentDir(fsPath);
     // Read BEFORE the call, which is what populates the cache.
@@ -3857,7 +3948,9 @@ export async function refreshScript(
   timer.mark('read-bodies');
   timer.note(() => `bodies ${formatMs(bodiesReadMs)}`);
 
-  const fetchResults = await fetchOrSkipInParallel(collectionRow.path, scan, [prior]);
+  const fetchResults: Map<string, FetchResult> = opts.filesOnly
+    ? new Map([[prior.relativePath, { unchanged: true }]])
+    : await fetchOrSkipInParallel(collectionRow.path, scan, [prior]);
   // Cheap when size+mtime match the stored row (no body read at all),
   // expensive when they don't. The `skipped` note is what separates
   // "the file really changed" from "we re-read it for no reason".
@@ -3900,6 +3993,7 @@ export async function refreshScript(
     fileFetchCache: opts.fileFetchCache ?? opts.batch?.fileFetchCache,
     localFiles,
     parseCheck: opts.parseCheck,
+    ...(opts.filesOnly ? { notRead: new Set([prior.relativePath]) } : {}),
   });
   const next = result[0];
   if (!next) return null;
@@ -4101,7 +4195,9 @@ async function changedScriptRows(
 //     lands just after the change it checked, whose own write started
 //     a sync then; the registration built from the row is the same
 //     either way. A failed one changes `status` too, which does count.
-const ANNOTATION_FIELDS = ['versionProbes', 'parseCheckedHash'] as const;
+//   - `pendingUpdate`: a new copy a check found and didn't load. Only
+//     the pages show it.
+const ANNOTATION_FIELDS = ['versionProbes', 'parseCheckedHash', 'pendingUpdate'] as const;
 
 // A row without its annotations, for comparing two rows apart from them.
 // `sameStoredValue` treats an undefined-valued key as absent, so that's
@@ -4645,6 +4741,90 @@ export async function setCollectionLocalFiles(
   localFiles: boolean,
 ): Promise<StoredCollection | null> {
   return setCollectionOptions(id, { localFiles });
+}
+
+// Read only `paths` of a collection's scripts; the rest are `unchanged`.
+async function readOnlyThese(
+  collectionPath: string,
+  scan: ScannedFile[],
+  existing: StoredScript[],
+  paths: ReadonlySet<string>,
+): Promise<Map<string, FetchResult>> {
+  const read = paths.size > 0
+    ? await fetchOrSkipInParallel(collectionPath, scan.filter((s) => paths.has(s.relativePath)), existing)
+    : new Map<string, FetchResult>();
+  return new Map(scan.map((s) => [s.relativePath, read.get(s.relativePath) ?? { unchanged: true }]));
+}
+
+// Look for a new copy of an http(s) script without loading it, and
+// record what was found in `pendingUpdate`. Returns the row as it is
+// now. A failed or unusable fetch changes nothing: with updates off,
+// a refresh failure is reported only by a refresh.
+async function checkForNewCopy(prior: StoredScript, fileUrl: string): Promise<StoredScript> {
+  const known = prior.pendingUpdate ?? prior;
+  let found: PendingUpdate | null;
+  // The server's validators for our own copy, so the next check can get
+  // a 304 rather than the whole file.
+  let validators: Pick<StoredScript, 'httpEtag' | 'httpLastModified'> | undefined;
+  try {
+    const fetched = await fetchHttpText(fileUrl, { etag: known.httpEtag, lastModified: known.httpLastModified });
+    if (fetched.kind === 'unchanged') return prior;
+    const hash = await hashSource(fetched.text);
+    if (hash === prior.contentHash) {
+      found = null;
+      validators = { httpEtag: fetched.etag, httpLastModified: fetched.lastModified };
+    } else {
+      const header = parseHeader(fetched.text);
+      // Not a userscript: an error page, which a refresh would report.
+      if (!header) return prior;
+      const version = getValue(header, 'version');
+      found = {
+        hash,
+        ...(version ? { version } : {}),
+        foundAt: (prior.pendingUpdate?.hash === hash ? prior.pendingUpdate?.foundAt : undefined) ?? Date.now(),
+        ...(fetched.etag ? { httpEtag: fetched.etag } : {}),
+        ...(fetched.lastModified ? { httpLastModified: fetched.lastModified } : {}),
+      };
+    }
+  } catch (err) {
+    console.info(`[SourceMonkey] could not check ${fileUrl} for a new copy: ${describeError(err)}`);
+    return prior;
+  }
+  const row = await setPendingUpdate(prior.id, prior.contentHash, found, validators);
+  if (!row) return prior;
+  const out: StoredScript = { ...prior };
+  if (row.pendingUpdate) out.pendingUpdate = row.pendingUpdate;
+  else delete out.pendingUpdate;
+  return out;
+}
+
+// Write a script's `pendingUpdate` (null clears it), and the server's
+// validators for the copy it has when given, unless that copy
+// (`contentHash`) was replaced meanwhile.
+async function setPendingUpdate(
+  id: string,
+  contentHash: string | undefined,
+  pending: PendingUpdate | null,
+  validators?: Pick<StoredScript, 'httpEtag' | 'httpLastModified'>,
+): Promise<ScriptMeta | null> {
+  return mutate(async () => {
+    const script = await getRow<ScriptMeta>(scriptKey(id));
+    if (!script || script.contentHash !== contentHash) return null;
+    const sameValidators = !validators || (
+      script.httpEtag === validators.httpEtag && script.httpLastModified === validators.httpLastModified);
+    if (sameStoredValue(script.pendingUpdate, pending ?? undefined) && sameValidators) return script;
+    const next: ScriptMeta = { ...script };
+    if (pending) next.pendingUpdate = pending;
+    else delete next.pendingUpdate;
+    if (validators && !sameValidators) {
+      for (const field of ['httpEtag', 'httpLastModified'] as const) {
+        if (validators[field]) next[field] = validators[field];
+        else delete next[field];
+      }
+    }
+    await writeLocal({ [scriptKey(id)]: next });
+    return next;
+  });
 }
 
 // Record what a script's upstream `@updateURL` / `@downloadURL` last

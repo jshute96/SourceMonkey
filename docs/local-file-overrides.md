@@ -156,9 +156,11 @@ anyway; the de-dupe is about the list, not the probing.)
   no honest entry to write for a line that didn't parse.
 - Save writes the canonical form back into the box, so what's shown is
   what's searched.
-- Save then **refreshes every collection that supports local files**, for
-  the same reason the per-collection switch refreshes its collection: roots
-  only change what the *next* refresh resolves to. http(s) collections and
+- Save then **resolves the files again in every collection that supports
+  local files**, for the same reason the per-collection switch does: roots
+  only change what the *next* resolve finds. The scripts themselves aren't
+  read, so no edit or new version is loaded
+  ([updates.md](updates.md#settings-changes-dont-update-scripts)). http(s) collections and
   the web / GitHub containers are skipped — they resolve over the
   network, so a root cannot change their outcome.
 - Cached in a module variable in each context that reads the roots.
@@ -169,7 +171,7 @@ anyway; the de-dupe is about the list, not the probing.)
 - Loaded once at startup, then kept current via `storage.onChanged`,
   the same shape as `debug-log.ts`.
   - The worker's `writeSetting` also sets the worker's copy at once, so
-    the refreshes Save starts straight after see the new roots without
+    the passes Save starts straight after see the new roots without
     waiting for the change event.
   - An initial read still in flight will not overwrite a newer value
     that landed while it waited.
@@ -352,7 +354,7 @@ its checks are off the user's path and rate-limited.
   one in use, isn't seen on a page load. A searching check picks it up:
   - Refresh, of the script or its collection;
   - saving the roots in Options, or changing a collection's local-files
-    option, which both refresh the affected collections;
+    option, which both resolve the affected collections' files again;
   - a focus check. Only one that runs: a focus check within 10 s of a
     page load's check is rate-limited, and one that arrives while a
     page load's check is running joins it.
@@ -403,8 +405,9 @@ persisted before the field existed read as enabled.
   built-in web / GitHub defaults — because it may hold local scripts,
   and the option applies to whichever of them came from disk
   (`collectionSupportsLocalFiles`).
-- Saving a change refreshes the collection, because the flag only
-  changes what the *next* refresh resolves to.
+- Saving a change resolves the collection's files again, because the
+  flag only changes what the *next* resolve finds. Its scripts aren't
+  read, so no edit or new version is loaded.
 - Off disables **all** roots for that collection, configured ones included
   — it's the whole mechanism's off-switch, not just the implicit
   folder's.

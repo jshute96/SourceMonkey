@@ -1083,6 +1083,23 @@ See [docs/harness-design.md](docs/harness-design.md).
 
 ## sm-dev runs: follow-ups
 
+- **Script states the collections page shows that sm-dev doesn't.**
+  When sm-dev lists a person's own collections (`managed-items.ts`,
+  `src/harness/manager-commands.ts`), it shows `INVALID`, a failed
+  refresh and changes on disk, but lists these as `ok`:
+  - `REJECTED`: Chrome refused the registration, so the script never
+    runs (the injector's rejection map, `script-rejection.ts`). The
+    most misleading one.
+  - `OUTDATED`: an `@updateURL` / `@downloadURL` declares a newer
+    `@version` (`versionProbes` on the row).
+  - `REFRESH PENDING` (`pendingUpdate`): a new copy found at an http(s)
+    script's URL while automatic updates are off.
+  - `WARNING` / `ERROR`: the script logged at that level this session
+    (the Log's `loglevel:` marker).
+
+  One change could add them all, worked out as the collections page
+  does (`effectiveScriptStatus`). It changes what crosses to sm-dev, so
+  bump the `SM_DEV_PROTOCOL` minor.
 - **Fold other per-frame lines in the stream, as starts are.** A
   script's `skipped in a frame` and `threw` lines, and its own console
   lines, print once per frame, so on an ad-heavy page they still bury

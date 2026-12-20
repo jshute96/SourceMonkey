@@ -402,10 +402,14 @@ export function manifestToProbe(
 }
 
 // The tooltip of a collection's "refresh pending" chip: the summary, and
-// what to do. Empty when nothing differs.
-export function refreshPendingHint(counts: PendingOnDisk): string {
-  const summary = pendingSummary(counts);
-  return summary ? `${summary} on disk. Refresh to load.` : '';
+// what to do. Empty when nothing differs. `found` is the http(s)
+// scripts with a new copy found at their URL (`pendingUpdate`).
+export function refreshPendingHint(counts: PendingOnDisk | null, found = 0): string {
+  const parts: string[] = [];
+  const summary = counts ? pendingSummary(counts) : '';
+  if (summary) parts.push(`${summary} on disk.`);
+  if (found > 0) parts.push(`${found} new ${found === 1 ? 'version' : 'versions'} found online.`);
+  return parts.length > 0 ? `${parts.join(' ')} Refresh to load.` : '';
 }
 
 export const REFRESH_PENDING_CHIP_CLASS = `${FILE_CHIP_CLASS} ${FILE_CHIP_CLASS}-pending`;

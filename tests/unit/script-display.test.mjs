@@ -17,6 +17,7 @@ import {
   leafName,
   logIdScriptNumber,
   logIdSuffix,
+  pendingUpdateHint,
   requireBasename,
   scriptBasename,
   scriptDisplayName,
@@ -135,6 +136,15 @@ test('effectiveScriptStatus: refreshError surfaces as refresh-failed', () => {
     effectiveScriptStatus({ status: 'invalid', refreshError: 'x' }, undefined),
     'invalid',
   );
+});
+
+test('effectiveScriptStatus: a pending update ranks under refresh-failed, over outdated', () => {
+  const pendingUpdate = { hash: 'h', version: '2', foundAt: 1 };
+  assert.equal(effectiveScriptStatus({ status: 'ok', pendingUpdate }, 'error', true), 'refresh-pending');
+  assert.equal(effectiveScriptStatus({ status: 'ok', pendingUpdate, refreshError: 'x' }, undefined), 'refresh-failed');
+  assert.equal(formatScriptStatusLabel('refresh-pending'), 'REFRESH PENDING');
+  assert.match(pendingUpdateHint(pendingUpdate), /^Version 2 is available at the script's URL\. Use Refresh/);
+  assert.match(pendingUpdateHint({}), /^A new copy is available/);
 });
 
 test('effectiveScriptStatus: outdated ranks under refresh-failed, over log levels', () => {

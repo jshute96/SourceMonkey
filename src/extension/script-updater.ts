@@ -55,6 +55,7 @@ import {
   type ScriptMeta,
   type StoredScript,
   type RefreshedCollection,
+  type RefreshOptions,
   type StoredCollection,
 } from './script-store.js';
 import {
@@ -70,7 +71,7 @@ import { probeVersions } from './version-probe-fetch.js';
 import { mapWithConcurrency, PROBE_SCRIPTS_CONCURRENCY } from './concurrency.js';
 import { describeRefreshError, readRefreshErrors } from './refresh-error.js';
 import { getValue } from '../userscript-header.js';
-import { formatBytes, scriptOutdatedProbe } from '../script-display.js';
+import { formatBytes, pendingUpdateHint, scriptOutdatedProbe } from '../script-display.js';
 import { dlog } from '../debug-log.js';
 import { startPhaseTimer, resetPhaseTotals, reportPhaseTotals } from '../phase-timing.js';
 import { githubTokenLogSuffix } from '../github-auth.js';
@@ -245,6 +246,18 @@ export function updateScript(
   );
 }
 
+// Check a script's stored copy again, as it is, under the current
+// header checks: for a script an older build refused with a check
+// that's gone. Reads no new copy, so it runs with automatic updates off.
+export function recheckStoredCopy(scriptId: string): Promise<StoredScript | null> {
+  return gate(
+    scriptState, scriptId, 'manual',
+    () => runScriptCheck(scriptId, 'manual', 'if-stale', 'await', undefined, null, true), null,
+    getScriptLogLabel(scriptId),
+    true,
+  );
+}
+
 // Only ever reached from a Refresh button, so probes force by default.
 export function updateCollection(
   collectionId: string,
@@ -257,6 +270,34 @@ export function updateCollection(
     collectionState, collectionId, mode,
     () => runCollectionCheck(collectionId, mode, probe, historyTrigger(mode, trigger), triggerDetail), null,
     `collection ${collectionId}`,
+    // A files-only pass reads no script, so a refresh doesn't join it:
+    // it waits for it, then runs its own.
+    filesPasses.has(collectionId),
+  );
+}
+
+// The collections with a `resolveCollectionFiles` pass running.
+const filesPasses = new Set<string>();
+
+// Resolve a collection's `@require` / `@resource` files again, after a
+// change to the local-file settings, without reading its scripts: a
+// settings change updates nothing else. Shares the collection's gate,
+// so it waits for a refresh already running.
+export function resolveCollectionFiles(collectionId: string): Promise<RefreshedCollection | null> {
+  return gate(
+    collectionState, collectionId, 'manual',
+    async () => {
+      filesPasses.add(collectionId);
+      try {
+        return await runCollectionCheck(collectionId, 'manual', 'if-stale', null, undefined, {
+          readOnly: new Set(), recheckFiles: 'preserve',
+        });
+      } finally {
+        filesPasses.delete(collectionId);
+      }
+    }, null,
+    `collection ${collectionId} (files)`,
+    true,
   );
 }
 
@@ -334,6 +375,9 @@ async function runScriptCheck(
   parseCheck: ParseCheckMode = 'await',
   batch: RefreshBatch | undefined,
   trigger: HistoryTrigger | null,
+  // Check the stored copy again without reading the script
+  // (`recheckStoredCopy`).
+  filesOnly = false,
 ): Promise<StoredScript | null> {
   const prior = await getScriptMeta(scriptId);
   const label = getScriptLogLabel(scriptId);
@@ -351,11 +395,20 @@ async function runScriptCheck(
   // above still brackets the work for anyone watching it live.
   let next: StoredScript | null;
   let dropped = false;
+  // Automatic updates are off for it, so nothing was read but a check
+  // for a new copy at its URL.
+  let skipped = false;
   try {
     next = await refreshScript(scriptId, {
       onDropped: () => { dropped = true; },
-      recheckFiles: fileRecheckMode(mode),
+      onAutomaticOff: () => { skipped = true; },
+      recheckFiles: filesOnly ? 'preserve' : fileRecheckMode(mode),
       parseCheck,
+      // Started by SourceMonkey, not by a Refresh: the reload fast path
+      // is `manual` (not rate-limited) but a page load all the same. A
+      // files-only check loads no new copy, so it runs either way.
+      automatic: !filesOnly && (mode === 'opportunistic' || trigger === 'page-load' || trigger === 'tab-focus'),
+      ...(filesOnly ? { filesOnly } : {}),
       ...(batch ? { batch } : {}),
     });
   } catch (err) {
@@ -379,7 +432,7 @@ async function runScriptCheck(
     throw err;
   }
   logScriptOutcome(label, prior, next, mode);
-  emitScriptOutcomeLog(scriptId, prior, next, mode);
+  emitScriptOutcomeLog(scriptId, prior, next, mode, skipped ? 'skipped' : filesOnly ? 'files' : 'check');
   // Not awaited: the reload fast path races this promise (see below).
   // With no row and nothing dropped, something else removed the script
   // during the check, and recorded that itself.
@@ -390,7 +443,7 @@ async function runScriptCheck(
   // into it would blow that budget and drop the reload back to running
   // the old body. The probe's own storage write repaints any open
   // viewer via storage.onChanged when it lands.
-  if (next) void runVersionProbes([next], probe);
+  if (next && !filesOnly) void runVersionProbes([next], probe);
   // Not awaited, same as the probe above: it must not sit in the
   // fast-path window. No-ops unless this script is currently rejected,
   // in which case a refresh that changed nothing would otherwise never
@@ -412,6 +465,8 @@ async function runCollectionCheck(
   probe: ProbePolicy,
   trigger: HistoryTrigger | null,
   triggerDetail: string | undefined,
+  // In place of the mode's own options (`resolveCollectionFiles`).
+  options?: RefreshOptions,
 ): Promise<RefreshedCollection | null> {
   const priorData = await getCollectionWithScriptMeta(collectionId);
   const prior: SourceSnapshot | undefined = priorData
@@ -424,7 +479,10 @@ async function runCollectionCheck(
   // is actually in play for this collection (otherwise a silent "still
   // hitting unauthenticated rate limits" is hard to diagnose).
   const tokenSuffix = prior?.collection.path ? githubTokenLogSuffix(prior.collection.path) : '';
-  console.log(`[SourceMonkey] collection refresh (${mode}): ${label}${tokenSuffix}`);
+  // A pass that reads no script and only resolves `@require` /
+  // `@resource` files again: it checks nothing for updates.
+  const filesOnly = options?.readOnly !== undefined;
+  console.log(`[SourceMonkey] collection ${filesOnly ? 'files' : 'refresh'} (${mode}): ${label}${tokenSuffix}`);
   // Sits OUTSIDE refreshCollection's own timer rather than extending it:
   // the probes and the rejection retry are this layer's work, and the
   // question "is the refresh slow or is the annotation pass slow?" is
@@ -433,7 +491,7 @@ async function runCollectionCheck(
   resetPhaseTotals();
   let result: RefreshedCollection | null;
   try {
-    result = await refreshCollection(collectionId, { recheckFiles: fileRecheckMode(mode) });
+    result = await refreshCollection(collectionId, options ?? { recheckFiles: fileRecheckMode(mode) });
   } catch (err) {
     const msg = describe(err);
     console.info(`[SourceMonkey] collection refresh failed: ${label}: ${msg}`);
@@ -448,12 +506,12 @@ async function runCollectionCheck(
   }
   timer.mark('refresh');
   if (result) {
-    summarizeCollectionOutcome(label, prior, result, mode);
+    summarizeCollectionOutcome(label, prior, result, mode, filesOnly ? 'files' : 'check');
     if (trigger && priorData) {
       const done = result;
       await recordHistory(() => refreshEntries([[priorData.scripts, done]], trigger, triggerDetail));
     }
-    await runVersionProbes(result.scripts, probe);
+    if (!filesOnly) await runVersionProbes(result.scripts, probe);
     timer.mark('probes');
     timer.note(() => `${probedCount(result.scripts)} of ${result.scripts.length} scripts have a probe target`);
     // Retry any script under this collection that Chrome is refusing —
@@ -879,11 +937,20 @@ function dependenciesOnlyChange(prior: ScriptMeta | undefined, next: ScriptMeta)
 //
 // Exported for unit tests — the public entry points would need the
 // whole chrome.storage pipeline stubbed to reach it.
+//
+// `kind` is what the pass did:
+// - `check`: an update check.
+// - `files`: resolved `@require` / `@resource` files again after a
+//   settings change, reading no script. It reports what changed, and
+//   never that it checked for updates.
+// - `skipped`: automatic updates are off, so only a new copy found
+//   at the script's URL gets an entry.
 export function emitScriptOutcomeLog(
   scriptId: string,
   prior: ScriptMeta | undefined,
   next: StoredScript | null,
   mode: UpdateMode,
+  kind: OutcomeKind = 'check',
 ): void {
   const source = refreshLogSource(mode);
   // A check that found nothing to say is ONE line naming both the
@@ -901,7 +968,9 @@ export function emitScriptOutcomeLog(
   // would leave an orphan `log:` row for a script nothing displays.
   // The SW console line in `logScriptOutcome` is the record.
   if (!next) return;
-  if (hasReportableOutcome(prior, next)) {
+  emitPendingLog(scriptId, prior, next, source);
+  if (kind === 'skipped') return;
+  if (kind === 'check' && hasReportableOutcome(prior, next)) {
     logScriptEvent(scriptId, { level: 'info', source, message: 'Checking for updates' });
   }
   // Before the state verdict, and not gated by it: a script can be
@@ -919,7 +988,10 @@ export function emitScriptOutcomeLog(
     // validate — an `invalid` row can't take the size+mtime skip, which
     // requires `status === 'ok'` — so this is a fresh verdict on a
     // fresh read, and the check that produced it has to end somewhere.
-    logScriptEvent(scriptId, { ...nextState, source });
+    // A files pass read nothing, so it writes only a change.
+    if (kind === 'check' || nextState.message !== priorState?.message) {
+      logScriptEvent(scriptId, { ...nextState, source });
+    }
     return;
   }
   if (prior && priorState) {
@@ -971,7 +1043,7 @@ export function emitScriptOutcomeLog(
     }
     return;
   }
-  if (mode === 'manual') {
+  if (mode === 'manual' && kind === 'check') {
     logScriptEvent(scriptId, { level: 'info', source, message: NO_CHANGE_MESSAGE });
     // A manual refresh is the user asking what state this script is in,
     // so a parse-time problem that is STILL TRUE gets restated — the
@@ -985,6 +1057,23 @@ export function emitScriptOutcomeLog(
     for (const entry of next.startupLogs ?? []) {
       logScriptEvent(scriptId, startupLogEntry(entry));
     }
+  }
+}
+
+export type OutcomeKind = 'check' | 'files' | 'skipped';
+
+// A new copy found at the script's URL, or the server back on ours.
+// Whichever pass found it: a page-load check, a Refresh, the daily
+// refresh.
+function emitPendingLog(scriptId: string, prior: ScriptMeta | undefined, next: StoredScript, source: string): void {
+  const pending = next.pendingUpdate;
+  if (pending && pending.hash !== prior?.pendingUpdate?.hash) {
+    logScriptEvent(scriptId, { level: 'info', state: 'refresh-pending', source, message: pendingUpdateHint(pending) });
+  } else if (!pending && prior?.pendingUpdate && next.contentHash === prior.contentHash) {
+    logScriptEvent(scriptId, {
+      level: 'info', state: 'ok', source,
+      message: 'The script\'s URL has the loaded copy again. No new copy is waiting.',
+    });
   }
 }
 
@@ -1115,6 +1204,7 @@ export async function replayScriptLogsAtBoot(): Promise<void> {
   await Promise.all(scripts.map(async (script) => {
     await ensureLoadStateInLogTab(script);
     await ensureOutdatedInLogTab(script);
+    await ensurePendingInLogTab(script);
     await ensureStartupLogsInLogTab(script);
   }));
 
@@ -1154,6 +1244,14 @@ async function ensureOutdatedInLogTab(script: ScriptMeta): Promise<void> {
   await appendScriptLog(script.id, { ...outdatedLogEntry(probe, loadedVersion), source: 'extension-startup' });
 }
 
+// Restate REFRESH PENDING, with the same wording as the check's own row.
+async function ensurePendingInLogTab(script: ScriptMeta): Promise<void> {
+  if (!script.pendingUpdate || script.status !== 'ok') return;
+  await appendScriptLog(script.id, {
+    level: 'info', state: 'refresh-pending', source: 'extension-startup', message: pendingUpdateHint(script.pendingUpdate),
+  });
+}
+
 // Replay `script.startupLogs` into the Log tab as `parser`-source rows.
 //
 // Plain append, like everything else here. A refresh that races this
@@ -1183,9 +1281,12 @@ export function summarizeCollectionOutcome(
   prior: SourceSnapshot | undefined,
   next: RefreshedCollection,
   mode: UpdateMode,
+  kind: OutcomeKind = 'check',
 ): void {
   const nextScripts = next.scripts;
-  const scanError = next.collection.scanError;
+  // A files pass doesn't list the collection, so its `scanError` is
+  // the last refresh's, already reported.
+  const scanError = kind === 'files' ? undefined : next.collection.scanError;
   if (scanError) {
     logCollectionEventToScripts(
       nextScripts, mode,
@@ -1198,7 +1299,7 @@ export function summarizeCollectionOutcome(
     console.log(`[SourceMonkey] collection refresh: ${label}: scan failed: ${scanError}`);
     return;
   }
-  if (prior?.collection.scanError) {
+  if (kind === 'check' && prior?.collection.scanError) {
     logCollectionEventToScripts(nextScripts, mode, 'This collection is readable again');
   }
   const priorBy = prior?.scripts ?? new Map<string, ScriptMeta>();
@@ -1209,7 +1310,7 @@ export function summarizeCollectionOutcome(
   let refreshFailed = 0;
   for (const n of nextScripts) {
     const prior = priorBy.get(n.id);
-    emitScriptOutcomeLog(n.id, prior, n, mode);
+    emitScriptOutcomeLog(n.id, prior, n, mode, kind);
     if (n.status === 'invalid') { errored++; continue; }
     // A still-running row whose latest refresh failed counts as its own
     // bucket, not "unchanged" — the content is unchanged but the outcome

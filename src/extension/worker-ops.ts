@@ -21,7 +21,7 @@ import { turnOffOtherCopies } from './script-identity.js';
 import { syncRegistrations } from './injector.js';
 import { writeScriptsOn } from './match-index.js';
 import {
-  probeInstalledScript, updateAllCollections, updateCollection, updateScript, type UpdateMode,
+  probeInstalledScript, resolveCollectionFiles, updateAllCollections, updateCollection, updateScript, type UpdateMode,
 } from './script-updater.js';
 import type { ProbePolicy } from '../version-probe.js';
 import { forgetDeniedHost, revokeConnectHost } from './connect-grants.js';
@@ -149,6 +149,11 @@ const WORKER_OPS = {
     collectionId: string, mode: UpdateMode, probe?: ProbePolicy, trigger: HistoryTrigger = 'ui', triggerDetail?: string,
   ): Promise<void> {
     await updateCollection(collectionId, mode, probe, trigger, triggerDetail);
+  },
+  // After a change to the local-file settings: resolve the collection's
+  // `@require` / `@resource` files again, without updating its scripts.
+  async resolveCollectionFiles(collectionId: string): Promise<void> {
+    await resolveCollectionFiles(collectionId);
   },
   async updateAllCollections(
     mode: UpdateMode, probe?: ProbePolicy, trigger: HistoryTrigger = 'ui', triggerDetail?: string,

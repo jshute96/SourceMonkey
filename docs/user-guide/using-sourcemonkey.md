@@ -133,6 +133,7 @@ which usually has more details.
 | `INVALID` | The script can't run: its headers are bad or missing, a `@require` file didn't load, or it has a syntax error. |
 | `REJECTED` | The script is valid, but Chrome refused to register it. |
 | `REFRESH FAILED` | The last update failed. The script still runs its last good copy. |
+| `REFRESH PENDING` | A new version was found, but automatic updates are off. Refresh to load it. |
 | `OUTDATED` | A newer version of the script is available. See [Updating scripts](#updating-scripts). |
 | `ERROR` / `WARNING` | The script loaded, but it has logged errors or warnings this session. |
 
@@ -249,40 +250,55 @@ there you can:
 
 ## Updating scripts
 
-SourceMonkey checks for updates once per day, and when you click a
-Refresh button, load a page, or switch to a tab:
+By default, SourceMonkey updates scripts automatically (once per day), and when
+you use a page they run on.
+
+When a script on the current page is running an older version that what's
+installed, the toolbar icon turns purple.
+Reload the page to start the new version.
+
+### Automatic updates
 
 - **Once per day**, SourceMonkey checks for updates in the background.
-  The bell button on the collections page (which opens the history page)
-  is highlighted when there are new changes.
-  - Control this from the Options page:
-    - Turn off **Refresh automatically** to disable it.
-    - Turn it off per collection from the collection list
-      under **Show collections** (or in the options for each collection).
-- **Refresh buttons** check for updates right away:
-  - **Refresh All**, on the collections page, checks all collections.
-  - A collection's refresh button checks that collection.
-  - A script page's refresh button checks that script.
-- **When you load a page**, SourceMonkey checks the scripts that run on
-  it.
-- **When you switch to a tab**, SourceMonkey checks its scripts from
-  local disk. Scripts from the web are checked only on page load.
+  The bell button on the collections page (which opens the history
+  page) is highlighted when there are new changes.
+- **When you load a page**, SourceMonkey checks scripts running on
+  it for updates.
+- **For scripts from local disk**, SourceMonkey checks for updated files
+  **when you switch to a tab**. When you edit a local script and
+  switch back to Chrome, SourceMonkey installs the update immediately.
 
-SourceMonkey loads any new version it finds right away. When a script running
-on the current page is out of date, the toolbar icon turns purple. Reload the
-page to start the new version.
+**To turn off automatic updates**:
+
+- For all collections, turn off **Refresh automatically** on the
+  Options page.
+- For one collection, turn it off in the collection list under **Show
+  collections** on the Options page, or in the collection's options.
+
+When automatic updates are off, only a Refresh button loads a new
+version. Scripts show `REFRESH PENDING` on the collections page when
+a new version has been detected but hasn't been installed.
+
+### Updating scripts manually
+
+Refresh buttons check for updates right away, and load any new version:
+
+- **Refresh All**, on the collections page, checks all collections.
+- A collection's refresh button checks that collection.
+- A script page's refresh button checks that script.
 
 ### Update URLs
 
-Each script updates from the URL it was installed from. Some scripts
-also list another location in `@updateURL` or `@downloadURL`.
+Each script updates only from the URL it was installed from.
 
-- SourceMonkey checks the version at that location, and shows
-  `OUTDATED` when it's newer than the installed copy. Hover over the
+Some scripts also list another URL as `@updateURL` or `@downloadURL`.
+
+- SourceMonkey checks the version at those URLs, and shows
+  `OUTDATED` when that's newer than the installed version. Hover over the
   status to see the version and URL.
 - SourceMonkey doesn't install the script from that location.
-  - To get updates from that URL instead, install the script from it.
-  - This prevents a published script from overwriting your local version.
+  - To get updates from that URL, install the script from it.
+  - This stops a published script from overwriting your local version.
 
 See [Local development](local-development.md#picking-up-edits-automatically)
 for additional details on working with local scripts.
@@ -331,8 +347,9 @@ The **Options** page can be opened from the collections page or the toolbar cont
 
 Options include:
 
-- **Refresh automatically**: refresh collections in the background
-  once per day. See [Updating scripts](#updating-scripts).
+- **Refresh automatically**: update scripts once per day in the
+  background, and when you open a page that uses them. See [Automatic
+  updates](#automatic-updates).
 - **Handle .user.js links**: open SourceMonkey's
   [install page](#script-install-page) when you open a
   `.user.js` link. Turn this off to have Chrome show the file instead.

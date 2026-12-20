@@ -124,8 +124,11 @@ chip is absent when nothing differs.
   lists is what it has.
 - The Refresh button beside the header is the action; the chip only
   says why.
-- Not for http(s) collections or manifests: telling whether those
-  changed means fetching them, which is a refresh, not a listing.
+- Not from a listing for http(s) collections or manifests: telling
+  whether those changed means fetching them. The chip does count the
+  http(s) scripts whose `pendingUpdate` is set (*1 new version found
+  online*), which a page load's check finds while automatic updates
+  are off ([updates.md](updates.md#when-automatic-updates-are-off)).
 - The counting is `pendingOnDisk`, and the words `pendingSummary`
   (`script-display.ts`). sm-dev's listings use both, through the
   worker's `managed.onDisk` ([sm-dev-managers.md](sm-dev-managers.md#changes-on-disk)).

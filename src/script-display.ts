@@ -8,7 +8,7 @@
 // pure half of the probe module; its fetching half lives in
 // `version-probe-fetch.js` and is deliberately not reachable here.)
 
-import type { StoredScript } from './script-build.js';
+import type { PendingUpdate, StoredScript } from './script-build.js';
 import { getValue, joinFullSource, type ParsedHeader } from './userscript-header.js';
 import { outdatedProbe, probeLabel, type VersionProbe } from './version-probe.js';
 import { describeDiagnostic } from './diagnostic-location.js';
@@ -224,6 +224,9 @@ export function formatScriptSize(script: Pick<StoredScript, 'status' | 'size'>):
 //   refresh-failed — running fine on its cached copy, but the latest
 //                    refresh failed (unreachable collection, or a fetched
 //                    copy that wasn't a valid script)
+//   refresh-pending — a check found a new copy at the script's URL, which
+//                    it didn't load because automatic updates are off
+//                    for its collection. Refresh loads it.
 //   outdated       — running fine and up to date with its own collection,
 //                    but an `@updateURL` / `@downloadURL` elsewhere
 //                    declares a newer `@version` (see version-probe.ts)
@@ -242,7 +245,7 @@ export function formatScriptSize(script: Pick<StoredScript, 'status' | 'size'>):
 // we can't reach at all subsumes "some other copy is ahead".
 export type DisplayStatus =
   | 'ok' | 'invalid' | 'rejected'
-  | 'refresh-failed' | 'outdated' | 'warning' | 'error';
+  | 'refresh-failed' | 'refresh-pending' | 'outdated' | 'warning' | 'error';
 
 // The states a Log entry can record moving a script into (see
 // `LogEntry.state` in script-log.ts): everything above except
@@ -250,7 +253,7 @@ export type DisplayStatus =
 // so can't be the state an entry announces.
 export type LoadState = Exclude<DisplayStatus, 'warning' | 'error'>;
 export const LOAD_STATES: readonly LoadState[] =
-  ['ok', 'invalid', 'rejected', 'refresh-failed', 'outdated'];
+  ['ok', 'invalid', 'rejected', 'refresh-failed', 'refresh-pending', 'outdated'];
 export function isLoadState(value: unknown): value is LoadState {
   return (LOAD_STATES as readonly unknown[]).includes(value);
 }
@@ -265,7 +268,7 @@ export type LogLevelForStatus = 'info' | 'warning' | 'error';
 // from `scriptOutdatedProbe` below and `rejected` from the shared
 // rejection map, so the two surfaces can't drift.
 export function effectiveScriptStatus(
-  script: Pick<StoredScript, 'status' | 'refreshError'>,
+  script: Pick<StoredScript, 'status' | 'refreshError' | 'pendingUpdate'>,
   maxLogLevel: LogLevelForStatus | undefined,
   outdated = false,
   rejected = false,
@@ -273,10 +276,18 @@ export function effectiveScriptStatus(
   if (script.status === 'invalid') return 'invalid';
   if (rejected) return 'rejected';
   if (script.refreshError) return 'refresh-failed';
+  // Above `outdated`: Refresh fixes this one.
+  if (script.pendingUpdate) return 'refresh-pending';
   if (outdated) return 'outdated';
   if (maxLogLevel === 'error') return 'error';
   if (maxLogLevel === 'warning') return 'warning';
   return 'ok';
+}
+
+// The tooltip of a REFRESH PENDING status.
+export function pendingUpdateHint(pending: Pick<PendingUpdate, 'version'>): string {
+  const found = pending.version ? `Version ${pending.version}` : 'A new copy';
+  return `${found} is available at the script's URL. Use Refresh to load it.`;
 }
 
 // The probe (if any) saying an upstream copy is ahead of the version we
@@ -301,6 +312,7 @@ export function formatScriptStatusLabel(status: DisplayStatus): string {
     case 'invalid': return 'INVALID';
     case 'rejected': return 'REJECTED';
     case 'refresh-failed': return 'REFRESH FAILED';
+    case 'refresh-pending': return 'REFRESH PENDING';
     case 'outdated': return 'OUTDATED';
     case 'warning': return 'WARNING';
     case 'error': return 'ERROR';
@@ -379,7 +391,7 @@ export interface ScriptStatusView {
 export function scriptStatusView(
   script: Pick<
     StoredScript,
-    'status' | 'refreshError' | 'errorMessage' | 'errorLocation' | 'header' | 'versionProbes'
+    'status' | 'refreshError' | 'pendingUpdate' | 'errorMessage' | 'errorLocation' | 'header' | 'versionProbes'
   >,
   maxLogLevel: LogLevelForStatus | undefined,
   rejection: string | undefined,
@@ -393,6 +405,7 @@ export function scriptStatusView(
   function statusTitle(): string | undefined {
     if (status === 'rejected' && rejection) return rejection;
     if (status === 'refresh-failed') return script.refreshError;
+    if (status === 'refresh-pending' && script.pendingUpdate) return pendingUpdateHint(script.pendingUpdate);
     if (status === 'outdated' && outdated) {
       return `Version ${outdated.version} at ${probeLabel(outdated.kinds)}: ${outdated.url}`;
     }

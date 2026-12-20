@@ -96,7 +96,7 @@ An extension has a few ways to put bytes on disk, and only one fits.
     ours. Shown and editable on the Options page.
 - **Only the first copy ever runs write → learn → create.** After that
   the collection is found from the setting; the copy is written and
-  the collection refreshed.
+  read into the collection.
 - **Every completed copy re-confirms the setting.** A saved path that
   no longer starts with the recorded directory means Chrome's Downloads
   location moved: the setting is updated and a collection at the new
@@ -257,7 +257,8 @@ Make a local copy of this script
    ([worker-writes.md](worker-writes.md)): `registerLocalCopy` runs
    steps 4 and 5 there. The page keeps the downloads, which need a blob
    URL the worker lacks. The collection is created, adopted, or found;
-   then refreshed, which scans the copy in.
+   then the copy alone is read into it (`readOnly`), so the
+   collection's other scripts aren't updated.
 5. The copy's row is **enabled** if it isn't already. Replacing a file
    inherits the row it replaced, and `rebuildCollection` preserves a
    prior `enabled: false` across a refresh — so replacing a copy the

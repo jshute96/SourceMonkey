@@ -563,6 +563,37 @@ test('rebuildCollection drops a vanished script when the scan still sees others'
   assert.equal(result[0].status, 'ok');
 });
 
+test('rebuildCollection keeps a script it does not read, and checks an invalid one again from its stored copy', async () => {
+  // A settings change (`notRead`) reads no script. A script it skips
+  // keeps the copy it has, with that copy's size and modified time: the
+  // disk's would make the next refresh skip the changed file. One that
+  // couldn't load is checked again from that copy.
+  const kept = { ...await buildScriptFromText({
+    id: 'kept', collectionId: 'src-1', relativePath: 'kept.user.js',
+    fileUrl: 'file:///dir/kept.user.js', text: VALID_SCRIPT, now: 50,
+  }), fsMtime: 5 };
+  const built = await buildScriptFromText({
+    id: 'refused', collectionId: 'src-1', relativePath: 'refused.user.js',
+    fileUrl: 'file:///dir/refused.user.js', text: VALID_SCRIPT, now: 50,
+  });
+  const refused = { ...built, status: 'invalid', errorMessage: RETIRED_CONTEXT_MENU_UNSUPPORTED };
+  const result = await rebuildCollection({
+    collectionId: 'src-1',
+    collectionPath: '/dir',
+    existing: [kept, refused],
+    scan: [{ relativePath: 'kept.user.js', size: 999, mtime: 9 }, { relativePath: 'refused.user.js' }],
+    fetchResults: new Map([['kept.user.js', { unchanged: true }], ['refused.user.js', { unchanged: true }]]),
+    now: 100,
+    notRead: new Set(['kept.user.js', 'refused.user.js']),
+  });
+  assert.equal(result[0].fsMtime, 5);
+  assert.equal(result[0].size, kept.size);
+  assert.equal(result[1].status, 'ok');
+  assert.equal(result[1].errorMessage, undefined);
+  assert.equal(result[1].contentHash, built.contentHash);
+  assert.equal(result[1].loadedAt, 50);
+});
+
 test('rebuildCollection drops every script when the scan came back empty', async () => {
   // A scan that succeeded and found nothing is the directory saying it
   // holds nothing — the same as an empty manifest. The case this must

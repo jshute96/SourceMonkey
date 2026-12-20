@@ -48,8 +48,9 @@ import {
   type ScriptMeta,
   type StoredCollection,
 } from './script-store.js';
+import type { PendingUpdate } from '../script-build.js';
 import {
-  autoRefresh, createCollection, updateAllCollections, updateCollection, updateScript,
+  autoRefresh, createCollection, resolveCollectionFiles, updateAllCollections, updateCollection, updateScript,
   backfillCollectionDisplayNames, moveCollection, reconcileScriptMembership, removeCollection, syncAfterUserScriptsAllowed,
   removeDeletedCopy, removeScript, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive, setScriptsOn,
   writeSetting,
@@ -102,6 +103,7 @@ import {
   formatStorageUsage,
   formatScriptSize,
   formatScriptStatusLabel,
+  pendingUpdateHint,
   previewUrl,
   scriptBasename,
   scriptDisplayName,
@@ -440,6 +442,8 @@ let currentLogLevels = new Map<string, LogLevel>();
 // only ever appear for scripts whose `@updateURL` / `@downloadURL`
 // points somewhere we don't fetch from — see src/version-probe.ts.
 const currentOutdated = new Map<string, VersionProbe>();
+// Each script's `pendingUpdate`, for the repaint path, as above.
+const currentPending = new Map<string, PendingUpdate>();
 
 // Page-wide {scriptId → why Chrome refused its registration}, mirroring
 // the injector's session-storage map. Drives the REJECTED status; empty
@@ -497,6 +501,14 @@ function applyScriptRowDatasets(
   else delete row.dataset.scriptError;
   if (script.refreshError) row.dataset.scriptRefreshError = script.refreshError;
   else delete row.dataset.scriptRefreshError;
+  // Counted by the collection's "refresh pending" chip.
+  if (script.pendingUpdate) {
+    row.dataset.scriptPendingUpdate = '';
+    currentPending.set(script.id, script.pendingUpdate);
+  } else {
+    delete row.dataset.scriptPendingUpdate;
+    currentPending.delete(script.id);
+  }
   // The outdated verdict needs the parsed header and the stored probes,
   // neither of which survives as a dataset attribute — record it in the
   // page-wide map instead so the repaint path can look it up by id.
@@ -525,6 +537,7 @@ function statusCellKey(
     refreshError ?? '',
     currentLogLevels.get(scriptId) ?? '',
     currentOutdated.get(scriptId) ?? null,
+    currentPending.get(scriptId) ?? null,
     currentRejections[scriptId] ?? '',
   ]);
 }
@@ -546,8 +559,9 @@ function paintStatusCell(
   const level = currentLogLevels.get(scriptId);
   const outdated = currentOutdated.get(scriptId);
   const rejection = currentRejections[scriptId];
+  const pending = currentPending.get(scriptId);
   const effective = effectiveScriptStatus(
-    { status: storedStatus, refreshError }, level, outdated !== undefined,
+    { status: storedStatus, refreshError, pendingUpdate: pending }, level, outdated !== undefined,
     rejection !== undefined,
   );
   cell.classList.add(`status-${effective}`);
@@ -566,6 +580,8 @@ function paintStatusCell(
     ? rejection
     : effective === 'refresh-failed'
       ? refreshError
+      : effective === 'refresh-pending' && pending
+        ? pendingUpdateHint(pending)
       : effective === 'outdated' && outdated
         ? `Version ${outdated.version} at ${probeLabel(outdated.kinds)}: ${outdated.url}`
         : errorMessage;
@@ -681,6 +697,8 @@ function versionMenuModel(id: string): VersionMenuModel | null {
 function versionPill(script: ScriptMeta): VersionPill | null {
   const outdated = currentOutdated.get(script.id) ?? scriptOutdatedProbe(script);
   const rejection = currentRejections[script.id];
+  // Without `pendingUpdate`: the pill has nothing for REFRESH PENDING,
+  // and would then hide an OUTDATED under it.
   const effective = effectiveScriptStatus(
     { status: script.status, refreshError: script.refreshError },
     currentLogLevels.get(script.id), outdated !== undefined && outdated !== null, rejection !== undefined,
@@ -1046,9 +1064,10 @@ function markDiskChanges(): void {
       const counts = await pendingOnDisk(
         collectionPath, manifest, rows.map((el) => ({ fsPath: el.dataset.fsPath!, state: states.get(el) })), DISK_LISTING_MAX_AGE_MS,
       );
-      if (!counts) continue;
+      // http(s) scripts with a new copy a check found but didn't load.
+      const found = section.querySelectorAll('tr[data-script-id][data-script-pending-update]').length;
       const nameEl = section.querySelector<HTMLElement>('.collection-header .collection-display-name');
-      if (nameEl) syncRefreshPendingChip(nameEl, refreshPendingHint(counts));
+      if (nameEl) syncRefreshPendingChip(nameEl, refreshPendingHint(counts, found));
     }
   })();
 }
@@ -1415,6 +1434,9 @@ function forgetScriptsExcept(keep: ReadonlySet<string>): void {
   }
   for (const id of [...currentOutdated.keys()]) {
     if (!keep.has(id)) currentOutdated.delete(id);
+  }
+  for (const id of [...currentPending.keys()]) {
+    if (!keep.has(id)) currentPending.delete(id);
   }
   for (const id of [...statusCellKeys.keys()]) {
     if (!keep.has(id)) statusCellKeys.delete(id);
@@ -2520,9 +2542,10 @@ async function onAddViaDialog(rawPath: string, jump: boolean): Promise<boolean> 
 }
 
 // The Edit button: rename, or change the local-overrides option. A
-// changed option only affects the next refresh, so the refresh is part
-// of the save — otherwise the change would appear to do nothing until
-// something else happened to touch the collection.
+// changed option decides which files the scripts load, so the save
+// resolves those files again — otherwise the change would appear to do
+// nothing until something else happened to touch the collection. The
+// scripts themselves aren't updated.
 async function onEditCollection(id: string): Promise<void> {
   // Re-read rather than trust the rendered row: the name may have been
   // changed from another tab since this section was painted.
@@ -2530,7 +2553,7 @@ async function onEditCollection(id: string): Promise<void> {
   if (!data) return;
   const outcome = await openCollectionDialog({ mode: 'edit', collection: data.collection });
   if (!outcome) return;
-  if (outcome.localFilesChanged) await updateCollection(id, 'manual');
+  if (outcome.localFilesChanged) await resolveCollectionFiles(id);
   await repaintPage();
 }
 
