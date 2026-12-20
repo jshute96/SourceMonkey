@@ -152,10 +152,10 @@ test.describe('log export', () => {
 
     let downloads = 0;
     page.on('download', () => { downloads++; });
-    const saveBtn = page.locator('.log-toolbar button', { hasText: /^Save/ });
+    const saveBtn = page.locator('.log-toolbar button').first();
     await saveBtn.click();
 
-    await expect(saveBtn).toHaveText('Save failed');
+    await expect(saveBtn).toHaveText('Failed');
     // The user already chose a destination; a download elsewhere would
     // be a second file they never asked for.
     expect(downloads).toBe(0);
@@ -205,7 +205,7 @@ test.describe('log export', () => {
     const copyBtn = page.locator('.log-toolbar button', { hasText: /^Cop/ });
     await copyBtn.click();
     // Asserted first, because the label reverts after ~1.2s. It reads
-    // "Copy failed" when the write is refused, so it is a real report
+    // "Failed" when the write is refused, so it is a real report
     // and not a fixed label.
     await expect(copyBtn).toHaveText('Copied');
     // Polled rather than read once: the write is async, and the click

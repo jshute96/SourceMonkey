@@ -14,6 +14,7 @@
 //
 // See docs/script-viewer.md#moving-to-another-collection.
 
+import { fitLabels } from './fit-labels.js';
 import {
   describeError,
   ALREADY_INSTALLED_IN_TARGET,
@@ -165,6 +166,7 @@ function runDialog(
     ui.ok.textContent = 'newCollection' in selectedInstallChoice(select, options)
       ? 'Create and move'
       : 'Move';
+    fitLabels(ui.ok, ['Create and move', 'Move']);
   };
   sync();
 

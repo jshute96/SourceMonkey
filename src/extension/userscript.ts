@@ -26,6 +26,8 @@
 //
 // See [docs/script-viewer.md] and [docs/install-capture.md].
 
+import { fitLabels } from './fit-labels.js';
+import { keepScrollbarSpace } from './page-top.js';
 import {
   ALREADY_INSTALLED_IN_TARGET,
   type InstallTarget,
@@ -345,6 +347,7 @@ void loadDebugLoggingFlag();
 // The header bar's icon and product name are a link home. Delegated, so
 // it survives the heading repaints an in-place copy switch does.
 installHomeLinkHandler();
+keepScrollbarSpace();
 // Reused for a link to the script on screen: show the pane the link
 // names (Log, or the default for a script link).
 onScriptTabFocus((hash) => {
@@ -3583,11 +3586,13 @@ function clearBanner(): void {
   for (const warning of previewWarnings) bannerSlotEl.append(makeBanner(warning));
 }
 
+// Disable a button and put a spinner over its label, in place so the
+// buttons beside it don't move. Removing the spinner shows the label.
 function startBusy(btn: HTMLButtonElement): HTMLElement {
   btn.disabled = true;
   const spinner = document.createElement('span');
   spinner.className = 'busy-spinner';
-  btn.after(spinner);
+  btn.append(spinner);
   return spinner;
 }
 
@@ -4278,12 +4283,12 @@ async function onSaveLog(entries: LogEntry[]): Promise<void> {
     const writable = await handle.createWritable();
     await writable.write(csv);
     await writable.close();
-    reportLogAction('save', 'Saved');
+    reportLogAction('save', LOG_ACTION_OUTCOMES.save.ok);
   } catch {
     // The user already chose a destination, so a download into their
     // downloads folder would be a second file they never asked for —
     // and would read as the save having worked. Report instead.
-    reportLogAction('save', 'Save failed');
+    reportLogAction('save', LOG_ACTION_OUTCOMES.save.failed);
   }
 }
 
@@ -4315,6 +4320,10 @@ function downloadLogFile(csv: string, filename: string): void {
 type LogAction = 'save' | 'copy';
 
 const LOG_ACTION_LABELS: Record<LogAction, string> = { save: 'Save', copy: 'Copy' };
+const LOG_ACTION_OUTCOMES = {
+  save: { ok: 'Saved', failed: 'Failed' },
+  copy: { ok: 'Copied', failed: 'Failed' },
+} as const;
 
 // How long a reported outcome stays on the button.
 const LOG_ACTION_FEEDBACK_MS = 1200;
@@ -4358,6 +4367,7 @@ function logActionButton(
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.textContent = logActionLabel(action);
+  fitLabels(btn, [LOG_ACTION_LABELS[action], ...Object.values(LOG_ACTION_OUTCOMES[action])]);
   btn.title = title;
   // The relabel IS the feedback, and a button's name is not announced
   // again on its own — so mark it live for a screen reader.
@@ -4368,7 +4378,7 @@ function logActionButton(
 }
 
 async function onCopyLog(entries: LogEntry[]): Promise<void> {
-  let label = 'Copied';
+  let label: string = LOG_ACTION_OUTCOMES.copy.ok;
   try {
     await navigator.clipboard.writeText(formatLogCsv(entries, logMessageText));
   } catch {
@@ -4376,7 +4386,7 @@ async function onCopyLog(entries: LogEntry[]): Promise<void> {
     // focused). Say so on the button — unlike the Location row, the
     // log is not selectable text the user can fall back to copying by
     // hand, so silence would read as a copy that worked.
-    label = 'Copy failed';
+    label = LOG_ACTION_OUTCOMES.copy.failed;
   }
   reportLogAction('copy', label);
 }

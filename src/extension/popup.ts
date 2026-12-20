@@ -452,6 +452,7 @@ function trimEdges(): void {
 trimEdges();
 window.addEventListener('resize', trimEdges);
 
+// The same as page-top.ts has, kept here so the popup loads one file less.
 function measureScrollbar(): number {
   const probe = el('div', { style: 'position: absolute; visibility: hidden; overflow: scroll; width: 100px' });
   document.body.append(probe);

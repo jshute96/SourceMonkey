@@ -2,6 +2,7 @@
 // include, then Chrome's Save As. It stays open to say how many scripts
 // went in and where the file went. See docs/export.md.
 
+import { fitLabels } from './fit-labels.js';
 import { describeError } from './script-store.js';
 import { makeCopyButton } from './copy-button.js';
 import { EXPORT_CANCELLED, runExport, type ExportScope } from './export-backup.js';
@@ -115,6 +116,7 @@ export function openExportDialog(request: ExportDialogRequest): Promise<void> {
     ui.cancel.disabled = false;
     ui.ok.disabled = false;
     ui.ok.textContent = 'Export…';
+    fitLabels(ui.ok, ['Export…', 'Exporting…']);
 
     const setBusy = (on: boolean): void => {
       busy = on;

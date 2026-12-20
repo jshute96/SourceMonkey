@@ -1565,16 +1565,18 @@ collection**:
 ### Sticky header while scrolling
 
 Parts of the page stay in view as the collections scroll past (`position:
-sticky`, the "Sticky layout" CSS in `collections.html`):
+sticky`, the `.page-top` CSS in `styles.css` and the "Sticky layout" CSS
+in `collections.html`):
 
 - **The top part** (`#page-top`): the header bar, the banners and the
   Add field. It gets a thin line under it once the page has scrolled.
 - **The collection being scrolled past** keeps its header (switch, name
   and buttons) under the top part, and its table's column headings
   under that. The next collection's header pushes it away at its end.
-- **Heights come from a `ResizeObserver`** in `collections.ts`: the top
-  part's sets `--sticky-top` on the page, and each collection header's
-  sets `--collection-head-h` on its section.
+- **Heights come from `ResizeObserver`s**: the top part's (`page-top.ts`,
+  shared with the history page) sets `--sticky-top` on the page, and each
+  collection header's (`collections.ts`) sets `--collection-head-h` on its
+  section.
 - **Links and jumps land below the top part**: `scroll-margin-top` on
   everything in the list keeps a `#collection-…` target,
   `scrollIntoView` and keyboard focus from putting a collection or a

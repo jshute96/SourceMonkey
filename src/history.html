@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="has-dialogs">
   <head>
     <meta charset="utf-8" />
     <title>SourceMonkey | History</title>
@@ -23,10 +23,14 @@
       .show-copies { display: inline-flex; align-items: center; gap: 5px; }
       .show-copies:has(:disabled) { color: #999; }
       .filter-active { border-color: #2563eb; background: #eef4ff; }
-      .filter-menu-btn { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .filter-menu-btn::after { content: " \25BE"; color: #666; }
+      /* The padding is the arrow's, which sits outside the fitted label. */
+      .filter-menu-btn { position: relative; padding-right: 26px; text-align: left; white-space: nowrap; }
+      .filter-menu-btn::after { content: "\25BE"; position: absolute; right: 10px; color: #666; }
       .filter-menu {
-        position: absolute;
+        /* Fixed, like the buttons it opens from. */
+        position: fixed;
+        box-sizing: border-box;
+        overflow-y: auto;
         z-index: 20;
         min-width: 180px;
         padding: 6px 0;
@@ -50,7 +54,7 @@
       .link-button:hover { text-decoration: underline; }
 
       /* ---- Entries ---- */
-      .history-empty { color: #777; padding: 1em 0; }
+      .history-empty { color: #777; margin: 0; padding: 1em 0; }
       /* `clip`, not `hidden`: that would make this the headers' scroll
          container, and they would stop sticking to the window. */
       .history-table { border: solid #ccc; border-width: 1px 1px 0 0; border-radius: 4px; overflow: clip; }
@@ -58,7 +62,10 @@
          rows' indent. */
       .entry-row, .script-row, .section-heading { border-left: 1px solid #ccc; }
       .history-table > :last-child > :last-child { border-bottom: 1px solid #ccc; }
-      .history-head { position: sticky; top: 0; z-index: 1; background: #fff; font-size: 12.5px; font-weight: 600; }
+      /* 1px down, under the line below the top part. */
+      .history-head { position: sticky; top: calc(var(--sticky-top, 0px) + 1px); z-index: 1; background: #fff; font-size: 12.5px; font-weight: 600; }
+      /* Keyboard focus lands below the top part and the column headings. */
+      .entry * { scroll-margin-top: calc(var(--sticky-top, 0px) + 60px); }
       .entry { border-top: 1px solid #c9ccd1; }
       .history-head + .entry { border-top: none; }
       .entry-row {
@@ -137,6 +144,9 @@
   </head>
   <body>
     <!--#include glyph-sprite-->
+    <!-- The header bar and filters stay at the top while the entries
+         scroll under them. -->
+    <div id="page-top" class="page-top">
     <header class="page-header">
       <div class="page-header-inner">
         <a class="page-home page-icon-link" href="collections.html" target="_blank"
@@ -152,7 +162,7 @@
       </div>
     </header>
 
-    <div class="page-body">
+    <div class="page-body page-top-body">
       <div class="filters">
         <div class="filter-line">
           <input id="search" type="search" placeholder="Search names and locations" />
@@ -167,6 +177,10 @@
           <button id="clear-filters" type="button">Clear filters</button>
         </div>
       </div>
+    </div>
+    </div>
+
+    <div class="page-body page-list">
       <div id="entries"></div>
     </div>
     <script src="extension/history.js" type="module"></script>

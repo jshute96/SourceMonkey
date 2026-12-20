@@ -345,6 +345,25 @@ How one extension page opens another — the rules live in
 
 ## Extension-page styling
 
+### Nothing moves on its own
+
+Using one control shouldn't move the rest of the page. Opening something
+(a banner, a panel, a folded list) may push what's below it down.
+
+- **Changing labels**: give the button all its possible labels
+  (`fitLabels` in `src/extension/fit-labels.ts`, or a `data-fit-labels`
+  attribute in the HTML), and it stays as wide as the widest. The same
+  works for a label that turns bold.
+- **Scrollbars**: `has-dialogs` on a page's `<html>` keeps the scrollbar's
+  space while there isn't one (`keepScrollbarSpace` in
+  `src/extension/page-top.ts`).
+- **Spinners** may narrow one control, such as a text box, to make room.
+  They must not move a row of buttons: put one over its button, or in
+  empty space.
+- **Status messages** go in space kept for them.
+- `tests/e2e/layout-shift.spec.ts` uses each page's controls and fails if
+  anything else moves. Add new controls to it.
+
 ### The page header bar
 
 - **Every user-facing page opens with the same bar** (`.page-header` in

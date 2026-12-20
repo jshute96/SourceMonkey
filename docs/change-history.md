@@ -382,12 +382,14 @@ The filters take two lines:
 - **Filters combine with AND**: an entry or script row has to pass all
   of them. Within one menu, any checked item can match.
 - **Narrowed filters are marked.** A menu button with anything
-  unchecked is highlighted and shows what's checked (`Script
-  change: Add, Move`, or `Action: 3 of 5`). A search or dropdown
-  in use is highlighted the same way.
+  unchecked is highlighted and shows how many are checked (`Action:
+  3 of 5`, or `Action: None`), and its tooltip names them. A search or
+  dropdown in use is highlighted the same way.
 - **Clear filters** sits at the right end of the second line, and is
   disabled while no filter is narrowed. It resets everything: the
   search box, both dropdowns and every menu.
+- **When a filter changes the results**, the page goes back to the top.
+  Otherwise it stays where it was scrolled.
 - The page's URL carries the filters (`?collection=`, `?script=`,
   and `?copies=0` for **Show other copies** unchecked), so the
   launch points link straight to a filtered view.
@@ -413,7 +415,8 @@ elsewhere.
     color and left border start at their indent.
 - **Two header rows** name the columns, one for each level of row. Each
   is a darker shade of the rows it describes, and shares their indent.
-  The headers stay at the top of the window as the list scrolls.
+  The header bar, filters and column headers stay at the top of the window
+  as the list scrolls.
 - **Time** is `YYYY-MM-DD HH:MM`, newest first, in monospace so the
   times line up. The rest of the table uses the page's normal font.
   - A merged entry shows a range, from its first change to its latest, such

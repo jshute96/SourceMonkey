@@ -172,9 +172,23 @@ dialog.sm-dialog::backdrop { background: rgba(20, 24, 32, 0.35); }
    scrolls (the browser caps its height), and keeps a scroll that
    reaches its end from passing on.
    Pages with these dialogs (`has-dialogs`) always keep the scrollbar's
-   space, so hiding it doesn't shift the page sideways, whether or not
-   the page was scrolling. */
-html.has-dialogs { scrollbar-gutter: stable; }
+   space, so the page doesn't shift sideways when a dialog hides it, or
+   when the page gets short enough not to scroll (the history page's
+   filters).
+   - The space is padding on the body, not `scrollbar-gutter`: nothing
+     can be drawn in that, so it would show as a white strip beside the
+     header bar and the dialogs' backdrop.
+   - `100vw - 100%` is the width of the scrollbar showing now, if any.
+     `--scrollbar-width` is the width one takes (src/extension/page-top.ts). */
+html.has-dialogs body { padding-right: calc(var(--scrollbar-width, 15px) - (100vw - 100%)); }
+/* The header bar's color and bottom border, continued across that
+   space. A shadow, unlike a wider bar, never makes the page scroll
+   sideways. */
+html.has-dialogs .page-header {
+  box-shadow:
+    var(--scrollbar-width, 15px) -1px 0 var(--header-bg),
+    var(--scrollbar-width, 15px) 0 0 var(--header-border);
+}
 html:has(dialog.sm-dialog:modal) { overflow: hidden; }
 dialog.sm-dialog { overscroll-behavior: contain; }
 /* Wider than the shared default: every row here can hold a long name
@@ -436,6 +450,8 @@ dialog.sm-dialog.import-dialog { width: 920px; }
   padding: 12px 16px 14px;
 }
 .sm-dialog .dlg-actions button { padding: 0 11px; }
+/* At the left end, so it doesn't push the buttons over. */
+.sm-dialog .dlg-actions .busy-spinner { order: -1; margin-right: auto; }
 .sm-dialog .dlg-actions button.primary { font-weight: 600; }
 /* The confirm of a dialog that destroys something (src/extension/delete-dialog.ts).
    Coloured, not just bold: the button is one click from files leaving
@@ -548,6 +564,17 @@ select.install-target {
    glyph has no shape of its own to show focus with, so it can't be left
    to the UA's. */
 :where(button:focus-visible) { outline: 2px solid #4a90e2; outline-offset: 1px; }
+
+/* A button as wide as the widest of its possible labels, one per line
+   in the attribute (src/extension/fit-labels.ts). */
+[data-fit-labels]::before {
+  content: attr(data-fit-labels);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
 
 /* `font: inherit` above takes the bold from a `<th>`, and the versions
    table's "Refresh all" sits in a header cell. */
@@ -781,6 +808,17 @@ input[type="checkbox"].switch.small:checked::before { transform: translateX(10px
   margin: 0 auto;
   padding: 24px 16px;
 }
+
+/* A top part that stays in place as the rest of the page scrolls under
+   it (the collections and history pages): `.page-top` around the header
+   bar and a `.page-body.page-top-body`, then a `.page-body.page-list`.
+   src/extension/page-top.ts sets `--sticky-top` and `scrolled`. */
+.page-top { position: sticky; top: 0; z-index: 4; background: #fff; }
+.page-top.scrolled { box-shadow: 0 1px 0 #ddd; }
+/* flow-root keeps the last element's bottom margin inside the white top
+   part, so rows don't show through the gap. */
+.page-top-body { display: flow-root; padding-bottom: 0; }
+.page-list { padding-top: 0; }
 
 /* Square icon-only copy-to-clipboard button (src/extension/copy-button.ts), beside
    a path: a script's location, or the delete dialog's file row.

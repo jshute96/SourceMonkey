@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="has-dialogs">
   <head>
     <meta charset="utf-8" />
     <title>SourceMonkey | Debug | Storage</title>
@@ -16,6 +16,8 @@
       }
       .views button:first-child { border-left: 0; }
       .views button[aria-pressed="true"] { background: #e8f0fe; color: #1967d2; font-weight: 600; }
+      /* Wide enough for the bold of the chosen one. */
+      .views button::before { font-weight: 600; }
       .empty-state {
         margin: 24px 0;
         padding: 18px;
@@ -78,9 +80,9 @@
     <div class="page-body">
       <div class="toolbar">
         <div class="views" role="group" aria-label="View">
-          <button type="button" data-view="script" aria-pressed="true">By script</button>
-          <button type="button" data-view="file" aria-pressed="false">By file</button>
-          <button type="button" data-view="values" aria-pressed="false">Stored values</button>
+          <button type="button" data-view="script" aria-pressed="true" data-fit-labels="By script">By script</button>
+          <button type="button" data-view="file" aria-pressed="false" data-fit-labels="By file">By file</button>
+          <button type="button" data-view="values" aria-pressed="false" data-fit-labels="Stored values">Stored values</button>
         </div>
         <p id="storage-summary" class="summary"></p>
       </div>

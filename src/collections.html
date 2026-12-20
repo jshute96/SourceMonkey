@@ -55,19 +55,13 @@
       /* The collection whose Up/Down arrow was clicked, drawn in front
          while its neighbor slides behind it (swapCollectionSections). */
       .collection.moving { position: relative; z-index: 3; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
-      /* Sticky layout. The top part (#page-top) stays at the top of
-         the window. Under it, each collection's header and then its
+      /* Sticky layout. The top part (#page-top, in styles.css) stays at
+         the top of the window. Under it, each collection's header and then its
          table's column headings stay visible while the rest of that
-         collection scrolls past. collections.ts measures the heights
-         behind `--sticky-top` and `--collection-head-h`. Layers, back
+         collection scrolls past. page-top.ts and collections.ts measure the
+         heights behind `--sticky-top` and `--collection-head-h`. Layers, back
          to front: column headings, collection headers, a collection
          being moved, the top part. */
-      .page-top { position: sticky; top: 0; z-index: 4; background: #fff; }
-      .page-top.scrolled { box-shadow: 0 1px 0 #ddd; }
-      /* flow-root keeps the Add field's bottom margin inside the white
-         top part, so rows don't show through the gap. */
-      .page-top-body { display: flow-root; padding-bottom: 0; }
-      .page-list { padding-top: 0; }
       /* Jumps and focus land below the top part. This is on what's in
          the list, not scroll-padding on the page: that would count the
          top part's own Add field as covered, and Chrome would scroll up

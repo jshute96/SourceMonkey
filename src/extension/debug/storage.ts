@@ -3,6 +3,7 @@
 // values. Read-only, apart from the Stored values view's trash cans,
 // which delete a script's values. See docs/storage.md#storage-debug-page.
 
+import { keepScrollbarSpace } from '../page-top.js';
 import { collectionAnchorId } from '../collection-display.js';
 import { confirmDialog } from '../confirm-dialog.js';
 import { setDeleteIcon } from '../delete-icon.js';
@@ -37,6 +38,7 @@ const tableEl = document.getElementById('storage-table') as HTMLTableElement;
 const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('.views button')];
 
 installHomeLinkHandler();
+keepScrollbarSpace();
 
 // Each view keeps its own sort while the page is open.
 const sorts: Record<View, { key: SortKey; dir: SortDir }> = {

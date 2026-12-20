@@ -722,14 +722,14 @@ Behavior:
   - Cancelling the dialog writes nothing — a declined save is a
     decision, not a failure to work around.
   - A write that fails after the user picked a destination reports
-    `Save failed`. It does **not** fall back to a download: they chose
+    `Failed`. It does **not** fall back to a download: they chose
     a place, and a second file elsewhere would read as success.
   - Where the picker isn't available, Save falls back to a plain
     download (`Blob` + object URL + `<a download>`) under the same
     name, which the browser announces itself.
 - Nothing leaves the browser on any path.
 - Both buttons report their outcome by relabelling themselves
-  (`Saved` / `Save failed`, `Copied` / `Copy failed`) for ~1.2s.
+  (`Saved` or `Copied`, or `Failed`) for ~1.2s.
   - A clipboard write can be refused, and the log is not selectable
     text the user could fall back to copying by hand, so silence would
     read as success.

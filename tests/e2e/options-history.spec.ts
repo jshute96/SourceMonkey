@@ -64,8 +64,12 @@ test('sets the retention days, and deletes old or all history after asking', asy
   await expect(deleteStatus).toHaveText('Deleted 1 change');
   expect(await ids()).toEqual([2, 3]);
 
+  // The page behind doesn't move when the dialog takes its scrollbar.
+  const left = async () => (await days.boundingBox())!.x;
+  const before = await left();
   await deleteAll.click();
   await expect(dialog.locator('.dlg-title')).toHaveText('Delete all history?');
+  expect(await left()).toBe(before);
   await expect(dialog.locator('.dlg-body')).toHaveText('4 changes will be deleted');
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(deleteStatus).toHaveText('Deleted 4 changes');
@@ -80,5 +84,30 @@ test('sets the retention days, and deletes old or all history after asking', asy
   ]);
   await expect(history).toHaveURL(`chrome-extension://${extensionId}/history.html`);
   await history.close();
+  await page.close();
+});
+
+test('the GitHub token Show button keeps its width, and needs something in the box', async ({
+  extensionContext, extensionId, sm,
+}) => {
+  void sm;
+  const page = await extensionContext.newPage();
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+  const box = page.locator('#github-token');
+  const reveal = page.locator('#github-token-reveal');
+  const width = async () => (await box.boundingBox())!.width;
+  await expect(reveal).toBeDisabled();
+  const before = await width();
+
+  await box.fill('ghp_x');
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(box).toHaveAttribute('type', 'text');
+  await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeEnabled();
+  expect(await width()).toBe(before);
+
+  // Emptied, it is disabled and hides the next one.
+  await box.fill('');
+  await expect(reveal).toBeDisabled();
+  await expect(box).toHaveAttribute('type', 'password');
   await page.close();
 });

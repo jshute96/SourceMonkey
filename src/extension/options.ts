@@ -5,6 +5,7 @@
 // per-collection management UI lives on `collections.html` /
 // `collections.ts`; a header link points users back and forth.
 
+import { keepScrollbarSpace } from './page-top.js';
 import {
   DEBUG_LOGGING_KEY,
   installDebugLoggingListener,
@@ -57,6 +58,7 @@ wireOpenButton(document.getElementById('open-help')!, HELP_URL, () => openTabBes
 
 // The header bar's icon and product name are the same link.
 installHomeLinkHandler();
+keepScrollbarSpace();
 
 // The extension's version, from its manifest, after the page name.
 document.getElementById('extension-version')!.textContent = `(version ${chrome.runtime.getManifest().version})`;
@@ -558,11 +560,15 @@ function initGithubTokenControls(): void {
     renderStatus();
   });
 
-  revealBtn.addEventListener('click', () => {
-    const visible = input.type === 'text';
-    input.type = visible ? 'password' : 'text';
-    revealBtn.textContent = visible ? 'Show' : 'Hide';
-  });
+  // Show / Hide applies only to what is in the box, so it is disabled
+  // while the box is empty. Emptying the box hides the next token.
+  const setRevealed = (revealed: boolean): void => {
+    input.type = revealed ? 'text' : 'password';
+    revealBtn.textContent = revealed ? 'Hide' : 'Show';
+    revealBtn.disabled = input.value === '';
+  };
+  revealBtn.addEventListener('click', () => setRevealed(input.type !== 'text'));
+  input.addEventListener('input', () => setRevealed(input.type === 'text' && input.value !== ''));
 
   saveBtn.addEventListener('click', () => {
     const next = input.value.trim();
@@ -572,8 +578,7 @@ function initGithubTokenControls(): void {
     }
     void writeSetting(GITHUB_AUTH_TOKEN_KEY, next).then(() => {
       input.value = '';
-      input.type = 'password';
-      revealBtn.textContent = 'Show';
+      setRevealed(false);
       // Reuse the same "A token is saved (ends in …XXXX)" message
       // renderStatus produces on a hydrated page. Don't show a transient
       // "Token saved." line that vanishes — the persistent message
@@ -590,8 +595,7 @@ function initGithubTokenControls(): void {
       input.value = '';
       // Mirror Save's input reset so Show→Clear doesn't leave the
       // (now empty) field stuck in text mode with a "Hide" button.
-      input.type = 'password';
-      revealBtn.textContent = 'Show';
+      setRevealed(false);
       storedToken = '';
       renderStatus();
     }, (err: unknown) => setStatus(`Could not remove the token: ${describeError(err)}`, 'err'));

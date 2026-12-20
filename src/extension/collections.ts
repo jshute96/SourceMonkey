@@ -25,6 +25,7 @@
 // write is in flight. The repaint is careful not to overwrite a control
 // whose spinner is up.
 
+import { keepScrollbarSpace, trackPageTop } from './page-top.js';
 import { scriptRowBytes } from './script-blobs.js';
 import { openDeleteDialog } from './delete-dialog.js';
 import { DELETE_FILE_TITLE, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
@@ -182,9 +183,9 @@ const bannerSlot = document.getElementById('banner-slot')!;
 const collectionsEl = document.getElementById('collections')!;
 
 // The heights the sticky layout needs (see the "Sticky layout" CSS in
-// collections.html): the top part's, as `--sticky-top` on the page, and
-// each collection header's, as `--collection-head-h` on its section, so
-// the table's column headings stick just under it.
+// collections.html): the top part's (`trackPageTop`), and each
+// collection header's, as `--collection-head-h` on its section, so the
+// table's column headings stick just under it.
 const pageTop = document.getElementById('page-top')!;
 const stickyHeights = new ResizeObserver((entries) => {
   for (const { target } of entries) {
@@ -193,16 +194,11 @@ const stickyHeights = new ResizeObserver((entries) => {
       stickyHeights.unobserve(target);
       continue;
     }
-    const height = `${(target as HTMLElement).offsetHeight}px`;
-    if (target === pageTop) document.documentElement.style.setProperty('--sticky-top', height);
-    else target.parentElement?.style.setProperty('--collection-head-h', height);
+    target.parentElement?.style.setProperty('--collection-head-h', `${(target as HTMLElement).offsetHeight}px`);
   }
 });
-stickyHeights.observe(pageTop);
-// A line under the top part once something has scrolled beneath it.
-const markScrolled = (): void => { pageTop.classList.toggle('scrolled', window.scrollY > 0); };
-window.addEventListener('scroll', markScrolled, { passive: true });
-markScrolled();
+trackPageTop();
+keepScrollbarSpace();
 const addForm = document.getElementById('add-form') as HTMLFormElement;
 const addInput = document.getElementById('add-path') as HTMLInputElement;
 const addButton = addForm.querySelector('button[type="submit"]') as HTMLButtonElement;
@@ -3530,7 +3526,8 @@ function setAddFormBusy(busy: boolean): void {
     if (!spinner) {
       spinner = document.createElement('span');
       spinner.className = 'busy-spinner';
-      addForm.appendChild(spinner);
+      // Between them, so the box gives up the room and the button stays.
+      addButton.before(spinner);
     }
   } else if (spinner) {
     spinner.remove();

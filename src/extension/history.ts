@@ -9,6 +9,8 @@
 // URL parameters pick the starting filters: `?collection=<id>` and
 // `?script=<id>`. `?copies=0` leaves out the script's other copies.
 
+import { fitLabels } from './fit-labels.js';
+import { keepScrollbarSpace, trackPageTop } from './page-top.js';
 import {
   isHistoryKey, isUnseenNews, readHistory, scriptChangeMatcher,
   type CollectionRef, type HistoryAction, type HistoryEntry, type HistoryOperation, type HistoryTrigger,
@@ -34,6 +36,8 @@ import {
 wireOpenButton(document.getElementById('open-collections')!, namedPageUrl('collections'), () => openNamedTab('collections'));
 wireOpenButton(document.getElementById('open-help')!, HELP_URL, () => openTabBeside(HELP_URL));
 installHomeLinkHandler();
+keepScrollbarSpace();
+trackPageTop();
 installScriptLinkHandler();
 
 // ---------- Labels ----------
@@ -268,6 +272,8 @@ function buildMenuButtons(): void {
       ev.stopPropagation();
       toggleMenu(key, btn);
     });
+    const def = MENUS[key];
+    fitLabels(btn, [def.label, ...[...def.items.keys()].map((n) => countLabel(def, n))]);
     menuButtons.set(key, btn);
     menuLine.insertBefore(btn, menuLine.querySelector('.spacer'));
   }
@@ -320,8 +326,10 @@ function toggleMenu(key: MenuKey, btn: HTMLButtonElement): void {
   menu.addEventListener('click', (ev) => ev.stopPropagation());
   document.body.append(menu);
   const r = btn.getBoundingClientRect();
-  menu.style.top = `${r.bottom + window.scrollY + 2}px`;
-  menu.style.left = `${r.left + window.scrollX}px`;
+  menu.style.top = `${r.bottom + 2}px`;
+  // It scrolls if the window is too short for all of it.
+  menu.style.maxHeight = `calc(100vh - ${r.bottom + 6}px)`;
+  menu.style.left = `${r.left}px`;
   openMenuEl = menu;
   openMenuKey = key;
 }
@@ -353,20 +361,21 @@ function anyNarrowed(): boolean {
     || (Object.keys(MENUS) as MenuKey[]).some(menuNarrowed);
 }
 
+function countLabel(def: (typeof MENUS)[MenuKey], count: number): string {
+  return count === 0 ? `${def.label}: None` : `${def.label}: ${count} of ${def.items.length}`;
+}
+
 function paintFilterControls(): void {
   for (const [key, btn] of menuButtons) {
     const def = MENUS[key];
     const checked = filters.menus[key];
     const narrowed = menuNarrowed(key);
     btn.classList.toggle('filter-active', narrowed);
-    if (!narrowed) {
-      btn.textContent = def.label;
-    } else {
-      const names = def.items.filter(([k]) => checked.has(k)).map(([, label]) => label);
-      btn.textContent = names.length === 0
-        ? `${def.label}: None`
-        : names.length <= 2 ? `${def.label}: ${names.join(', ')}` : `${def.label}: ${names.length} of ${def.items.length}`;
-    }
+    // The count, not the names, since the button is always wide enough
+    // for its longest label. The tooltip has the names.
+    const names = def.items.filter(([k]) => checked.has(k)).map(([, label]) => label);
+    btn.textContent = !narrowed ? def.label : countLabel(def, names.length);
+    btn.title = !narrowed ? '' : names.length === 0 ? 'Showing none' : `Showing: ${names.join(', ')}`;
   }
   searchInput.classList.toggle('filter-active', filters.search !== '');
   collectionSelect.classList.toggle('filter-active', filters.collectionId !== '');
@@ -378,7 +387,16 @@ function paintFilterControls(): void {
 
 function filtersChanged(): void {
   writeUrl();
+  renderFiltered();
+}
+
+// Draw the list for changed filters. They stay on screen while the page
+// is scrolled, so when they change the results, go back to the top to
+// show the new ones from their start.
+function renderFiltered(): void {
+  const before = shownRows;
   render();
+  if (shownRows !== before) window.scrollTo(0, 0);
 }
 
 // Keep the URL's filters in step, so a reload shows the same view.
@@ -397,7 +415,7 @@ searchInput.addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     filters.search = searchInput.value.trim();
-    render();
+    renderFiltered();
   }, 150);
 });
 collectionSelect.addEventListener('change', () => {
@@ -477,6 +495,10 @@ function scriptFiltersNarrowed(): boolean {
 
 // ---------- Rendering ----------
 
+// The entries and scripts the filters let through, to tell whether a
+// change to the filters changed them.
+let shownRows = '';
+
 function render(): void {
   paintFilterControls();
   const q = filters.search.toLowerCase();
@@ -492,6 +514,7 @@ function render(): void {
     if (visible.length === 0 && (e.scripts.length > 0 || scriptFiltersNarrowed() || !collectionMatchesSearch)) continue;
     rows.push({ entry: e, visible });
   }
+  shownRows = JSON.stringify(rows.map(({ entry, visible }) => [entry.id, ...visible.map((s) => entry.scripts.indexOf(s))]));
   // The new section runs down to the oldest unseen background refresh
   // on screen. Other changes made since are in it too, with a lighter bar.
   const isNews = (e: HistoryEntry): boolean => newAfterId !== null && isUnseenNews(e, newAfterId);

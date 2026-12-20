@@ -8,6 +8,7 @@
 //
 // See docs/local-copy.md.
 
+import { fitLabels } from './fit-labels.js';
 import {
   checkExistingFiles,
   COPY_OVER_ITSELF,
@@ -395,6 +396,7 @@ function runDialog(
     // same.
     ui.ok.disabled = blocked || submitting || checking;
     ui.ok.textContent = willReplace ? 'Replace' : 'Copy';
+    fitLabels(ui.ok, ['Replace', 'Copy']);
   };
 
   // The disk check: which of the files this plan would write are

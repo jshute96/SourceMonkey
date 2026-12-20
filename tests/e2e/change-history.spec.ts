@@ -419,6 +419,49 @@ test.describe('change history', () => {
     await server.stop();
   });
 
+  test('filtering down to no results does not shift the page', async ({ extensionContext, extensionId, sm }) => {
+    await sm.seedStorage({
+      historyMeta: { nextId: 61, firstChunk: 0, seenId: 60 },
+      'history:0': Array.from({ length: 60 }, (_, i) => ({
+        id: i + 1, time: Date.now(), action: 'add-collection',
+        collection: { id: `c${i}`, name: `C${i}`, location: `container:c${i}` }, scripts: [],
+      })),
+    });
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await expect(history.locator('.entry').first()).toBeVisible();
+    const left = async () => (await history.locator('#search').boundingBox())!.x;
+    // Long enough to scroll.
+    expect(await history.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
+    const before = await left();
+    await history.locator('#search').fill('nothing matches this');
+    await expect(history.locator('.history-empty')).toBeVisible();
+    expect(await left()).toBe(before);
+    // With no scrollbar, the page still reaches the window's edge.
+    expect(await history.evaluate(() => document.documentElement.clientWidth === innerWidth)).toBe(true);
+
+    // The header bar, filters and column headers stay put as it scrolls.
+    await history.locator('#search').fill('');
+    await expect(history.locator('.entry').first()).toBeVisible();
+    const tops = () => history.evaluate(() => ['.page-header', '#search', '.history-head']
+      .map((sel) => Math.round(document.querySelector(sel)!.getBoundingClientRect().top)));
+    const atTop = await tops();
+    await history.evaluate(() => scrollTo(0, 600));
+    await expect(history.locator('#page-top')).toHaveClass(/scrolled/);
+    expect(await tops()).toEqual(atTop);
+
+    // A filter that changes nothing leaves it scrolled. One that changes
+    // the results goes back to the top.
+    const scrolled = () => history.evaluate(() => scrollY);
+    await history.locator('.filter-menu-btn', { hasText: 'Script location' }).click();
+    await history.locator('.filter-menu').getByRole('button', { name: 'All' }).click();
+    await history.keyboard.press('Escape');
+    expect(await scrolled()).toBe(600);
+    await history.locator('#search').fill('C1');
+    await expect.poll(scrolled).toBe(0);
+    await history.close();
+  });
+
   test('Re-add collection refuses a location it cannot read, and can be used again', async ({
     extensionContext, extensionId, sm,
   }) => {

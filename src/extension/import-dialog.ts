@@ -3,6 +3,7 @@
 // happens, then import. Then it shows only what was done. See
 // docs/import.md.
 
+import { fitLabels } from './fit-labels.js';
 import {
   describeError, getAllScriptMetas, getCollections, isCollectionEnabled, isScriptEnabled, type StoredCollection,
 } from './script-store.js';
@@ -322,6 +323,8 @@ export function openImportDialog(): Promise<void> {
     ui.error.textContent = '';
     ui.cancel.hidden = false;
     ui.ok.textContent = 'Import';
+    fitLabels(ui.ok, ['Importing…', 'Import 888 scripts']);
+    fitLabels(ui.unchangedToggle, ['Show', 'Hide']);
     const controls = (): (HTMLInputElement | HTMLButtonElement | HTMLSelectElement)[] => [
       ui.chooseBtn, ui.into, ...ui.existingText, ...checkboxes,
       // Not a collection that's here already, which stays off.
