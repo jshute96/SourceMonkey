@@ -170,13 +170,33 @@ nobody watching.
   history](change-history.md) as a background refresh, which lights the
   bell.
 
+### On the Options page
+
+`src/extension/auto-refresh-options.ts` shows, under **Refresh
+automatically**:
+
+- **The last run**: when it started, and how many scripts changed.
+- **How many collections allow it**, with **Show collections** to open a
+  table of them. Each row has:
+  - A checkbox for the collection's **Allow automatic refresh** setting.
+  - When the collection was last refreshed automatically and what changed,
+    linked to its history. A collection excluded since then keeps this.
+
+The worker saves what these show when a run ends (`smAutoRefreshResult`).
+
+- The counts match the history, so `failed` is scripts that started
+  failing in that run. A script that was already failing is counted only
+  in the table, as `still failing`.
+- A run that does nothing (automatic refresh is off, no collection
+  allows it, or there is no network) leaves the last result in place.
+
 ### When it runs
 
 - **At a random time from 2 to 6 a.m.**, local time, chosen anew each
   day. One alarm (`auto-refresh`) holds the next run.
 - **A missed run is made up** 5 minutes after Chrome starts or the
   computer wakes.
-  - `smAutoRefreshLast` is the time of the last run. If a window has
+  - `smAutoRefreshLast` is the time the schedule last ran. If a window has
     started since then and there is no alarm, one was missed.
   - Chrome may also keep the alarm and fire it late. A late alarm is put
     off for 5 minutes.

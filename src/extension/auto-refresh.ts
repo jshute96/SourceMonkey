@@ -5,9 +5,15 @@
 // restart or drop it, so every worker start makes sure there is one.
 
 import { assertWorkerContext } from '../run-context.js';
-import { describeError, getCollections, type StoredCollection } from './script-store.js';
+import { describeError, getCollections, type RefreshedCollection, type StoredCollection } from './script-store.js';
 import { isSmDevCollection } from './location-kinds.js';
 import { AUTO_REFRESH_KEY, readAutoRefresh } from './collection-settings.js';
+import {
+  AUTO_REFRESH_RESULT_KEY, newOutcome, readAutoRefreshResult, runSummary, withEarlierOutcomes,
+  type AutoRefreshResult, type CollectionOutcome,
+} from './auto-refresh-result.js';
+import { describeRefreshError, readRefreshErrors } from './refresh-error.js';
+import type { NewScriptChange } from './change-history.js';
 import { refreshInBackground } from './script-updater.js';
 
 export const AUTO_REFRESH_ALARM = 'auto-refresh';
@@ -145,10 +151,59 @@ async function refreshAllowed(): Promise<string> {
   if (!navigator.onLine) return 'nothing done, since there is no network';
   const ids = autoRefreshTargets(await getCollections()).map((c) => c.id);
   if (ids.length === 0) return 'nothing done, since no collection allows it';
+  const result = await refreshTargets(ids);
   try {
-    const refreshed = await keepingAlive(() => refreshInBackground(new Set(ids)));
-    return `refreshed ${refreshed.size} of ${ids.length} collection${ids.length === 1 ? '' : 's'}`;
+    await saveResult(result);
   } catch (err) {
-    return `failed: ${describeError(err)}`;
+    console.info('[SourceMonkey] could not save the automatic refresh result:', describeError(err));
   }
+  return runSummary(result);
+}
+
+async function saveResult(result: AutoRefreshResult): Promise<void> {
+  const [got, collections] = await Promise.all([
+    chrome.storage.local.get(AUTO_REFRESH_RESULT_KEY), getCollections(),
+  ]);
+  const before = readAutoRefreshResult(got[AUTO_REFRESH_RESULT_KEY]);
+  assertWorkerContext('write storage');
+  await chrome.storage.local.set({
+    [AUTO_REFRESH_RESULT_KEY]: withEarlierOutcomes(result, before, collections.map((c) => c.id)),
+  });
+}
+
+async function refreshTargets(ids: readonly string[]): Promise<AutoRefreshResult> {
+  const result: AutoRefreshResult = { time: Date.now(), collections: {} };
+  try {
+    const { refreshed, changes } = await keepingAlive(() => refreshInBackground(new Set(ids)));
+    const errors = await readRefreshErrors();
+    for (const id of ids) {
+      const scripts = changes.filter((e) => e.collection.id === id).flatMap((e) => e.scripts);
+      const outcome = collectionOutcome(result.time, scripts, refreshed.get(id), errors[id]);
+      if (outcome) result.collections[id] = outcome;
+    }
+  } catch (err) {
+    result.error = describeError(err);
+  }
+  return result;
+}
+
+// How one collection's refresh went, or null if the collection was
+// removed during the run. `saveError` is why it couldn't be saved.
+export function collectionOutcome(
+  time: number,
+  changes: readonly Pick<NewScriptChange, 'change' | 'scriptId'>[],
+  refreshed: RefreshedCollection | undefined,
+  saveError: string | undefined,
+): CollectionOutcome | null {
+  const outcome = newOutcome(time);
+  if (!refreshed) return saveError ? { ...outcome, error: describeRefreshError(saveError) } : null;
+  const started = new Set<string>();
+  for (const { change, scriptId } of changes) {
+    if (change === 'moved-to' || change === 'moved-from') continue;
+    outcome[change]++;
+    if (change === 'failed') started.add(scriptId);
+  }
+  outcome.stillFailing = refreshed.scripts.filter((s) => s.refreshError && !started.has(s.id)).length;
+  if (refreshed.collection.scanError) outcome.error = refreshed.collection.scanError;
+  return outcome;
 }

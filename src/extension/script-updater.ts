@@ -282,15 +282,29 @@ export function updateAllCollections(
 
 // The daily background refresh, of the collections `ids`. Its own gate
 // entry, so a Refresh All clicked meanwhile still covers all of them.
-export function refreshInBackground(ids: ReadonlySet<string>): Promise<Map<string, RefreshedCollection>> {
+export function refreshInBackground(ids: ReadonlySet<string>): Promise<BackgroundRefresh> {
   return gate<unknown>(
     allCollectionsState,
     'scheduled',
     'scheduled',
-    () => runAllCollectionsCheck('scheduled', 'if-stale', 'background', undefined, ids) as Promise<unknown>,
-    new Map(),
+    async (): Promise<BackgroundRefresh> => {
+      let changes: readonly NewHistoryEntry[] = [];
+      const refreshed = await runAllCollectionsCheck(
+        'scheduled', 'if-stale', 'background', undefined, ids, (entries) => { changes = entries; },
+      );
+      return { refreshed, changes };
+    },
+    { refreshed: new Map(), changes: [] } satisfies BackgroundRefresh,
     'the daily refresh',
-  ) as Promise<Map<string, RefreshedCollection>>;
+  ) as Promise<BackgroundRefresh>;
+}
+
+export interface BackgroundRefresh {
+  // The collections it refreshed, by id. One that couldn't be saved is
+  // absent.
+  refreshed: Map<string, RefreshedCollection>;
+  // What it recorded in the change history.
+  changes: readonly NewHistoryEntry[];
 }
 
 // ---------- Task wrappers that log lifecycle to the SW console -------
@@ -492,6 +506,7 @@ async function runAllCollectionsCheck(
   triggerDetail: string | undefined,
   // The collections to refresh, for the daily refresh; all when left out.
   only?: ReadonlySet<string>,
+  onChanges?: (entries: readonly NewHistoryEntry[]) => void,
 ): Promise<Map<string, RefreshedCollection>> {
   console.log(`[SourceMonkey] refreshing all collections (${mode})`);
   // Same split as runCollectionCheck: each collection times its own
@@ -558,7 +573,7 @@ async function runAllCollectionsCheck(
       const prior = priorByCollectionId.get(id);
       if (prior) pairs.push([[...prior.scripts.values()], refreshed]);
     }
-    await recordHistory(() => refreshEntries(pairs, trigger, triggerDetail));
+    onChanges?.(await recordHistory(() => refreshEntries(pairs, trigger, triggerDetail)));
   }
   const allScripts = [...result.values()].flatMap((r) => r.scripts);
   timer.mark('summarize');

@@ -401,8 +401,10 @@ Using one control shouldn't move the rest of the page. Opening something
   heading starts directly above the page's own first line.
   - Every page's content inset is 16px, the bar's included, so the two
     edges line up on the full-bleed pages too.
-  - Collections and Options set `--page-width: 720px`. The viewer
-    leaves it unset and runs full width.
+  - Collections sets `--page-width: 720px`, and History 1200px.
+  - Options uses 80% of the window, from 720px to 1200px, for its
+    collections table. Its text and boxes stay at 720px.
+  - The viewer leaves it unset and runs full width.
 - **The viewer keeps its flex column**, moved down one level into
   `.page-main` (`flex: 1 1 auto; min-height: 0`) so the code box still
   takes the leftover height under the bar.

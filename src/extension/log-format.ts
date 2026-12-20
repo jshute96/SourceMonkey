@@ -38,6 +38,16 @@ export function formatLogTimestamp(ms: number): string {
   return `${yyyy}-${mo}-${dd} ${hh}:${mm}:${ss}.${mmm}`;
 }
 
+// The same, to the second: `2026-08-05 14:03:22`.
+export function formatTimestampSeconds(ms: number): string {
+  return formatLogTimestamp(ms).replace(/\.\d{3}$/, '');
+}
+
+// The same, to the minute: `2026-08-05 14:03`.
+export function formatTimestampMinutes(ms: number): string {
+  return formatLogTimestamp(ms).slice(0, 16);
+}
+
 // The Source cell: `tab 17 · script-wrapper` for anything that came
 // from injected code in a specific tab, the bare label otherwise.
 export function formatLogSource(entry: LogEntry): string {

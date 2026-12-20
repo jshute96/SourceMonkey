@@ -8,7 +8,11 @@
       /* Full-bleed body; the header bar and `.page-body` (styles.css)
          each centre their own contents on the shared `--page-width`
          column. */
-      body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: 720px; }
+      body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: clamp(720px, 80vw, 1200px); }
+      /* The page is wide for the collections table. Text and boxes stay a
+         readable width. */
+      .settings-hint, .token-row, .token-help, .token-status, .root-problems, #local-roots-file-access,
+      #local-roots textarea { max-width: 720px; }
       /* Whole-px vertical metrics — see docs/architecture.md "Extension-page styling". */
       /* Horizontal only: height, surface and states are shared across
          every page (styles.css). */
@@ -22,9 +26,29 @@
          make a row with both taller than its line-height. */
       .settings-row code { line-height: 0; }
       /* Space each toggle from the hint text of the one above it. */
-      .settings-hint + .settings-row { margin-top: 11px; }
+      :is(.settings-hint, .auto-refresh-collections) + .settings-row { margin-top: 11px; }
       .settings-row input[type="checkbox"] { cursor: pointer; margin: 0; }
       .settings-hint { margin: 4px 0 0; font-size: 0.85em; line-height: 14px; color: #666; }
+      .settings .text-button {
+        height: auto; padding: 0; border: 0; background: none; box-shadow: none;
+        font: inherit; color: #0645ad; text-align: left;
+      }
+      /* The count goes in front of it, and would move it. */
+      #auto-refresh-count:empty + .text-button { visibility: hidden; }
+      .settings .text-button:hover { text-decoration: underline; }
+      .auto-refresh-collections {
+        max-height: 260px; overflow-y: auto; overscroll-behavior: contain;
+        margin: 8px 0 3px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85em;
+      }
+      .auto-refresh-collections table { width: 100%; border-collapse: collapse; }
+      .auto-refresh-collections :is(th, td) { padding: 4px 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+      /* Above the type bubbles, which are positioned. */
+      .auto-refresh-collections th { position: sticky; top: 0; z-index: 1; background: #f3f4f6; font-weight: 600; }
+      .auto-refresh-collections :is(th, td):first-child { width: 1px; text-align: center; overflow-wrap: normal; }
+      .auto-refresh-collections :is(th, td):is(:nth-child(3), :nth-child(4)) { width: 1px; white-space: nowrap; }
+      .auto-refresh-collections :is(th, td):last-child { width: 25%; }
+      .auto-refresh-collections tbody tr + tr td { border-top: 1px solid #eee; }
+      .auto-refresh-collections input { margin: 2px 0 0; cursor: pointer; }
       .settings-section { margin-top: 2em; padding-top: 1em; border-top: 1px solid #eee; }
       .history-intro { margin: 0 0 10px; }
       .history-intro button { margin: 0 0.2em; }
@@ -87,8 +111,21 @@
         </label>
         <p class="settings-hint">
           Scripts and collections will be refreshed in the background once per day.<br />
-          A collection can be excluded in that collection's options.
+          Collections can be excluded below, or in each collection's options.
         </p>
+        <!-- auto-refresh-options.ts fills these in. The space keeps the
+             paragraph's height until then. -->
+        <p id="auto-refresh-last" class="settings-hint">&nbsp;</p>
+        <p class="settings-hint">
+          <span id="auto-refresh-count"></span>
+          <button id="auto-refresh-toggle" class="text-button" type="button" aria-expanded="false" aria-controls="auto-refresh-collections">Show collections</button>
+        </p>
+        <div id="auto-refresh-collections" class="auto-refresh-collections" hidden>
+          <table>
+            <thead><tr><th>Refresh</th><th>Collection</th><th>Type</th><th>Last auto-refresh</th><th>Changes</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <label class="settings-row">
           <input id="capture-userjs" type="checkbox" />
           <span>Handle <code>.user.js</code> links</span>

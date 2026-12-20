@@ -171,6 +171,8 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/collection-dialog.ts` | The create / edit collection dialog shared by the collections page and the install page: name / location / options fields, an inferred Type row, live validation, pre-create readability probe, create/install/move wording |
 | `src/extension/history.ts` | Change history page controller: filters, checkbox menus, the entry and script rows, collapsing, Install and Re-add collection |
 | `src/extension/history-recorder.ts` | Wraps an add, remove, install, move or import so it is recorded in the change history, from reads before and after it |
+| `src/extension/auto-refresh-result.ts` | The last daily refresh's result, overall and per collection, and its wording |
+| `src/extension/auto-refresh-options.ts` | The Options page's automatic refresh status, and its table of collections |
 | `src/extension/collection-settings.ts` | A collection's on/off settings, with their defaults and backup names, and the global automatic refresh setting |
 | `src/extension/change-history.ts` | The change history's entries: the before/after diff, merging nearby changes, chunked storage with its cap, the bell's unseen count |
 | `src/extension/refresh-targets.ts` | Picks the collections/scripts a `?refresh_local` or `?refresh_file=<path>` trigger should refresh |
@@ -521,6 +523,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED status + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
 | `tests/unit/auto-refresh.test.mjs` | Unit tests for when the daily refresh runs: the window, missed and late runs, no network |
+| `tests/unit/auto-refresh-result.test.mjs` | Unit tests for the Options page's summary of the last daily refresh |
 | `tests/unit/collection-settings.test.mjs` | Unit tests for collection settings' defaults and backup names |
 | `tests/unit/change-history.test.mjs` | Unit tests for the change history: script diff, entries from snapshots, the bell's count, append, merging and retention |
 | `tests/unit/script-sites.test.mjs` | Unit tests for the hosting-site page rewrites, the cross-spelling identity key, and the row's suppression rules |

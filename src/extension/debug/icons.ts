@@ -3,7 +3,7 @@ import {
   setGlyphButton,
   setGlyphButtonBusy,
 } from '../glyph.js';
-import { formatLogTimestamp } from '../log-format.js';
+import { formatTimestampSeconds } from '../log-format.js';
 import { installHomeLinkHandler } from '../page-links.js';
 import { formatBytes } from '../../script-display.js';
 import {
@@ -30,7 +30,7 @@ let renderGeneration = 0;
 // timestamps are days apart, so the tail is noise here.
 function formatTimestamp(ms: number): string {
   if (Number.isNaN(new Date(ms).getTime())) return '—';
-  return formatLogTimestamp(ms).replace(/\.\d{3}$/, '');
+  return formatTimestampSeconds(ms);
 }
 
 // Storage failures on this page have no surface of their own; an

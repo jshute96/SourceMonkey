@@ -486,16 +486,24 @@ function serialized<T>(fn: () => Promise<T>): Promise<T> {
 
 // Append entries, or the ones a function works out. Never throws, even
 // if that function does: the change they describe already landed.
+// Returns the entries without the changes already recorded.
 export async function recordHistory(
   entries: readonly NewHistoryEntry[] | (() => readonly NewHistoryEntry[] | Promise<readonly NewHistoryEntry[]>),
-): Promise<void> {
+): Promise<readonly NewHistoryEntry[]> {
   assertWorkerContext('write the change history');
+  let list: readonly NewHistoryEntry[] = [];
   try {
-    const list = typeof entries === 'function' ? await entries() : entries;
-    if (list.length > 0) await serialized(() => appendLocked(list));
+    list = typeof entries === 'function' ? await entries() : entries;
+    if (list.length > 0) {
+      await serialized(() => {
+        list = withoutRepeats(list);
+        return appendLocked(list);
+      });
+    }
   } catch (err) {
     console.info('[SourceMonkey] could not write the change history:', err);
   }
+  return list;
 }
 
 // The last change recorded for each script, by collection and script id.
@@ -527,8 +535,7 @@ function withoutRepeats(entries: readonly NewHistoryEntry[]): NewHistoryEntry[] 
   return out;
 }
 
-async function appendLocked(given: readonly NewHistoryEntry[]): Promise<void> {
-  const entries = withoutRepeats(given);
+async function appendLocked(entries: readonly NewHistoryEntry[]): Promise<void> {
   if (entries.length === 0) return;
   const meta = await readHistoryMeta();
   const time = Date.now();

@@ -31,6 +31,7 @@ Key spaces in `chrome.storage.local`:
 | `"smShowSuggestions"`  | `boolean`           | Whether the collections page's suggestion box shows; absent means on (see [suggestions.md](suggestions.md)). |
 | `"smAutoRefresh"`     | `boolean`           | Whether collections are refreshed in the background once a day; absent means on (see [updates.md](updates.md#daily-background-refresh)). |
 | `"smAutoRefreshLast"` | `number`            | When the daily refresh last ran, in epoch ms (see [updates.md](updates.md#when-it-runs)). |
+| `"smAutoRefreshResult"` | `AutoRefreshResult` | When the last daily refresh ran, and how each collection's last one went, for the Options page (see [updates.md](updates.md#on-the-options-page)). |
 | `"smLocalFileRoots"`   | `string[]`          | Canonical `file://` directory URLs searched for local stand-ins, in order (see [local-file-overrides.md](local-file-overrides.md)). |
 | `"scratch:<url>"`      | `string`            | The text of a scratch or imported script, keyed by its `scratch:///…` or `imported:///…` location (see [Container collections](#container-collections)). |
 | `"scratchFiles:<url>"` | `Record<ref, PushedFile>` | The `@require` / `@resource` bodies sm-dev pushed with a scratch script, or a backup held for an imported one, by ref; absent when there were none. |

@@ -29,7 +29,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { ge
 
 const {
   AUTO_REFRESH_ALARM, AUTO_REFRESH_LAST_KEY, CATCH_UP_DELAY_MS, OFFLINE_RETRY_MS,
-  autoRefreshTargets, ensureAutoRefreshScheduled, keepingAlive, missedRun, nextRunTime, onAutoRefreshAlarm, runAutoRefresh,
+  autoRefreshTargets, collectionOutcome, ensureAutoRefreshScheduled, keepingAlive, missedRun, nextRunTime, onAutoRefreshAlarm, runAutoRefresh,
 } = await import('../../dist/extension/auto-refresh.js');
 
 const at = (day, hour, minute = 0) => new Date(2026, 5, day, hour, minute).getTime();
@@ -127,4 +127,19 @@ test('while it is off, a run does nothing but still counts', async () => {
   assert.match(await runAutoRefresh(), /off in Options/);
   await onAutoRefreshAlarm(at(10, 3), at(10, 3));
   assert.equal(store.get(AUTO_REFRESH_LAST_KEY), at(10, 3));
+});
+
+test("a collection's outcome counts its changes, and the scripts that were already failing", () => {
+  const changes = [
+    { change: 'updated', scriptId: 'a' }, { change: 'failed', scriptId: 'b' }, { change: 'moved-to', scriptId: 'c' },
+  ];
+  const scripts = [{ id: 'a' }, { id: 'b', refreshError: 'x' }, { id: 'd', refreshError: 'x' }];
+  const none = { time: 5, updated: 0, added: 0, removed: 0, failed: 0, stillFailing: 0 };
+  assert.deepEqual(collectionOutcome(5, changes, { collection: {}, scripts }, undefined),
+    { ...none, updated: 1, failed: 1, stillFailing: 1 });
+  assert.deepEqual(collectionOutcome(5, [], { collection: { scanError: 'Not found' }, scripts: [] }, undefined),
+    { ...none, error: 'Not found' });
+  assert.match(collectionOutcome(5, [], undefined, 'Out of space').error, /could not be saved.*Out of space/);
+  // Removed during the run.
+  assert.equal(collectionOutcome(5, [], undefined, undefined), null);
 });

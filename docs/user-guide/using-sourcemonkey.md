@@ -252,13 +252,13 @@ there you can:
 SourceMonkey checks for updates once per day, and when you click a
 Refresh button, load a page, or switch to a tab:
 
-- **Once per day**, SourceMonkey refreshes your collections in the
-  background. The bell on the collections page shows when something
-  changed.
-  - To turn this off, uncheck **Refresh automatically** on the Options
-    page.
-  - To exclude one collection, edit it and uncheck **Allow automatic
-    refresh**.
+- **Once per day**, SourceMonkey checks for updates in the background.
+  The bell button on the collections page (which opens the history page)
+  is highlighted when there are new changes.
+  - Control this from the Options page:
+    - Turn off **Refresh automatically** to disable it.
+    - Turn it off per collection from the collection list
+      under **Show collections** (or in the options for each collection).
 - **Refresh buttons** check for updates right away:
   - **Refresh All**, on the collections page, checks all collections.
   - A collection's refresh button checks that collection.
