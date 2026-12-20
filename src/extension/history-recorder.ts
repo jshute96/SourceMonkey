@@ -5,14 +5,15 @@
 
 import {
   entriesFromSnapshots, recordHistory, withinTouched,
-  type CollectionSnapshot, type HistoryAction, type HistoryTrigger, type Touched,
+  type CollectionSnapshot, type HistoryOperation, type HistoryTrigger, type Touched,
 } from './change-history.js';
 import { isSmDevCollection } from './directories.js';
 import { getAllScriptMetas, getCollections, type AddCollectionResult, type ScriptMeta } from './script-store.js';
 
 // Every collection with its scripts, for the change history's diff of
 // an add, remove, install, move, import or local copy. Read from the
-// row cache. sm-dev's test collections aren't recorded.
+// row cache, with each collection's scripts in its own order. sm-dev's test
+// collections aren't recorded.
 async function snapshotCollections(): Promise<Map<string, CollectionSnapshot>> {
   const [collections, scripts] = await Promise.all([getCollections(), getAllScriptMetas('change history')]);
   const byCollection = new Map<string, ScriptMeta[]>();
@@ -23,13 +24,18 @@ async function snapshotCollections(): Promise<Map<string, CollectionSnapshot>> {
   }
   return new Map(collections
     .filter((c) => !isSmDevCollection(c.path))
-    .map((c) => [c.id, { collection: c, scripts: byCollection.get(c.id) ?? [] }]));
+    .map((c) => {
+      const order = new Map(c.scriptIds.map((id, i) => [id, i]));
+      const inOrder = (byCollection.get(c.id) ?? [])
+        .sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || 0);
+      return [c.id, { collection: c, scripts: inOrder }];
+    }));
 }
 
 // What an operation reports for the change history as it runs. It can
-// change `action` too, when that depends on the result.
+// change `operation` too, when that depends on the result.
 export interface Recording extends Touched {
-  action: HistoryAction;
+  operation: HistoryOperation;
 }
 
 // Wrap a change so that running it also records what it did. `trigger`
@@ -38,12 +44,12 @@ export interface Recording extends Touched {
 // `fn` notes the collections and scripts it touches before it can throw
 // after changing them, so one that fails partway is recorded too.
 export function recorded<A extends unknown[], R>(
-  action: HistoryAction,
+  operation: HistoryOperation,
   fn: (recording: Recording, ...args: A) => Promise<R>,
   trigger: HistoryTrigger = 'ui',
 ): (...args: A) => Promise<R> {
   return async (...args: A) => {
-    const recording: Recording = { action, collections: new Set(), scripts: new Set() };
+    const recording: Recording = { operation, collections: new Set(), scripts: new Set() };
     let before: Map<string, CollectionSnapshot> | null = null;
     try {
       before = await snapshotCollections();
@@ -57,7 +63,7 @@ export function recorded<A extends unknown[], R>(
       if (was) {
         await recordHistory(async () => {
           const [from, to] = withinTouched(recording, was, await snapshotCollections());
-          return entriesFromSnapshots(recording.action, trigger, from, to);
+          return entriesFromSnapshots({ operation: recording.operation, trigger }, from, to);
         });
       }
     }

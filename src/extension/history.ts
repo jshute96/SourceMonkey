@@ -6,13 +6,13 @@
 // marking the history seen, and re-adding a removed collection. A
 // removed script is installed again from its install page.
 //
-// URL parameters pick the starting filters: `?collection=<id>`,
-// `?script=<id>` and `?batch=<id>`. `?copies=0` leaves out the script's
-// other copies.
+// URL parameters pick the starting filters: `?collection=<id>` and
+// `?script=<id>`. `?copies=0` leaves out the script's other copies.
 
 import {
-  HISTORY_META_KEY, isUnseenNews, readHistory, scriptChangeMatcher,
-  type HistoryAction, type HistoryEntry, type HistoryTrigger, type ScriptChange, type ScriptChangeKind,
+  isHistoryKey, isUnseenNews, readHistory, scriptChangeMatcher,
+  type CollectionRef, type HistoryAction, type HistoryEntry, type HistoryOperation, type HistoryTrigger,
+  type ScriptChange, type ScriptChangeKind,
 } from './change-history.js';
 import { getAllScriptMetas, getCollections, describeError, probeCollectionLocation, type StoredCollection } from './script-store.js';
 import type { ScriptMeta } from '../script-build.js';
@@ -20,7 +20,7 @@ import { createCollection, markHistorySeen } from './worker-client.js';
 import {
   collectionHasManifest, effectiveDisplayName, makeCollectionTypeBubble, makeSchemeChip,
 } from './collection-display.js';
-import { isContainerCollection } from './directories.js';
+import { isContainerCollection, isSingleFileInput } from './directories.js';
 import { markInstallBypass } from './install-capture.js';
 import { locationCell, locationRowFor } from './location-cell.js';
 import { scriptSchemeKind } from './location-kinds.js';
@@ -38,32 +38,44 @@ installScriptLinkHandler();
 
 // ---------- Labels ----------
 
-const TRIGGER_LABELS: Record<HistoryTrigger, string> = {
-  ui: 'Manual',
-  background: 'Background',
-  'tab-focus': 'Tab focus',
-  'page-load': 'Page load',
-  url: 'URL launch',
-  'sm-dev': 'sm-dev',
-};
-
 const ACTION_LABELS: Record<HistoryAction, string> = {
-  refresh: 'Refresh',
-  'add-collection': 'Add collection',
-  'remove-collection': 'Remove collection',
-  'install-script': 'Install script',
+  'background-refresh': 'Background refresh',
+  'add-collection': 'Collection added',
+  'remove-collection': 'Collection removed',
   import: 'Import',
-  'remove-script': 'Remove script',
-  'move-script': 'Move script',
-  'local-copy': 'Make local copy',
-  'delete-local': 'Delete local copy',
 };
 
 const CHANGE_LABELS: Record<ScriptChangeKind, string> = {
   added: 'Added',
   updated: 'Updated',
   removed: 'Removed',
+  // Which way is in the details.
+  'moved-to': 'Moved',
+  'moved-from': 'Moved',
   failed: 'Failed',
+};
+
+// How a change was made, for the change badge's tooltip. An operation
+// the change itself describes has no text of its own.
+const OPERATION_TEXT: Record<HistoryOperation, string> = {
+  refresh: 'by a refresh',
+  'add-collection': 'with its collection',
+  'remove-collection': 'with its collection',
+  'install-script': 'by an install',
+  import: 'by an import',
+  'remove-script': '',
+  'move-script': '',
+  'local-copy': 'by making a local copy',
+  'delete-local': 'by deleting the local copy',
+};
+
+const TRIGGER_TEXT: Record<HistoryTrigger, string> = {
+  ui: '',
+  background: 'in the background',
+  'tab-focus': 'on tab focus',
+  'page-load': 'on page load',
+  url: 'from a URL launch',
+  'sm-dev': 'through sm-dev',
 };
 
 // Entries with more scripts than this start collapsed, for the actions
@@ -73,7 +85,8 @@ const COLLAPSIBLE: ReadonlySet<HistoryAction> = new Set(['add-collection', 'remo
 
 // ---------- Checkbox menus ----------
 
-type TriggerGroup = 'manual' | 'background' | 'url' | 'sm-dev';
+type ActionGroup = HistoryAction | 'other';
+type ChangeGroup = 'added' | 'updated' | 'removed' | 'moved' | 'failed';
 type CollectionType = 'directory' | 'manifest' | 'scripts';
 type LocationKind = 'file' | 'http' | 'github' | 'imported';
 
@@ -84,18 +97,14 @@ interface MenuDef<K extends string> {
 }
 
 const MENUS = {
-  trigger: {
-    key: 'trigger', label: 'Trigger',
-    items: [['manual', 'Manual'], ['background', 'Background'], ['url', 'URL launch'], ['sm-dev', 'sm-dev']],
-  } as MenuDef<TriggerGroup>,
   action: {
     key: 'action', label: 'Action',
-    items: Object.entries(ACTION_LABELS) as [HistoryAction, string][],
-  } as MenuDef<HistoryAction>,
+    items: [...Object.entries(ACTION_LABELS) as [HistoryAction, string][], ['other', 'Other changes']],
+  } as MenuDef<ActionGroup>,
   change: {
     key: 'change', label: 'Change',
-    items: Object.entries(CHANGE_LABELS) as [ScriptChangeKind, string][],
-  } as MenuDef<ScriptChangeKind>,
+    items: [['added', 'Added'], ['updated', 'Updated'], ['removed', 'Removed'], ['moved', 'Moved'], ['failed', 'Failed']],
+  } as MenuDef<ChangeGroup>,
   ctype: {
     key: 'ctype', label: 'Collection type',
     items: [['directory', 'Directory'], ['manifest', 'Manifest'], ['scripts', 'Scripts']],
@@ -107,10 +116,10 @@ const MENUS = {
 };
 type MenuKey = keyof typeof MENUS;
 
-function triggerGroup(t: HistoryTrigger): TriggerGroup {
-  if (t === 'ui') return 'manual';
-  if (t === 'url' || t === 'sm-dev') return t;
-  return 'background';
+// A move is one kind of change to the filters and counts, whichever way
+// the script went.
+function changeGroup(kind: ScriptChangeKind): ChangeGroup {
+  return kind === 'moved-to' || kind === 'moved-from' ? 'moved' : kind;
 }
 
 function collectionType(location: string): CollectionType {
@@ -132,7 +141,6 @@ interface FilterState {
   scriptId: string;
   // Whether a chosen script's other copies are listed with it.
   copies: boolean;
-  batch: string;
   menus: Record<MenuKey, Set<string>>;
 }
 
@@ -148,7 +156,6 @@ const filters: FilterState = {
   collectionId: params.get('collection') ?? '',
   scriptId: params.get('script') ?? '',
   copies: params.get('copies') !== '0',
-  batch: params.get('batch') ?? '',
   menus: allChecked(),
 };
 
@@ -178,7 +185,6 @@ const scriptSelect = document.getElementById('filter-script') as HTMLSelectEleme
 const copiesBox = document.getElementById('show-copies') as HTMLInputElement;
 const menuLine = document.getElementById('menu-line')!;
 const clearBtn = document.getElementById('clear-filters') as HTMLButtonElement;
-const batchNote = document.getElementById('batch-note')!;
 const entriesEl = document.getElementById('entries')!;
 const menuButtons = new Map<MenuKey, HTMLButtonElement>();
 
@@ -343,7 +349,7 @@ function menuNarrowed(key: MenuKey): boolean {
 }
 
 function anyNarrowed(): boolean {
-  return filters.search !== '' || filters.collectionId !== '' || filters.scriptId !== '' || filters.batch !== ''
+  return filters.search !== '' || filters.collectionId !== '' || filters.scriptId !== ''
     || (Object.keys(MENUS) as MenuKey[]).some(menuNarrowed);
 }
 
@@ -368,7 +374,6 @@ function paintFilterControls(): void {
   copiesBox.checked = filters.copies;
   copiesBox.disabled = filters.scriptId === '';
   clearBtn.disabled = !anyNarrowed();
-  batchNote.hidden = filters.batch === '';
 }
 
 function filtersChanged(): void {
@@ -379,7 +384,7 @@ function filtersChanged(): void {
 // Keep the URL's filters in step, so a reload shows the same view.
 function writeUrl(): void {
   const url = new URL(location.href);
-  for (const [name, value] of [['collection', filters.collectionId], ['script', filters.scriptId], ['batch', filters.batch],
+  for (const [name, value] of [['collection', filters.collectionId], ['script', filters.scriptId],
     ['copies', filters.scriptId && !filters.copies ? '0' : '']]) {
     if (value) url.searchParams.set(name, value);
     else url.searchParams.delete(name);
@@ -416,7 +421,6 @@ clearBtn.addEventListener('click', () => {
   filters.collectionId = '';
   filters.scriptId = '';
   filters.copies = true;
-  filters.batch = '';
   filters.menus = allChecked();
   closeMenu();
   fillSelects();
@@ -437,9 +441,7 @@ function selectedScript(): ScriptMeta | undefined {
 }
 
 function entryPasses(e: HistoryEntry): boolean {
-  if (filters.batch && e.batch !== filters.batch) return false;
-  if (!filters.menus.trigger.has(triggerGroup(e.trigger))) return false;
-  if (!filters.menus.action.has(e.action)) return false;
+  if (!filters.menus.action.has(e.action ?? 'other')) return false;
   if (!filters.menus.ctype.has(collectionType(e.collection.location))) return false;
   // A script's changes, and its copies', are listed from all collections.
   const c = filters.scriptId ? undefined : selectedCollection();
@@ -457,12 +459,12 @@ function locationIncludes(location: string, needle: string): boolean {
 }
 
 function scriptPasses(s: ScriptChange, collectionMatchesSearch: boolean, isSelected: ((s: ScriptChange) => boolean) | null): boolean {
-  if (!filters.menus.change.has(s.change)) return false;
+  if (!filters.menus.change.has(changeGroup(s.change))) return false;
   if (!filters.menus.location.has(locationKind(s.location))) return false;
   if (isSelected && !isSelected(s)) return false;
   if (filters.search && !collectionMatchesSearch) {
     const q = filters.search.toLowerCase();
-    if (!includes(s.name, q) && !locationIncludes(s.location, q)) return false;
+    if (!includes(s.name, q) && !locationIncludes(s.location, q) && !includes(s.otherCollection?.name ?? '', q)) return false;
   }
   return true;
 }
@@ -490,8 +492,8 @@ function render(): void {
     if (visible.length === 0 && (e.scripts.length > 0 || scriptFiltersNarrowed() || !collectionMatchesSearch)) continue;
     rows.push({ entry: e, visible });
   }
-  // The new section runs down to the oldest unseen background change on
-  // screen. Manual changes made since are in it too, with a lighter bar.
+  // The new section runs down to the oldest unseen background refresh
+  // on screen. Other changes made since are in it too, with a lighter bar.
   const isNews = (e: HistoryEntry): boolean => newAfterId !== null && isUnseenNews(e, newAfterId);
   const lastNew = rows.map((r) => isNews(r.entry)).lastIndexOf(true);
   if (lastNew >= 0) frag.append(sectionHeading('New changes', true));
@@ -500,7 +502,7 @@ function render(): void {
   drawn.forEach(({ entry, visible }, i) => {
     const box = renderEntry(entry, visible);
     if (i <= lastNew) box.classList.add('is-new');
-    if (i <= lastNew && !isNews(entry)) box.classList.add('is-manual');
+    if (i <= lastNew && !isNews(entry)) box.classList.add('is-other');
     frag.append(box);
     if (i === lastNew && i < rows.length - 1) frag.append(sectionHeading('Earlier changes', false));
   });
@@ -547,15 +549,15 @@ function tableHead(): HTMLElement {
     return d;
   };
   head.append(
-    row('entry-row', ['Time', 'Trigger', 'Action', 'Collection', 'Summary']),
+    row('entry-row', ['Time', 'Collection', 'Summary']),
     // No label over the scheme chips or the Install button.
-    row('script-row', ['Change', 'Script', '', 'Version', 'Location or error', '']),
+    row('script-row', ['Time', 'Change', 'Script', '', 'Version', 'Details', '']),
   );
   return head;
 }
 
 function startsCollapsed(e: HistoryEntry): boolean {
-  return COLLAPSIBLE.has(e.action) && e.scripts.length > COLLAPSE_OVER;
+  return !!e.action && COLLAPSIBLE.has(e.action) && e.scripts.length > COLLAPSE_OVER;
 }
 
 function renderEntry(e: HistoryEntry, visible: readonly ScriptChange[]): HTMLElement {
@@ -566,10 +568,8 @@ function renderEntry(e: HistoryEntry, visible: readonly ScriptChange[]): HTMLEle
   const row = document.createElement('div');
   row.className = 'entry-row';
   row.append(
-    cell('entry-time', formatTime(e.time)),
-    triggerCell(e),
-    cell('entry-action', ACTION_LABELS[e.action] ?? e.action),
-    collectionCell(e),
+    timeCell(e),
+    collectionCell(e.collection),
   );
 
   // A search or a script filter shows every entry open, so the matches
@@ -578,8 +578,14 @@ function renderEntry(e: HistoryEntry, visible: readonly ScriptChange[]): HTMLEle
   const collapsed = !filtering && startsCollapsed(e) !== toggled.has(e.id);
   const summary = document.createElement('div');
   summary.className = 'entry-summary';
-  summary.textContent = summarize(e.scripts);
-  if (visible.length < e.scripts.length) summary.textContent += ` (showing ${visible.length})`;
+  // `Collection added: 3 scripts added`, or only the counts when the
+  // entry has no action. The first part is bold.
+  const main = document.createElement('span');
+  main.className = 'summary-main';
+  main.textContent = e.action ? ACTION_LABELS[e.action] : summarize(e.scripts);
+  summary.append(main);
+  if (e.action) summary.append(`: ${summarize(e.scripts)}`);
+  if (visible.length < e.scripts.length) summary.append(` (showing ${visible.length})`);
   if (!filtering && e.scripts.length > 0 && (startsCollapsed(e) || toggled.has(e.id))) {
     summary.append(linkButton(collapsed ? 'Show' : 'Hide', () => {
       if (toggled.has(e.id)) toggled.delete(e.id);
@@ -603,31 +609,52 @@ function cell(className: string, text: string): HTMLElement {
   return d;
 }
 
-function triggerCell(e: HistoryEntry): HTMLElement {
-  const d = cell('entry-trigger', TRIGGER_LABELS[e.trigger] ?? e.trigger);
-  if (e.trigger === 'url' && e.triggerDetail) d.title = `collections.html?${e.triggerDetail}`;
+// The entry's time. One with merged changes shows a range, from the first
+// to the latest: `2026-12-19 13:45 - 14:32`. The tooltip has both dates,
+// for a range that passes midnight.
+function timeCell(e: HistoryEntry): HTMLElement {
+  const last = formatTime(e.time);
+  const first = formatTime(e.since ?? e.time);
+  if (first === last) return cell('entry-time', last);
+  const d = cell('entry-time', `${first} - ${last.slice(11)}`);
+  d.title = `${first} - ${last}`;
   return d;
 }
 
-function collectionCell(e: HistoryEntry): HTMLElement {
+function collectionCell(collection: CollectionRef): HTMLElement {
   const d = document.createElement('div');
   d.className = 'entry-collection';
   const name = document.createElement('span');
   name.className = 'collection-name';
-  name.textContent = e.collection.name;
-  name.title = displayLocation(e.collection.location);
-  d.append(name, makeCollectionTypeBubble(e.collection.location));
+  name.textContent = collection.name;
+  name.title = displayLocation(collection.location);
+  d.append(name, makeCollectionTypeBubble(collection.location));
   return d;
 }
 
+// `Updated by a refresh on page load`, and when.
+function changeTooltip(s: ScriptChange): string {
+  const how = [
+    s.count ? 'Last updated' : CHANGE_LABELS[s.change],
+    OPERATION_TEXT[s.operation], TRIGGER_TEXT[s.trigger],
+  ].filter(Boolean).join(' ');
+  const detail = s.trigger === 'url' && s.triggerDetail ? ` (collections.html?${s.triggerDetail})` : '';
+  return `${how}${detail}\n${formatTime(s.time)}`;
+}
+
 // `2 scripts updated, 1 failed`: the noun on the first count only.
+// A script with more than one change of a kind counts once for it.
 function summarize(list: readonly ScriptChange[]): string {
-  if (list.length === 0) return 'No scripts';
-  const counts = new Map<ScriptChangeKind, number>();
-  for (const s of list) counts.set(s.change, (counts.get(s.change) ?? 0) + 1);
+  if (list.length === 0) return 'no scripts';
+  const changed = new Map<ChangeGroup, Set<string>>();
+  for (const s of list) {
+    const kind = changeGroup(s.change);
+    if (!changed.has(kind)) changed.set(kind, new Set());
+    changed.get(kind)!.add(s.scriptId);
+  }
   const parts: string[] = [];
-  for (const kind of ['added', 'updated', 'removed', 'failed'] as const) {
-    const n = counts.get(kind);
+  for (const kind of ['added', 'updated', 'moved', 'removed', 'failed'] as const) {
+    const n = changed.get(kind)?.size;
     if (!n) continue;
     parts.push(parts.length === 0 ? `${n} ${n === 1 ? 'script' : 'scripts'} ${kind}` : `${n} ${kind}`);
   }
@@ -638,10 +665,15 @@ function renderScript(e: HistoryEntry, s: ScriptChange): HTMLElement {
   const row = document.createElement('div');
   row.className = 'script-row';
 
+  const when = formatTime(s.time);
+  const time = cell('script-time', when.slice(11));
+  time.title = when;
+
   const badgeCell = document.createElement('div');
   const badge = document.createElement('span');
-  badge.className = `change-badge change-${s.change}`;
-  badge.textContent = s.change;
+  badge.className = `change-badge change-${changeGroup(s.change)}`;
+  badge.textContent = CHANGE_LABELS[s.change];
+  badge.title = changeTooltip(s);
   badgeCell.append(badge);
 
   const live = scriptsById.get(s.scriptId);
@@ -682,6 +714,12 @@ function renderScript(e: HistoryEntry, s: ScriptChange): HTMLElement {
   if (s.change === 'failed') {
     message.classList.add('error');
     message.textContent = s.error ?? '';
+  } else if (s.otherCollection) {
+    // Only scripts collections can be moved between, so no type bubble.
+    const name = document.createElement('span');
+    name.className = 'collection-name';
+    name.textContent = s.otherCollection.name;
+    message.append(s.change === 'moved-to' ? 'Moved to ' : 'Moved from ', name);
   } else {
     const row = locationRowFor(s.location);
     if (!row.unopenable) row.onActivate = () => openLocation(row.href, message);
@@ -692,7 +730,7 @@ function renderScript(e: HistoryEntry, s: ScriptChange): HTMLElement {
   const install = installButton(e, s);
   if (install) actions.append(install);
 
-  row.append(badgeCell, nameCell, chipCell, version, message, actions);
+  row.append(time, badgeCell, nameCell, chipCell, version, message, actions);
   return row;
 }
 
@@ -707,14 +745,21 @@ function openLocation(url: string, cellEl: HTMLElement): void {
 }
 
 function versionText(s: ScriptChange): string {
-  if (s.change === 'updated') {
-    if (s.oldVersion && s.newVersion) return `${s.oldVersion} \u2192 ${s.newVersion}`;
-    return s.newVersion ?? 'Content changed';
-  }
-  return s.newVersion ?? s.oldVersion ?? '';
+  if (s.change !== 'updated') return s.newVersion ?? s.oldVersion ?? '';
+  const versions = s.oldVersion && s.newVersion
+    ? `${s.oldVersion} \u2192 ${s.newVersion}`
+    : s.newVersion ?? 'Content changed';
+  return s.count ? `${versions} (${s.count} updates)` : versions;
 }
 
 // ---------- Install and Re-add ----------
+
+// The history keeps no script text, so one that was only in storage
+// can't come back.
+function canInstallAgain(s: ScriptChange): boolean {
+  const kind = scriptSchemeKind(s.location);
+  return kind !== 'scratch' && kind !== 'imported';
+}
 
 // Opens the install page for a removed script whose location can be
 // fetched again, and that no script has now. Only for scripts a person
@@ -722,28 +767,36 @@ function versionText(s: ScriptChange): string {
 // file to install.
 function installButton(e: HistoryEntry, s: ScriptChange): HTMLElement | null {
   if (s.change !== 'removed' || scriptsById.has(s.scriptId)) return null;
-  if (e.action !== 'remove-script' && e.action !== 'remove-collection') return null;
-  const kind = scriptSchemeKind(s.location);
-  if (kind === 'scratch' || kind === 'imported') return null;
+  if (s.operation !== 'remove-script' && s.operation !== 'remove-collection') return null;
+  // The install page takes only `.user.js` locations.
+  if (!canInstallAgain(s) || !isSingleFileInput(s.location)) return null;
   if (liveLocations.has(locationKey(s.location))) return null;
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.textContent = 'Install…';
   btn.title = 'Open the install page for this script';
-  const url = chrome.runtime.getURL(previewUrl(s.location));
+  // Its collection, or the same one added again.
+  const into = collections.find((c) => c.path === e.collection.location)?.id;
+  const url = chrome.runtime.getURL(previewUrl(s.location, into));
   wireOpenButton(btn, url, () => openTabBeside(url));
   return btn;
 }
 
-// A removed collection with a location to add again, and none there now.
+// A removed collection, unless it is there now. A scripts collection has
+// no location of its own to read, so its scripts are installed again from
+// theirs.
 function readdCollectionButton(e: HistoryEntry): HTMLElement | null {
-  if (e.action !== 'remove-collection' || isContainerCollection(e.collection.location)) return null;
+  if (e.action !== 'remove-collection') return null;
   if (collections.some((c) => c.path === e.collection.location)) return null;
   const cell = document.createElement('span');
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.textContent = 'Re-add collection';
-  btn.title = 'Add this collection again from its location, with the same scripts turned off';
+  btn.title = !isContainerCollection(e.collection.location)
+    ? 'Add this collection again from its location, with the same scripts turned off'
+    : e.scripts.every(canInstallAgain)
+      ? 'Add this collection again, and install its scripts from their locations'
+      : 'Add this collection again, and install its scripts from their locations. Scripts that were imported can\'t be restored.';
   btn.disabled = readdsRunning.has(e.id);
   btn.addEventListener('click', () => void readdCollection(e));
   cell.append(btn);
@@ -768,14 +821,22 @@ async function readdCollection(e: HistoryEntry): Promise<void> {
   readdErrors.delete(e.id);
   render();
   try {
-    // Refused here when it can't be read now. Added anyway, it would be
-    // empty, and its next refresh would turn all its scripts on.
-    await probeCollectionLocation(e.collection.location);
-    const result = await createCollection({
-      kind: 'location', path: e.collection.location, name: e.collection.name,
-      ...e.collection.settings,
+    const { name, location: path, settings } = e.collection;
+    const again = {
+      path, name, ...settings,
       turnedOff: e.scripts.filter((s) => !s.enabled).map((s) => s.location),
-    });
+    };
+    let result;
+    if (isContainerCollection(path)) {
+      result = await createCollection({
+        kind: 'scripts', ...again, scripts: e.scripts.filter(canInstallAgain).map((s) => s.location),
+      });
+    } else {
+      // Refused here when it can't be read now. Added anyway, it would be
+      // empty, and its next refresh would turn all its scripts on.
+      await probeCollectionLocation(path);
+      result = await createCollection({ kind: 'location', ...again });
+    }
     if (!result) readdErrors.set(e.id, 'This collection is already added');
   } catch (err) {
     readdErrors.set(e.id, describeError(err));
@@ -794,7 +855,7 @@ function pad(n: number): string {
 function formatTime(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} `
-    + `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    + `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 // ---------- Start ----------
@@ -808,7 +869,7 @@ void load();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
-  if (!(HISTORY_META_KEY in changes)) return;
+  if (!Object.keys(changes).some(isHistoryKey)) return;
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => void load(), 100);
 });

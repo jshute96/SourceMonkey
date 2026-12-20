@@ -345,9 +345,15 @@ export function compareUrl(
 // The install-preview URL for a location the user typed or pasted.
 // Page-relative for the same reason `viewerUrl` is; callers that need
 // the absolute form wrap it in `chrome.runtime.getURL`.
-export function previewUrl(location: string): string {
-  return `${VIEWER_PAGE}?preview=${encodeURIComponent(location)}`;
+//
+// `collectionId` is the collection to start the "Install into" dropdown
+// on: the one a removed script was in.
+export function previewUrl(location: string, collectionId?: string): string {
+  const into = collectionId ? `&${INSTALL_INTO_PARAM}=${encodeURIComponent(collectionId)}` : '';
+  return `${VIEWER_PAGE}?preview=${encodeURIComponent(location)}${into}`;
 }
+
+export const INSTALL_INTO_PARAM = 'into';
 
 // Everything a Status cell shows about one stored script: the
 // effective status, the word for it, and the hover text explaining

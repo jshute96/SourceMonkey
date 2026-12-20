@@ -127,6 +127,7 @@ import {
   requireBasename,
   scriptBasename,
   scriptStatusView,
+  INSTALL_INTO_PARAM,
   previewUrl,
   stripSriFragment,
   viewerUrl,
@@ -237,6 +238,9 @@ let scriptId = params.get('script');
 // the preview-mode section below for the normalized forms derived
 // from it.
 const previewInput = params.get('preview');
+// The collection to start the "Install into" dropdown on, from a link that
+// installs a removed script again.
+const installInto = params.get(INSTALL_INTO_PARAM) ?? undefined;
 // True when the link capture put us here rather than the user asking
 // for this preview. Gates the "it's a web page, get out of the way"
 // escape below — see CAPTURED_PARAM.
@@ -1650,6 +1654,7 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
     content: shownScript ? contentFingerprint(shownScript) : previewContent(),
     compareHref: base && ((other) => compareUrl(base, other.id)),
     mode: args.mode,
+    installInto,
     location: args.location,
     version: args.header ? getValue(args.header, 'version') : undefined,
     canDeleteFile: (row, collection) => deletableCopyPath(row, collection, copiesSetting) !== null,
@@ -2910,7 +2915,7 @@ function showInstallCallout(
   installCalloutEl.hidden = false;
   installBtn.disabled = false;
   installBtn.classList.toggle('primary', recommended);
-  const select = buildInstallSelect(options, { onChange: () => sync() });
+  const select = buildInstallSelect(options, { preferredId: installInto, onChange: () => sync() });
   select.id = 'install-target';
   // Its visible label is only the connector "into" — the phrase the
   // row reads as is spread across the button, the word and the
@@ -3815,7 +3820,7 @@ function showRemoved(removed: RemovedScript): void {
   const target = removed.reinstall;
   reinstallBtn.hidden = !target;
   reinstallBtn.title = target ? `Open the install page for ${displayLocation(target)}` : '';
-  reinstallBtn.onclick = target ? () => { location.href = previewUrl(target); } : null;
+  reinstallBtn.onclick = target ? () => { location.href = previewUrl(target, removed.collection?.id); } : null;
   removedRowEl.hidden = false;
   // A local file can be gone without this page knowing (a refresh run
   // elsewhere dropped the row): the install page would only fail to

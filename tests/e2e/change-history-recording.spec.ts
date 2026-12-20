@@ -39,8 +39,7 @@ test.describe('change history recording', () => {
       }, dir.path);
       expect(failed).toBe(true);
       expect(await sm.getCollections()).toHaveLength(1);
-      await expect(page.locator('.entry .entry-action')).toHaveText(['Add collection']);
-      await expect(page.locator('.entry .entry-summary')).toHaveText('No scripts');
+      await expect(page.locator('.entry .entry-summary')).toHaveText(['Collection added: no scripts']);
     } finally {
       await sm.failCollectionWrites(null);
       dir.cleanup();
@@ -48,13 +47,13 @@ test.describe('change history recording', () => {
     await page.close();
   });
 
-  // Each entry as `action trigger: its script changes`, oldest first.
-  function recordedEntries(page: Page): Promise<string[]> {
+  // Each recorded script change as `operation trigger: change name`.
+  function recordedChanges(page: Page): Promise<string[]> {
     return page.evaluate(async () => {
       const { readHistory } = await import('./extension/change-history.js' as string);
       const { entries } = await readHistory();
-      return entries.map((e: { action: string; trigger: string; scripts: { change: string; name: string }[] }) => (
-        `${e.action} ${e.trigger}: ${e.scripts.map((s) => `${s.change} ${s.name}`).join(', ')}`));
+      return entries.flatMap((e: { scripts: { operation: string; trigger: string; change: string; name: string }[] }) => (
+        e.scripts.map((s) => `${s.operation} ${s.trigger}: ${s.change} ${s.name}`)));
     });
   }
 
@@ -77,10 +76,10 @@ test.describe('change history recording', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/history.html`);
-    await expect.poll(async () => (await recordedEntries(page)).sort()).toEqual([
+    await expect.poll(async () => (await recordedChanges(page)).sort()).toEqual([
       'install-script sm-dev: added Alpha',
-      'move-script sm-dev: added Alpha',
-      'move-script sm-dev: removed Alpha',
+      'move-script sm-dev: moved-from Alpha',
+      'move-script sm-dev: moved-to Alpha',
       'refresh sm-dev: updated Alpha',
       'remove-script sm-dev: removed Alpha',
     ]);
@@ -100,7 +99,7 @@ test.describe('change history recording', () => {
         updates: [],
       });
     });
-    expect(await recordedEntries(page)).toEqual(['import ui: added Alpha']);
+    expect(await recordedChanges(page)).toEqual(['import ui: added Alpha']);
     await page.close();
   });
 
@@ -126,7 +125,7 @@ test.describe('change history recording', () => {
       await sm.clearUpdateRateLimit();
       if (trigger === 'tab-focus') await page.bringToFront();
       else await page.reload();
-      await expect.poll(() => recordedEntries(history)).toEqual([`refresh ${trigger}: updated Live`]);
+      await expect.poll(() => recordedChanges(history)).toEqual([`refresh ${trigger}: updated Live`]);
       await page.close();
       await history.close();
       dir.cleanup();

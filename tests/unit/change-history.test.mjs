@@ -32,7 +32,8 @@ globalThis.chrome = {
 
 const {
   diffScripts, entriesFromSnapshots, unseenChanges, recordHistory, readHistory, markHistorySeen,
-  historyUrl, scriptChangeMatcher, withinTouched, HISTORY_CHUNK_SIZE, HISTORY_MAX_BYTES, HISTORY_MAX_CHUNKS,
+  historyUrl, scriptChangeMatcher, withinTouched, canMerge, mergeEntries,
+  HISTORY_CHUNK_SIZE, HISTORY_MAX_BYTES, HISTORY_MAX_CHUNKS, HISTORY_MERGE_MS,
 } = await import('../../dist/extension/change-history.js');
 
 function script(id, opts = {}) {
@@ -54,13 +55,14 @@ function script(id, opts = {}) {
 }
 
 const DIR = '/home/me/scripts';
+const by = (operation, trigger = 'ui') => ({ operation, trigger });
 
 beforeEach(() => store.clear());
 
 test('diffScripts reports added, updated by hash, and removed scripts', () => {
   const prior = [script('a', { version: '1.0' }), script('b'), script('c', { enabled: false })];
   const after = [script('a', { version: '1.1', hash: 'h-a2' }), script('b'), script('d', { version: '2.0' })];
-  const changes = diffScripts(prior, after, DIR, 'ui');
+  const changes = diffScripts(prior, after, DIR, by('refresh', 'ui'));
   assert.deepEqual(changes.map((c) => [c.change, c.scriptId]), [
     ['updated', 'a'], ['added', 'd'], ['removed', 'c'],
   ]);
@@ -74,29 +76,27 @@ test('diffScripts reports added, updated by hash, and removed scripts', () => {
 test('diffScripts records a failure only when it starts, and never for ui', () => {
   const ok = [script('a')];
   const failing = [script('a', { refreshError: 'The server returned 404' })];
-  assert.deepEqual(diffScripts(ok, failing, DIR, 'ui'), []);
-  const started = diffScripts(ok, failing, DIR, 'background');
+  assert.deepEqual(diffScripts(ok, failing, DIR, by('refresh', 'ui')), []);
+  const started = diffScripts(ok, failing, DIR, by('refresh', 'background'));
   assert.equal(started.length, 1);
   assert.equal(started[0].change, 'failed');
   assert.equal(started[0].error, 'The server returned 404');
-  assert.deepEqual(diffScripts(failing, failing, DIR, 'background'), []);
+  assert.deepEqual(diffScripts(failing, failing, DIR, by('refresh', 'background')), []);
 });
 
 test('diffScripts lists a script in a scripts collection by its installed location', () => {
   const s = script('a', { relativePath: 'https://example.com/a.user.js' });
-  const [change] = diffScripts([], [s], 'container:abc', 'ui');
+  const [change] = diffScripts([], [s], 'container:abc', by('install-script'));
   assert.equal(change.location, 'https://example.com/a.user.js');
 });
 
-test('entriesFromSnapshots writes added and removed collections, and batches multiple', () => {
+test('entriesFromSnapshots writes added and removed collections', () => {
   const c1 = { id: 'c1', path: DIR, displayName: 'Mine' };
   const c2 = { id: 'c2', path: '/home/me/other', displayName: 'Other' };
   const before = new Map([['c1', { collection: c1, scripts: [script('a')] }]]);
   const after = new Map([['c2', { collection: c2, scripts: [] }]]);
-  const entries = entriesFromSnapshots('import', 'ui', before, after);
+  const entries = entriesFromSnapshots(by('import'), before, after);
   assert.equal(entries.length, 2);
-  assert.ok(entries[0].batch);
-  assert.equal(entries[0].batch, entries[1].batch);
   const byId = Object.fromEntries(entries.map((e) => [e.collection.id, e]));
   assert.deepEqual(byId.c1.scripts.map((s) => s.change), ['removed']);
   assert.deepEqual(byId.c2.scripts, []);
@@ -106,24 +106,38 @@ test('entriesFromSnapshots writes added and removed collections, and batches mul
 test('entriesFromSnapshots skips collections that did not change', () => {
   const c1 = { id: 'c1', path: DIR, displayName: 'Mine' };
   const snap = new Map([['c1', { collection: c1, scripts: [script('a')] }]]);
-  assert.deepEqual(entriesFromSnapshots('install-script', 'ui', snap, snap), []);
+  assert.deepEqual(entriesFromSnapshots(by('install-script'), snap, snap), []);
 });
 
-test('unseenChanges counts script changes, and whole collections as one', () => {
+test('unseenChanges counts the script changes of background refreshes', () => {
+  const changes = (...kinds) => kinds.map((change, i) => ({ change, scriptId: `s${i}` }));
   const entries = [
-    { id: 1, trigger: 'background', action: 'refresh', scripts: [{ change: 'updated' }] },
-    { id: 2, trigger: 'background', action: 'refresh', scripts: [{ change: 'updated' }, { change: 'updated' }] },
-    { id: 3, trigger: 'url', action: 'add-collection', scripts: [{ change: 'added' }, { change: 'added' }] },
-    { id: 4, trigger: 'ui', action: 'refresh', scripts: [{ change: 'failed' }] },
+    { id: 1, action: 'background-refresh', scripts: changes('updated') },
+    { id: 2, action: 'background-refresh', scripts: changes('updated', 'updated') },
+    { id: 3, scripts: changes('failed', 'added') },
+    { id: 4, action: 'add-collection', scripts: changes('added') },
   ];
-  assert.deepEqual(unseenChanges(entries, 0), { count: 4, failed: false });
-  assert.deepEqual(unseenChanges(entries, 1), { count: 3, failed: false });
-  entries.push({ id: 5, trigger: 'tab-focus', action: 'refresh', scripts: [{ change: 'failed' }] });
+  assert.deepEqual(unseenChanges(entries, 0), { count: 3, failed: false });
+  assert.deepEqual(unseenChanges(entries, 1), { count: 2, failed: false });
+  entries.push({ id: 5, action: 'background-refresh', scripts: changes('failed') });
   assert.deepEqual(unseenChanges(entries, 3), { count: 1, failed: true });
+  // Fixed by a later update, which is listed first.
+  entries[4].scripts.unshift({ change: 'updated', scriptId: 's0' });
+  assert.deepEqual(unseenChanges(entries, 3), { count: 2, failed: false });
+  // Failing again, then fixed in a later entry.
+  entries.push({ id: 6, action: 'background-refresh', scripts: changes('failed') });
+  assert.equal(unseenChanges(entries, 3).failed, true);
+  entries.push({ id: 7, action: 'background-refresh', scripts: changes('updated') });
+  assert.equal(unseenChanges(entries, 3).failed, false);
 });
 
-function newEntry(n) {
-  return { action: 'refresh', trigger: 'background', collection: { id: 'c1', name: 'Mine', location: DIR }, scripts: [{ change: 'updated', scriptId: `s${n}`, name: 'S', location: 'x' }] };
+// A background refresh, each in a collection of its own so they don't merge.
+function newEntry(n, collectionId = `c${n}`) {
+  return {
+    action: 'background-refresh',
+    collection: { id: collectionId, name: 'Mine', location: DIR },
+    scripts: [{ change: 'updated', ...by('refresh', 'background'), scriptId: `s${n}`, name: 'S', location: 'x' }],
+  };
 }
 
 test('recordHistory appends with increasing ids, and markHistorySeen moves seenId', async () => {
@@ -182,13 +196,14 @@ test('readHistory(after) reads only the rows that can hold newer entries', async
 
 test('recordHistory leaves out a change already recorded by an overlapping check', async () => {
   const update = (from, to) => ({ ...newEntry(0), scripts: [{ change: 'updated', scriptId: 'dup', name: 'S', location: 'x', oldHash: from, newHash: to }] });
+  const updates = async () => (await readHistory()).entries.map((e) => e.scripts.map((s) => s.count ?? 1)).flat();
   await recordHistory([update('a', 'b')]);
   await recordHistory([update('a', 'b')]);
-  assert.equal((await readHistory()).entries.length, 1);
+  assert.deepEqual(await updates(), [1]);
   // Back, and then the same change again, are changes of their own.
   await recordHistory([update('b', 'a')]);
   await recordHistory([update('a', 'b')]);
-  assert.equal((await readHistory()).entries.length, 3);
+  assert.deepEqual(await updates(), [3]);
 });
 
 test('recordHistory does not throw when the entries cannot be worked out', async () => {
@@ -207,11 +222,11 @@ test('withinTouched keeps only what an operation touched', () => {
     ['c2', { collection: c('c2'), scripts: [script('x'), script('a')] }],
     ['c3', { collection: c('c3'), scripts: [] }],
   ]);
-  const summary = (touched) => entriesFromSnapshots('move-script', 'ui', ...withinTouched(touched, before, after))
+  const summary = (touched) => entriesFromSnapshots(by('move-script'), ...withinTouched(touched, before, after))
     .map((e) => [e.collection.id, e.scripts.map((s) => `${s.change} ${s.scriptId}`)]);
   // A moved script, without the update to `b` or the new collection.
   assert.deepEqual(summary({ collections: new Set(), scripts: new Set(['a']) }), [
-    ['c1', ['removed a']], ['c2', ['added a']],
+    ['c1', ['moved-to a']], ['c2', ['moved-from a']],
   ]);
   assert.deepEqual(summary({ collections: new Set(['c3']), scripts: new Set() }), [['c3', []]]);
   assert.deepEqual(summary({ collections: new Set(), scripts: new Set() }), []);
@@ -220,13 +235,13 @@ test('withinTouched keeps only what an operation touched', () => {
 test('a removed collection keeps its settings, and which scripts were off', () => {
   const collection = { id: 'c1', path: DIR, displayName: 'Mine', enabled: false, localFiles: false };
   const snap = new Map([['c1', { collection, scripts: [script('a', { enabled: false })] }]]);
-  const [entry] = entriesFromSnapshots('remove-collection', 'ui', snap, new Map());
+  const [entry] = entriesFromSnapshots(by('remove-collection'), snap, new Map());
   assert.deepEqual(entry.collection.settings, { enabled: false, localFiles: false });
   assert.equal(entry.scripts[0].enabled, false);
 });
 
 test('a change names its icon by cache key, never an inline icon', () => {
-  const keys = (icon) => diffScripts([], [script('a', { icon })], DIR, 'ui')[0].iconKeys;
+  const keys = (icon) => diffScripts([], [script('a', { icon })], DIR, by('refresh', 'ui'))[0].iconKeys;
   assert.deepEqual(keys(undefined), ['siteIcon:https://example.com']);
   assert.deepEqual(keys('https://example.com/i.png'), ['iconUrl:https://example.com/i.png']);
   assert.deepEqual(keys('data:image/png;base64,AAAA'), ['siteIcon:https://example.com']);
@@ -260,5 +275,70 @@ test('scriptChangeMatcher finds the changes of a script and its copies', () => {
 test('historyUrl carries only the filters given', () => {
   assert.equal(historyUrl(), 'history.html');
   assert.equal(historyUrl({ script: 's1' }), 'history.html?script=s1');
-  assert.equal(historyUrl({ collection: 'c1', batch: '' }), 'history.html?collection=c1');
+  assert.equal(historyUrl({ collection: 'c1', script: '' }), 'history.html?collection=c1');
+});
+
+// ---------- Merging ----------
+
+const T = 1_000_000_000;
+const change = (kind, id, over = {}) => ({ change: kind, ...by('refresh'), scriptId: id, name: id, location: id, ...over });
+const entry = (scripts, over = {}) => ({ collection: { id: 'c1', name: 'Mine', location: DIR }, scripts, ...over });
+
+test('canMerge goes by action, time, and what has been seen', () => {
+  const plain = { ...entry([]), id: 5, time: T };
+  assert.ok(canMerge(plain, {}, T + HISTORY_MERGE_MS, 9));
+  assert.ok(!canMerge(plain, {}, T + HISTORY_MERGE_MS + 1, 0));
+  assert.ok(!canMerge(plain, { action: 'background-refresh' }, T, 0));
+  const refresh = { ...plain, action: 'background-refresh' };
+  assert.ok(canMerge(refresh, { action: 'background-refresh' }, T, 4));
+  assert.ok(!canMerge(refresh, { action: 'background-refresh' }, T, 5));
+  for (const action of ['add-collection', 'remove-collection', 'import']) {
+    assert.ok(!canMerge({ ...plain, action }, { action }, T, 0));
+    assert.ok(!canMerge({ ...plain, action }, {}, T, 0));
+  }
+});
+
+test('mergeEntries joins repeated updates and failures, and lists the rest newest first', () => {
+  const rows = (e) => e.scripts.map((s) => `${s.change} ${s.scriptId}${s.count ? ` x${s.count}` : ''}`);
+  let e = { ...entry([change('added', 'a', { newVersion: '1' })]), id: 1, time: T };
+  const merge = (...scripts) => { e = mergeEntries(e, entry(scripts), e.time + 1); };
+  merge(change('updated', 'a', { oldVersion: '1', newVersion: '2', oldHash: 'h1', newHash: 'h2' }));
+  merge(change('updated', 'b'));
+  merge(change('updated', 'a', { oldVersion: '2', newVersion: '3', oldHash: 'h2', newHash: 'h3' }));
+  assert.deepEqual(rows(e), ['updated a x2', 'updated b', 'added a']);
+  const { oldVersion, newVersion, oldHash, newHash, time } = e.scripts[0];
+  assert.deepEqual({ oldVersion, newVersion, oldHash, newHash, time }, { oldVersion: '1', newVersion: '3', oldHash: 'h1', newHash: 'h3', time: T + 3 });
+  assert.equal(e.since, T);
+  assert.equal(e.time, T + 3);
+
+  merge(change('failed', 'b', { error: 'one' }));
+  merge(change('failed', 'b', { error: 'two' }));
+  assert.deepEqual(rows(e), ['failed b', 'updated a x2', 'updated b', 'added a']);
+  assert.equal(e.scripts[0].error, 'two');
+  // Only a script's latest row is extended.
+  merge(change('updated', 'b'));
+  assert.deepEqual(rows(e).slice(0, 2), ['updated b', 'failed b']);
+});
+
+test('recordHistory merges into a collection\'s latest entry, which moves to the end', async () => {
+  const add = (id, collectionId = 'c1') => recordHistory([
+    { ...entry([change('added', id)]), collection: { id: collectionId, name: collectionId, location: DIR } }]);
+  const summary = async () => (await readHistory()).entries.map((e) => [e.id, e.collection.id, e.scripts.map((s) => s.scriptId).join()]);
+  await add('m1');
+  await add('m2');
+  // Already the newest, so it keeps its id.
+  assert.deepEqual(await summary(), [[1, 'c1', 'm2,m1']]);
+  await add('m3', 'c2');
+  await markHistorySeen(2);
+  await add('m4');
+  assert.deepEqual(await summary(), [[2, 'c2', 'm3'], [3, 'c1', 'm4,m2,m1']]);
+});
+
+test('recordHistory merges across chunks', async () => {
+  await recordHistory([{ ...entry([change('added', 'x1')]), collection: { id: 'first', name: 'F', location: DIR } }]);
+  await recordHistory(Array.from({ length: HISTORY_CHUNK_SIZE }, (_, i) => newEntry(i)));
+  await recordHistory([{ ...entry([change('added', 'x2')]), collection: { id: 'first', name: 'F', location: DIR } }]);
+  const { entries } = await readHistory();
+  assert.equal(entries.length, HISTORY_CHUNK_SIZE + 1);
+  assert.deepEqual(entries.at(-1).scripts.map((s) => s.scriptId), ['x2', 'x1']);
 });

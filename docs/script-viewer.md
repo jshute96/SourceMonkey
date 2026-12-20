@@ -90,6 +90,7 @@ One page, one set of panels, two query strings:
 |-----|------|---------------------|
 | `userscript.html?script=<scriptId>` | **Installed** | collections page, badge menu, Install / Update |
 | `userscript.html?preview=<url>` | **Preview** | [`.user.js` capture](install-capture.md), a single-script Add |
+| … `&into=<collectionId>` | Preview, with **Install into** starting on that collection | **Install…** on the history page, **Reinstall…** on a removed script's page |
 | … `&captured=1` | Preview, capture-opened | the capture only — see [install-capture.md](install-capture.md#the-captured1-marker) for who sets, strips, and reads it |
 
 - **Installed** hydrates from the [script store](storage.md) — it does
@@ -660,7 +661,7 @@ collections page, or a refresh that dropped it.
 - **The heading** keeps the script's name and site icon.
 - **A row in place of the controls** says what happened, with
   **Reinstall…** on the right, which opens the install page for the
-  old location:
+  old location, with its old collection chosen if it still exists:
   - *This script has been uninstalled*: Reinstall from its location.
   - *This script has been deleted*: an imported or scratch script. No
     Reinstall, since its stored text was its only copy.

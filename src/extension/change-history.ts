@@ -7,6 +7,8 @@
 // - Only the worker writes (`recordHistory`, `markHistorySeen`), on a
 //   queue of its own so two appends can't take the same id. Pages read
 //   the rows directly (`readHistory`).
+// - A change soon after another in the same collection joins its entry
+//   (`canMerge`, `mergeEntries`).
 // - Recording never throws into the change it describes: a history
 //   write that fails is reported to the worker's console and dropped.
 
@@ -21,20 +23,40 @@ import { identityKey, locationKey, sameScript } from './script-keys.js';
 import { iconCacheKeys } from './site-icon.js';
 import type { StoredCollection } from './script-store.js';
 
-export type HistoryAction =
+// What changed a script: the operation that ran.
+export type HistoryOperation =
   | 'refresh' | 'add-collection' | 'remove-collection'
   | 'install-script' | 'import' | 'remove-script' | 'move-script'
   | 'local-copy' | 'delete-local';
+
+// What an entry is called when it is more than changes to some scripts.
+// Any other entry has no action.
+export type HistoryAction = 'background-refresh' | 'add-collection' | 'remove-collection' | 'import';
 
 // What started a change. `null` where a caller passes one means "don't
 // record". `sm-dev` is a change its commands made to a collection that
 // isn't a run's test collection.
 export type HistoryTrigger = 'ui' | 'background' | 'tab-focus' | 'page-load' | 'url' | 'sm-dev';
 
-export type ScriptChangeKind = 'added' | 'removed' | 'updated' | 'failed';
+// `moved-to` is in the entry of the collection the script left, and
+// `moved-from` in the entry of the one it went into.
+export type ScriptChangeKind = 'added' | 'removed' | 'updated' | 'moved-to' | 'moved-from' | 'failed';
 
-export interface ScriptChange {
+// What made a change. Kept on each script change, since an entry can
+// hold changes made in different ways.
+export interface ChangeOrigin {
+  operation: HistoryOperation;
+  trigger: HistoryTrigger;
+  // The URL parameter that ran, for `url`.
+  triggerDetail?: string;
+}
+
+export interface ScriptChange extends ChangeOrigin {
   change: ScriptChangeKind;
+  // When it happened, or the latest time for repeated updates.
+  time: number;
+  // How many updates this row stands for, when more than one.
+  count?: number;
   scriptId: string;
   name: string;
   namespace?: string;
@@ -51,7 +73,15 @@ export interface ScriptChange {
   newVersion?: string;
   oldHash?: string;
   newHash?: string;
+  // For a moved script, the collection at the other end.
+  otherCollection?: CollectionRef;
   error?: string;
+}
+
+export interface CollectionRef {
+  id: string;
+  name: string;
+  location: string;
 }
 
 export interface CollectionSettings {
@@ -61,20 +91,19 @@ export interface CollectionSettings {
 
 export interface HistoryEntry {
   id: number;
+  // The latest change in it.
   time: number;
-  batch?: string;
-  action: HistoryAction;
-  trigger: HistoryTrigger;
-  triggerDetail?: string;
-  collection: {
-    id: string;
-    name: string;
-    location: string;
+  // The first change in it, when later ones were merged in.
+  since?: number;
+  action?: HistoryAction;
+  collection: CollectionRef & {
     // The collection's settings when it was removed, which adding it
     // again puts back. One that isn't recorded gets its default then.
     settings?: CollectionSettings;
   };
-  // Empty only for a collection added or removed with no scripts in it.
+  // Newest first; those found together are in the collection's order,
+  // with removed scripts last. Empty only for a collection added or
+  // removed with no scripts in it.
   scripts: ScriptChange[];
 }
 
@@ -88,17 +117,21 @@ export interface HistoryMeta {
 export const HISTORY_META_KEY = 'historyMeta';
 export const HISTORY_CHUNK_PREFIX = 'history:';
 export const HISTORY_CHUNK_SIZE = 100;
-// Whole chunks kept: about 2000 entries.
+// Whole chunks kept: up to about 2000 entries. Fewer when merging has
+// moved entries to new ids.
 export const HISTORY_MAX_CHUNKS = 20;
 // The history shares the extension's 10 MB with everything else, and
 // one entry can list hundreds of scripts.
 export const HISTORY_MAX_BYTES = 1024 * 1024;
 
+// How soon after an entry's latest change another can join it.
+export const HISTORY_MERGE_MS = 60 * 60 * 1000;
+
 const EMPTY_META: HistoryMeta = { nextId: 1, firstChunk: 0, seenId: 0 };
 
-// The history page, filtered to a collection, a script or one batch.
+// The history page, filtered to a collection or a script.
 export const HISTORY_PAGE = 'history.html';
-export function historyUrl(filter: { collection?: string; script?: string; batch?: string } = {}): string {
+export function historyUrl(filter: { collection?: string; script?: string } = {}): string {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v);
   const q = params.toString();
@@ -129,7 +162,7 @@ function readMeta(raw: unknown): HistoryMeta {
 
 // ---------- Building entries ----------
 
-export function collectionRef(collection: StoredCollection): HistoryEntry['collection'] {
+export function collectionRef(collection: StoredCollection): CollectionRef {
   return { id: collection.id, name: effectiveDisplayName(collection), location: collection.path };
 }
 
@@ -150,7 +183,7 @@ function scriptLocation(script: ScriptMeta, collectionPath: string): string {
   return isContainerCollection(collectionPath) ? script.relativePath : script.fileUrl;
 }
 
-function describeScript(script: ScriptMeta, collectionPath: string): Omit<ScriptChange, 'change'> {
+function describeScript(script: ScriptMeta, collectionPath: string): Omit<NewScriptChange, 'change' | keyof ChangeOrigin> {
   const namespace = headerValue(script, 'namespace');
   const iconKeys = iconCacheKeys(script);
   return {
@@ -161,6 +194,15 @@ function describeScript(script: ScriptMeta, collectionPath: string): Omit<Script
     ...(iconKeys.length > 0 ? { iconKeys } : {}),
     enabled: isScriptEnabled(script),
   };
+}
+
+export type NewScriptChange = Omit<ScriptChange, 'time'>;
+export type NewHistoryEntry = Omit<HistoryEntry, 'id' | 'time' | 'since' | 'scripts'> & { scripts: NewScriptChange[] };
+
+// The action an entry for this operation has, if any.
+export function entryAction({ operation, trigger }: ChangeOrigin): HistoryAction | undefined {
+  if (operation === 'add-collection' || operation === 'remove-collection' || operation === 'import') return operation;
+  return operation === 'refresh' && trigger === 'background' ? 'background-refresh' : undefined;
 }
 
 // The script changes between two reads of one collection's rows.
@@ -174,14 +216,15 @@ export function diffScripts(
   prior: readonly ScriptMeta[],
   after: readonly ScriptMeta[],
   collectionPath: string,
-  trigger: HistoryTrigger,
-): ScriptChange[] {
+  origin: ChangeOrigin,
+): NewScriptChange[] {
+  const { trigger } = origin;
   const before = new Map(prior.map((s) => [s.id, s]));
   const now = new Set(after.map((s) => s.id));
-  const out: ScriptChange[] = [];
+  const out: NewScriptChange[] = [];
   for (const script of after) {
     const old = before.get(script.id);
-    const base = describeScript(script, collectionPath);
+    const base = { ...describeScript(script, collectionPath), ...origin };
     const newVersion = scriptVersion(script);
     if (!old) {
       out.push({
@@ -210,7 +253,7 @@ export function diffScripts(
     if (now.has(old.id)) continue;
     const oldVersion = scriptVersion(old);
     out.push({
-      change: 'removed', ...describeScript(old, collectionPath),
+      change: 'removed', ...describeScript(old, collectionPath), ...origin,
       ...(oldVersion ? { oldVersion } : {}),
       ...(old.contentHash ? { oldHash: old.contentHash } : {}),
     });
@@ -248,29 +291,25 @@ export function withinTouched(
     }])));
 }
 
-export type NewHistoryEntry = Omit<HistoryEntry, 'id' | 'time'>;
-
 // One entry per collection that changed between two snapshots. A
 // collection in only one of them is one that was added or removed, and
-// gets an entry even with no scripts. Entries from one call share a
-// batch id when there is more than one.
+// gets an entry even with no scripts.
 export function entriesFromSnapshots(
-  action: HistoryAction,
-  trigger: HistoryTrigger,
+  origin: ChangeOrigin,
   before: ReadonlyMap<string, CollectionSnapshot>,
   after: ReadonlyMap<string, CollectionSnapshot>,
-  triggerDetail?: string,
 ): NewHistoryEntry[] {
+  const action = entryAction(origin);
   const ids = new Set([...before.keys(), ...after.keys()]);
   const out: NewHistoryEntry[] = [];
   for (const id of ids) {
     const was = before.get(id);
     const now = after.get(id);
     const collection = (now ?? was)!.collection;
-    const scripts = diffScripts(was?.scripts ?? [], now?.scripts ?? [], collection.path, trigger);
+    const scripts = diffScripts(was?.scripts ?? [], now?.scripts ?? [], collection.path, origin);
     if (scripts.length === 0 && was && now) continue;
     out.push({
-      action, trigger, ...(triggerDetail ? { triggerDetail } : {}),
+      ...(action ? { action } : {}),
       collection: {
         ...collectionRef(collection),
         ...(now ? {} : { settings: collectionSettings(collection) }),
@@ -278,39 +317,91 @@ export function entriesFromSnapshots(
       scripts,
     });
   }
-  if (out.length > 1) {
-    const batch = newBatchId();
-    for (const e of out) e.batch = batch;
-  }
+  if (origin.operation === 'move-script') markMoves(out);
   return out;
 }
 
-export function newBatchId(): string {
-  return crypto.randomUUID().slice(0, 8);
+// Turn a move's removed and added pair into `moved-to` and `moved-from`,
+// each naming the other collection.
+function markMoves(entries: readonly NewHistoryEntry[]): void {
+  const find = (change: ScriptChangeKind, id: string): [NewHistoryEntry, NewScriptChange] | null => {
+    for (const e of entries) {
+      const s = e.scripts.find((x) => x.change === change && x.scriptId === id);
+      if (s) return [e, s];
+    }
+    return null;
+  };
+  const ref = ({ id, name, location }: CollectionRef): CollectionRef => ({ id, name, location });
+  for (const from of entries) {
+    for (const left of from.scripts) {
+      const arrived = left.change === 'removed' ? find('added', left.scriptId) : null;
+      if (!arrived) continue;
+      const [to, came] = arrived;
+      left.change = 'moved-to';
+      left.otherCollection = ref(to.collection);
+      came.change = 'moved-from';
+      came.otherCollection = ref(from.collection);
+    }
+  }
+}
+
+// ---------- Merging ----------
+
+// Whether a change joins `prev`, its collection's latest entry. Changes
+// with no action always can. Background refreshes join only one not yet
+// seen, so that what they change is always marked new.
+export function canMerge(prev: HistoryEntry, next: Pick<HistoryEntry, 'action'>, time: number, seenId: number): boolean {
+  if (prev.action !== next.action || time - prev.time > HISTORY_MERGE_MS) return false;
+  return !next.action || (next.action === 'background-refresh' && prev.id > seenId);
+}
+
+// `prev` with a later entry's changes added, newest first. A repeated
+// update or failure extends that script's latest row; any other change
+// gets a row of its own.
+export function mergeEntries(prev: HistoryEntry, next: NewHistoryEntry, time: number): HistoryEntry {
+  const rest = [...prev.scripts];
+  const added = next.scripts.map((s): ScriptChange => {
+    const at = rest.findIndex((r) => r.scriptId === s.scriptId);
+    const old = rest[at];
+    if (!old || old.change !== s.change || (s.change !== 'updated' && s.change !== 'failed')) return { ...s, time };
+    rest.splice(at, 1);
+    if (s.change === 'failed') return { ...s, time };
+    const { oldVersion: _version, oldHash: _hash, ...latest } = s;
+    return {
+      ...latest, time, count: (old.count ?? 1) + 1,
+      ...(old.oldVersion ? { oldVersion: old.oldVersion } : {}),
+      ...(old.oldHash ? { oldHash: old.oldHash } : {}),
+    };
+  });
+  return { ...next, id: prev.id, time, since: prev.since ?? prev.time, scripts: [...added, ...rest] };
 }
 
 // ---------- What's new: the bell and the history page ----------
 
-// Whether an entry is news: added since the history page was last seen,
-// and not something the person did themselves (`ui`).
+// Whether an entry is news: a background refresh since the history page
+// was last seen.
 export function isUnseenNews(entry: HistoryEntry, seenId: number): boolean {
-  return entry.id > seenId && entry.trigger !== 'ui';
+  return entry.id > seenId && entry.action === 'background-refresh';
 }
 
-// How many unseen changes the bell counts, and whether any is a
-// failure. A collection added or removed is one change; any other entry
-// counts each script it lists.
+// How many unseen script changes the bell counts, and whether any script
+// is still failing: its latest one is a failure. `entries` are oldest
+// first, as stored.
 export function unseenChanges(
   entries: readonly HistoryEntry[],
   seenId: number,
 ): { count: number; failed: boolean } {
   let count = 0;
   let failed = false;
-  for (const e of entries) {
+  // Newest first, so the first change found to a script is its latest.
+  const scripts = new Set<string>();
+  for (const e of [...entries].reverse()) {
     if (!isUnseenNews(e, seenId)) continue;
-    if (e.action === 'add-collection' || e.action === 'remove-collection') count += 1;
-    else count += e.scripts.length;
-    if (e.scripts.some((s) => s.change === 'failed')) failed = true;
+    count += e.scripts.length;
+    for (const s of e.scripts) {
+      if (!scripts.has(s.scriptId) && s.change === 'failed') failed = true;
+      scripts.add(s.scriptId);
+    }
   }
   return { count, failed };
 }
@@ -400,10 +491,10 @@ const lastRecorded = new Map<string, string>();
 
 // What identifies a change as the same one, or null for one that isn't
 // compared: a failure can start again after a success that isn't
-// recorded.
-function changeIdentity(s: ScriptChange): string | null {
+// recorded, and a script can move back and forth.
+function changeIdentity(s: NewScriptChange): string | null {
   if (s.change === 'removed') return 'removed';
-  if (s.change === 'failed' || !s.newHash) return null;
+  if ((s.change !== 'added' && s.change !== 'updated') || !s.newHash) return null;
   return `${s.oldHash ?? ''}>${s.newHash}`;
 }
 
@@ -426,21 +517,47 @@ async function appendLocked(given: readonly NewHistoryEntry[]): Promise<void> {
   if (entries.length === 0) return;
   const meta = await readHistoryMeta();
   const time = Date.now();
-  const byChunk = new Map<number, HistoryEntry[]>();
-  for (const e of entries) {
-    const id = meta.nextId++;
-    const chunk = chunkOf(id);
-    let list = byChunk.get(chunk);
+  const chunks = new Map<number, HistoryEntry[]>();
+  const changed = new Set<number>();
+  const entriesIn = async (chunk: number): Promise<HistoryEntry[]> => {
+    let list = chunks.get(chunk);
     if (!list) {
       const key = historyChunkKey(chunk);
       const got = await chrome.storage.local.get(key);
-      list = Array.isArray(got[key]) ? [...(got[key] as HistoryEntry[])] : [];
-      byChunk.set(chunk, list);
+      list = Array.isArray(got[key]) ? (got[key] as HistoryEntry[]) : [];
+      chunks.set(chunk, list);
     }
-    list.push({ id, time, ...e });
+    return list;
+  };
+  // A collection's latest entry, looking back as far as one can be merged.
+  const latestFor = async (collectionId: string): Promise<HistoryEntry | null> => {
+    for (let c = chunkOf(meta.nextId - 1); c >= meta.firstChunk; c--) {
+      const list = await entriesIn(c);
+      for (let i = list.length - 1; i >= 0; i--) if (list[i].collection.id === collectionId) return list[i];
+      if (list.length > 0 && time - list[0].time > HISTORY_MERGE_MS) break;
+    }
+    return null;
+  };
+  for (const e of entries) {
+    const prev = await latestFor(e.collection.id);
+    let entry: HistoryEntry;
+    if (prev && canMerge(prev, e, time, meta.seenId)) {
+      entry = mergeEntries(prev, e, time);
+      const list = await entriesIn(chunkOf(prev.id));
+      list.splice(list.indexOf(prev), 1);
+      changed.add(chunkOf(prev.id));
+      // It moves to the end, under a new id. Already there, it keeps its
+      // id: chunks go by id, so using one per edit would drop old
+      // history early.
+      if (prev.id !== meta.nextId - 1) entry.id = meta.nextId++;
+    } else {
+      entry = { ...e, id: meta.nextId++, time, scripts: e.scripts.map((s) => ({ ...s, time })) };
+    }
+    (await entriesIn(chunkOf(entry.id))).push(entry);
+    changed.add(chunkOf(entry.id));
   }
   const writes: Record<string, unknown> = {};
-  for (const [chunk, list] of byChunk) writes[historyChunkKey(chunk)] = list;
+  for (const chunk of changed) writes[historyChunkKey(chunk)] = chunks.get(chunk);
   // Drop whole chunks past the cap, oldest first.
   const last = chunkOf(meta.nextId - 1);
   const drop: string[] = [];

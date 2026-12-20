@@ -559,7 +559,7 @@ What `script show` shows, where the manager has it:
   script with the same name and namespace: replacing the person's own
   needs `--force` too.
 - Under SourceMonkey, an install, uninstall, move or refresh outside a
-  test collection is recorded in the change history as `sm-dev`
+  test collection is recorded in the change history, with `sm-dev` as its trigger
   ([change-history.md](change-history.md#triggers)).
 
 ## Open questions

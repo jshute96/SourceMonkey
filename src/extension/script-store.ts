@@ -1472,6 +1472,13 @@ export type NewCollectionSpec =
       kind: 'scripts';
       name: string;
       localFiles?: boolean;
+      // For a removed collection added again: the `container:` path it
+      // had, so its history and a built-in default still match it; the
+      // locations of its scripts, to install again; and the rest as below.
+      path?: string;
+      scripts?: string[];
+      enabled?: boolean;
+      turnedOff?: string[];
     }
   | {
       // A scanned directory, a GitHub tree, or a `script_manifest.json`.
@@ -1525,8 +1532,9 @@ export async function canonicalLocation(rawPath: string): Promise<string> {
 }
 
 // Create a collection the collection dialog described. A scripts
-// collection is an empty container row with the user's name; a
-// location collection is what `addCollection` makes, plus the name and
+// collection is a container row with the user's name, empty unless it is
+// a removed one being added again with its scripts; a location
+// collection is what `addCollection` makes, plus the name and
 // local-files choice from the dialog.
 // `onCreated` is as for `addCollection`.
 export async function createCollection(
@@ -1535,19 +1543,24 @@ export async function createCollection(
   if (spec.kind === 'scripts') {
     const name = spec.name.trim();
     if (!name) throw new Error(COLLECTION_NAME_REQUIRED);
+    const path = spec.path ?? newContainerPath();
+    if (!isContainerCollection(path) || isSmDevCollection(path)) {
+      throw new Error('Internal error: This is not the path of a scripts collection');
+    }
     const created = await mutate(async () => {
       const collections = await getCollections();
-      if (!mayUseReservedName(name, null)) throw new Error(RESERVED_COLLECTION_NAME);
+      if (collections.some((c) => c.path === path)) return null;
+      if (!mayUseReservedName(name, path)) throw new Error(RESERVED_COLLECTION_NAME);
       if (collectionNameInUse(name, collections)) {
         throw new Error(collectionNameInUseMessage(name));
       }
       const id = crypto.randomUUID();
       const seed: StoredCollection = {
         id,
-        path: newContainerPath(),
+        path,
         lastRefreshedAt: 0,
         scriptIds: [],
-        enabled: true,
+        enabled: spec.enabled !== false,
         displayName: name,
       };
       if (spec.localFiles === false) seed.localFiles = false;
@@ -1557,7 +1570,31 @@ export async function createCollection(
       });
       return seed;
     });
-    return { kind: 'newCollection', collection: created };
+    if (!created) return null;
+    onCreated?.(created.id);
+    // Any location, not only a `.user.js` one: an import can link a
+    // script to any web URL.
+    const newScripts = [...new Set((spec.scripts ?? []).map(canonicalCollectionInput))].filter((l) => !isStoredTextUrl(l));
+    if (newScripts.length === 0) return { kind: 'newCollection', collection: created };
+    let refreshed: RefreshedCollection | null;
+    try {
+      // One that can't be read now still comes in, showing its error.
+      refreshed = await refreshCollection(created.id, {
+        adding: true, newScripts,
+        turnedOff: new Set(spec.turnedOff?.map((l) => scriptFileUrl(path, canonicalCollectionInput(l)))),
+      });
+    } catch (err) {
+      // Nothing was saved. Left there empty, the collection would have
+      // no record of its scripts, and couldn't be added again.
+      const now = await getCollection(created.id);
+      if (now?.scriptIds.length === 0) {
+        await removeCollection(created.id).catch((e: unknown) => (
+          console.info(`[SourceMonkey] could not undo a failed add: ${describeError(e)}`)));
+      }
+      throw err;
+    }
+    if (refreshed) await Promise.all(refreshed.scripts.map((s) => emitInitialLoadLog(s, true)));
+    return { kind: 'newCollection', collection: refreshed?.collection ?? created };
   }
   const path = await canonicalLocation(spec.path);
   if (isSingleFileInput(path)) throw new Error(SINGLE_SCRIPT_USE_ADD_FIELD);
@@ -3069,12 +3106,14 @@ export interface RefreshOptions {
   // the same URL share one fetch. Single refreshCollection calls let it
   // default to an empty fresh map.
   fileFetchCache?: FileFetchCache;
-  // The collection was just added (`createLocationCollection`). Its new
+  // The collection was just added (`createCollection`). Its new
   // copies then win over other active copies, rather than defer to
   // them (`settleNewCopies`).
   adding?: boolean;
   // Locations (`fileUrl`s) of new scripts to bring in turned off.
   turnedOff?: ReadonlySet<string>;
+  // For a scripts collection, locations to install into it.
+  newScripts?: readonly string[];
 }
 
 export interface RefreshedCollection {
@@ -3101,13 +3140,18 @@ export async function refreshCollection(
   let manifestStat: ListingEntry | null = null;
   if (isContainerCollection(collection.path)) {
     // Container collections have no scan step — their child scripts are
-    // explicit. Build a synthetic scan from the existing rows so the
-    // rest of the pipeline can refetch each URL/path. A `file://` child
-    // gets the same listing stat a directory scan would give it (one
-    // listing per folder), so an unchanged one is skipped and a page
-    // can tell an edited one; HTTP children skip via conditional GET.
+    // explicit. Build a synthetic scan from the existing rows, and any
+    // being added, so the rest of the pipeline can refetch each
+    // URL/path. A `file://` child gets the same listing stat a directory
+    // scan would give it (one listing per folder), so an unchanged one is
+    // skipped and a page can tell an edited one; HTTP children skip via
+    // conditional GET.
     const listings: DirectoryListingCache = new Map();
-    scan = await Promise.all(existingScripts.map(async (s) => {
+    const listed = [
+      ...existingScripts,
+      ...(opts.newScripts ?? []).map((l) => ({ relativePath: l, fileUrl: scriptFileUrl(collection.path, l) })),
+    ];
+    scan = await Promise.all(listed.map(async (s) => {
       const entry: { relativePath: string; size?: number; mtime?: number } = { relativePath: s.relativePath };
       if (isFileUrl(s.fileUrl)) {
         const stat = await statFileByListing(locationFsPath(s.fileUrl), listings);

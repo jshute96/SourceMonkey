@@ -76,8 +76,8 @@ import { appendScriptLog, logScriptEvent, type AppendLogInput } from './script-l
 import { describeDiagnostic } from '../diagnostic-location.js';
 import { retryRejectedRegistrations } from './injector.js';
 import {
-  collectionRef, diffScripts, newBatchId, recordHistory,
-  type HistoryTrigger, type NewHistoryEntry,
+  collectionRef, diffScripts, entryAction, recordHistory,
+  type ChangeOrigin, type HistoryTrigger, type NewHistoryEntry,
 } from './change-history.js';
 
 export type UpdateMode = 'manual' | 'opportunistic';
@@ -712,23 +712,21 @@ function refreshEntries(
   trigger: HistoryTrigger,
   triggerDetail: string | undefined,
 ): NewHistoryEntry[] {
+  const origin: ChangeOrigin = { operation: 'refresh', trigger, ...(triggerDetail ? { triggerDetail } : {}) };
+  const action = entryAction(origin);
   const out: NewHistoryEntry[] = [];
   for (const [prior, after] of pairs) {
     if (isSmDevCollection(after.collection.path)) continue;
     // A script gone from the result for another reason was removed or
     // moved by an operation that records it itself.
     const dropped = new Set(after.droppedIds);
-    const scripts = diffScripts(prior, after.scripts, after.collection.path, trigger)
+    const scripts = diffScripts(prior, after.scripts, after.collection.path, origin)
       .filter((s) => s.change !== 'removed' || dropped.has(s.scriptId));
     if (scripts.length === 0) continue;
     out.push({
-      action: 'refresh', trigger, ...(triggerDetail ? { triggerDetail } : {}),
+      ...(action ? { action } : {}),
       collection: collectionRef(after.collection), scripts,
     });
-  }
-  if (out.length > 1) {
-    const batch = newBatchId();
-    for (const e of out) e.batch = batch;
   }
   return out;
 }

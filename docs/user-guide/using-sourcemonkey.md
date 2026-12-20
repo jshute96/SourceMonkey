@@ -287,8 +287,11 @@ The history page lists the changes to your collections: collections
 added and removed, and scripts added, updated and removed, with their
 versions.
 
+Deleted collections or scripts can be reinstalled from the history page,
+providing a way to **undo deletions**.
+
 - Open the history page with the bell on the collections page. When there
-  are background changes you haven't seen, the bell is highlighted and
+  are new changes from background refreshes, the bell is highlighted and
   shows the count (in red if there's an error).
 - Open the history for one collection or one script from the collection's
   **⋯** menu or the script page. A script's history includes its other

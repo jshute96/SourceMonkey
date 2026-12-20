@@ -316,13 +316,13 @@ export function makeCollectionTypeBubble(path: string): HTMLElement {
     // No URL to link to, so the tooltip says what this collection IS
     // rather than naming the internal "container" kind — the user never
     // sees that word — and why there is nothing to open: its scripts
-    // were installed one at a time and share no parent.
+    // were installed one at a time.
     const span = document.createElement('span');
     span.className = `collection-type-bubble bubble-${key}`;
     span.textContent = key;
     span.title = key === SM_DEV_BUBBLE_KEY
       ? 'Scripts an sm-dev run pushed, which only that run changes'
-      : 'Collection of individual scripts (no common parent directory)';
+      : 'Collection of scripts installed independently (not as a directory collection)';
     return span;
   }
   const a = document.createElement('a');

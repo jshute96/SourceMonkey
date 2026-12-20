@@ -173,8 +173,11 @@ test.describe('deleting a local copy', () => {
     // install the deleted file again.
     await page.goto(`chrome-extension://${extensionId}/history.html`);
     const entries = page.locator('.entry');
-    await expect(entries.locator('.entry-action')).toHaveText(['Delete local copy', 'Make local copy']);
-    await expect(entries.locator('.entry-summary')).toHaveText(['1 script removed', '1 script added']);
+    await expect(entries.locator('.entry-summary')).toHaveText(['1 script added, 1 removed']);
+    const badges = entries.locator('.change-badge');
+    await expect(badges).toHaveText(['Removed', 'Added']);
+    await expect(badges.first()).toHaveAttribute('title', /^Removed by deleting the local copy\n/);
+    await expect(badges.last()).toHaveAttribute('title', /^Added by making a local copy\n/);
     await expect(page.getByRole('button', { name: 'Install…' })).toHaveCount(0);
     await page.close();
   });
@@ -561,7 +564,7 @@ test.describe('deleting a local copy', () => {
     await expect(section.locator('tr[data-script-id]')).toHaveCount(0);
     expect(fs.existsSync(path.posix.join(copiesDir, 'hello.user.js'))).toBe(false);
     await page.goto(`chrome-extension://${extensionId}/history.html`);
-    await expect(page.locator('.entry .entry-action').first()).toHaveText('Delete local copy');
+    await expect(page.locator('.entry .change-badge').first()).toHaveAttribute('title', /^Removed by deleting the local copy\n/);
     await page.close();
   });
 });

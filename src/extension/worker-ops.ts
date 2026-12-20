@@ -159,7 +159,7 @@ const WORKER_OPS = {
     const result = await addCollection(rawPath, (id) => rec.collections.add(id));
     touchAdded(rec, result);
     // A `.user.js` goes into a scripts collection, made for it if needed.
-    if (result && isContainerCollection(result.collection.path)) rec.action = 'install-script';
+    if (result && isContainerCollection(result.collection.path)) rec.operation = 'install-script';
     probeInstalledScript(result);
     return result;
   }),

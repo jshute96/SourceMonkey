@@ -3,14 +3,13 @@
 > **Status:** built, except for the parts listed in [Not built yet](#not-built-yet).
 
 A persistent record of what changed in the collections: collections
-added and removed, and scripts added, removed and updated. Each change
-records what happened (the action) and what started it (the trigger).
+added and removed, and scripts added, updated, moved and removed.
 
 ## Goals
 
 - **See what background work changed.** A future auto-refresh feature
   will update scripts with nobody watching. The history shows what it
-  did, and a bell on the collections page marks new background changes.
+  did, and a bell on the collections page counts its new changes.
 - **Get removed things back.** A removed script or collection keeps its
   entry, with the location it came from, so it can be added again.
 - **Look up a script's past.** When a version arrived, and from where.
@@ -29,18 +28,17 @@ Not covered:
 
 ## Entries
 
-One entry records one action on one collection. An action that touches
-multiple collections (Refresh All, an import, a move) writes one entry
-per collection, sharing a `batch` id.
+An entry lists script changes in one collection. Changes made soon after
+each other [share an entry](#merging). An operation that touches multiple
+collections (Refresh All, an import, a move) writes to one entry per
+collection.
 
 ```ts
 interface HistoryEntry {
   id: number;              // increasing; also marks what's been seen
-  time: number;            // epoch ms
-  batch?: string;          // shared by the entries of one Refresh All, import or move
-  action: HistoryAction;   // see Actions
-  trigger: HistoryTrigger; // see Triggers
-  triggerDetail?: string;  // the URL parameter, for `url`
+  time: number;            // epoch ms of the latest change in it
+  since?: number;          // of the first change, when others were merged in
+  action?: HistoryAction;  // see Actions; usually left out
   collection: {
     id: string;
     name: string;          // display name at the time
@@ -55,24 +53,31 @@ interface HistoryEntry {
       localFiles?: boolean;
     };
   };
-  scripts: ScriptChange[]; // empty only for a collection added or removed
-                           //   with no scripts
+  scripts: ScriptChange[]; // newest first; empty only for a collection
+                           //   added or removed with no scripts
 }
 
-type ScriptChangeKind = 'added' | 'removed' | 'updated' | 'failed';
+type ScriptChangeKind = 'added' | 'removed' | 'updated' | 'moved-to' | 'moved-from' | 'failed';
 
 interface ScriptChange {
   change: ScriptChangeKind;
+  operation: HistoryOperation; // see Operations
+  trigger: HistoryTrigger;     // see Triggers
+  triggerDetail?: string;      // the URL parameter, for `url`
+  time: number;            // of the latest, when `count` is set
+  count?: number;          // how many updates the row stands for, if more than one
   scriptId: string;
   name: string;
   namespace?: string;
   location: string;        // where the script was read from
   iconKeys?: string[];     // the icon cache rows its icon may be in
   enabled: boolean;        // after the change, or before it if removed
-  oldVersion?: string;     // if removed or updated
-  newVersion?: string;     // if added or updated
-  oldHash?: string;        // if removed or updated: the contentHash
-  newHash?: string;        // if added or updated: the contentHash
+  oldVersion?: string;     // if removed, updated or moved to
+  newVersion?: string;     // if added, updated or moved from
+  oldHash?: string;        // if removed, updated or moved to: the contentHash
+  newHash?: string;        // if added, updated or moved from: the contentHash
+  otherCollection?: {...}; // if moved: the id, name and location of the
+                           //   collection at the other end
   error?: string;          // if failed: the refreshError message
 }
 ```
@@ -82,24 +87,26 @@ interface ScriptChange {
   icon's keys: the history never stores images.
 - The hashes show that a script changed when its `@version` didn't.
 
-Example: an auto-refresh that updated one script and failed on another.
+Example: auto-refreshes that updated one script twice and failed on another.
 
 ```json
 {
   "id": 1850,
   "time": 1766012345678,
-  "action": "refresh",
-  "trigger": "background",
+  "since": 1766010545678,
+  "action": "background-refresh",
   "collection": {
     "id": "c12",
     "name": "jshute96/userscripts",
     "location": "https://github.com/jshute96/userscripts/blob/main/script_manifest.json"
   },
   "scripts": [
-    { "change": "updated", "scriptId": "s88", "name": "GitHub PR Tweaks", "enabled": true,
+    { "change": "updated", "operation": "refresh", "trigger": "background",
+      "time": 1766012345678, "count": 2, "scriptId": "s88", "name": "GitHub PR Tweaks", "enabled": true,
       "location": "https://raw.githubusercontent.com/jshute96/userscripts/main/github.com/pr-tweaks.user.js",
       "oldVersion": "1.2.0", "newVersion": "1.3.0", "oldHash": "9f2c…", "newHash": "a41e…" },
-    { "change": "failed", "scriptId": "s52", "name": "Reddit Cleanup", "enabled": true,
+    { "change": "failed", "operation": "refresh", "trigger": "background",
+      "time": 1766010545678, "scriptId": "s52", "name": "Reddit Cleanup", "enabled": true,
       "location": "https://raw.githubusercontent.com/jshute96/userscripts/main/reddit.com/cleanup.user.js",
       "error": "The server returned 404 for cleanup.user.js" }
   ]
@@ -108,38 +115,56 @@ Example: an auto-refresh that updated one script and failed on another.
 
 ### Actions
 
-| `action` | What happened | Script changes |
-|----------|---------------|----------------|
+An entry has an action only when it is more than changes to some scripts.
+The viewer shows only the script counts for the rest, such as an
+install, a move, or a refresh someone asked for.
+
+| `action` | Shown as | Script changes |
+|----------|----------|----------------|
+| *(none)* | *(counts only)* | All of them |
+| `background-refresh` | Background refresh: a refresh nobody started | added, updated, removed, failed |
+| `add-collection` | Collection added | added (every script in it) |
+| `remove-collection` | Collection removed | removed (every script in it) |
+| `import` | Import: scripts came in from a backup | added, updated |
+
+### Operations
+
+Each script change records the operation that made it, since an entry can
+hold changes from different ones. The viewer shows it in the change
+badge's tooltip.
+
+| `operation` | What happened | Script changes |
+|-------------|---------------|----------------|
 | `refresh` | A refresh of the collection, or of some of its scripts | added, removed, updated, failed |
-| `add-collection` | A collection was added | added (every script in it) |
-| `remove-collection` | A collection was removed | removed (every script in it) |
+| `add-collection`, `remove-collection`, `import` | As the action of that name | |
 | `install-script` | A script was installed into a collection | added, or updated when it replaced a copy |
-| `import` | Scripts came in from a backup | added, updated |
 | `remove-script` | A script was removed | removed |
-| `move-script` | A script moved to another collection | removed from the source, added to the target (two entries, one `batch`) |
+| `move-script` | A script moved to another collection | `moved-to` in the collection it left, `moved-from` in the one it went into |
 | `local-copy` | A local copy was made into Downloads | added, or updated when it replaced a copy |
 | `delete-local` | A local copy's file was deleted | removed |
 
-- **A `local-copy` or `install-script` entry lists everything its refresh
+- **`local-copy` and `install-script` list everything their refresh
   found**, including other changed scripts in the same collection.
-  - The first local copy creates the Downloads collection. It is recorded as the one
-    `local-copy` entry, with no `add-collection` entry.
+  - The first local copy creates the Downloads collection. The copy is
+    recorded, with no `add-collection` entry.
 - **`delete-local` covers the script only.** Dependency files deleted
   with it aren't listed.
 
 ### Triggers
 
-| `trigger` | Started by | Shown as | Viewer group | Lights the bell |
-|-----------|------------|----------|--------------|-----------------|
-| `ui` | A click on an extension page or the popup | Manual | Manual | No |
-| `background` | The recheck of some scripts after an extension update, and the future scheduled refresh | Background | Background | Yes |
-| `tab-focus` | A tab running a local script coming to the front ([updates.md](updates.md#focus-triggered-refresh)) | Tab focus | Background | Yes |
-| `page-load` | The local check when a page loads ([injection.md](injection.md#reload-fast-path)) | Page load | Background | Yes |
-| `url` | A URL launch from a script or skill: `collections.html?refresh`, `?refresh_local`, `?refresh_file=` | URL launch | URL launch | Yes |
-| `sm-dev` | An sm-dev command that installs, uninstalls, moves or refreshes scripts outside a test collection ([sm-dev-managers.md](sm-dev-managers.md)) | sm-dev | sm-dev | Yes |
+| `trigger` | Started by |
+|-----------|------------|
+| `ui` | A click on an extension page or the popup |
+| `background` | The recheck of some scripts after an extension update, and the future scheduled refresh |
+| `tab-focus` | A tab running a local script coming to the front ([updates.md](updates.md#focus-triggered-refresh)) |
+| `page-load` | The local check when a page loads ([injection.md](injection.md#reload-fast-path)) |
+| `url` | A URL launch from a script or skill: `collections.html?refresh`, `?refresh_local`, `?refresh_file=` |
+| `sm-dev` | An sm-dev command that installs, uninstalls, moves or refreshes scripts outside a test collection ([sm-dev-managers.md](sm-dev-managers.md)) |
 
+- Only `background` refreshes get an action and light the bell. The
+  viewer shows the trigger in the change badge's tooltip.
 - `triggerDetail` for `url` is the parameter that ran (`refresh_file`),
-  shown as the trigger's tooltip. A one-script refresh doesn't carry it.
+  shown in the same tooltip. A one-script refresh doesn't carry it.
 - `?add=` isn't a `url` trigger: it opens the create dialog or the
   install page, and the change happens on a click there, so it's `ui`.
 - The trigger travels with the worker op:
@@ -156,9 +181,41 @@ Example: an auto-refresh that updated one script and failed on another.
   - The reload fast path passes `page-load`, and the tab-focus check
     passes `tab-focus`.
 
+### Merging
+
+A change joins its collection's latest entry, rather than starting a new
+one, when that entry's latest change was within the past hour
+(`HISTORY_MERGE_MS`) and either:
+
+- **neither has an action**, whatever triggered them, or
+- **both are background refreshes**, and the entry hasn't been seen. What
+  a background refresh changes is then always marked new.
+
+Adding or removing a collection and imports always get their own entry
+(`canMerge`).
+
+Within the entry (`mergeEntries`):
+
+- **An update joins the script's latest row if that is an update too.**
+  The row keeps the first old version, takes the latest new one, and
+  counts the updates. The versions in between aren't kept.
+- **A failure replaces the script's latest row if that is a failure too.**
+- **Any other change gets a row of its own**, so a script can be in an
+  entry more than once. Changes never cancel out: a script moved away and
+  back has a row for each move.
+- **Newest rows come first.** Those found together are in the collection's
+  order, with removed scripts last.
+
+The entry moves to the end of the history, since its time is now that of
+the latest change:
+
+- It takes a new id, unless it is already the last entry. Chunks go by
+  id, so using an id for each edit would drop old history early.
+- `since` keeps the time of its first change.
+
 ### What gets written
 
-- **A refresh that changes nothing writes no entry.**
+- **A refresh that changes nothing writes nothing.**
 - **`failed` is written only when a script starts failing**, not on
   each later attempt that fails the same way. Otherwise a scheduled
   refresh of a dead URL would add an entry every time it runs.
@@ -184,7 +241,7 @@ Example: an auto-refresh that updated one script and failed on another.
   - `seenId` is the last entry id shown in the viewer, and drives the
     bell.
 - **Retention**: whole old chunks are dropped once there are more than
-  `HISTORY_MAX_CHUNKS` (20 chunks, about 2000 entries) or
+  `HISTORY_MAX_CHUNKS` (20 chunks, up to about 2000 entries) or
   `HISTORY_MAX_BYTES` (1 MB, of the 10 MB all the extension's storage
   shares). See also [TODO](#todo).
   - If the newest chunk alone is over the limit, its oldest entries are
@@ -212,37 +269,44 @@ Example: an auto-refresh that updated one script and failed on another.
   collection has that location.
   - The collection's on/off and local files settings come back too, and
     scripts that were off stay off.
-  - If the location can't be read, nothing is added. The page shows the
+  - If a directory or manifest can't be read, nothing is added. The page shows the
     reason beside the button, which can be used again.
-  - A scripts collection has no location to re-add, so its scripts are
-    installed one at a time.
+  - A scripts collection has no location of its own. It is added with its
+    old name and `container:` path, and its scripts are installed into it
+    from their locations.
+    - A script that can't be read now comes in showing its error, like any
+      other whose first load fails.
+    - `scratch:///` and `imported:///` scripts are left out.
+    - If saving them fails, the collection is removed again, so the button
+      stays and shows the reason.
+    - The new copies turn off active copies elsewhere, as when adding any
+      collection.
 - **A removed script** gets **Install…**, which opens the install page
   for its location in a new tab. It shows while no script has that
   location.
-  - The install page offers the choice of collection, and turns off other
+  - The install page offers the choice of collection, starting with the
+    one the script was removed from if it still exists. It turns off other
     copies of the script, as for any install
     ([script-identity.md](script-identity.md)).
-- **Install… is only for scripts a person removed** (`remove-script` and
-  `remove-collection`). A script dropped by a refresh, or a deleted local
-  copy, has no file to install.
+- **Install… is only for scripts a person removed** (the `remove-script`
+  and `remove-collection` operations). A script dropped by a refresh, or a
+  deleted local copy, has no file to install.
 - **No Install…** for `scratch:///` and `imported:///` scripts, since the
-  history keeps no bodies and their locations can't be fetched again.
+  history keeps no bodies and their locations can't be fetched again. Nor
+  for a web location that isn't a `.user.js` file, which an import can link
+  a script to: the install page doesn't take those.
 - The copy added is whatever the location serves now, which may be
   a newer version than the one removed.
 
 ## Where the viewer opens from
 
 - **Collections page header: a bell button**, left of Help.
-  - It shows a count of unseen background changes, meaning ones from
-    entries whose trigger isn't `ui`. The count is a badge in the toolbar
-    badge's colors (`BADGE_GREEN` and `BADGE_RED` in
-    `src/extension/tab-status.ts`).
-  - The count is per script, except for whole collections:
-    - an `add-collection` or `remove-collection` entry counts as one
-      change, however many scripts it lists
-    - any other entry counts each of its script changes, so a refresh
-      that updated 3 scripts and failed on 1 adds 4
-  - The badge is green, or red when one of those changes is `failed`.
+  - It shows a count of the unseen script changes made by background
+    refreshes. A refresh that updated 3 scripts and failed on 1 adds 4. The
+    count is a badge in the toolbar badge's colors (`BADGE_GREEN` and
+    `BADGE_RED` in `src/extension/tab-status.ts`).
+  - The badge is green, or red when the latest change to one of those
+    scripts is `failed`.
   - With nothing unseen, the bell shows no badge.
   - Opening the viewer sets `seenId`, which clears it. The viewer waits
     while its tab is in the background or any filter is narrowed, since
@@ -261,7 +325,7 @@ Example: an auto-refresh that updated one script and failed on another.
   - The Collection dropdown shows the script's collection but doesn't
     limit the list.
 - **After Refresh All** with changes, a dismissible banner shows how
-  many scripts changed, with a link to that batch (not built yet).
+  many scripts changed, with a link to the history (not built yet).
 
 ## The viewer page
 
@@ -275,7 +339,8 @@ The filters take two lines:
 - **First line**: a search box, Collection and Script dropdowns, and a
   **Show other copies** checkbox.
   - The search matches script and collection names and locations, as
-    shown or with their `%` escapes.
+    shown or with their `%` escapes. The collection named on a move's row
+    counts too.
   - The dropdowns list only the collections and scripts that exist now.
   - The Script dropdown grows to fill the rest of the first line; the
     other boxes have a fixed width. Both dropdowns cut a long name short
@@ -293,9 +358,9 @@ The filters take two lines:
       installs of it from the same location.
 - **Second line: checkbox menus** choose which kinds of change to include. Each is a
   button that opens a list of checkboxes, with All and None links.
-  - Trigger: Manual, Background, URL launch, sm-dev.
-  - Action: the actions in [Actions](#actions).
-  - Change: Added, Removed, Updated, Failed.
+  - Action: the actions in [Actions](#actions), and Other changes for
+    entries with none.
+  - Change: Added, Updated, Removed, Moved (both directions), Failed.
   - Collection type: Directory, Manifest, Scripts. A GitHub collection
     is a Directory or Manifest one whose scripts come from GitHub.
   - Location, per script: Local disk, Web, GitHub, Imported. Scratch
@@ -303,14 +368,14 @@ The filters take two lines:
 - **Filters combine with AND**: an entry or script row has to pass all
   of them. Within one menu, any checked item can match.
 - **Narrowed filters are marked.** A menu button with anything
-  unchecked is highlighted and shows what's checked (`Trigger:
-  Background, URL launch`, or `Action: 3 of 9`). A search or dropdown
+  unchecked is highlighted and shows what's checked (`Change:
+  Added, Moved`, or `Action: 3 of 5`). A search or dropdown
   in use is highlighted the same way.
 - **Clear filters** sits at the right end of the second line, and is
   disabled while no filter is narrowed. It resets everything: the
   search box, both dropdowns and every menu.
 - The page's URL carries the filters (`?collection=`, `?script=`,
-  `?batch=`, and `?copies=0` for **Show other copies** unchecked), so the
+  and `?copies=0` for **Show other copies** unchecked), so the
   launch points link straight to a filtered view.
 
 ### Entries
@@ -321,23 +386,34 @@ elsewhere.
 
 - **Two levels of rows.** Each entry has a collection row, with its
   script changes nested below it.
-  - The collection row shows the time, trigger, action, collection, and
-    a summary such as `2 scripts updated, 1 failed`.
+  - The collection row shows the time, the collection, and a summary
+    such as `2 scripts updated, 1 failed`. The summary starts with the
+    entry's action if there is one: `Collection added: 3 scripts added`.
+  - The summary counts a script once for each kind of change, even if it
+    has more than one row for it.
   - The script rows are indented a little, and have their own columns:
-    the change, the script, its scheme chip, the version and a
-    message. They don't line up with the
-    collection row's columns, so they get most of the row's width.
+    the time, the change, the script, its scheme chip, the version and
+    details. The script lines up with the collection above it, and the
+    details with the summary.
   - Collection rows are a darker gray than script rows. The script rows'
     color and left border start at their indent.
 - **Two header rows** name the columns, one for each level of row. Each
   is a darker shade of the rows it describes, and shares their indent.
   The headers stay at the top of the window as the list scrolls.
-- **Time** is `YYYY-MM-DD HH:MM:SS`, newest first, in monospace so the
+- **Time** is `YYYY-MM-DD HH:MM`, newest first, in monospace so the
   times line up. The rest of the table uses the page's normal font.
+  - A merged entry shows a range, from its first change to its latest, such
+    as `2026-12-19 13:45 - 14:32`, unless both are in the same minute. The
+    tooltip has both dates, for a range that passes midnight.
+  - Entries are ordered by their latest change.
+  - A script row shows only `HH:MM`, of its latest update if it stands for
+    more than one. The tooltip has the date.
 - **The collection** shows its name, then its type bubble in the
   collections page's colors.
 - **The change** is a badge in the Log's badge colors: green for added,
-  blue for updated, grey for removed, orange for failed.
+  blue for updated, grey for removed, orange for failed, and purple
+  for moved. Its tooltip shows how the change was made and when, such as
+  `Updated by a refresh on page load`.
 - **The script** shows its site icon and name, like a row on the
   collections page:
   - The name links to the script viewer while the script exists.
@@ -355,22 +431,24 @@ elsewhere.
   own column after the name.
 - **The version**:
   - updated: `1.2.0 → 1.3.0`, or `2.4.1 → 2.4.1` when the content changed
-    but the version didn't
-  - added and removed: the version
-- **The message**: the location the script was installed or updated
-  from, or for a failed refresh, the error message.
+    but the version didn't. A row for more than one update ends with the
+    count, as in `1.2.0 → 1.2.3 (7 updates)`.
+  - added, moved and removed: the version
+- **The details**: the location the script was installed or updated
+  from, the error message for a failed refresh, or where a move
+  went, such as `Moved to Other Scripts`.
   - A location is shown as in the script viewer's Location row, by the
     same code (`location-cell.ts`): decoded, linked to the file or its
     GitHub page, and with a copy button.
 - **Install…** appears on removed scripts, and Re-add collection on a
   removed collection's row, as described in [Restoring](#restoring).
-- **New changes** are the ones the bell counts: background changes not
+- **New changes** are the ones the bell counts: background refreshes not
   seen before this visit (`isUnseenNews`).
   - They come under a `New changes` heading, with a green bar down their
     left side. The rest come under `Earlier changes`.
   - The new section runs down to the oldest of them, so it can include
-    manual changes made since. Those have a lighter green bar.
-  - With no unseen background change in the list, there are no headings
+    other changes made since. Those have a lighter green bar.
+  - With no unseen background refresh in the list, there are no headings
     or bars.
 
 ### Collapsing
@@ -380,7 +458,7 @@ elsewhere.
   script rows below it.
   - A Show link after its summary (`12 scripts removed Show`) lists
     the scripts, and the link becomes Hide.
-- Every other entry starts expanded, so a refresh lists each update.
+- Every other entry starts expanded.
 - A search or Script filter expands all entries. If the filter hides
   some of an entry's scripts, its summary still counts all of them, and
   ends with `(showing 2)`.
@@ -393,7 +471,7 @@ elsewhere.
 
 ## Open questions
 
-- Whether the toolbar popup should also show unseen background changes.
+- Whether the toolbar popup should also show unseen background refreshes.
 
 ## TODO
 

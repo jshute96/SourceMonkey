@@ -85,7 +85,7 @@ import {
   HELP_URL, installScriptLinkHandler, namedPageUrl, onNamedTabFocus, openExtensionTab, openNamedTab, openTabBeside, wireOpenButton,
 } from './page-links.js';
 import {
-  HISTORY_META_KEY, historyUrl, readHistory, readHistoryMeta, unseenChanges,
+  historyUrl, isHistoryKey, readHistory, readHistoryMeta, unseenChanges,
 } from './change-history.js';
 import { getValue } from '../userscript-header.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
@@ -244,8 +244,8 @@ window.addEventListener('resize', closeMenu);
 wireOpenButton(openOptionsBtn, namedPageUrl('options'), () => openNamedTab('options'));
 wireOpenButton(document.getElementById('open-help')!, HELP_URL, () => openTabBeside(HELP_URL));
 
-// The change history's bell: a count of the background changes not yet
-// seen on the history page, which clears it. See docs/change-history.md.
+// The change history's bell: a count of the background refreshes' changes not
+// yet seen on the history page, which clears it. See docs/change-history.md.
 const historyBell = document.getElementById('open-history') as HTMLButtonElement;
 const bellBadge = historyBell.querySelector('.bell-badge') as HTMLElement;
 wireOpenButton(historyBell, historyUrl(), () => openTabBeside(chrome.runtime.getURL(historyUrl())));
@@ -268,7 +268,7 @@ function repaintHistoryBell(): void {
 }
 repaintHistoryBell();
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && HISTORY_META_KEY in changes) repaintHistoryBell();
+  if (area === 'local' && Object.keys(changes).some(isHistoryKey)) repaintHistoryBell();
 });
 
 // ---------- The global switch ----------

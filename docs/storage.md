@@ -1197,6 +1197,10 @@ content, no header) before the refresh that loads it — see
   is the directory / manifest / github-dir half of `addCollection` plus
   the dialog's name and local-overrides choice. Throws when a chosen
   name is already in use.
+  - Adding a removed collection again (the history page) also gives
+    whether it is on and which scripts come in turned off. For a scripts
+    collection, it gives the old `path` and the `scripts` to install too.
+    Returns `null` if a collection has that path.
 - `installScript(location, target)` — install one `.user.js` into
   `{collectionId}` or the `{schemeDefault: true}` container. Same
   return shape as `addCollection`; null when that container already

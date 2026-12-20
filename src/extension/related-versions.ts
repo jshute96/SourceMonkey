@@ -100,6 +100,9 @@ export interface RelatedVersionsModel extends RelatedVersions {
   // what exists instead. Whether the install offer appears is decided
   // by `actions.install`, not by this.
   mode: 'installed' | 'preview';
+  // The collection the install offer's dropdown starts on
+  // (`InstallSelectConfig.preferredId`).
+  installInto?: string;
   // What the Compare column compares each row against: the
   // `contentFingerprint` of the script on screen (viewer) or of the
   // download being shown (preview). Undefined when that side has no
@@ -1160,7 +1163,7 @@ function installRow(
   const controls = cell('col-install');
   controls.colSpan = 2;
 
-  const select = buildInstallSelect(options, { onChange: () => sync() });
+  const select = buildInstallSelect(options, { preferredId: model.installInto, onChange: () => sync() });
   select.id = OFFER_SELECT_ID;
   // The button, the word, and the dropdown read as one sentence —
   // "Install into <collection>" — with the button as its verb. The
@@ -1282,6 +1285,9 @@ export interface InstallSelectConfig {
   // viewer's Move control passes its own, since the same list answers
   // a different question there.
   title?: string;
+  // The id of the collection to start on, if it is listed and doesn't
+  // hold this script: the one a removed script was in.
+  preferredId?: string;
   // The selection moved. Fires for "New collection…" like any other
   // entry — picking it only *selects* it; the dialog opens when
   // Install is clicked. Anything else would fire on a keyboard user
@@ -1294,9 +1300,9 @@ export interface InstallSelectConfig {
 // the built-in default for this script's scheme (existing, or "(new)"
 // — created by the install); every other scripts collection in page
 // order; "New collection…". Entries that already hold this script are
-// disabled and marked. The first entry is always pre-selected, even
-// when it is disabled — installing a second copy is never the one-click
-// path.
+// disabled and marked. The first entry is pre-selected, unless the
+// caller prefers another — even when it is disabled, since installing a
+// second copy is never the one-click path.
 //
 // Every entry, "New collection…" included, only *selects*. Nothing
 // happens until Install is clicked.
@@ -1314,10 +1320,12 @@ export function buildInstallSelect(
   guardSelectOpeningClick(select);
   select.title = config.title ?? 'Which collection to install this script into';
   // Which entry opens selected: the one the script is already in when
-  // there is one (the move dropdown), else the scheme default that
-  // leads the list. Either way the opening choice is somewhere the
-  // script already lives, so acting on it takes a deliberate pick.
-  const preselect = Math.max(options.findIndex((o) => o.isCurrent), 0);
+  // there is one (the move dropdown), so acting on it takes a deliberate
+  // pick; else the preferred one; else the scheme default that leads the
+  // list.
+  const current = options.findIndex((o) => o.isCurrent);
+  const preferred = options.findIndex((o) => !o.installed && o.collection && o.collection.id === config.preferredId);
+  const preselect = current >= 0 ? current : Math.max(preferred, 0);
   options.forEach((o, i) => {
     if (i === 1) select.appendChild(document.createElement('hr'));
     // At most one suffix, in this order: "current" is where the script

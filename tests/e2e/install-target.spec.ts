@@ -365,6 +365,30 @@ test.describe('install target dropdown', () => {
     await page.close();
   });
 
+  test('a link can name the collection to start on, if it can take the script', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const mine = (await sm.createCollection({ kind: 'scripts', name: 'Mine' }))!;
+    const page = await extensionContext.newPage();
+    const checked = page.locator('#install-target option:checked');
+    await page.goto(`${previewUrl(extensionId, scriptUrl)}&into=${mine.id}`);
+    await expect(checked).toHaveText('Mine');
+    await page.goto(`${previewUrl(extensionId, scriptUrl)}&into=gone`);
+    await expect(checked).toHaveText('Scripts from web (new)');
+
+    // With a copy installed elsewhere, the panel's dropdown does the same,
+    // but not for a collection that holds the script already.
+    const def = (await sm.installScript(scriptUrl, { schemeDefault: true }))!;
+    const script = (await sm.getCollectionWithScripts(def.id))!.scripts[0];
+    const offered = page.locator('#install-target-offer option:checked');
+    await page.goto(`${previewUrl(extensionId, scriptUrl)}&into=${mine.id}`);
+    await expect(offered).toHaveText('Mine');
+    await sm.moveScript(script.id, { collectionId: mine.id });
+    await page.reload();
+    await expect(offered).toHaveText(/^Scripts from web/);
+    await page.close();
+  });
+
   test('cancelling the create-and-install dialog installs nothing and keeps the page usable', async ({
     extensionContext, extensionId, sm,
   }) => {

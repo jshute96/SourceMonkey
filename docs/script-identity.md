@@ -781,8 +781,11 @@ takes over. Built by
   the collection back on. At most one suffix per entry, in the order
   *(already installed)* → *(new)* → *(disabled)* — a move's list adds
   *(current)* ahead of all three, see below.
-- **The first entry is pre-selected** for an install (a move opens on
-  its *(current)* entry instead), even when disabled;
+- **A script being installed again starts on its old collection**
+  (`&into=<id>` in the page's URL), if that collection still exists and
+  doesn't already hold the script.
+- **Otherwise the first entry is pre-selected** for an install (a move
+  opens on its *(current)* entry instead), even when disabled;
   Install is then disabled until the user picks another entry, and the
   line under the offer section's button says why. Installing a second
   copy is never the one-click path.
