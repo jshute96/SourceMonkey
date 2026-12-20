@@ -50,7 +50,7 @@ import {
 import {
   createCollection, updateAllCollections, updateCollection, updateScript,
   backfillCollectionDisplayNames, moveCollection, reconcileScriptMembership, removeCollection, syncAfterUserScriptsAllowed,
-  removeScript, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive, setScriptsOn,
+  removeDeletedCopy, removeScript, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive, setScriptsOn,
   writeSetting,
 } from './worker-client.js';
 import { identityKey } from './script-identity.js';
@@ -84,6 +84,9 @@ import { copiesIndex, versionCopy } from './version-copies.js';
 import {
   HELP_URL, installScriptLinkHandler, namedPageUrl, onNamedTabFocus, openExtensionTab, openNamedTab, openTabBeside, wireOpenButton,
 } from './page-links.js';
+import {
+  HISTORY_META_KEY, historyUrl, readHistory, readHistoryMeta, unseenChanges,
+} from './change-history.js';
 import { getValue } from '../userscript-header.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
 import { debugLoggingSettled, installDebugLoggingListener, isDebugLoggingEnabled, loadDebugLoggingFlag } from '../debug-log.js';
@@ -221,7 +224,7 @@ const REFRESH_COLLECTION_LABELS = {
   busy: 'Refreshing this collection…',
 };
 
-refreshAllBtn.addEventListener('click', () => void onRefreshAll());
+refreshAllBtn.addEventListener('click', () => void onRefreshAll(null));
 
 // The page's ⋯ menu, right of Refresh All: actions on every collection.
 const pageMenuBtn = document.getElementById('page-menu') as HTMLButtonElement;
@@ -240,6 +243,33 @@ window.addEventListener('resize', closeMenu);
 // middle or Shift click opens another, as on a link.
 wireOpenButton(openOptionsBtn, namedPageUrl('options'), () => openNamedTab('options'));
 wireOpenButton(document.getElementById('open-help')!, HELP_URL, () => openTabBeside(HELP_URL));
+
+// The change history's bell: a count of the background changes not yet
+// seen on the history page, which clears it. See docs/change-history.md.
+const historyBell = document.getElementById('open-history') as HTMLButtonElement;
+const bellBadge = historyBell.querySelector('.bell-badge') as HTMLElement;
+wireOpenButton(historyBell, historyUrl(), () => openTabBeside(chrome.runtime.getURL(historyUrl())));
+
+async function paintHistoryBell(): Promise<void> {
+  const { seenId } = await readHistoryMeta();
+  const { entries } = await readHistory(seenId);
+  const { count, failed } = unseenChanges(entries, seenId);
+  bellBadge.hidden = count === 0;
+  bellBadge.textContent = count > 99 ? '99+' : String(count);
+  bellBadge.classList.toggle('failed', failed);
+  historyBell.title = count === 0
+    ? 'Show the change history'
+    : `Show the change history: ${count} ${count === 1 ? 'change' : 'changes'} not seen yet`;
+  historyBell.setAttribute('aria-label', historyBell.title);
+}
+
+function repaintHistoryBell(): void {
+  paintHistoryBell().catch((err: unknown) => console.info('[SourceMonkey] could not read the change history:', err));
+}
+repaintHistoryBell();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && HISTORY_META_KEY in changes) repaintHistoryBell();
+});
 
 // ---------- The global switch ----------
 //
@@ -1447,7 +1477,7 @@ async function bootstrap(): Promise<void> {
   if (location.hash.startsWith(`#${EDIT_COLLECTION_HASH_PREFIX}`)) void focusHashTarget(location.hash.slice(1));
   const params = new URLSearchParams(location.search);
   if (params.has('refresh')) {
-    await onRefreshAll();
+    await onRefreshAll('refresh');
     scrubQueryParams(['refresh']);
   }
   const addArg = params.get('add');
@@ -1458,7 +1488,7 @@ async function bootstrap(): Promise<void> {
   // and so a rejected `?refresh_file` message is the one left standing
   // on the page's single error line.
   if (params.has('refresh_local')) {
-    await onRefreshSubset(localRefreshTargets(await readCollectionScripts()));
+    await onRefreshSubset(localRefreshTargets(await readCollectionScripts()), 'refresh_local');
     scrubQueryParams(['refresh_local']);
   }
   const refreshFileArg = params.get('refresh_file');
@@ -1556,7 +1586,7 @@ async function handleRefreshFileParam(raw: string): Promise<boolean> {
     return false;
   }
   showPageError(null);
-  await onRefreshSubset(targets);
+  await onRefreshSubset(targets, 'refresh_file');
   return true;
 }
 
@@ -1937,6 +1967,10 @@ async function renderCollectionSection(collection: StoredCollection): Promise<HT
       {
         label: 'Export this collection\u2026',
         run: () => openExportDialog({ scope: { collectionId: collection.id }, collectionName: effectiveDisplayName(collection) }),
+      },
+      {
+        label: 'Show history',
+        run: () => openTabBeside(chrome.runtime.getURL(historyUrl({ collection: collection.id }))),
       },
     ]));
     buttons.appendChild(menuBtn);
@@ -2344,7 +2378,7 @@ async function onDeleteCopy(script: ScriptMeta, btn: HTMLButtonElement): Promise
   // gone, so a row that stays needs to say why on the page. Both of
   // the reports below are things only this path can produce.
   try {
-    await removeScript(result.scriptId);
+    await removeDeletedCopy(result.scriptId);
   } catch (err) {
     showPageError(`The file was deleted, but its record could not be removed: ${describeError(err)}`);
     btn.disabled = false;
@@ -2850,7 +2884,10 @@ async function onRefreshCollection(id: string, btn: HTMLButtonElement): Promise<
 // Refresh every registered directory in parallel, then re-render each
 // section in place and flash any rows that changed. Triggered by the
 // header "Refresh All" button and by ?refresh in the URL.
-async function onRefreshAll(): Promise<void> {
+//
+// `urlParam` is the query parameter that started it, which the change
+// history records as a URL launch; null for a click.
+async function onRefreshAll(urlParam: string | null): Promise<void> {
   setRefreshAllBusy(true);
   try {
     // Inside the try, and inside a flow that swallows: the click
@@ -2865,7 +2902,7 @@ async function onRefreshAll(): Promise<void> {
     await refreshAndHighlight(
       collections.map((c) => c.id),
       'refresh all',
-      () => updateAllCollections('manual'),
+      () => (urlParam ? updateAllCollections('manual', 'force', 'url', urlParam) : updateAllCollections('manual')),
     );
   } catch (err) {
     console.info('[SourceMonkey] refresh all failed', err);
@@ -2887,7 +2924,9 @@ async function onRefreshAll(): Promise<void> {
 // the targets don't share one file-fetch cache and each runs its own
 // update-probe pass. Fine for a subset (usually one collection); don't
 // assume parity with `refreshAllCollections` here.
-async function onRefreshSubset(targets: RefreshTargets): Promise<void> {
+//
+// The change history records it as a URL launch of `urlParam`.
+async function onRefreshSubset(targets: RefreshTargets, urlParam: string): Promise<void> {
   setRefreshAllBusy(true);
   try {
     // Highlight the section behind each refreshed script too, not just
@@ -2902,14 +2941,14 @@ async function onRefreshSubset(targets: RefreshTargets): Promise<void> {
       // recorded its own reason where the repaint will show it.
       await mapWithConcurrency(
         targets.collectionIds, FETCH_COLLECTIONS_CONCURRENCY,
-        (id) => updateCollection(id, 'manual').catch((err: unknown) => {
+        (id) => updateCollection(id, 'manual', 'force', 'url', urlParam).catch((err: unknown) => {
           console.info(`[SourceMonkey] collection refresh failed: ${describeError(err)}`);
           return null;
         }),
       );
       await mapWithConcurrency(
         targets.scripts, FETCH_SCRIPTS_PER_COLLECTION_CONCURRENCY,
-        (script) => updateScript(script.id, 'manual', 'force').catch((err: unknown) => {
+        (script) => updateScript(script.id, 'manual', 'force', 'url').catch((err: unknown) => {
           console.info(`[SourceMonkey] script refresh failed: ${describeError(err)}`);
           return null;
         }),

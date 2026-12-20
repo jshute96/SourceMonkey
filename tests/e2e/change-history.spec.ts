@@ -1,0 +1,552 @@
+// The change history (docs/change-history.md): what gets recorded, the
+// collections page's bell, and the history page's rows, Install and
+// Re-add collection.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, expect } from '../fixtures/extension';
+import { ScriptsDir } from '../fixtures/scripts-dir';
+import { UserscriptServer } from '../fixtures/userscript-server';
+
+test.describe('change history', () => {
+  let dir: ScriptsDir;
+
+  test.beforeEach(() => {
+    dir = ScriptsDir.create();
+  });
+  test.afterEach(() => {
+    dir.cleanup();
+  });
+
+  // A new version has to change the file's size: a refresh skips a file
+  // whose size and mtime look unchanged, and mtimes can match to the
+  // second.
+  function writeScript(relativePath: string, name: string, version: string): void {
+    dir.write({
+      relativePath,
+      meta: { name, match: ['https://example.com/*'], extra: [`// @version     ${version}`] },
+      body: `console.log(${JSON.stringify(version)});`,
+    });
+  }
+
+  test('a URL-launched refresh lights the bell, and the history page shows it', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    await sm.addCollection(dir.path);
+    await sm.syncNow();
+
+    writeScript('a.user.js', 'Alpha', '1.0.1');
+    writeScript('b.user.js', 'Beta', '2.0');
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/collections.html?refresh_local`);
+    await expect(page).toHaveURL(/collections\.html$/);
+
+    const badge = page.locator('#open-history .bell-badge');
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveText('2');
+    await expect(badge).not.toHaveClass(/failed/);
+
+    let history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    const entry = history.locator('.entry');
+    await expect(entry).toHaveCount(1);
+    await expect(entry.locator('.entry-trigger')).toHaveText('URL launch');
+    await expect(entry.locator('.entry-action')).toHaveText('Refresh');
+    await expect(entry.locator('.entry-summary')).toHaveText('1 script added, 1 updated');
+    const updated = entry.locator('.script-row', { hasText: 'Alpha' });
+    await expect(updated.locator('.change-badge')).toHaveText('updated');
+    await expect(updated.locator('.script-version')).toHaveText('1.0 \u2192 1.0.1');
+    await expect(entry.locator('.script-row', { hasText: 'Beta' }).locator('.script-version')).toHaveText('2.0');
+
+    await expect(history.locator('.history-head .entry-row')).toContainText('Collection');
+    await expect(history.locator('.history-head .script-row')).toContainText('Version');
+    await expect(history.locator('.section-heading')).toHaveText(['New changes']);
+    await expect(entry).toHaveClass(/is-new/);
+
+    // Opening the history page marked it seen.
+    await expect(badge).toBeHidden();
+
+    // On the next visit, only a later change is new. This one keeps its
+    // version, with a longer body.
+    dir.write({
+      relativePath: 'a.user.js',
+      meta: { name: 'Alpha', match: ['https://example.com/*'], extra: ['// @version     1.0.1'] },
+      body: 'console.log("a longer body");',
+    });
+    await history.close();
+    await page.goto(`chrome-extension://${extensionId}/collections.html?refresh_local`);
+    await expect(badge).toHaveText('1');
+    history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await expect(history.locator('.section-heading')).toHaveText(['New changes', 'Earlier changes']);
+    await expect(history.locator('.entry.is-new')).toHaveCount(1);
+    await expect(history.locator('.entry.is-new .script-version')).toHaveText('1.0.1 \u2192 1.0.1');
+    await expect(badge).toBeHidden();
+    await history.reload();
+    await expect(history.locator('.entry')).toHaveCount(2);
+    await expect(history.locator('.section-heading')).toHaveCount(0);
+    await page.close();
+    await history.close();
+  });
+
+  test('manual changes are new only beside an unseen background change', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const entry = (id: number, trigger: string) => ({
+      id, time: id, action: 'refresh', trigger,
+      collection: { id: 'c1', name: 'Mine', location: dir.path },
+      scripts: [{ change: 'updated', scriptId: `s${id}`, name: `S${id}`, location: 'https://example.com/x.user.js', enabled: true }],
+    });
+    const seed = (triggers: string[]) => sm.seedStorage({
+      historyMeta: { nextId: triggers.length + 1, firstChunk: 0, seenId: 0 },
+      'history:0': triggers.map((t, i) => entry(i + 1, t)),
+    });
+    const page = await extensionContext.newPage();
+    const badge = page.locator('#open-history .bell-badge');
+    const history = await extensionContext.newPage();
+
+    await seed(['ui', 'ui']);
+    await page.goto(`chrome-extension://${extensionId}/collections.html`);
+    await expect(page.locator('#open-history')).toBeVisible();
+    await expect(badge).toBeHidden();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await expect(history.locator('.entry')).toHaveCount(2);
+    await expect(history.locator('.section-heading')).toHaveCount(0);
+    await expect(history.locator('.is-new')).toHaveCount(0);
+
+    // A manual change either side of a background one: only the later
+    // one is in the new section, marked as manual.
+    await history.goto('about:blank');
+    await seed(['ui', 'background', 'ui']);
+    await expect(badge).toHaveText('1');
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await expect(history.locator('.section-heading')).toHaveText(['New changes', 'Earlier changes']);
+    const entries = history.locator('.entry');
+    await expect(entries).toHaveCount(3);
+    await expect(entries.nth(0)).toHaveClass('entry is-new is-manual');
+    await expect(entries.nth(1)).toHaveClass('entry is-new');
+    await expect(entries.nth(2)).toHaveClass('entry');
+    await expect(badge).toBeHidden();
+    await page.close();
+    await history.close();
+  });
+
+  test('a removed collection is listed struck through, and Re-add collection brings it back', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    const added = await sm.addCollection(dir.path);
+    await sm.syncNow();
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/collections.html`);
+    // The page's own worker op, as its trash can calls it.
+    await page.evaluate(async (id) => {
+      const client = await import('./extension/worker-client.js' as string);
+      await client.removeCollection(id);
+    }, added!.id);
+    expect(await sm.getCollections()).toHaveLength(0);
+    // A change made on a page doesn't light the bell.
+    await expect(page.locator('#open-history .bell-badge')).toBeHidden();
+
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    const entry = history.locator('.entry');
+    await expect(entry).toHaveCount(1);
+    await expect(entry.locator('.entry-trigger')).toHaveText('Manual');
+    await expect(entry.locator('.entry-action')).toHaveText('Remove collection');
+    await expect(entry.locator('.script-name.gone')).toHaveText('Alpha');
+    await expect(entry.locator('.script-version')).toHaveText('1.0');
+    await expect(entry.locator('.script-version')).toHaveCSS('text-decoration-line', 'line-through');
+
+    await entry.getByRole('button', { name: 'Re-add collection' }).click();
+    await expect.poll(async () => (await sm.getCollections()).map((c) => c.path)).toEqual([dir.path]);
+    // The re-add is recorded too, and the old entry's script now exists
+    // again under a new id, so the button is gone.
+    await expect(history.locator('.entry')).toHaveCount(2);
+    await expect(history.locator('.entry').first().locator('.entry-action')).toHaveText('Add collection');
+    await expect(history.getByRole('button', { name: 'Re-add collection' })).toHaveCount(0);
+    await page.close();
+    await history.close();
+  });
+
+  test('Install on a removed script opens its install page, which turns off other copies', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    // Two files holding the same script, each installed on its own.
+    writeScript('a.user.js', 'Alpha', '1.0');
+    writeScript('copy.user.js', 'Alpha', '1.0.1');
+    await sm.installScript(path.join(dir.path, 'a.user.js'), { schemeDefault: true });
+    const firstId = (await sm.getCollections())[0].scriptIds[0];
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/history.html`);
+    await page.evaluate(async (id) => {
+      const client = await import('./extension/worker-client.js' as string);
+      await client.removeScript(id);
+    }, firstId);
+    await sm.installScript(path.join(dir.path, 'copy.user.js'), { schemeDefault: true });
+    await sm.syncNow();
+
+    const [install] = await Promise.all([
+      extensionContext.waitForEvent('page'),
+      page.getByRole('button', { name: 'Install…' }).click(),
+    ]);
+    await expect(install).toHaveURL(/userscript\.html\?preview=.*a\.user\.js/);
+    // With another copy installed, the offer is a row in the versions panel.
+    await install.locator('tr.is-offer button').click();
+    await expect(install).toHaveURL(/userscript\.html\?script=/);
+
+    const scripts = (await Promise.all((await sm.getCollections()).map((c) => sm.getCollectionWithScripts(c.id))))
+      .flatMap((c) => c!.scripts);
+    expect(scripts.map((s) => [s.fileUrl.split('/').pop(), s.enabled]).sort()).toEqual([
+      ['a.user.js', true], ['copy.user.js', false],
+    ]);
+    await expect(page.getByRole('button', { name: 'Install…' })).toHaveCount(0);
+    await install.close();
+    await page.close();
+  });
+
+  test('a removed script shows its cached icon, even expired, and fetches nothing', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const icon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const gone = (scriptId: string, host: string) => ({
+      change: 'removed', scriptId, name: host, location: `https://${host}/x.user.js`,
+      iconKeys: [`siteIcon:https://${host}`], enabled: true,
+    });
+    await sm.seedStorage({
+      'siteIcon:https://cached.invalid': { dataUrl: icon, fetchedAt: 1, v: 2 },
+      historyMeta: { nextId: 2, firstChunk: 0, seenId: 1 },
+      'history:0': [{
+        id: 1, time: 1, action: 'remove-script', trigger: 'ui',
+        collection: { id: 'c1', name: 'Mine', location: dir.path },
+        scripts: [gone('s1', 'cached.invalid'), gone('s2', 'uncached.invalid')],
+      }],
+    });
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    const row = (name: string) => history.locator('.entry .script-row', { hasText: name });
+    await expect(row('/cached.invalid').locator('.site-icon img')).toHaveCount(1);
+    await expect(row('uncached.invalid').locator('.site-icon img')).toHaveCount(0);
+
+    // A fetch would store its answer, "no icon" included.
+    await history.waitForTimeout(1000);
+    const icons = await history.evaluate(async () => Object.entries(await chrome.storage.local.get(null))
+      .filter(([k]) => /^(siteIcon|pathIcon|iconUrl):/.test(k))
+      .map(([k, v]) => [k, (v as { fetchedAt: number }).fetchedAt]));
+    expect(icons).toEqual([['siteIcon:https://cached.invalid', 1]]);
+    await history.close();
+  });
+
+  test('Re-add collection puts back what was turned off', async ({ extensionContext, extensionId, sm }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    writeScript('b.user.js', 'Beta', '1.0');
+    const added = (await sm.addCollection(dir.path))!;
+    const beta = (await sm.getCollectionWithScripts(added.id))!.scripts.find((s) => s.relativePath === 'b.user.js')!;
+    await sm.setScriptEnabled(beta.id, false);
+    await sm.setCollectionEnabled(added.id, false);
+    await sm.setCollectionLocalFiles(added.id, false);
+
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await history.evaluate(async (id) => {
+      const client = await import('./extension/worker-client.js' as string);
+      await client.removeCollection(id);
+    }, added.id);
+    await history.getByRole('button', { name: 'Re-add collection' }).click();
+    await expect(history.locator('.entry')).toHaveCount(2);
+    const [back] = await sm.getCollections();
+    expect(back).toMatchObject({ path: dir.path, enabled: false, localFiles: false });
+    const scripts = (await sm.getCollectionWithScripts(back.id))!.scripts;
+    expect(scripts.map((s) => [s.relativePath, s.enabled]).sort()).toEqual([['a.user.js', true], ['b.user.js', false]]);
+    await history.close();
+  });
+
+  test('Re-add collection refuses a location it cannot read, and can be used again', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    const added = (await sm.addCollection(dir.path))!;
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await history.evaluate(async (id) => {
+      const client = await import('./extension/worker-client.js' as string);
+      await client.removeCollection(id);
+    }, added.id);
+    const away = `${dir.path}-away`;
+    fs.renameSync(dir.path, away);
+    try {
+      const button = history.getByRole('button', { name: 'Re-add collection' });
+      await button.click();
+      await expect(history.locator('.readd-error')).not.toBeEmpty();
+      expect(await sm.getCollections()).toHaveLength(0);
+      fs.renameSync(away, dir.path);
+      await button.click();
+      await expect.poll(async () => (await sm.getCollections()).length).toBe(1);
+      await expect(button).toHaveCount(0);
+    } finally {
+      if (fs.existsSync(away)) fs.renameSync(away, dir.path);
+    }
+    await history.close();
+  });
+
+  test('Install is not offered for a file installed another way', async ({ extensionContext, extensionId, sm }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    const added = (await sm.addCollection(dir.path))!;
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await history.evaluate(async (id) => {
+      const client = await import('./extension/worker-client.js' as string);
+      await client.removeCollection(id);
+    }, added.id);
+    const install = history.getByRole('button', { name: 'Install…' });
+    await expect(install).toHaveCount(1);
+    await history.evaluate(async (file) => {
+      const client = await import('./extension/worker-client.js' as string);
+      await client.installScript(file, { schemeDefault: true });
+    }, path.join(dir.path, 'a.user.js'));
+    await expect(history.locator('.entry')).toHaveCount(2);
+    await expect(install).toHaveCount(0);
+    await history.close();
+  });
+
+  test('changes are marked seen only when shown: not in a background tab or behind a filter', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    const added = (await sm.addCollection(dir.path))!;
+    writeScript('a.user.js', 'Alpha', '1.0.1');
+    await sm.updateCollection(added.id, 'manual', 'force', 'background');
+    const seen = () => history.evaluate(async () => (
+      (await chrome.storage.local.get('historyMeta')).historyMeta as { seenId: number }).seenId);
+
+    const history = await extensionContext.newPage();
+    await history.addInitScript(() => {
+      let state = 'hidden';
+      Object.defineProperty(document, 'visibilityState', { get: () => state });
+      document.addEventListener('test-show', () => {
+        state = 'visible';
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    });
+    await history.goto(`chrome-extension://${extensionId}/history.html?collection=${added.id}`);
+    await expect(history.locator('.entry')).toHaveCount(1);
+    await history.waitForTimeout(300);
+    expect(await seen()).toBe(0);
+    // In view, but filtered.
+    await history.evaluate(() => document.dispatchEvent(new Event('test-show')));
+    await history.waitForTimeout(300);
+    expect(await seen()).toBe(0);
+    await history.locator('#clear-filters').click();
+    await expect.poll(seen).toBe(1);
+    await history.close();
+  });
+
+  test('a moved script keeps its history from the collection it was in', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    const target = (await sm.createCollection({ kind: 'scripts', name: 'Mine' }))!;
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    const id = await history.evaluate(async ([location, collectionId]) => {
+      const client = await import('./extension/worker-client.js' as string);
+      const installed = await client.installScript(location, { schemeDefault: true });
+      const scriptId = installed!.collection.scriptIds[0];
+      await client.moveScript(scriptId, { collectionId });
+      return scriptId;
+    }, [path.join(dir.path, 'a.user.js'), target.id]);
+
+    await history.goto(`chrome-extension://${extensionId}/history.html?script=${id}`);
+    const actions = history.locator('.entry .entry-action');
+    await expect(actions).toHaveText(['Move script', 'Move script', 'Install script']);
+    await expect(history.locator('.entry .change-badge')).toHaveText(['removed', 'added', 'added']);
+
+    // Moving it again while the page is filtered to it keeps the filter.
+    const other = (await sm.createCollection({ kind: 'scripts', name: 'Other' }))!;
+    await history.evaluate(async ([scriptId, collectionId]) => {
+      const client = await import('./extension/worker-client.js' as string);
+      await client.moveScript(scriptId, { collectionId });
+    }, [id, other.id]);
+    await expect(actions).toHaveCount(5);
+    await expect(history.locator('#filter-script')).toHaveValue(id);
+    await expect(history.locator('#filter-collection')).toHaveValue(other.id);
+    await expect(history).toHaveURL(new RegExp(`collection=${other.id}`));
+    await history.close();
+  });
+
+  test('operations that overlap are each recorded once, under their own action', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const text = (name: string) => `// ==UserScript==\n// @name ${name}\n// @match https://example.com/*\n// ==/UserScript==\n`;
+    const server = await UserscriptServer.start();
+    server.setManifest('/slow/script_manifest.json', ['g.user.js']);
+    server.setRoute('/slow/g.user.js', text('Gamma'), { delayMs: 1500 });
+    writeScript('a.user.js', 'Alpha', '1.0');
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await history.evaluate(async ([manifest, file]) => {
+      const client = await import('./extension/worker-client.js' as string);
+      const adding = client.createCollection({ kind: 'location', path: manifest });
+      await new Promise((r) => setTimeout(r, 400));
+      await client.installScript(file, { schemeDefault: true });
+      await adding;
+    }, [`${server.baseUrl}/slow/script_manifest.json`, path.join(dir.path, 'a.user.js')]);
+    await expect(history.locator('.entry .entry-action')).toHaveText(['Add collection', 'Install script']);
+    await expect(history.locator('.entry .script-name')).toHaveText(['Gamma', 'Alpha']);
+    expect(await sm.getCollections()).toHaveLength(2);
+    await history.close();
+    await server.stop();
+  });
+
+  test("a script's history includes its copies at other locations", async ({ extensionContext, extensionId }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    writeScript('copy.user.js', 'Alpha', '1.1');
+    writeScript('b.user.js', 'Beta', '1.0');
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    const id = await history.evaluate(async (files) => {
+      const client = await import('./extension/worker-client.js' as string);
+      const first = await client.installScript(files[0], { schemeDefault: true });
+      for (const file of files.slice(1)) await client.installScript(file, { schemeDefault: true });
+      return first.collection.scriptIds[0] as string;
+    }, ['a.user.js', 'copy.user.js', 'b.user.js'].map((f) => path.join(dir.path, f)));
+
+    await history.goto(`chrome-extension://${extensionId}/history.html?script=${id}`);
+    await expect(history.locator('.entry .script-version')).toHaveText(['1.1', '1.0']);
+    await expect(history.locator('.entry .script-name')).toHaveText(['Alpha', 'Alpha']);
+
+    // Show other copies, unchecked, leaves only the script itself, and
+    // a reload keeps it.
+    const copies = history.getByLabel('Show other copies');
+    await expect(copies).toBeChecked();
+    await copies.uncheck();
+    await expect(history.locator('.entry .script-version')).toHaveText(['1.0']);
+    await history.reload();
+    await expect(copies).not.toBeChecked();
+    await expect(history.locator('.entry .script-version')).toHaveText(['1.0']);
+    // With no script chosen it is checked again, and disabled.
+    await history.locator('#clear-filters').click();
+    await expect(copies).toBeChecked();
+    await expect(copies).toBeDisabled();
+    await expect(history.locator('.entry')).toHaveCount(3);
+    await history.close();
+  });
+
+  test('locations are shown decoded, and open the file and copy as on the script page', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const server = await UserscriptServer.start();
+    server.setRoute('/My%20Script.user.js', '// ==UserScript==\n// @name Spaced\n// ==/UserScript==\n');
+    const web = `${server.baseUrl}/My%20Script.user.js`;
+    const change = (n: number, location: string) => ({ change: 'added', scriptId: `s${n}`, name: `S${n}`, location, enabled: true });
+    await sm.seedStorage({
+      historyMeta: { nextId: 2, firstChunk: 0, seenId: 1 },
+      'history:0': [{
+        id: 1, time: 1, action: 'install-script', trigger: 'ui',
+        collection: { id: 'c1', name: 'Mine', location: 'container:x' },
+        scripts: [
+          change(1, web),
+          change(2, 'https://raw.githubusercontent.com/o/r/main/a%20b.user.js'),
+          change(3, 'file:///tmp/c%20d.user.js'),
+          change(4, 'imported:///e%20f.user.js'),
+        ],
+      }],
+    });
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    const cells = history.locator('.entry .filename-text');
+    await expect(cells).toHaveText([
+      `${server.baseUrl}/My Script.user.js`,
+      'https://github.com/o/r/blob/main/a b.user.js',
+      '/tmp/c d.user.js',
+      'imported:///e f.user.js',
+    ]);
+    await expect(history.locator('.entry a.filename-text')).toHaveCount(3);
+    await expect(cells.first()).toHaveCSS('color', 'rgb(85, 85, 85)');
+    await expect(cells.first()).toHaveCSS('text-decoration-line', 'none');
+    expect(await cells.nth(2).getAttribute('href')).toBe('file:///tmp/c%20d.user.js');
+
+    await history.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => { document.body.dataset.copied = text; };
+    });
+    await history.getByRole('button', { name: 'Copy location to clipboard' }).first().click();
+    await expect(history.locator('body')).toHaveAttribute('data-copied', web);
+
+    // At any width, the copy button stays on the last line of its location.
+    const apart = await history.evaluate(() => {
+      const cell = document.querySelector<HTMLElement>('.entry .script-message')!;
+      const button = cell.querySelector('.copy-btn')!;
+      const widths: number[] = [];
+      for (let w = 120; w <= 400; w += 2) {
+        cell.style.width = `${w}px`;
+        const line = [...cell.querySelector('.filename-text')!.getClientRects()].at(-1)!;
+        if (button.getBoundingClientRect().top >= line.bottom) widths.push(w);
+      }
+      cell.style.width = '';
+      return widths;
+    });
+    expect(apart).toEqual([]);
+
+    // The file itself, not the install page.
+    const [opened] = await Promise.all([extensionContext.waitForEvent('page'), cells.first().click()]);
+    await expect(opened).toHaveURL(web);
+
+    // Search finds a location as it is shown.
+    await history.bringToFront();
+    await history.locator('#search').fill('My Script');
+    await expect(cells).toHaveCount(1);
+    await history.locator('#search').fill('');
+    await expect(cells).toHaveCount(4);
+    await opened.close();
+    await history.close();
+    await server.stop();
+  });
+
+  test('Show all draws the entries past the first 200', async ({ extensionContext, extensionId, sm }) => {
+    const entries = Array.from({ length: 250 }, (_, i) => ({
+      id: i + 1, time: i + 1, action: 'refresh', trigger: 'ui',
+      collection: { id: 'c1', name: 'Mine', location: dir.path },
+      scripts: [{ change: 'updated', scriptId: `s${i}`, name: `S${i}`, location: 'https://example.com/x.user.js', enabled: true }],
+    }));
+    await sm.seedStorage({
+      historyMeta: { nextId: 251, firstChunk: 0, seenId: 250 },
+      'history:0': entries.slice(0, 99), 'history:1': entries.slice(99, 199), 'history:2': entries.slice(199),
+    });
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html`);
+    await expect(history.locator('.entry')).toHaveCount(200);
+    await history.getByRole('button', { name: 'Show all 250 entries' }).click();
+    await expect(history.locator('.entry')).toHaveCount(250);
+    await expect(history.locator('.show-all')).toHaveCount(0);
+    await history.close();
+  });
+
+  test('the history page filters by the script in its URL', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    writeScript('a.user.js', 'Alpha', '1.0');
+    writeScript('b.user.js', 'Beta', '1.0');
+    const added = await sm.addCollection(dir.path);
+    await sm.syncNow();
+    writeScript('a.user.js', 'Alpha', '1.0.1');
+    writeScript('b.user.js', 'Beta', '1.0.1');
+    await sm.updateCollection(added!.id, 'manual', 'force', 'background');
+
+    const alpha = (await sm.getCollectionWithScripts(added!.id))!.scripts.find((s) => s.relativePath === 'a.user.js')!;
+    const history = await extensionContext.newPage();
+    await history.goto(`chrome-extension://${extensionId}/history.html?script=${alpha.id}`);
+    await expect(history.locator('#filter-collection')).toHaveValue(added!.id);
+    await expect(history.locator('#filter-script')).toHaveValue(alpha.id);
+    await expect(history.locator('.entry .script-row')).toHaveCount(1);
+    await expect(history.locator('.entry .script-row')).toContainText('Alpha');
+    await expect(history.locator('#clear-filters')).toBeEnabled();
+
+    await history.locator('#clear-filters').click();
+    await expect(history.locator('.entry .script-row')).toHaveCount(2);
+    await expect(history.locator('#clear-filters')).toBeDisabled();
+    await history.close();
+  });
+});

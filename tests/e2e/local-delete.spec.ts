@@ -168,6 +168,14 @@ test.describe('deleting a local copy', () => {
     // (see docs/local-delete.md#why-not-a-refresh).
     const copies = (await sm.getCollections()).find((c) => c.path === copiesDir)!;
     expect((await sm.getCollectionWithScripts(copies.id))!.scripts.map((s) => s.id)).not.toContain(copyId);
+
+    // The change history has both, newest first, and doesn't offer to
+    // install the deleted file again.
+    await page.goto(`chrome-extension://${extensionId}/history.html`);
+    const entries = page.locator('.entry');
+    await expect(entries.locator('.entry-action')).toHaveText(['Delete local copy', 'Make local copy']);
+    await expect(entries.locator('.entry-summary')).toHaveText(['1 script removed', '1 script added']);
+    await expect(page.getByRole('button', { name: 'Install…' })).toHaveCount(0);
     await page.close();
   });
 
@@ -552,6 +560,8 @@ test.describe('deleting a local copy', () => {
 
     await expect(section.locator('tr[data-script-id]')).toHaveCount(0);
     expect(fs.existsSync(path.posix.join(copiesDir, 'hello.user.js'))).toBe(false);
+    await page.goto(`chrome-extension://${extensionId}/history.html`);
+    await expect(page.locator('.entry .entry-action').first()).toHaveText('Delete local copy');
     await page.close();
   });
 });

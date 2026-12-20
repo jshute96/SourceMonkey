@@ -173,7 +173,8 @@ import {
   notePainted,
   setPageTitle,
 } from './page-heading.js';
-import { installHomeLinkHandler, onScriptTabFocus, stopAutoscroll } from './page-links.js';
+import { installHomeLinkHandler, onScriptTabFocus, openTabBeside, stopAutoscroll, wireOpenButton } from './page-links.js';
+import { historyUrl } from './change-history.js';
 import { MarkupResponseError } from '../markup-response.js';
 import { resolveScriptResource } from '../file-loader.js';
 import {
@@ -204,7 +205,7 @@ import { buildRequireSourceUrl, buildSourceUrl } from '../script-source-url.js';
 import { startPhaseTimer } from '../phase-timing.js';
 import {
   installScript, updateScript,
-  clearScriptLog, enableWithin, forgetDeniedHost, removeScript, revokeConnectHost, setScriptEnabledExclusive,
+  clearScriptLog, enableWithin, forgetDeniedHost, removeDeletedCopy, removeScript, revokeConnectHost, setScriptEnabledExclusive,
   setScriptsEnabled, turnOffOtherCopies,
 } from './worker-client.js';
 import { CodeTabsView, type CodeTab } from './code-tabs.js';
@@ -1084,7 +1085,7 @@ async function removeCopy(
   // re-open the flash for the first.
   if (isCurrent && successor) swappingAfterRemoval = true;
   try {
-    await removeScript(id);
+    await (deletesFile ? removeDeletedCopy(id) : removeScript(id));
   } catch (err) {
     if (isCurrent) {
       removedHereMessage = null;
@@ -3118,7 +3119,7 @@ let moveTargetContext: {
 // relative to its collection root, so it has no absolute spelling to
 // carry into a container. `moveScript` refuses those too.
 // The controls in the row under the heading, between the Enabled box
-// and Refresh: Make local copy… and the trash can. They act on the
+// and Refresh: Make local copy…, History and the trash can. They act on the
 // script the page is showing, which is what the rest of that row is
 // about — the Collection row below keeps only Move…, which acts on the
 // collection membership.
@@ -3126,7 +3127,19 @@ function makeScriptActions(
   script: StoredScript,
   collection: StoredCollection | null,
 ): HTMLElement[] {
-  return [makeLocalCopyControl(script), makeRemoveControl(script, collection)];
+  return [makeLocalCopyControl(script), makeHistoryControl(script), makeRemoveControl(script, collection)];
+}
+
+// History: the change history page, showing this script's entries.
+function makeHistoryControl(script: StoredScript): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'history-btn';
+  btn.textContent = 'History';
+  btn.title = 'Show when this script was added, updated or removed';
+  const url = historyUrl({ script: script.id });
+  wireOpenButton(btn, url, () => openTabBeside(chrome.runtime.getURL(url)));
+  return btn;
 }
 
 // The live controls-row trash can's repaint, for the panel to call once

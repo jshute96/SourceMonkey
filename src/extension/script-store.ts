@@ -1480,6 +1480,10 @@ export type NewCollectionSpec =
       // Blank → inferred from the path, as the Add field always did.
       name?: string;
       localFiles?: boolean;
+      // For a removed collection added again: whether it's on, and the
+      // locations (`fileUrl`s) of the scripts that come in turned off.
+      enabled?: boolean;
+      turnedOff?: string[];
     };
 
 // Register a new collection from a raw user input — the Add field's
@@ -1498,12 +1502,17 @@ export type NewCollectionSpec =
 // check. The github blob URL serves HTML, not raw bytes, so storing it
 // verbatim would silently load the page chrome instead of the script —
 // see [docs/http-collections.md].
-export async function addCollection(rawPath: string): Promise<AddCollectionResult> {
+//
+// `onCreated` is called as soon as a location-backed collection is
+// stored, since its first refresh can still throw.
+export async function addCollection(
+  rawPath: string, onCreated?: (id: string) => void,
+): Promise<AddCollectionResult> {
   const path = await canonicalLocation(rawPath);
   if (isSingleFileInput(path)) {
     return await addScriptToContainer(path, { schemeDefault: true });
   }
-  return await createLocationCollection(path, {});
+  return await createLocationCollection(path, {}, onCreated);
 }
 
 // Two canonicalizations, in order: provider rewriting (github blob →
@@ -1519,7 +1528,10 @@ export async function canonicalLocation(rawPath: string): Promise<string> {
 // collection is an empty container row with the user's name; a
 // location collection is what `addCollection` makes, plus the name and
 // local-files choice from the dialog.
-export async function createCollection(spec: NewCollectionSpec): Promise<AddCollectionResult> {
+// `onCreated` is as for `addCollection`.
+export async function createCollection(
+  spec: NewCollectionSpec, onCreated?: (id: string) => void,
+): Promise<AddCollectionResult> {
   if (spec.kind === 'scripts') {
     const name = spec.name.trim();
     if (!name) throw new Error(COLLECTION_NAME_REQUIRED);
@@ -1549,7 +1561,7 @@ export async function createCollection(spec: NewCollectionSpec): Promise<AddColl
   }
   const path = await canonicalLocation(spec.path);
   if (isSingleFileInput(path)) throw new Error(SINGLE_SCRIPT_USE_ADD_FIELD);
-  return await createLocationCollection(path, spec);
+  return await createLocationCollection(path, spec, onCreated);
 }
 
 // What the collection dialog runs before creating a location-backed
@@ -1571,7 +1583,8 @@ export async function probeCollectionLocation(
 // location, then refresh to populate the scripts.
 async function createLocationCollection(
   path: string,
-  opts: { name?: string; localFiles?: boolean },
+  opts: { name?: string; localFiles?: boolean; enabled?: boolean; turnedOff?: string[] },
+  onCreated?: (id: string) => void,
 ): Promise<AddCollectionResult> {
   // Only a name the user actually chose is held to the uniqueness rule.
   // Inferred names can legitimately collide — two refs of one GitHub
@@ -1603,7 +1616,7 @@ async function createLocationCollection(
       path,
       lastRefreshedAt: 0,
       scriptIds: [],
-      enabled: true,
+      enabled: opts.enabled !== false,
       // Seed a displayName at add-time so a viewer opened mid-add (or
       // any other reader) doesn't briefly see a row whose name only
       // materialises on the next backfill pass.
@@ -1619,7 +1632,8 @@ async function createLocationCollection(
   });
   if (!created) return null;
   const { id, seed } = created;
-  const refreshed = await refreshCollection(id, { adding: true });
+  onCreated?.(id);
+  const refreshed = await refreshCollection(id, { adding: true, turnedOff: new Set(opts.turnedOff) });
   // The updater-driven refresh paths write their own per-script Log
   // entries. This initial-add path bypasses the updater, so each new
   // script's install line, failure and warnings are written here (see
@@ -1903,7 +1917,12 @@ export interface ImportOutcome {
   failed: { name: string; message: string }[];
 }
 
-export async function importScripts(request: ImportRequest): Promise<ImportOutcome> {
+export async function importScripts(
+  request: ImportRequest,
+  // Filled in with the collections and scripts it writes, as it goes, for
+  // the change history.
+  touched?: { collections: Set<string>; scripts: Set<string> },
+): Promise<ImportOutcome> {
   const now = Date.now();
   const failed: ImportOutcome['failed'] = [];
   const keptAsText: string[] = [];
@@ -1915,7 +1934,7 @@ export async function importScripts(request: ImportRequest): Promise<ImportOutco
   let addedTo = 0;
   for (const restore of request.restores ?? []) {
     try {
-      const out = await installImported({ create: await restoreTarget(restore, now) }, restore.installs, request.source, now, failed, keptAsText, leftOff);
+      const out = await installImported({ create: await restoreTarget(restore, now) }, restore.installs, request.source, now, failed, keptAsText, leftOff, touched);
       if (out.collectionId) {
         restored++;
         restoredScripts += out.installed;
@@ -1927,7 +1946,7 @@ export async function importScripts(request: ImportRequest): Promise<ImportOutco
   for (const addition of request.additions ?? []) {
     try {
       const target = await checkedImportCollection(addition.collectionId, true);
-      const out = await installImported({ existing: target, anyKind: true }, addition.installs, request.source, now, failed, keptAsText, leftOff);
+      const out = await installImported({ existing: target, anyKind: true }, addition.installs, request.source, now, failed, keptAsText, leftOff, touched);
       added += out.installed;
       if (out.installed > 0) addedTo++;
     } catch (err) {
@@ -1938,18 +1957,19 @@ export async function importScripts(request: ImportRequest): Promise<ImportOutco
     try {
       const target: ImportTarget = 'collectionId' in group ? { existing: await checkedImportCollection(group.collectionId) }
         : { create: await restoreTarget(group.create, now) };
-      const out = await installImported(target, group.installs, request.source, now, failed, keptAsText, leftOff);
+      const out = await installImported(target, group.installs, request.source, now, failed, keptAsText, leftOff, touched);
       installed += out.installed;
     } catch (err) {
       for (const item of group.installs) failed.push({ name: item.name, message: describeError(err) });
     }
   }
   if (request.installs.length > 0) {
-    const out = await installImported(await importTarget(request.into), request.installs, request.source, now, failed, keptAsText, leftOff);
+    const out = await installImported(await importTarget(request.into), request.installs, request.source, now, failed, keptAsText, leftOff, touched);
     installed += out.installed;
   }
   let updated = 0;
   for (const update of request.updates) {
+    touched?.scripts.add(update.scriptId);
     try {
       if (await applyImportUpdate(update, request.source, now, keptAsText, leftOff)) updated++;
     } catch (err) {
@@ -2041,6 +2061,7 @@ async function installImported(
   failed: ImportOutcome['failed'],
   keptAsText: string[],
   leftOff: string[],
+  touched?: { collections: Set<string> },
 ): Promise<{ collectionId: string | null; installed: number }> {
   const container = 'existing' in target ? target.existing : target.create;
   const fetchCache: FileFetchCache = new Map();
@@ -2129,6 +2150,7 @@ async function installImported(
     await writeLocal(toSet);
     return fresh;
   });
+  if (written.length > 0) touched?.collections.add(container.id);
   for (const b of written) {
     if (b.item.enabled && !isScriptEnabled(b.script)) leftOff.push(b.item.name);
     if (b.item.values && Object.keys(b.item.values).length > 0) await replaceValues(b.script.id, b.item.values);
@@ -3051,12 +3073,22 @@ export interface RefreshOptions {
   // copies then win over other active copies, rather than defer to
   // them (`settleNewCopies`).
   adding?: boolean;
+  // Locations (`fileUrl`s) of new scripts to bring in turned off.
+  turnedOff?: ReadonlySet<string>;
+}
+
+export interface RefreshedCollection {
+  collection: StoredCollection;
+  scripts: StoredScript[];
+  // The scripts this refresh dropped, since their files are gone. Not
+  // ones removed or moved by something else while it ran.
+  droppedIds?: string[];
 }
 
 export async function refreshCollection(
   id: string,
   opts: RefreshOptions = {},
-): Promise<{ collection: StoredCollection; scripts: StoredScript[] } | null> {
+): Promise<RefreshedCollection | null> {
   const timer = startPhaseTimer('collection refresh');
   const prior = await getCollectionWithScripts(id);
   if (!prior) return null;
@@ -3195,7 +3227,7 @@ export async function refreshCollection(
     // the storage.local write is the one that has to be atomic, and a
     // log we failed to clear must not undo a refresh that landed.
     await forgetRemovedScripts(written.droppedIds);
-    return { collection: written.collection, scripts: written.scripts };
+    return written;
   } catch (err) {
     await setRefreshError(id, describeError(err));
     throw err;
@@ -3203,9 +3235,7 @@ export async function refreshCollection(
 
   // Reports `droppedIds` alongside the written state so the caller can
   // clear those scripts' logs outside the lock.
-  async function writeRefreshedCollection(): Promise<
-    { collection: StoredCollection; scripts: StoredScript[]; droppedIds: string[] } | null
-  > {
+  async function writeRefreshedCollection(): Promise<Required<RefreshedCollection> | null> {
     return await mutate(async () => {
       const curCollection = await getRaw<StoredCollection>(collectionKey(id));
       if (!curCollection) {
@@ -3299,6 +3329,9 @@ export async function refreshCollection(
       const newIds = new Set(finalScripts
         .filter((s) => !priorIds.has(s.id) && !curScripts[scriptKey(s.id)])
         .map((s) => s.id));
+      for (const s of finalScripts) {
+        if (newIds.has(s.id) && opts.turnedOff?.has(s.fileUrl)) s.enabled = false;
+      }
       if (newIds.size > 0 || droppedIds.length > 0) {
         Object.assign(toSet, await settleNewCopies(
           nextCollection, finalScripts, newIds, droppedIds, rivalIds, opts.adding === true,
@@ -3598,6 +3631,9 @@ export interface ScriptRefreshOptions extends RefreshOptions {
   // `fileFetchCache` threaded across collections) and must not be given
   // one of these.
   batch?: RefreshBatch;
+  // Called when the check drops the script, its file being gone. A null
+  // result alone can also mean something else removed or moved it.
+  onDropped?: () => void;
 }
 
 // Refetch a single script. Goes through the same per-file pipeline as
@@ -3796,6 +3832,7 @@ export async function refreshScript(
     console.info(`[SourceMonkey] ${prior.relativePath}: file no longer in its directory; dropping the script`);
     timer.note('file not in listing and unreadable; dropping');
     await removeScript(scriptId);
+    opts.onDropped?.();
     timer.mark('drop');
     timer.done();
     return null;
@@ -4166,7 +4203,7 @@ export async function fetchOrSkipInParallel(
 // fails, which made that the normal case rather than the rare one.
 export async function refreshAllCollections(
   opts: RefreshOptions = {},
-): Promise<Map<string, { collection: StoredCollection; scripts: StoredScript[] }>> {
+): Promise<Map<string, RefreshedCollection>> {
   const collections = await getCollections();
   // One shared file-fetch cache across every collection in this pass so
   // two scripts (across two collections) referencing the same canonical
@@ -4197,7 +4234,7 @@ export async function refreshAllCollections(
       }
     },
   );
-  const out = new Map<string, { collection: StoredCollection; scripts: StoredScript[] }>();
+  const out = new Map<string, RefreshedCollection>();
   for (const [id, r] of entries) {
     if (r) out.set(id, r);
   }

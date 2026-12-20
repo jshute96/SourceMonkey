@@ -558,6 +558,9 @@ What `script show` shows, where the manager has it:
 - Except under Violentmonkey, where `script install` replaces the
   script with the same name and namespace: replacing the person's own
   needs `--force` too.
+- Under SourceMonkey, an install, uninstall, move or refresh outside a
+  test collection is recorded in the change history as `sm-dev`
+  ([change-history.md](change-history.md#triggers)).
 
 ## Open questions
 

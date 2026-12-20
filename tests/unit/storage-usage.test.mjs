@@ -42,12 +42,15 @@ test('groups icons, GM values, scratch scripts, collections and the rest', () =>
     'scratchFiles:scratch:///a.user.js': {},
     'collection:c1': {},
     collections: ['c1'],
+    historyMeta: { nextId: 3 },
+    'history:0': [{ id: 1 }, { id: 2 }],
     smDebugLogging: true,
   }));
   assert.equal(rows['Site and script icons'].count, '3 icons');
   assert.equal(rows['Stored values'].count, '3 values in 2 scripts');
   assert.equal(rows['Scripts run by sm-dev'].count, '1 script');
   assert.equal(rows['Collections'].count, '1 collection');
+  assert.equal(rows['Change history'].count, '2 entries');
   assert.equal(rows['Other'].bytes, bytes('smDebugLogging', true));
 });
 

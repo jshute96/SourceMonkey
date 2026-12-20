@@ -9,13 +9,14 @@
 
 import {
   addCollection, backfillCollectionDisplayNames, clearScriptValues, createCollection, describeError, importScripts, installScript, migrateCollectionKeysForPage, withoutBodies,
-  type AddCollectionResult, type InstallTarget, type ScriptMeta, type StoredScript,
+  type AddCollectionResult, type ImportRequest, type InstallTarget, type NewCollectionSpec, type ScriptMeta, type StoredScript,
   moveCollection, moveScript, reconcileScriptMembership, removeCollection, removeScript, setCollectionOptions,
   setScriptsEnabled,
 } from './script-store.js';
 import {
   enableWithin, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive,
 } from './script-enablement.js';
+import { isContainerCollection } from './directories.js';
 import { turnOffOtherCopies } from './script-identity.js';
 import { syncRegistrations } from './injector.js';
 import { writeScriptsOn } from './match-index.js';
@@ -35,6 +36,8 @@ import { SHOW_SUGGESTIONS_KEY } from '../suggestions.js';
 import { deleteAllCachedIcons, deleteCachedIcon, ensureCachedIcon, refreshCachedIcon } from './site-icon.js';
 import { startPhaseTimer } from '../phase-timing.js';
 import { WORKER_OP_PORT, type WorkerOpReply, type WorkerOpRequest } from './worker-client.js';
+import { markHistorySeen, type HistoryTrigger } from './change-history.js';
+import { recorded, touchAdded } from './history-recorder.js';
 
 // The settings a page may change: Options, the local copy's Downloads
 // folder, and whether the collections page shows its suggestion box.
@@ -66,15 +69,33 @@ const WORKER_OPS = {
   },
 
   // ---------- Small writes ----------
-  removeScript,
-  removeCollection,
+  removeScript: recorded('remove-script', (rec, id: string) => {
+    rec.scripts.add(id);
+    return removeScript(id);
+  }),
+  // The same removal, once the page has deleted the local copy's file.
+  removeDeletedCopy: recorded('delete-local', (rec, id: string) => {
+    rec.scripts.add(id);
+    return removeScript(id);
+  }),
+  removeCollection: recorded('remove-collection', (rec, id: string) => {
+    rec.collections.add(id);
+    return removeCollection(id);
+  }),
   moveCollection,
   // The moved row, without the bodies a refresh of it would carry.
-  async moveScript(scriptId: string, target: InstallTarget): Promise<ScriptMeta | null> {
+  moveScript: recorded('move-script', async (
+    rec, scriptId: string, target: InstallTarget,
+  ): Promise<ScriptMeta | null> => {
+    rec.scripts.add(scriptId);
     const moved = await moveScript(scriptId, target);
     return moved && 'bodyText' in moved ? withoutBodies(moved as StoredScript) : moved;
-  },
-  createCollection,
+  }),
+  createCollection: recorded('add-collection', async (rec, spec: NewCollectionSpec): Promise<AddCollectionResult> => {
+    const result = await createCollection(spec, (id) => rec.collections.add(id));
+    touchAdded(rec, result);
+    return result;
+  }),
   setCollectionOptions,
   revokeConnectHost,
   forgetDeniedHost,
@@ -114,29 +135,48 @@ const WORKER_OPS = {
   //
   // Whether the script is still there afterwards: a refresh drops a
   // row whose file is gone.
-  async updateScript(scriptId: string, mode: UpdateMode, probe?: ProbePolicy): Promise<boolean> {
-    return (await updateScript(scriptId, mode, probe)) !== null;
+  //
+  // `trigger` is `url` when the collections page is acting on its query
+  // parameters, with the parameter as `triggerDetail`.
+  async updateScript(
+    scriptId: string, mode: UpdateMode, probe?: ProbePolicy, trigger: HistoryTrigger = 'ui',
+  ): Promise<boolean> {
+    return (await updateScript(scriptId, mode, probe, undefined, undefined, trigger)) !== null;
   },
-  async updateCollection(collectionId: string, mode: UpdateMode, probe?: ProbePolicy): Promise<void> {
-    await updateCollection(collectionId, mode, probe);
+  async updateCollection(
+    collectionId: string, mode: UpdateMode, probe?: ProbePolicy, trigger: HistoryTrigger = 'ui', triggerDetail?: string,
+  ): Promise<void> {
+    await updateCollection(collectionId, mode, probe, trigger, triggerDetail);
   },
-  async updateAllCollections(mode: UpdateMode, probe?: ProbePolicy): Promise<void> {
-    await updateAllCollections(mode, probe);
+  async updateAllCollections(
+    mode: UpdateMode, probe?: ProbePolicy, trigger: HistoryTrigger = 'ui', triggerDetail?: string,
+  ): Promise<void> {
+    await updateAllCollections(mode, probe, trigger, triggerDetail);
   },
   // A single script installed (or a `.user.js` added) is checked for a
   // newer version at once, without the page waiting for it.
-  async addCollection(rawPath: string): Promise<AddCollectionResult> {
-    const result = await addCollection(rawPath);
+  addCollection: recorded('add-collection', async (rec, rawPath: string): Promise<AddCollectionResult> => {
+    const result = await addCollection(rawPath, (id) => rec.collections.add(id));
+    touchAdded(rec, result);
+    // A `.user.js` goes into a scripts collection, made for it if needed.
+    if (result && isContainerCollection(result.collection.path)) rec.action = 'install-script';
     probeInstalledScript(result);
     return result;
-  },
-  async installScript(rawLocation: string, target: InstallTarget): Promise<AddCollectionResult> {
+  }),
+  installScript: recorded('install-script', async (
+    rec, rawLocation: string, target: InstallTarget,
+  ): Promise<AddCollectionResult> => {
     const result = await installScript(rawLocation, target);
+    touchAdded(rec, result);
     probeInstalledScript(result);
     return result;
-  },
+  }),
   // A backup file the page read and planned (docs/import.md).
-  importScripts,
+  importScripts: recorded('import', (rec, request: ImportRequest) => importScripts(request, rec)),
+
+  // ---------- Change history ----------
+  // The history page showed every entry up to this id.
+  markHistorySeen,
 
   // ---------- Reads ----------
   // GM values come from the worker's value store, which can hold writes
@@ -149,7 +189,9 @@ const WORKER_OPS = {
 
   // ---------- Local copy and site icons ----------
   // After the page has written the files: it alone can download.
-  registerLocalCopy,
+  registerLocalCopy: recorded('local-copy', (rec, downloadsDir: string, fileName: string) => (
+    registerLocalCopy(downloadsDir, fileName, (id) => rec.collections.add(id))
+  )),
   // One icon row's data URL: cached if still usable, else fetched and
   // cached. `refreshCachedIcon` always fetches (the debug icons page).
   ensureCachedIcon,

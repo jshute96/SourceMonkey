@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SourceMonkey | History</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      /* Full-bleed body; the header bar and `.page-body` (styles.css)
+         each centre their own contents on the shared `--page-width`
+         column. */
+      body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: 1200px; }
+
+      /* ---- Filters ---- */
+      .filters { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+      .filter-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+      .filter-line .spacer { flex: 1 1 auto; }
+      #search { font: inherit; padding: 3px 6px; width: 260px; }
+      /* Fixed width, ellipsised like the Install into dropdown: Chrome
+         sizes the open list to its widest option. */
+      .filter-select { font: inherit; padding: 3px 6px; width: 260px; text-overflow: ellipsis; }
+      /* Script names can be long: this box takes the width left over. */
+      #filter-script { flex: 1 1 260px; min-width: 260px; }
+      .show-copies { display: inline-flex; align-items: center; gap: 5px; }
+      .show-copies:has(:disabled) { color: #999; }
+      .filter-active { border-color: #2563eb; background: #eef4ff; }
+      .filter-menu-btn { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .filter-menu-btn::after { content: " \25BE"; color: #666; }
+      .filter-menu {
+        position: absolute;
+        z-index: 20;
+        min-width: 180px;
+        padding: 6px 0;
+        background: #fff;
+        border: 1px solid #bbb;
+        border-radius: 4px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+      }
+      .filter-menu .menu-links { display: flex; gap: 12px; padding: 2px 12px 6px; border-bottom: 1px solid #eee; margin-bottom: 4px; }
+      .filter-menu label { display: flex; align-items: center; gap: 6px; padding: 3px 12px; white-space: nowrap; cursor: pointer; }
+      .filter-menu label:hover { background: #f2f2f2; }
+      .link-button {
+        height: auto;
+        padding: 0;
+        border: none;
+        background: none;
+        color: #1a56c4;
+        font: inherit;
+        cursor: pointer;
+      }
+      .link-button:hover { text-decoration: underline; }
+      .batch-note { color: #555; }
+
+      /* ---- Entries ---- */
+      .history-empty { color: #777; padding: 1em 0; }
+      /* `clip`, not `hidden`: that would make this the headers' scroll
+         container, and they would stop sticking to the window. */
+      .history-table { border: solid #ccc; border-width: 1px 1px 0 0; border-radius: 4px; overflow: clip; }
+      /* Drawn on the rows, not the table, so they follow the script
+         rows' indent. */
+      .entry-row, .script-row, .section-heading { border-left: 1px solid #ccc; }
+      .history-table > :last-child > :last-child { border-bottom: 1px solid #ccc; }
+      .history-head { position: sticky; top: 0; z-index: 1; background: #fff; font-size: 12.5px; font-weight: 600; }
+      .entry { border-top: 1px solid #c9ccd1; }
+      .history-head + .entry { border-top: none; }
+      .entry-row {
+        display: grid;
+        grid-template-columns: 150px 90px 130px minmax(200px, 1.3fr) minmax(200px, 1fr);
+        gap: 12px;
+        align-items: baseline;
+        padding: 6px 10px 6px 14px;
+        background: #e9ebee;
+      }
+      .history-head .entry-row { background: #c3c8cf; }
+      .entry-time { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #555; white-space: nowrap; }
+      .entry-trigger { color: #555; white-space: nowrap; }
+      .entry-collection { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+      .entry-collection .collection-name { font-weight: 600; overflow-wrap: anywhere; }
+      .entry-summary { color: #444; }
+      .entry-summary .link-button, .entry-summary button { margin-left: 8px; }
+      /* The margin leaves the color off the indent too. */
+      .script-row {
+        display: grid;
+        grid-template-columns: 76px minmax(220px, 1fr) 60px 150px minmax(240px, 1.6fr) 80px;
+        gap: 12px;
+        align-items: baseline;
+        margin-left: 30px;
+        padding: 5px 10px;
+        background: #f8f8f9;
+      }
+      .script-row + .script-row { border-top: 1px solid #ececee; }
+      .history-head .script-row { background: #d9dce1; }
+      .entry .entry-row:hover { background: #e1e4e8; }
+      .entry .script-row:hover { background: #f1f2f4; }
+      .script-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+      .script-name .site-icon { display: inline-flex; gap: 2px; min-width: 16px; align-self: flex-start; margin-top: 2px; }
+      .script-name.gone .name, .script-version.gone { text-decoration: line-through; color: #777; }
+      .script-version { white-space: nowrap; color: #444; overflow: hidden; text-overflow: ellipsis; }
+      .script-message { color: #555; overflow-wrap: anywhere; }
+      .script-message.error, .open-error { color: #b00020; }
+      /* Inline, so the copy button follows the end of a wrapped location. */
+      .script-message .filename-cell { display: inline; }
+      /* The location's padding holds the button's place, and the button
+         is pulled back into it. Otherwise it could wrap to a line of its
+         own: Chrome breaks there even after a non-breaking space. */
+      .script-message .filename-text { padding-right: 25px; }
+      .script-message .copy-btn { font-size: 12px; width: 19px; height: 19px; margin-left: -20px; vertical-align: middle; }
+      .change-badge {
+        display: inline-block;
+        padding: 0 0.45em;
+        border-radius: 3px;
+        font-weight: 600;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .change-added   { background: #dcfce7; color: #166534; }
+      .change-updated { background: #e7eef7; color: #345; }
+      .change-removed { background: #ececec; color: #444; }
+      .change-failed  { background: #ffedd5; color: #c2410c; }
+      .section-heading { padding: 8px 10px 5px 14px; border-top: 1px solid #c9ccd1; color: #2e7d32; font-weight: 600; font-size: 13px; }
+      .history-head + .section-heading { border-top: none; }
+      /* The bar down the left of what's new, over the row colors and the
+         borders between entries. */
+      .is-new { position: relative; }
+      .is-new::before { content: ""; position: absolute; inset: -1px auto 0 0; width: 4px; background: #2e7d32; }
+      .is-new.is-manual::before { background: #a5d6a7; }
+      .history-head + .is-new::before { top: 0; }
+      .readd-error { color: #b00020; font-size: 12px; }
+      .show-all { margin: 10px 14px; }
+    </style>
+  </head>
+  <body>
+    <!--#include glyph-sprite-->
+    <header class="page-header">
+      <div class="page-header-inner">
+        <a class="page-home page-icon-link" href="collections.html" target="_blank"
+           rel="noopener" tabindex="-1" aria-hidden="true">
+          <img class="page-icon" src="icons/icon-48.png" alt="" />
+        </a>
+        <h1><a class="page-home brand" href="collections.html" target="_blank" rel="noopener"
+             title="Open the collections page">SourceMonkey</a><span class="brand"> |</span> History</h1>
+        <div class="page-header-actions">
+          <button id="open-help" type="button" title="Open the SourceMonkey user guide">Help</button>
+          <button id="open-collections" type="button" title="Open the collections page">Collections</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <div class="filters">
+        <div class="filter-line">
+          <input id="search" type="search" placeholder="Search names and locations" />
+          <select id="filter-collection" class="filter-select" title="Show one collection"></select>
+          <select id="filter-script" class="filter-select" title="Show one script"></select>
+          <label class="show-copies" title="Include copies of this script installed from other locations or in other collections">
+            <input id="show-copies" type="checkbox" checked /> Show other copies
+          </label>
+        </div>
+        <div class="filter-line" id="menu-line">
+          <span class="spacer"></span>
+          <span id="batch-note" class="batch-note" hidden>Showing changes made together</span>
+          <button id="clear-filters" type="button">Clear filters</button>
+        </div>
+      </div>
+      <div id="entries"></div>
+    </div>
+    <script src="extension/history.js" type="module"></script>
+  </body>
+</html>

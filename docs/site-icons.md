@@ -174,6 +174,9 @@ is reported when the script loads instead (`checkScriptIcon` in
     already merged, with no globe first and no change of width.
   - Answers are also remembered for the life of the page, so a repaint
     reuses them.
+- **Removed scripts use the cache alone** (`readCachedIcons`),
+  on the history page ([change-history.md](change-history.md)): an
+  expired icon still shows, and nothing is fetched.
 - **Fetching runs in the service worker**, which writes all storage
   ([worker-writes.md](worker-writes.md)). A page that misses its own
   read asks it (`ensureCachedIcon`): the worker answers from a row

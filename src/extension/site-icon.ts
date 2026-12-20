@@ -941,6 +941,45 @@ export async function renderSiteIconInto(
   return fillMergedSlot(slot, targets, inners, painted);
 }
 
+// The cache rows that can hold a script's icon, in the order to try
+// them: its declared icon's, or else its site's, the page's before the
+// origin's as `ensureSiteIcon` looks them up. An inline `data:` icon
+// has no row, so it gives the site's. The change history stores these,
+// to show the icon of a script that is gone.
+export function iconCacheKeys(script: ScriptWithMatching): string[] {
+  const url = declaredIconUrl(script);
+  if (url && !url.startsWith('data:')) return [urlIconKey(url)];
+  const target = representativeMatches(script.matching, 1)[0];
+  if (!target) return [];
+  const probe = pathProbeUrl(target.origin, target.linkUrl);
+  return [...(probe ? [pathIconKey(probe)] : []), siteIconKey(target.origin)];
+}
+
+// The icons cached in those rows, by key. Nothing is fetched: a removed
+// script must not make requests to its sites. An expired icon counts,
+// since nothing here will refresh it.
+export async function readCachedIcons(keys: Iterable<string>): Promise<Map<string, string>> {
+  const wanted = [...new Set(keys)];
+  const out = new Map<string, string>();
+  if (wanted.length === 0) return out;
+  const got = await chrome.storage.local.get(wanted);
+  for (const key of wanted) {
+    const entry = got[key] as SiteIconEntry | undefined;
+    const version = key.startsWith(URL_ICON_KEY_PREFIX) ? undefined : DISCOVERED_ICON_CACHE_VERSION;
+    // Judged as of when it was fetched, so it counts as fresh.
+    const hit = usableCacheHit(entry, version, entry?.fetchedAt);
+    if (hit?.dataUrl) out.set(key, hit.dataUrl);
+  }
+  return out;
+}
+
+// Draw an icon `readCachedIcons` gave, or the globe for null.
+export function renderCachedIcon(slot: HTMLElement, dataUrl: string | null): void {
+  const inner = buildInner(slot, null, '');
+  slot.replaceChildren(inner);
+  showIcon(inner, dataUrl);
+}
+
 // Paint a declared `@icon` into `inner`: at once when this page already
 // knows it, otherwise once it loads.
 async function paintDeclaredIcon(

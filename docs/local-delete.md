@@ -241,7 +241,10 @@ row with it.
    leftover library file is a smaller problem than a half-deleted state.
    The caller shows those messages on the page left behind (see
    [script-viewer.md](script-viewer.md#removed-page)).
-3. Then `removeScript`, which takes the row, its stored values and its logs.
+3. Then `removeDeletedCopy`, the worker op that runs `removeScript` and
+   records a `delete-local` entry in the
+   [change history](change-history.md). `removeScript` takes the row, its
+   stored values and its logs.
 
 ### Why not a refresh
 

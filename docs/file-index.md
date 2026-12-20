@@ -136,7 +136,8 @@ stay directly in `src/` so the extension's URLs have no folder in them.
 | `src/manifest.json` | MV3 extension manifest |
 | `src/parse-sandbox.html` | Sandboxed page (manifest `sandbox.pages`) — the only context allowed `'unsafe-eval'` / `'unsafe-inline'` |
 | `src/offscreen.html` | Offscreen document markup — hosts the sandboxed parse iframe |
-| `src/collections.html` | Collections page markup: header bar with the global switch, Help / Options / Refresh All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
+| `src/collections.html` | Collections page markup: header bar with the global switch, the history bell, Help / Options / Refresh All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
+| `src/history.html` | Change history page markup: header bar, the two filter lines, the entries list |
 | `src/popup.html` | Toolbar popup markup ("Active scripts"): header bar with a ⋯ menu (popup.ts adds the global switch), banners, script area |
 | `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), local search-roots box + file-access banner slot, Downloads-folder field, GitHub auth token, storage-usage table with links to the debug pages |
 | `src/userscript.html` | Userscript viewer markup: header bar, status box (banner + versions panel), controls row, install callout + preview actions, details panel, tab strip, code box, log pane |
@@ -168,6 +169,9 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/install-capture.ts` | Captures http(s) + file:// navigations to `*.user.js` and opens the viewer's preview mode, in a new tab beside a page |
 | `src/extension/collections.ts` | Collections page controller — Add-field routing into the dialog, options gear, render, membership repair, in-place updates, refresh highlights + dropped-row ghosts, repaint-from-storage on change, suggestion box, `?refresh`/`?refresh_local`/`?refresh_file`/`?add` triggers |
 | `src/extension/collection-dialog.ts` | The create / edit collection dialog shared by the collections page and the install page: name / location / local-overrides fields, an inferred Type row, live validation, pre-create readability probe, create/install/move wording |
+| `src/extension/history.ts` | Change history page controller: filters, checkbox menus, the entry and script rows, collapsing, Install and Re-add collection |
+| `src/extension/history-recorder.ts` | Wraps an add, remove, install, move or import so it is recorded in the change history, from reads before and after it |
+| `src/extension/change-history.ts` | The change history's entries: the before/after diff, chunked storage with its cap, the bell's unseen count |
 | `src/extension/refresh-targets.ts` | Picks the collections/scripts a `?refresh_local` or `?refresh_file=<path>` trigger should refresh |
 | `src/extension/popup.ts` | Toolbar popup controller: renders the worker's view, the global and collection switches, script toggles, menus, menu commands, reloads |
 | `src/extension/more-menu.ts` | The ⋯ button and the menu it opens, shared by the toolbar popup and the collections page |
@@ -211,6 +215,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/vendor/fflate.d.ts` | Types for fflate, which the build copies to `dist/vendor/fflate.js` |
 | `src/extension/script-details.ts` | Builds the viewer's curated details `<dl>` — chosen header fields, the resolved provenance rows, and the Collection row's trailing slot — for both modes, plus the removed page's short panel; lends the compare page its Collection cell |
 | `src/extension/details-tooltips.ts` | The one table of tooltip text for the details panel's row labels, plus the mode/site-name lookups |
+| `src/extension/location-cell.ts` | A script's location as a link with a copy button: the viewer's Location row and the history page's rows |
 | `src/extension/copy-button.ts` | The square copy-to-clipboard button beside a path (viewer rows, delete dialog): sprite glyphs, per-button "Copied" flash, text read at click time |
 | `src/extension/script-identity.ts` | Finds other installed copies of a script — match by absolute `fileUrl`, and by `@namespace`+`@name`; the content fingerprint behind the panel's Compare column; the exclusive-enable rule and sweep; the install / move target options |
 | `src/extension/select-open-guard.ts` | Opens a `<select>`'s list on the mouse release, so the click that opens it can't also pick from it |
@@ -472,6 +477,8 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/viewer-select-all.spec.ts` | E2E for the viewer's Ctrl-A: selects exactly the file text from anywhere on the page, or the Log table without its toolbar |
 | `tests/e2e/details-list-fold.spec.ts` | E2E test for the details panel's long-list fold: first items + `(N more)` toggle, expand and fold back |
 | `tests/e2e/change-detection.spec.ts` | Unified change-detection: each collection/scheme combo preserves loadedAt on identical content and bumps it on edits, and only changed rows are written |
+| `tests/e2e/change-history-recording.spec.ts` | E2E: what the change history records for failed adds, sm-dev's commands, imports, page loads and tab focus; sm-dev test collections are left out |
+| `tests/e2e/change-history.spec.ts` | E2E: a URL-launched refresh lights the bell and shows on the history page, Install, Re-add collection, the script filter from the URL |
 | `tests/e2e/rejected-registration.spec.ts` | REJECTED state end to end: a `@match` Chrome refuses stays `ok` but never runs, and every retry re-reports until it's fixed |
 | `tests/e2e/log-level-reset.spec.ts` | A refresh that loads new content resets the WARNING / ERROR badge, keeps the log, and lets the new version's parse diagnostics re-badge it |
 | `tests/e2e/refresh-failed.spec.ts` | Refresh failures (markup response, soft 200-not-a-script, hard 404) keep the prior good copy running with `refreshError`, and land in the script's Log once |
@@ -507,6 +514,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/version-probe.test.mjs` | Unit tests for probe target selection, the outdated verdict, and the staleness gate |
 | `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED status + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
+| `tests/unit/change-history.test.mjs` | Unit tests for the change history: script diff, entries from snapshots, the bell's count, append and retention |
 | `tests/unit/script-sites.test.mjs` | Unit tests for the hosting-site page rewrites, the cross-spelling identity key, and the row's suppression rules |
 | `tests/unit/script-links.test.mjs` | Unit tests for the viewer link helpers: URL/text tokenizer + `// @tag value` line parser + header-marker detectors |
 | `tests/unit/stack-link.test.mjs` | Unit tests for `parseStackRefs` (ref extraction), `displayRefText` (which URLs decode) and `remapStackText` |

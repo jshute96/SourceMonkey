@@ -367,21 +367,6 @@
            left the square hanging low beside the pattern text. */
         align-self: center;
       }
-      /* Location row: path text + a square copy-icon button to its
-         right. min-width:0 lets long paths shrink and wrap rather
-         than blow out the grid column. */
-      .filename-cell {
-        display: flex;
-        align-items: center;
-        gap: 0.4em;
-        min-width: 0;
-      }
-      .filename-text {
-        /* Slash-aware wrap; see h1 above. */
-        overflow-wrap: anywhere;
-        word-break: normal;
-        min-width: 0;
-      }
       /* Local overrides row: one entry per overridden `@require` /
          `@resource`. Same flex shape as the Location cell — it's the
          same kind of value (a path plus its copy button). */

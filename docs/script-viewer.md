@@ -211,7 +211,7 @@ Both name the script the same way, pivoted for where they're read.
 3. **Controls row** (`#meta-row`) — everything that acts on the
    script itself, left to right: the post-install note and **Open on
    `<site>`** (below), a blank space, then the `Enabled` toggle, **Make local copy…**,
-   the trash can, and the **Refresh**
+   **History** ([change-history.md](change-history.md)), the trash can, and the **Refresh**
    circular arrow → `refreshScript(scriptId)`. Installed mode only; preview shows the
    banner + action row in its place (see
    [Preview mode](#preview-mode)).
@@ -340,6 +340,10 @@ Both name the script the same way, pivoted for where they're read.
          `Local overrides` entries). Copies the raw location, not the
          decoded display text; the icon swaps to a checkmark for ~1.2 s
          on success.
+       - Built by `locationCell` in
+         [`src/extension/location-cell.ts`](../src/extension/location-cell.ts),
+         shared with the history page
+         ([change-history.md](change-history.md)).
        - Row omitted if the parent collection row has vanished.
        - Activating the anchor is intercepted in both modes — a plain
          navigation to a `.user.js` URL gets captured — see the Link
@@ -533,8 +537,8 @@ what keeps a wrapping name from dragging it onto the last wrapped line.
 
 - **Why this row and not the controls row above.** Move… is about where
   the script is *filed*, which is what the Collection row says. The
-  controls that act on the script itself — Enabled, Make local copy…, the
-  trash can, the Refresh arrow — are in the row under the
+  controls that act on the script itself — Enabled, Make local copy…,
+  History, the trash can, the Refresh arrow — are in the row under the
   heading.
 
 - No button at all for a directory or manifest script. Its

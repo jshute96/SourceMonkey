@@ -185,6 +185,7 @@ production writes those rows, so it needs no change-event safety net
 | Refresh | collections Refresh, Refresh All, subsets, `?refresh_file`; viewer Refresh and versions update; Options local-roots Save | Port. Includes version probes and the rejection retry |
 | Add / install | collections Add field, the suggestion box, `?add=`, collection dialog; viewer preview Install | Port. Without the rejection retry; a single-script install probes, a whole-collection add doesn't (see [Open](#open)) |
 | Local copy | viewer Make a copy | Page does the downloads (blob URLs), then `registerLocalCopy`: create or find the collection, refresh, enable |
+| Change history | the history page, when its tab is in view | Request (`markHistorySeen`). The worker writes the entries itself, as part of the other operations |
 | Repairs on load | collections `render`: display-name backfill, membership repair | Request: the backfill only when a row lacks a name, the repair without waiting |
 | Legacy key migration | first store read in any context | A page that finds the old index asks the worker, and waits |
 | Site icon cache | icon rendering on collections, viewer, compare; debug icons page | Request to fetch-and-cache (`ensureCachedIcon`; the debug icons page's `refreshCachedIcon` always fetches); pages read cached rows themselves |

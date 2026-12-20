@@ -25,6 +25,7 @@ import { countValues } from './value-store.js';
 import { turnOffOtherCopies } from './script-identity.js';
 import { setCollectionEnabledExclusive } from './script-enablement.js';
 import { managedCollection, managedScript } from './managed-items.js';
+import { recorded, touchAdded } from './history-recorder.js';
 import { mirrorPath } from './local-copy.js';
 import { dataUrlContent, declaredIconFor, localIconFor, siteIconsFor } from './site-icon.js';
 import { localRootsReady, localSearchRoots } from '../local-file-overrides.js';
@@ -33,9 +34,24 @@ import { resolveScriptResource } from '../file-loader.js';
 import {
   canonicalLocation, localFileScope, getAllScriptMetas, getCollection, getCollections, getCollectionWithScriptMeta, getScript, getScriptMeta, installScript, moveScript,
   removeScript, setCollectionOptions, setScriptEnabled, ALREADY_INSTALLED_IN_TARGET, COLLECTION_GONE, SCRIPT_GONE,
-  type StoredCollection,
+  type InstallTarget, type StoredCollection,
 } from './script-store.js';
 import { updateCollection, updateScript } from './script-updater.js';
+
+// The store's changes, recorded in the change history as sm-dev's.
+const installRecorded = recorded('install-script', async (rec, location: string, target: InstallTarget) => {
+  const result = await installScript(location, target);
+  touchAdded(rec, result);
+  return result;
+}, 'sm-dev');
+const removeRecorded = recorded('remove-script', (rec, id: string) => {
+  rec.scripts.add(id);
+  return removeScript(id);
+}, 'sm-dev');
+const moveRecorded = recorded('move-script', (rec, id: string, target: InstallTarget) => {
+  rec.scripts.add(id);
+  return moveScript(id, target);
+}, 'sm-dev');
 
 // Where `script save` writes a file, relative to the script: an http(s)
 // URL laid out as the viewer's local copy does, a `file:` URL by its
@@ -161,7 +177,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
      */
     async refreshScript(id: string): Promise<ScriptRefresh> {
       const before = await scriptRow(id);
-      const after = await updateScript(id, 'manual', 'force');
+      const after = await updateScript(id, 'manual', 'force', undefined, undefined, 'sm-dev');
       if (!after) throw new Error(SCRIPT_GONE);
       return { script: await shownScript(after), updated: after.contentHash !== before.contentHash };
     },
@@ -173,7 +189,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
       if (!before) throw new Error(COLLECTION_GONE);
       // Before the refresh: a removed script's number is retired after it.
       const numbersBefore = await numbers();
-      const after = await updateCollection(id, 'manual');
+      const after = await updateCollection(id, 'manual', undefined, 'sm-dev');
       if (!after) throw new Error(COLLECTION_GONE);
       const numbersAfter = await numbers();
       const prior = new Map(before.scripts.map((s) => [s.id, s]));
@@ -195,7 +211,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
      */
     async installScript(location: string, collectionId: string | null): Promise<ScriptInstall> {
       if (collectionId !== null) await targetContainer(collectionId);
-      const result = await installScript(location, collectionId !== null ? { collectionId } : { schemeDefault: true });
+      const result = await installRecorded(location, collectionId !== null ? { collectionId } : { schemeDefault: true });
       if (!result) {
         // Already there: the one with the same location.
         const canonical = await canonicalLocation(location);
@@ -216,7 +232,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
     async uninstallScript(id: string): Promise<ManagedScript> {
       const script = await containerScript(id);
       const shown = await shownScript(script);
-      await removeScript(id);
+      await removeRecorded(id);
       return shown;
     },
 
@@ -228,7 +244,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
     async moveScript(id: string, collectionId: string): Promise<ScriptEnable> {
       await containerScript(id);
       await targetContainer(collectionId);
-      const moved = await moveScript(id, { collectionId });
+      const moved = await moveRecorded(id, { collectionId });
       if (!moved) throw new Error(ALREADY_INSTALLED_IN_TARGET);
       return shownEnable(moved, true);
     },

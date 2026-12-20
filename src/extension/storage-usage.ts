@@ -15,6 +15,7 @@ import { COLLECTION_PREFIX, COLLECTIONS_INDEX_KEY, SCRIPT_PREFIX } from './struc
 import { BLOB_PREFIX } from './script-blobs.js';
 import { VALUE_PREFIX as GM_VALUE_PREFIX } from './gm-values.js';
 import { isIconCacheKey } from './site-icon.js';
+import { HISTORY_META_KEY, isHistoryKey } from './change-history.js';
 import {
   IMPORT_INFO_KEY_PREFIX,
   isImportedUrl,
@@ -82,6 +83,7 @@ export function summarizeLocalStorage(rows: Record<string, unknown>): UsageRow[]
   let scratch = 0, scratchBytes = 0;
   let imported = 0, importedBytes = 0;
   let collections = 0, collectionBytes = 0;
+  let historyEntries = 0, historyBytes = 0;
   let otherBytes = 0;
   // Blob key → the kind whose size it counts under (the first found).
   const claimed = new Map<string, Kind>();
@@ -150,6 +152,9 @@ export function summarizeLocalStorage(rows: Record<string, unknown>): UsageRow[]
       collectionBytes += bytes;
     } else if (key === COLLECTIONS_INDEX_KEY) {
       collectionBytes += bytes;
+    } else if (isHistoryKey(key)) {
+      if (key !== HISTORY_META_KEY && Array.isArray(value)) historyEntries += value.length;
+      historyBytes += bytes;
     } else {
       otherBytes += bytes;
     }
@@ -176,6 +181,7 @@ export function summarizeLocalStorage(rows: Record<string, unknown>): UsageRow[]
     { label: 'Imported scripts kept only here', count: plural(imported, 'script'), bytes: importedBytes },
     { label: 'Scripts run by sm-dev', count: plural(scratch, 'script'), bytes: scratchBytes },
     { label: 'Collections', count: plural(collections, 'collection'), bytes: collectionBytes },
+    { label: 'Change history', count: plural(historyEntries, 'entry', 'entries'), bytes: historyBytes },
     { label: 'Stored files no script uses', count: plural(unused, 'file'), bytes: unusedBytes },
     { label: 'Other', count: '', bytes: otherBytes },
   ];

@@ -308,6 +308,29 @@
       .toggle-ghost { display: inline-flex; align-items: center; vertical-align: round(calc((1cap - 13px) / 2), 1px); }
       .toggle-ghost input[type="checkbox"] { margin: 0; }
       .script-table tr.row-removed .scheme-chip { opacity: 0.55; }
+      /* The change history's bell. The badge counts unseen background
+         changes, green, or red when one of them failed (the toolbar
+         badge's colors, BADGE_GREEN / BADGE_RED in tab-status.ts). */
+      .history-bell { position: relative; padding: 0 6px; display: inline-flex; align-items: center; }
+      .history-bell svg { width: 18px; height: 18px; fill: none; stroke: #444; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+      .history-bell .bell-badge {
+        position: absolute;
+        top: -6px;
+        right: -7px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        box-sizing: border-box;
+        border-radius: 8px;
+        background: #2e7d32;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 16px;
+        text-align: center;
+      }
+      .history-bell .bell-badge.failed { background: #d32f2f; }
+      .history-bell .bell-badge[hidden] { display: none; }
     </style>
   </head>
   <body>
@@ -329,6 +352,12 @@
           <label class="scripts-switch" title="Turn off script injection">
             <input id="scripts-switch" type="checkbox" class="switch" role="switch" aria-label="Script injection" checked />
           </label>
+          <!-- The change history (history.html). collections.ts paints the
+               count of unseen background changes on it. -->
+          <button id="open-history" class="history-bell" type="button" title="Show the change history" aria-label="Change history">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+            <span class="bell-badge" hidden></span>
+          </button>
           <button id="open-help" type="button" title="Open the SourceMonkey user guide">Help</button>
           <button id="open-options" type="button" title="Open the options page">Options</button>
           <!-- The same elements `setGlyphButton` (src/extension/glyph.ts) builds. -->

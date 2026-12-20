@@ -57,6 +57,12 @@ details live in the topic-specific docs linked below.
   **collection dialog** (`src/extension/collection-dialog.ts`). See
   [storage.md](storage.md). A box above the collections suggests
   collections and scripts to install ([suggestions.md](suggestions.md)).
+- **Change history page** (`src/history.html` + `src/extension/history.ts`) —
+  what changed in the collections and what started each change, with
+  filters. The worker records the entries
+  (`src/extension/change-history.ts`). Opened from the bell on the
+  collections page, a collection's menu and the script viewer. See
+  [change-history.md](change-history.md).
 - **Options page** (`src/options.html` + `src/extension/options.ts`) — small
   settings page: `.user.js` link-capture toggle, suggested-scripts toggle,
   debug-logging toggle, local-file-override search roots, Downloads folder, GitHub auth token

@@ -783,7 +783,7 @@ input[type="checkbox"].switch.small:checked::before { transform: translateX(10px
 }
 
 /* Square icon-only copy-to-clipboard button (src/extension/copy-button.ts), beside
-   a path in the viewer's Location row and the delete dialog's file row.
+   a path: a script's location, or the delete dialog's file row.
    Swaps the copy icon for a checkmark while the .copied class is on it
    (set briefly after a successful clipboard write). */
 .copy-btn {
@@ -807,6 +807,24 @@ input[type="checkbox"].switch.small:checked::before { transform: translateX(10px
 .copy-btn .check-icon { display: none; color: #166534; }
 .copy-btn.copied .copy-icon { display: none; }
 .copy-btn.copied .check-icon { display: block; }
+
+/* A script's location (src/extension/location-cell.ts): path text + a
+   square copy-icon button to its right. min-width:0 lets long paths
+   shrink and wrap rather than blow out the grid column. */
+.filename-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+}
+.filename-text {
+  /* Wraps at a `/` first, then anywhere. */
+  overflow-wrap: anywhere;
+  word-break: normal;
+  min-width: 0;
+}
+a.filename-text { color: inherit; text-decoration: none; }
+a.filename-text:hover { text-decoration: underline; }
 
 /* "deleted" / "modified" chip after a local file path whose file has
    gone or changed on disk since it was read (src/extension/file-changes.ts).

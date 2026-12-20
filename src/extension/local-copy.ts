@@ -613,8 +613,12 @@ export async function makeLocalCopy(request: LocalCopyRequest): Promise<LocalCop
 export async function registerLocalCopy(
   downloadsDir: string,
   fileName: string,
+  // Called with the Downloads collection as soon as it's known, since a
+  // later step can throw.
+  onCollection?: (id: string) => void,
 ): Promise<{ script: ScriptMeta; collection: StoredCollection }> {
-  const collection = await ensureDownloadsCollection(downloadsDir);
+  const collection = await ensureDownloadsCollection(downloadsDir, onCollection);
+  onCollection?.(collection.id);
   const refreshed = await refreshCollection(collection.id);
   const row = refreshed?.scripts.find((s) => s.relativePath === fileName);
   if (!row) throw new Error(COPY_NOT_FOUND_AFTER_REFRESH);
@@ -681,7 +685,9 @@ function savedElsewhere(path: string, asked: string, copiesDir: string | null): 
 // The Downloads collection for `downloadsDir`: the one the setting
 // names, else one already at that directory (adopted), else a new one.
 // Records what it found so the next copy needs no lookup by path.
-export async function ensureDownloadsCollection(downloadsDir: string): Promise<StoredCollection> {
+export async function ensureDownloadsCollection(
+  downloadsDir: string, onCreated?: (id: string) => void,
+): Promise<StoredCollection> {
   const prior = await readDownloadsCopiesSetting();
   const setting: DownloadsCopiesSetting = { downloadsDir, collectionId: prior?.collectionId ?? null };
   const collections = await getCollections();
@@ -695,7 +701,7 @@ export async function ensureDownloadsCollection(downloadsDir: string): Promise<S
       // path-derived name will do; nothing looks this collection up by
       // its name.
       name: collectionNameInUse(DOWNLOADS_COPIES_NAME, collections) ? undefined : DOWNLOADS_COPIES_NAME,
-    });
+    }, onCreated);
     // `createCollection` answers null for a path that is already a
     // collection — which `findDownloadsCollection` just said there
     // wasn't, so another tab beat us to it. Take theirs.

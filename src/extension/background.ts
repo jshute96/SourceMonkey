@@ -153,6 +153,7 @@ import {
   updateCollection,
 } from './script-updater.js';
 import type { ProbePolicy } from '../version-probe.js';
+import type { HistoryTrigger } from './change-history.js';
 import {
   getDirectoryListingFetches,
   isScratchUrl,
@@ -512,7 +513,14 @@ interface SourceMonkeyApi {
   getAllScriptMetas: () => Promise<ScriptMeta[]>;
   // How many times the row cache was read from storage.
   rowCacheLoads: () => number;
-  updateCollection: (id: string, mode: 'manual' | 'opportunistic') => Promise<unknown>;
+  // `trigger` records the refresh in the change history, as a page's
+  // worker op does; left out, a manual refresh isn't recorded.
+  updateCollection: (
+    id: string,
+    mode: 'manual' | 'opportunistic',
+    probe?: ProbePolicy,
+    trigger?: HistoryTrigger | null,
+  ) => Promise<unknown>;
   // `probe` mirrors the production signature: `'force'` is what a real
   // Refresh click passes, and several behaviors key off it (upstream
   // version probes, and retrying a refused registration immediately
@@ -3573,7 +3581,7 @@ async function refreshLocalScriptsOnTab(tabId: number): Promise<void> {
       return;
     }
     dlog(`[SourceMonkey] focus check on tab ${tabId}: ${ids.length} local script(s)`);
-    requestOpportunisticScriptChecks(ids);
+    requestOpportunisticScriptChecks(ids, undefined, 'tab-focus');
   } finally {
     focusChecksInFlight.delete(tabId);
   }
@@ -3791,7 +3799,7 @@ function setupReloadFastPath(
         // session). It still runs, right after the refresh's own write;
         // what changes is that the wrapper is answered without it. See
         // docs/injection.md#reload-fast-path.
-        entry.promise = updateScript(m.id, 'manual', 'if-stale', 'defer', batch).then(
+        entry.promise = updateScript(m.id, 'manual', 'if-stale', 'defer', batch, 'page-load').then(
           (r) => {
             entry.settled = true;
             entry.result = r;

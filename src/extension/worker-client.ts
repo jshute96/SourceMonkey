@@ -87,6 +87,7 @@ export const turnOffOtherCopies = op('turnOffOtherCopies');
 
 // ---------- Small writes ----------
 export const removeScript = op('removeScript');
+export const removeDeletedCopy = op('removeDeletedCopy');
 export const removeCollection = op('removeCollection');
 export const moveCollection = op('moveCollection');
 export const moveScript = op('moveScript');
@@ -108,6 +109,9 @@ export const updateAllCollections = op('updateAllCollections');
 export const addCollection = op('addCollection');
 export const installScript = op('installScript');
 export const importScripts = op('importScripts');
+
+// ---------- Change history ----------
+export const markHistorySeen = op('markHistorySeen');
 
 // ---------- Reads ----------
 export const readScriptValues = op('readScriptValues');

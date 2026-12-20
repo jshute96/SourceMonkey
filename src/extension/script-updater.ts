@@ -51,6 +51,7 @@ import {
   type RefreshBatch,
   type ScriptMeta,
   type StoredScript,
+  type RefreshedCollection,
   type StoredCollection,
 } from './script-store.js';
 import {
@@ -61,7 +62,7 @@ import {
   type ProbePolicy,
   type VersionProbe,
 } from '../version-probe.js';
-import { isContainerCollection } from './directories.js';
+import { isContainerCollection, isSmDevCollection } from './directories.js';
 import { probeVersions } from './version-probe-fetch.js';
 import { mapWithConcurrency, PROBE_SCRIPTS_CONCURRENCY } from './concurrency.js';
 import { describeRefreshError, readRefreshErrors } from './refresh-error.js';
@@ -74,8 +75,21 @@ import { getScriptLogLabel } from './script-log-id.js';
 import { appendScriptLog, logScriptEvent, type AppendLogInput } from './script-log.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
 import { retryRejectedRegistrations } from './injector.js';
+import {
+  collectionRef, diffScripts, newBatchId, recordHistory,
+  type HistoryTrigger, type NewHistoryEntry,
+} from './change-history.js';
 
 export type UpdateMode = 'manual' | 'opportunistic';
+
+// What a check records in the change history (docs/change-history.md).
+// Left out, an opportunistic check is `background` and a manual one is
+// not recorded: pages pass `ui` or `url` through their worker op, and
+// sm-dev's commands pass `sm-dev`.
+function historyTrigger(mode: UpdateMode, trigger: HistoryTrigger | null | undefined): HistoryTrigger | null {
+  if (trigger !== undefined) return trigger;
+  return mode === 'opportunistic' ? 'background' : null;
+}
 
 // Minimum gap between opportunistic checks for the same resource. The
 // 10s figure is a balance: short enough that a user editing a script
@@ -166,7 +180,7 @@ export function gate<T>(
 
 // Separate maps per result type so type inference stays clean.
 const scriptState = new Map<Resource, GateSlot<StoredScript | null>>();
-const collectionState = new Map<Resource, GateSlot<{ collection: StoredCollection; scripts: StoredScript[] } | null>>();
+const collectionState = new Map<Resource, GateSlot<RefreshedCollection | null>>();
 const allCollectionsState = new Map<Resource, GateSlot<unknown>>();
 
 // "all collections" is one global slot, but reuse the same shape so the
@@ -218,10 +232,11 @@ export function updateScript(
   probe: ProbePolicy = 'if-stale',
   parseCheck: ParseCheckMode = 'await',
   batch?: RefreshBatch,
+  trigger?: HistoryTrigger | null,
 ): Promise<StoredScript | null> {
   return gate(
     scriptState, scriptId, mode,
-    () => runScriptCheck(scriptId, mode, probe, parseCheck, batch), null,
+    () => runScriptCheck(scriptId, mode, probe, parseCheck, batch, historyTrigger(mode, trigger)), null,
     getScriptLogLabel(scriptId),
     probe === 'force',
   );
@@ -232,10 +247,12 @@ export function updateCollection(
   collectionId: string,
   mode: UpdateMode,
   probe: ProbePolicy = 'force',
-): Promise<{ collection: StoredCollection; scripts: StoredScript[] } | null> {
+  trigger?: HistoryTrigger | null,
+  triggerDetail?: string,
+): Promise<RefreshedCollection | null> {
   return gate(
     collectionState, collectionId, mode,
-    () => runCollectionCheck(collectionId, mode, probe), null,
+    () => runCollectionCheck(collectionId, mode, probe, historyTrigger(mode, trigger), triggerDetail), null,
     `collection ${collectionId}`,
   );
 }
@@ -244,7 +261,9 @@ export function updateCollection(
 export function updateAllCollections(
   mode: UpdateMode,
   probe: ProbePolicy = 'force',
-): Promise<Map<string, { collection: StoredCollection; scripts: StoredScript[] }>> {
+  trigger?: HistoryTrigger | null,
+  triggerDetail?: string,
+): Promise<Map<string, RefreshedCollection>> {
   // We have to do the cast dance because gate is generic over a single
   // result type and the skip result for "no work done" is just an empty
   // map, not null.
@@ -252,10 +271,10 @@ export function updateAllCollections(
     allCollectionsState,
     ALL_COLLECTIONS_KEY,
     mode,
-    () => runAllCollectionsCheck(mode, probe) as Promise<unknown>,
+    () => runAllCollectionsCheck(mode, probe, historyTrigger(mode, trigger), triggerDetail) as Promise<unknown>,
     new Map(),
     'all collections',
-  ) as Promise<Map<string, { collection: StoredCollection; scripts: StoredScript[] }>>;
+  ) as Promise<Map<string, RefreshedCollection>>;
 }
 
 // ---------- Task wrappers that log lifecycle to the SW console -------
@@ -283,7 +302,8 @@ async function runScriptCheck(
   mode: UpdateMode,
   probe: ProbePolicy,
   parseCheck: ParseCheckMode = 'await',
-  batch?: RefreshBatch,
+  batch: RefreshBatch | undefined,
+  trigger: HistoryTrigger | null,
 ): Promise<StoredScript | null> {
   const prior = await getScriptMeta(scriptId);
   const label = getScriptLogLabel(scriptId);
@@ -300,8 +320,10 @@ async function runScriptCheck(
   // and a `Checking for updates` preamble when there is. The SW console
   // above still brackets the work for anyone watching it live.
   let next: StoredScript | null;
+  let dropped = false;
   try {
     next = await refreshScript(scriptId, {
+      onDropped: () => { dropped = true; },
       recheckFiles: fileRecheckMode(mode),
       parseCheck,
       ...(batch ? { batch } : {}),
@@ -328,6 +350,10 @@ async function runScriptCheck(
   }
   logScriptOutcome(label, prior, next, mode);
   emitScriptOutcomeLog(scriptId, prior, next, mode);
+  // Not awaited: the reload fast path races this promise (see below).
+  // With no row and nothing dropped, something else removed the script
+  // during the check, and recorded that itself.
+  if (trigger && prior && (next || dropped)) void recordScriptCheck(prior, next, trigger);
   // Deliberately NOT awaited. This promise is what the reload
   // fast-path races against a 500 ms window (see
   // docs/injection.md#reload-fast-path) — folding a third-party fetch
@@ -354,7 +380,9 @@ async function runCollectionCheck(
   collectionId: string,
   mode: UpdateMode,
   probe: ProbePolicy,
-): Promise<{ collection: StoredCollection; scripts: StoredScript[] } | null> {
+  trigger: HistoryTrigger | null,
+  triggerDetail: string | undefined,
+): Promise<RefreshedCollection | null> {
   const priorData = await getCollectionWithScriptMeta(collectionId);
   const prior: SourceSnapshot | undefined = priorData
     ? { collection: priorData.collection, scripts: new Map(priorData.scripts.map((s) => [s.id, s])) }
@@ -373,7 +401,7 @@ async function runCollectionCheck(
   // exactly what the split answers.
   const timer = startPhaseTimer(`collection check (${mode})`);
   resetPhaseTotals();
-  let result: { collection: StoredCollection; scripts: StoredScript[] } | null;
+  let result: RefreshedCollection | null;
   try {
     result = await refreshCollection(collectionId, { recheckFiles: fileRecheckMode(mode) });
   } catch (err) {
@@ -391,6 +419,10 @@ async function runCollectionCheck(
   timer.mark('refresh');
   if (result) {
     summarizeCollectionOutcome(label, prior, result, mode);
+    if (trigger && priorData) {
+      const done = result;
+      await recordHistory(() => refreshEntries([[priorData.scripts, done]], trigger, triggerDetail));
+    }
     await runVersionProbes(result.scripts, probe);
     timer.mark('probes');
     timer.note(() => `${probedCount(result.scripts)} of ${result.scripts.length} scripts have a probe target`);
@@ -440,7 +472,9 @@ async function collectionFailureMessage(
 async function runAllCollectionsCheck(
   mode: UpdateMode,
   probe: ProbePolicy,
-): Promise<Map<string, { collection: StoredCollection; scripts: StoredScript[] }>> {
+  trigger: HistoryTrigger | null,
+  triggerDetail: string | undefined,
+): Promise<Map<string, RefreshedCollection>> {
   console.log(`[SourceMonkey] refreshing all collections (${mode})`);
   // Same split as runCollectionCheck: each collection times its own
   // refresh, so what this adds is the work Refresh All does AROUND
@@ -454,7 +488,7 @@ async function runAllCollectionsCheck(
   // updated / 0 added.
   const priorByCollectionId = await snapshotAllCollectionScripts();
   timer.mark('snapshot');
-  let result: Map<string, { collection: StoredCollection; scripts: StoredScript[] }>;
+  let result: Map<string, RefreshedCollection>;
   try {
     result = await refreshAllCollections({ recheckFiles: fileRecheckMode(mode) });
   } catch (err) {
@@ -499,6 +533,14 @@ async function runAllCollectionsCheck(
       refreshed,
       mode,
     );
+  }
+  if (trigger) {
+    const pairs: RefreshPair[] = [];
+    for (const [id, refreshed] of result) {
+      const prior = priorByCollectionId.get(id);
+      if (prior) pairs.push([[...prior.scripts.values()], refreshed]);
+    }
+    await recordHistory(() => refreshEntries(pairs, trigger, triggerDetail));
   }
   const allScripts = [...result.values()].flatMap((r) => r.scripts);
   timer.mark('summarize');
@@ -651,6 +693,58 @@ function logUpToDateAgain(scriptId: string, loadedVersion: string | undefined): 
   logScriptEvent(scriptId, {
     level: 'info', state: 'ok', source: 'version-probe',
     message: `Up to date again (running ${loadedVersion ?? '<none>'})`,
+  });
+}
+
+// ---------- Change history ----------
+
+// A collection's scripts before a refresh, and what the refresh gave.
+type RefreshPair = readonly [
+  readonly ScriptMeta[],
+  { collection: StoredCollection; scripts: readonly ScriptMeta[]; droppedIds?: readonly string[] },
+];
+
+// One `refresh` entry per collection the refresh changed, sharing a
+// batch id when there's more than one (Refresh All). sm-dev's test
+// collections aren't recorded.
+function refreshEntries(
+  pairs: readonly RefreshPair[],
+  trigger: HistoryTrigger,
+  triggerDetail: string | undefined,
+): NewHistoryEntry[] {
+  const out: NewHistoryEntry[] = [];
+  for (const [prior, after] of pairs) {
+    if (isSmDevCollection(after.collection.path)) continue;
+    // A script gone from the result for another reason was removed or
+    // moved by an operation that records it itself.
+    const dropped = new Set(after.droppedIds);
+    const scripts = diffScripts(prior, after.scripts, after.collection.path, trigger)
+      .filter((s) => s.change !== 'removed' || dropped.has(s.scriptId));
+    if (scripts.length === 0) continue;
+    out.push({
+      action: 'refresh', trigger, ...(triggerDetail ? { triggerDetail } : {}),
+      collection: collectionRef(after.collection), scripts,
+    });
+  }
+  if (out.length > 1) {
+    const batch = newBatchId();
+    for (const e of out) e.batch = batch;
+  }
+  return out;
+}
+
+// A one-script check. `next` is null when the check dropped the script,
+// its file being gone.
+async function recordScriptCheck(
+  prior: ScriptMeta,
+  next: StoredScript | null,
+  trigger: HistoryTrigger,
+): Promise<void> {
+  await recordHistory(async () => {
+    const collection = (await getCollections()).find((c) => c.id === prior.collectionId);
+    if (!collection) return [];
+    const after = next ? { collection, scripts: [next] } : { collection, scripts: [], droppedIds: [prior.id] };
+    return refreshEntries([[[prior], after]], trigger, undefined);
   });
 }
 
@@ -1057,7 +1151,7 @@ async function ensureStartupLogsInLogTab(script: ScriptMeta): Promise<void> {
 export function summarizeCollectionOutcome(
   label: string,
   prior: SourceSnapshot | undefined,
-  next: { collection: StoredCollection; scripts: StoredScript[] },
+  next: RefreshedCollection,
   mode: UpdateMode,
 ): void {
   const nextScripts = next.scripts;
@@ -1124,6 +1218,7 @@ function describe(err: unknown): string {
 export function requestOpportunisticScriptChecks(
   scriptIds: string[],
   batch: RefreshBatch = createRefreshBatch(),
+  trigger: HistoryTrigger = 'page-load',
 ): void {
   for (const id of scriptIds) {
     // Swallow rejections — opportunistic work shouldn't ever surface a
@@ -1132,7 +1227,7 @@ export function requestOpportunisticScriptChecks(
     // `'defer'`: navigation-triggered, so it doesn't wait for the parse
     // verdict — and this call and the reload fast path's coalesce onto
     // whichever of them reaches the gate first. See `updateScript`.
-    updateScript(id, 'opportunistic', 'if-stale', 'defer', batch).catch(() => {});
+    updateScript(id, 'opportunistic', 'if-stale', 'defer', batch, trigger).catch(() => {});
   }
 }
 

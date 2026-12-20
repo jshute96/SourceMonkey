@@ -14,6 +14,7 @@ To write and develop your own scripts, see
 - [The script page](#the-script-page)
 - [The toolbar icon and popup](#the-toolbar-icon-and-popup)
 - [Updating scripts](#updating-scripts)
+- [Change history](#change-history)
 - [Backups: export and import](#backups-export-and-import)
 - [Options](#options)
 - [How scripts run](#how-scripts-run)
@@ -111,6 +112,7 @@ SourceMonkey title in the toolbar popup.
 
 - The header at the top of the page has:
   - A switch that turns [script injection off](#turning-script-injection-off).
+  - A bell, which opens the [change history](#change-history).
   - **Help**, which opens this guide.
   - **Options**, which opens the [Options](#options) page.
   - **Refresh All**, which checks all collections for updates.
@@ -278,6 +280,21 @@ also list another location in `@updateURL` or `@downloadURL`.
 
 See [Local development](local-development.md#picking-up-edits-automatically)
 for additional details on working with local scripts.
+
+## Change history
+
+The history page lists the changes to your collections: collections
+added and removed, and scripts added, updated and removed, with their
+versions.
+
+- Open the history page with the bell on the collections page. When there
+  are background changes you haven't seen, the bell is highlighted and
+  shows the count (in red if there's an error).
+- Open the history for one collection or one script from the collection's
+  **⋯** menu or the script page. A script's history includes its other
+  copies, unless you uncheck **Show other copies**.
+- To get back something you removed, use **Install…** on a script or
+  **Re-add collection** on a collection. Both use the original location.
 
 ## Backups: export and import
 
