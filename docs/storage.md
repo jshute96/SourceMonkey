@@ -585,9 +585,6 @@ viewer render. Priority order (highest wins):
   script runs from its cached copy; the last update failed). Ranks
   above the log-derived levels — staleness is a distinct, specific
   signal — but below `INVALID`, which means it can't run at all. Rendered in amber, distinct from red `INVALID`.
-- `REFRESH PENDING` — `pendingUpdate` is set: a new copy is waiting
-  at the script's own URL, and Refresh loads it. Ranks under `REFRESH
-  FAILED` and above `OUTDATED`, which Refresh doesn't fix. Amber.
 - `OUTDATED` — an update probe found a newer `@version` at a URL we
   deliberately don't update from. Same rationale (and same amber) as
   `REFRESH FAILED`, and ranks just under it: a collection we can't reach at

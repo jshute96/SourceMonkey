@@ -964,6 +964,7 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
           unopenable: isStoredTextUrl(script.fileUrl),
           trailing: filenameCopyBtn,
           localFile: collectionPath ? scriptFileTag(script, collectionPath) ?? undefined : undefined,
+          ...(script.pendingUpdate ? { pendingHint: pendingUpdateHint(script.pendingUpdate) } : {}),
           // This href is a `.user.js` URL for nearly every installed
           // script, so a plain navigation would be captured and land
           // the user in a preview of the script they are already
@@ -2063,8 +2064,6 @@ function paintScriptMessage(script: StoredScript): void {
     // No location: `refreshError` means the fetch failed, so there is
     // no new content to point into, and the running copy is fine.
     setMessage(`Refresh failed: ${script.refreshError}`, 'refresh-failed');
-  } else if (script.pendingUpdate) {
-    setMessage(pendingUpdateHint(script.pendingUpdate), 'refresh-pending');
   } else {
     setMessage('');
   }
@@ -3648,7 +3647,7 @@ function renderHeading(
 }
 
 
-function setMessage(text: string, kind: '' | 'error' | 'refresh-failed' | 'refresh-pending' = ''): void {
+function setMessage(text: string, kind: '' | 'error' | 'refresh-failed' = ''): void {
   messageEl.textContent = text;
   messageEl.className = kind ? `message ${kind}` : 'message';
 }

@@ -888,7 +888,7 @@ async function readLocalStandIn(
   return null;
 }
 
-// A stand-in that read, with its modified time for the "modified" chip.
+// A stand-in that read, with its modified time for the edit (`modified`) chip.
 // The time comes from the read itself (`Last-Modified`), in the units a
 // listing of its folder would give.
 function standInRead(localUrl: string, got: FetchedFile): LoadedBytes {

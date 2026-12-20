@@ -48,7 +48,6 @@ import {
   type ScriptMeta,
   type StoredCollection,
 } from './script-store.js';
-import type { PendingUpdate } from '../script-build.js';
 import {
   autoRefresh, createCollection, resolveCollectionFiles, updateAllCollections, updateCollection, updateScript,
   backfillCollectionDisplayNames, moveCollection, reconcileScriptMembership, removeCollection, syncAfterUserScriptsAllowed,
@@ -156,6 +155,7 @@ import {
   markFileChanges,
   manifestToProbe,
   pendingOnDisk,
+  refreshPendingChip,
   refreshPendingHint,
   scriptFileTag,
   syncRefreshPendingChip,
@@ -442,8 +442,6 @@ let currentLogLevels = new Map<string, LogLevel>();
 // only ever appear for scripts whose `@updateURL` / `@downloadURL`
 // points somewhere we don't fetch from — see src/version-probe.ts.
 const currentOutdated = new Map<string, VersionProbe>();
-// Each script's `pendingUpdate`, for the repaint path, as above.
-const currentPending = new Map<string, PendingUpdate>();
 
 // Page-wide {scriptId → why Chrome refused its registration}, mirroring
 // the injector's session-storage map. Drives the REJECTED status; empty
@@ -502,13 +500,8 @@ function applyScriptRowDatasets(
   if (script.refreshError) row.dataset.scriptRefreshError = script.refreshError;
   else delete row.dataset.scriptRefreshError;
   // Counted by the collection's "refresh pending" chip.
-  if (script.pendingUpdate) {
-    row.dataset.scriptPendingUpdate = '';
-    currentPending.set(script.id, script.pendingUpdate);
-  } else {
-    delete row.dataset.scriptPendingUpdate;
-    currentPending.delete(script.id);
-  }
+  if (script.pendingUpdate) row.dataset.scriptPendingUpdate = '';
+  else delete row.dataset.scriptPendingUpdate;
   // The outdated verdict needs the parsed header and the stored probes,
   // neither of which survives as a dataset attribute — record it in the
   // page-wide map instead so the repaint path can look it up by id.
@@ -537,7 +530,6 @@ function statusCellKey(
     refreshError ?? '',
     currentLogLevels.get(scriptId) ?? '',
     currentOutdated.get(scriptId) ?? null,
-    currentPending.get(scriptId) ?? null,
     currentRejections[scriptId] ?? '',
   ]);
 }
@@ -559,9 +551,8 @@ function paintStatusCell(
   const level = currentLogLevels.get(scriptId);
   const outdated = currentOutdated.get(scriptId);
   const rejection = currentRejections[scriptId];
-  const pending = currentPending.get(scriptId);
   const effective = effectiveScriptStatus(
-    { status: storedStatus, refreshError, pendingUpdate: pending }, level, outdated !== undefined,
+    { status: storedStatus, refreshError }, level, outdated !== undefined,
     rejection !== undefined,
   );
   cell.classList.add(`status-${effective}`);
@@ -580,8 +571,6 @@ function paintStatusCell(
     ? rejection
     : effective === 'refresh-failed'
       ? refreshError
-      : effective === 'refresh-pending' && pending
-        ? pendingUpdateHint(pending)
       : effective === 'outdated' && outdated
         ? `Version ${outdated.version} at ${probeLabel(outdated.kinds)}: ${outdated.url}`
         : errorMessage;
@@ -697,8 +686,6 @@ function versionMenuModel(id: string): VersionMenuModel | null {
 function versionPill(script: ScriptMeta): VersionPill | null {
   const outdated = currentOutdated.get(script.id) ?? scriptOutdatedProbe(script);
   const rejection = currentRejections[script.id];
-  // Without `pendingUpdate`: the pill has nothing for REFRESH PENDING,
-  // and would then hide an OUTDATED under it.
   const effective = effectiveScriptStatus(
     { status: script.status, refreshError: script.refreshError },
     currentLogLevels.get(script.id), outdated !== undefined && outdated !== null, rejection !== undefined,
@@ -1394,6 +1381,9 @@ const shownNames = new Map<string, string>();
 function nameCellKey(script: ScriptMeta, localFiles: LocalFileScope): string {
   return JSON.stringify([
     script.relativePath,
+    // The REFRESH PENDING chip after the name shows only the version
+    // found, so a new ETag for the same copy doesn't repaint the cell.
+    script.pendingUpdate ? (script.pendingUpdate.version ?? '') : null,
     script.fileUrl,
     // The header values the name text and its tooltip are built from,
     // raw rather than formatted — comparing the inputs is enough.
@@ -1413,8 +1403,8 @@ function nameCellKey(script: ScriptMeta, localFiles: LocalFileScope): string {
     // on the scope object's property order.
     localFiles.enabled,
     localFiles.collectionPath ?? '',
-    // The size and mtime the name link is tagged with for the
-    // "modified" chip (file-changes.ts): a refresh that re-reads the
+    // The size and mtime the name link is tagged with for the edit
+    // (`modified`) chip (file-changes.ts): a refresh that re-reads the
     // file moves them, and the tag has to move too or the chip would
     // outlive the refresh that applied it.
     script.size,
@@ -1434,9 +1424,6 @@ function forgetScriptsExcept(keep: ReadonlySet<string>): void {
   }
   for (const id of [...currentOutdated.keys()]) {
     if (!keep.has(id)) currentOutdated.delete(id);
-  }
-  for (const id of [...currentPending.keys()]) {
-    if (!keep.has(id)) currentPending.delete(id);
   }
   for (const id of [...statusCellKeys.keys()]) {
     if (!keep.has(id)) statusCellKeys.delete(id);
@@ -2270,8 +2257,8 @@ function fitIconColumns(table: HTMLTableElement, settling: readonly Promise<unkn
   void Promise.allSettled(settling).then(() => setIconColumns(table, widestIconSlot(table)));
 }
 
-// Build (or rebuild) the Name cell's contents: favicon slot and the
-// linked name. Shared with the live in-place
+// Build (or rebuild) the Name cell's contents: favicon slot, the
+// linked name, and a REFRESH PENDING chip for a new copy found online. Shared with the live in-place
 // row update, which re-runs it when a refresh changed something this
 // cell shows — otherwise a script whose `@match` or `@description` was
 // edited keeps the old site's favicon and the old hover text until the
@@ -2318,6 +2305,9 @@ function fillNameCell(
   const tag = scriptFileTag(script, collectionPath);
   if (tag) tagLocalFile(a, tag);
   nameCell.appendChild(a);
+  // A new copy found at an http(s) script's URL, not loaded: the same
+  // chip as a local file's edit.
+  if (script.pendingUpdate) nameCell.appendChild(refreshPendingChip(pendingUpdateHint(script.pendingUpdate)));
   // Record what this cell was drawn from, so the next repaint can skip
   // it unless one of those inputs moved.
   nameCellKeys.set(script.id, nameCellKey(script, localFiles));

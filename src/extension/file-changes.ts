@@ -284,7 +284,10 @@ export async function markFileChanges(
     let anchor: Element = el;
     if (anchor.nextElementSibling?.classList.contains('copy-btn')) anchor = anchor.nextElementSibling;
     const prior = anchor.nextElementSibling;
-    if (prior?.classList.contains(FILE_CHIP_CLASS)) prior.remove();
+    // Only a chip this pass paints: a REFRESH PENDING chip for a new
+    // copy online is the row's own.
+    if (prior?.classList.contains(`${FILE_CHIP_CLASS}-missing`)
+      || prior?.classList.contains(`${FILE_CHIP_CLASS}-modified`)) prior.remove();
     const state = states.get(el);
     const hint = state === 'missing'
       ? el.dataset.missingHint
@@ -294,7 +297,9 @@ export async function markFileChanges(
     if (!hint) continue;
     const chip = document.createElement('span');
     chip.className = `${FILE_CHIP_CLASS} ${FILE_CHIP_CLASS}-${state}`;
-    chip.textContent = state === 'missing' ? 'deleted' : 'modified';
+    // An edit reads as the same chip as the collection's: a refresh
+    // loads it.
+    chip.textContent = state === 'missing' ? 'deleted' : 'refresh pending';
     chip.title = hint;
     anchor.after(chip);
   }
@@ -429,9 +434,14 @@ export function syncRefreshPendingChip(nameEl: HTMLElement, hint: string): void 
     existing.title = hint;
     return;
   }
+  nameEl.appendChild(refreshPendingChip(hint));
+}
+
+// A REFRESH PENDING chip: something changed that a refresh would load.
+export function refreshPendingChip(hint: string): HTMLSpanElement {
   const chip = document.createElement('span');
   chip.className = REFRESH_PENDING_CHIP_CLASS;
   chip.textContent = 'refresh pending';
   chip.title = hint;
-  nameEl.appendChild(chip);
+  return chip;
 }

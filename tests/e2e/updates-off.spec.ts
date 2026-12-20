@@ -108,7 +108,8 @@ test.describe('automatic updates off', () => {
         id: string; pendingUpdate?: { version?: string };
       };
       const id = (await row()).id;
-      const log = async () => (await sm.getScriptLog(id)).map((e) => `${e.state ?? ''}: ${e.message}`);
+      const log = async () => (await sm.getScriptLog(id)).map((e) => e.message);
+      const BACK = 'The script\'s URL has the loaded copy again. No new copy is waiting.';
       const page = await extensionContext.newPage();
       await page.goto(`${fixtureServer.baseUrl}/target.html`);
       await expect(page).toHaveTitle('v1');
@@ -118,8 +119,8 @@ test.describe('automatic updates off', () => {
       await page.reload();
       await expect.poll(async () => (await row()).pendingUpdate?.version).toBe('2');
       await expect(page).toHaveTitle('v1');
-      await expect.poll(log).toContain(`refresh-pending: Version 2 is available at the script's URL. Use Refresh to load it.`);
-      expect(await log()).not.toContain(`: ${NO_CHANGE}`);
+      await expect.poll(log).toContain(`Version 2 is available at the script's URL. Use Refresh to load it.`);
+      expect(await log()).not.toContain(NO_CHANGE);
       // The next check asks about the copy it found, and the server
       // answers that it still has it.
       await sm.clearUpdateRateLimit();
@@ -129,18 +130,23 @@ test.describe('automatic updates off', () => {
 
       const collections = await extensionContext.newPage();
       await collections.goto(`chrome-extension://${extensionId}/collections.html`);
+      // The status stays OK; a chip after the name says what's waiting.
       const status = collections.locator('tr[data-script-id] td.status-cell a');
-      await expect(status).toHaveText('REFRESH PENDING');
-      await expect(status).toHaveAttribute('title', /^Version 2 is available at the script's URL\./);
+      const chip = collections.locator('tr[data-script-id] .file-change-chip-pending');
+      await expect(status).toHaveText('OK');
+      await expect(chip).toHaveText('refresh pending');
+      await expect(chip).toHaveAttribute('title', /^Version 2 is available at the script's URL\./);
       await expect(collections.locator('.collection-display-name .file-change-chip-pending'))
         .toHaveAttribute('title', '1 new version found online. Refresh to load.');
       const viewer = await extensionContext.newPage();
       await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
-      await expect(viewer.locator('.message')).toContainText('Version 2 is available');
+      const viewerChip = viewer.locator('.filename-cell .file-change-chip-pending');
+      await expect(viewerChip).toHaveAttribute('title', /^Version 2 is available/);
 
       // Refresh loads it, and the state goes.
       await sm.updateCollection(added.id, 'manual');
-      await expect(status).toHaveText('OK');
+      await expect(chip).toHaveCount(0);
+      await expect(viewerChip).toHaveCount(0);
       await expect(collections.locator('.collection-display-name .file-change-chip-pending')).toHaveCount(0);
       expect((await row()).pendingUpdate).toBeUndefined();
       await sm.syncNow();
@@ -155,6 +161,7 @@ test.describe('automatic updates off', () => {
         await page.reload();
         await expect.poll(async () => (await row()).pendingUpdate?.version).toBe('3');
         server.setRoute('/live.user.js', scriptText(match, '2'), { etag: '"2"' });
+        const backs = (await log()).filter((e) => e === BACK).length;
         if (clearedBy === 'check') {
           await sm.clearUpdateRateLimit();
           await page.reload();
@@ -162,11 +169,9 @@ test.describe('automatic updates off', () => {
           await sm.updateCollection(added.id, 'manual');
         }
         await expect.poll(async () => (await row()).pendingUpdate).toBeUndefined();
-        await expect(status).toHaveText('OK');
+        await expect(chip).toHaveCount(0);
         await expect(page).toHaveTitle('v2');
-        // The last entry with a state, after the page's own.
-        await expect.poll(async () => (await log()).filter((e) => !e.startsWith(': ')).at(-1) ?? '')
-          .toMatch(/^ok: The script's URL has the loaded copy again\./);
+        await expect.poll(async () => (await log()).filter((e) => e === BACK).length).toBe(backs + 1);
       }
       for (const p of [page, collections, viewer]) await p.close();
     } finally {

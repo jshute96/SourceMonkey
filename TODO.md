@@ -1092,14 +1092,17 @@ See [docs/harness-design.md](docs/harness-design.md).
     most misleading one.
   - `OUTDATED`: an `@updateURL` / `@downloadURL` declares a newer
     `@version` (`versionProbes` on the row).
-  - `REFRESH PENDING` (`pendingUpdate`): a new copy found at an http(s)
-    script's URL while automatic updates are off.
   - `WARNING` / `ERROR`: the script logged at that level this session
     (the Log's `loglevel:` marker).
 
-  One change could add them all, worked out as the collections page
-  does (`effectiveScriptStatus`). It changes what crosses to sm-dev, so
-  bump the `SM_DEV_PROTOCOL` minor.
+  It also doesn't show a web script's `REFRESH PENDING` chip
+  (`pendingUpdate`): a new copy found at its URL while automatic
+  updates are off. sm-dev shows a local file's edit as "modified on
+  disk", which could note it alongside.
+
+  One change could add them all, the statuses worked out as the
+  collections page does (`effectiveScriptStatus`). It changes what
+  crosses to sm-dev, so bump the `SM_DEV_PROTOCOL` minor.
 - **Fold other per-frame lines in the stream, as starts are.** A
   script's `skipped in a frame` and `threw` lines, and its own console
   lines, print once per frame, so on an ad-heavy page they still bury
@@ -1462,11 +1465,11 @@ See [docs/file-changes.md](docs/file-changes.md).
   and to the refresh's skip alike, since both compare the listing's
   whole-second mtime. A content hash would need the read the skip
   exists to avoid.
-- **Showing what changed.** A `MODIFIED` chip says a file differs; a
+- **Showing what changed.** A file's `REFRESH PENDING` chip says it differs; a
   diff against the stored copy is the natural next step, and the
   stored body is already there to diff against.
   - The versions panel's Compare column has this: its `DIFF` button
-    opens the compare page. The `MODIFIED` chip's diff would be the same page
+    opens the compare page. That chip's diff would be the same page
     with the file on disk as one side.
 - **Compare page** (docs/compare.md) follow-ups:
   - Intra-line highlighting: mark the changed span within a replaced

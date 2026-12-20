@@ -44,8 +44,8 @@ Only a Refresh loads a new copy then.
   collections are always on.
 - **`refreshScript` checks it** for a call marked `automatic` (the
   `page-load` and `tab-focus` checks) after reading the collection row.
-  - A local script isn't read at all. Its `MODIFIED` chip and the
-    collection's `refresh pending` chip already show edits, from a
+  - A local script isn't read at all. Its `refresh pending` chip and
+    the collection's already show edits, from a
     listing when the page is shown ([file-changes.md](file-changes.md)).
   - An http(s) script is checked for a new copy without loading it
     (`checkForNewCopy`). A copy that differs from ours, and has a
@@ -64,9 +64,11 @@ Only a Refresh loads a new copy then.
   it doesn't register the script again.
 - **The reload fast path** gets the stored row back, so the wrapper
   runs the copy it has.
-- **What shows**: `REFRESH PENDING` in the Status cell, the viewer's
-  message bar and the Log, and the collection's `refresh pending` chip
-  (*1 new version found online*).
+- **What shows**: a `refresh pending` chip after the script's name on
+  the collections page and after its Location on the script page, the
+  same chip a local file's edit gets. The status is unchanged. The
+  collection's chip counts it (*1 new version found online*), and the
+  Log has an `info` entry.
 - **Not covered**:
   - Scripts that are new to an http(s) manifest, or gone from it, show
     only after a Refresh. A page load doesn't fetch the manifest.

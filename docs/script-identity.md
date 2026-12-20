@@ -290,7 +290,7 @@ the *other* rows.
   sections, the current script's own row included. The refetch is
   per row — each copy re-reads from its own collection — so a
   `sameIdentity` row refreshes as well as a `sameLocation` one, and a
-  row the page marks `modified` always has the button that acts on
+  row the page marks `refresh pending` always has the button that acts on
   it. Duplicating the control at the top of the page is fine: a table
   where one row lacks the control its neighbours have reads as though
   that row could not be refreshed.
@@ -546,7 +546,7 @@ hides it.
 
 - **Compare** says whether a row holds the same loaded code as the copy
   the panel is about: `SAME` (green, Status's OK) or a `DIFF` button
-  (blue — not the `modified` chip's teal, which is a near twin of green
+  (blue — not the `refresh pending` chip's teal, which is a near twin of green
   on this card). A button rather than a coloured word, because a word
   in a column of verdicts did not read as clickable: it opens the
   compare page for that row against the base, in a new tab
@@ -561,7 +561,7 @@ hides it.
     being shown (`previewContent` in `userscript.ts`): its text hash
     plus the parse check's requires.
   - **Loaded, not on disk.** A local file edited since it was read still
-    says Same until it is refreshed; the Location cell's `modified` chip
+    says Same until it is refreshed; the Location cell's `refresh pending` chip
     is what reports the disk.
   - **`BASE`**, uncoloured, on the row being compared against — the
     current row; on a preview the offer row is the reference and reads

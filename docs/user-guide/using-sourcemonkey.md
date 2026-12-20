@@ -133,16 +133,20 @@ which usually has more details.
 | `INVALID` | The script can't run: its headers are bad or missing, a `@require` file didn't load, or it has a syntax error. |
 | `REJECTED` | The script is valid, but Chrome refused to register it. |
 | `REFRESH FAILED` | The last update failed. The script still runs its last good copy. |
-| `REFRESH PENDING` | A new version was found, but automatic updates are off. Refresh to load it. |
 | `OUTDATED` | A newer version of the script is available. See [Updating scripts](#updating-scripts). |
 | `ERROR` / `WARNING` | The script loaded, but it has logged errors or warnings this session. |
 
-For scripts from local disk:
+Chips after a script's name or location show changes that haven't been
+loaded:
 
-- A `DELETED` or `MODIFIED` chip means the file was deleted or changed
-  since SourceMonkey last read it.
-- `REFRESH PENDING` on a collection means files changed on disk since
-  its last refresh.
+- `REFRESH PENDING` means a refresh would load a new version: the
+  local file changed on disk, or a new version was found online while
+  automatic updates are off.
+- `DELETED` means the local file was deleted since SourceMonkey last
+  read it.
+- `REFRESH PENDING` after a collection's name means it has changes
+  that haven't been loaded. This can include scripts that will be
+  added or removed.
 
 ### Reordering, moving and removing scripts
 
@@ -253,7 +257,7 @@ there you can:
 By default, SourceMonkey updates scripts automatically (once per day), and when
 you use a page they run on.
 
-When a script on the current page is running an older version that what's
+When a script on the current page is running an older version than what's
 installed, the toolbar icon turns purple.
 Reload the page to start the new version.
 
@@ -276,8 +280,9 @@ Reload the page to start the new version.
   collections** on the Options page, or in the collection's options.
 
 When automatic updates are off, only a Refresh button loads a new
-version. Scripts show `REFRESH PENDING` on the collections page when
-a new version has been detected but hasn't been installed.
+version. Scripts and collections with changes that haven't been loaded
+show a `REFRESH PENDING` chip on the collections page and the script
+page.
 
 ### Updating scripts manually
 

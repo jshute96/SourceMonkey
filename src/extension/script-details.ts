@@ -553,8 +553,8 @@ interface LoadedFile {
   size?: number;
   // Present exactly when this entry was overridden from local disk.
   localUrl?: string;
-  // The stand-in's listing mtime when it was read, for the "modified"
-  // chip (file-changes.ts).
+  // The stand-in's listing mtime when it was read, for the edit
+  // (`modified`) chip (file-changes.ts).
   fsMtime?: number;
 }
 

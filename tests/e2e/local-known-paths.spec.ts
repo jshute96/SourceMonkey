@@ -125,7 +125,7 @@ test.describe('page-load checks read known paths', () => {
   });
 
   test('the modified time comes from the read, in listing units', async ({ sm }) => {
-    // The "modified" chip compares the stored time with a later listing
+    // The "refresh pending" chip compares the stored time with a later listing
     // of the folder, so a time taken from the read must equal what the
     // listing reports: whole seconds.
     const libPath = writeLib(libDir.path, 'window.__SM_LOCAL = "v1";');

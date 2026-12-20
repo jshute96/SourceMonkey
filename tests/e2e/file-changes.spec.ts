@@ -1,4 +1,4 @@
-// The "deleted" and "modified" chips: a local file a page names that
+// The "deleted" and "refresh pending" chips: a local file a page names that
 // is no longer on disk, or differs from what was read, noticed at
 // paint time rather than on the next refresh — and the collections
 // page's per-collection "refresh pending" chip. Covers the
@@ -67,7 +67,7 @@ test.describe('file-change chips', () => {
     // the old bytes, but the chip says the file has moved on.
     fs.appendFileSync(path.join(scriptsDir.path, 'util.js'), '// edited\n');
     await page.reload();
-    await expect(override.locator(CHIP)).toHaveText('modified');
+    await expect(override.locator(CHIP)).toHaveText('refresh pending');
     await expect(override.locator(CHIP)).toHaveAttribute(
       'title', 'This file has changed on disk. The next refresh will load the new version.',
     );
@@ -87,8 +87,8 @@ test.describe('file-change chips', () => {
     // listing can't agree with the row.
     fs.appendFileSync(path.join(scriptsDir.path, 'main.user.js'), '// edited\n');
     await page.reload();
-    await expect(location.locator(CHIP)).toHaveText('modified');
-    await expect(page.locator('#other-versions td.col-location ' + CHIP)).toHaveText('modified');
+    await expect(location.locator(CHIP)).toHaveText('refresh pending');
+    await expect(page.locator('#other-versions td.col-location ' + CHIP)).toHaveText('refresh pending');
 
     // Then deleted. This is a directory collection, so the hint says
     // the row will go.
@@ -148,7 +148,7 @@ test.describe('file-change chips', () => {
     const rowA = section.locator('tbody tr', { hasText: 'a.user.js' });
     const rowB = section.locator('tbody tr', { hasText: 'b.user.js' });
     await expect(rowA.locator('td.name-cell ' + CHIP)).toHaveText('deleted');
-    await expect(rowB.locator('td.name-cell ' + CHIP)).toHaveText('modified');
+    await expect(rowB.locator('td.name-cell ' + CHIP)).toHaveText('refresh pending');
     await expect(rowB.locator('td.name-cell ' + CHIP)).toHaveAttribute(
       'title', 'This file has changed on disk. The next refresh will load the new version.',
     );
@@ -195,7 +195,7 @@ test.describe('file-change chips', () => {
     // An entry edited: its row is marked, and the collection with it.
     fs.appendFileSync(path.join(scriptsDir.path, 'a.user.js'), '// edited\n');
     await page.reload();
-    await expect(section.locator('tbody tr', { hasText: 'a.user.js' }).locator(CHIP)).toHaveText('modified');
+    await expect(section.locator('tbody tr', { hasText: 'a.user.js' }).locator(CHIP)).toHaveText('refresh pending');
     await expect(section.locator(PENDING)).toHaveAttribute('title', '1 file modified on disk. Refresh to load.');
 
     // The manifest edited too (its new entry exists, so nothing else
@@ -247,7 +247,7 @@ test.describe('file-change chips', () => {
 
     fs.appendFileSync(file, '// edited\n');
     await page.reload();
-    await expect(section.locator('tbody tr').locator(CHIP)).toHaveText('modified');
+    await expect(section.locator('tbody tr').locator(CHIP)).toHaveText('refresh pending');
     // A container is the user's list, not a directory: no collection
     // chip, and the row stays through a refresh with the file gone.
     await expect(section.locator(PENDING)).toHaveCount(0);
@@ -285,12 +285,12 @@ test.describe('file-change chips', () => {
     await page.goto(`chrome-extension://${extensionId}/collections.html`);
     const dirRow = page.locator(`section.collection[data-collection-id="${dir!.id}"] tbody tr`);
     const manRow = page.locator(`section.collection[data-collection-id="${man!.id}"] tbody tr`);
-    await expect(dirRow.locator(CHIP)).toHaveText('modified');
-    await expect(manRow.locator(CHIP)).toHaveText('modified');
+    await expect(dirRow.locator(CHIP)).toHaveText('refresh pending');
+    await expect(manRow.locator(CHIP)).toHaveText('refresh pending');
 
     await sm.updateCollection(dir!.id, 'manual');
     await expect(dirRow.locator(CHIP)).toHaveCount(0);
-    await expect(manRow.locator(CHIP)).toHaveText('modified');
+    await expect(manRow.locator(CHIP)).toHaveText('refresh pending');
     await page.close();
   });
   test('Refresh on the only copy of a deleted file says why the page emptied', async ({

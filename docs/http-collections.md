@@ -251,7 +251,7 @@ collection row is tracked in `TODO.md`.
 - **Scripts in a container can't vanish**: the URL either fetches or
   errors, and the row stays either way — the user added it, so the
   user removes it. (A `file://` one is still stat'ed from its folder's
-  listing, for the skip and for the `deleted` / `modified` chips, but
+  listing, for the skip and for the `deleted` / `refresh pending` chips, but
   a listing that lacks it never drops it.)
 
 ## Unreadable manifest

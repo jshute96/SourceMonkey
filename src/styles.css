@@ -866,12 +866,14 @@ input[type="checkbox"].switch.small:checked::before { transform: translateX(10px
 a.filename-text { color: inherit; text-decoration: none; }
 a.filename-text:hover { text-decoration: underline; }
 
-/* "deleted" / "modified" chip after a local file path whose file has
-   gone or changed on disk since it was read (src/extension/file-changes.ts).
+/* "deleted" / "refresh pending" chip after a local file path whose file
+   has gone or changed on disk since it was read, and "refresh pending"
+   after an http(s) script with a new copy found online
+   (src/extension/file-changes.ts).
    Sized like `.scheme-chip` above but square-cornered like the
    viewer's tab marks, so it reads as a remark on the path rather than
-   a collection kind. Red for a file that isn't there; amber for one
-   that is, but differs from what is loaded. */
+   a collection kind. Red for a file that isn't there; teal for
+   something that differs from what is loaded. */
 .file-change-chip {
   display: inline-block;
   margin-left: 0.5em;
@@ -897,8 +899,9 @@ a.filename-text:hover { text-decoration: underline; }
   word-break: normal;
 }
 .file-change-chip-missing { background: #b91c1c; }
-/* Teal for "differs from what is loaded": a modified file, and the
-   collection whose refresh would pick such changes up. Chosen to be
+/* Teal for "differs from what is loaded": a modified file, a new copy
+   found online, and the collection whose refresh would pick such
+   changes up. Chosen to be
    unlike the amber the FILE-DIR bubble wears, which sits inches away. */
 .file-change-chip-modified,
 .file-change-chip-pending { background: #0f766e; }

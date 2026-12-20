@@ -326,7 +326,7 @@ checks that search:
 - A script with local roots also skips the whole-list `preserve`
   shortcut, so it re-runs resolution every opportunistic refresh — the
   price of edits showing up without a Refresh click.
-- A stand-in's modified time (for the "modified" chip) comes from the
+- A stand-in's modified time (for the "refresh pending" chip) comes from the
   read's `Last-Modified`, which Chrome sets to what the folder's
   listing would report, so it costs no listing.
 
@@ -463,7 +463,7 @@ be silent, so several surfaces say so:
   opportunistic refreshes between edits.
 - **A stand-in that has been deleted or edited but not yet noticed** —
   the row still names it, and holds its old bytes, until the next
-  refresh. A `deleted` or `modified` chip beside the path in the
+  refresh. A `deleted` or `refresh pending` chip beside the path in the
   `Local overrides` row says so (the entry records the file's modified
   time as `fsMtime` for the comparison). See
   [file-changes.md](file-changes.md).

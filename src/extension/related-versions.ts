@@ -24,6 +24,7 @@ import {
   appendWithSlashBreaks,
   displayLocation,
   ENABLE_TITLE,
+  pendingUpdateHint,
   viewerUrl,
   type ScriptStatusView,
 } from '../script-display.js';
@@ -39,7 +40,7 @@ import { getValue } from '../userscript-header.js';
 import { guardSelectOpeningClick } from './select-open-guard.js';
 import { DELETE_FILE_TITLE, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
 import { setGlyphButton } from './glyph.js';
-import { markFileChanges, scriptFileTag, tagLocalFile } from './file-changes.js';
+import { markFileChanges, refreshPendingChip, scriptFileTag, tagLocalFile } from './file-changes.js';
 import { enableTitle, watchSoloModifier } from './solo-click.js';
 import {
   allRelatedRows,
@@ -855,6 +856,7 @@ function locationCell(
       span.appendChild(here);
     }
     td.appendChild(span);
+    appendPendingChip(td, rel);
     return td;
   }
   const a = document.createElement('a');
@@ -863,7 +865,14 @@ function locationCell(
   appendWithSlashBreaks(a, text);
   tagFile(a);
   td.appendChild(a);
+  appendPendingChip(td, rel);
   return td;
+}
+
+// A new copy found at an http(s) copy's URL and not loaded gets the
+// chip a local file's edit gets.
+function appendPendingChip(td: HTMLTableCellElement, rel: RelatedScript): void {
+  if (rel.script.pendingUpdate) td.appendChild(refreshPendingChip(pendingUpdateHint(rel.script.pendingUpdate)));
 }
 
 // What hovering the location adds to what the cell already shows: the

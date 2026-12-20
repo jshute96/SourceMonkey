@@ -22,10 +22,10 @@ SourceMonkey), [local-file-overrides.md](local-file-overrides.md)
 
 | File | Between refreshes | On refresh |
 | --- | --- | --- |
-| Script in a directory collection | `deleted` / `modified` chip | Deleted: row dropped, by the collection refresh or the per-script one. Modified: re-read |
-| Script added on its own, or a manifest entry | `deleted` / `modified` chip | Deleted: `REFRESH FAILED`, keeps running from its last copy. Modified: re-read |
-| Local stand-in for a `@require` / `@resource` | `deleted` / `modified` chip on the Local overrides row | Deleted: remote copy loaded. Modified: re-read. An `info` Log line says so either way |
-| http(s) script or dependency | nothing | `REFRESH FAILED` (a 404 is not proof the file is gone) |
+| Script in a directory collection | `deleted` / `refresh pending` chip | Deleted: row dropped, by the collection refresh or the per-script one. Modified: re-read |
+| Script added on its own, or a manifest entry | `deleted` / `refresh pending` chip | Deleted: `REFRESH FAILED`, keeps running from its last copy. Modified: re-read |
+| Local stand-in for a `@require` / `@resource` | `deleted` / `refresh pending` chip on the Local overrides row | Deleted: remote copy loaded. Modified: re-read. An `info` Log line says so either way |
+| http(s) script or dependency | nothing, or a `refresh pending` chip for a new copy found while automatic updates are off ([updates.md](updates.md#when-automatic-updates-are-off)) | `REFRESH FAILED` (a 404 is not proof the file is gone) |
 
 - A directory collection **mirrors its directory**: a file it no
   longer lists is gone from SourceMonkey too, however many went — an
@@ -52,7 +52,7 @@ SourceMonkey), [local-file-overrides.md](local-file-overrides.md)
   script has been removed because its file was deleted*
   (`refreshShownScript` in `userscript.ts`).
 
-## The `deleted` and `modified` chips
+## The `deleted` and `refresh pending` chips
 
 Every surface that shows a local path paints from storage, which only
 learns about the disk when a refresh lists a directory. Until then the
@@ -67,8 +67,11 @@ page would describe the file as it was last read, so it checks.
   each paint. It lists each distinct parent directory once
   (`probeFiles`) and puts a chip after every tagged element whose file
   is not in its listing (`deleted`) or whose listed size or mtime
-  differ from the row's (`modified`).
-- **`modified` is the refresh's own test.** The comparison is the one
+  differ from the row's (`refresh pending`, state `modified`).
+  - The edit chip reads `refresh pending`, like the collection's: it
+    says a refresh would load something, not only that the file
+    changed.
+- **The edit chip is the refresh's own test.** The comparison is the one
   `canSkip` makes before re-reading a file, so the chip predicts
   exactly what a refresh will re-read — and shares its blind spot: a
   same-size edit within the listing's one-second mtime granularity.
@@ -105,8 +108,8 @@ page would describe the file as it was last read, so it checks.
 ### The collection's `refresh pending` chip
 
 A directory collection on the collections page whose directory differs
-from its rows wears a `refresh pending` chip after its name, in the
-same colour as `modified`. Its tooltip carries the counts
+from its rows wears a `refresh pending` chip after its name, the same
+chip as a file's. Its tooltip carries the counts
 (`refreshPendingHint`): *1 file modified, 1 file deleted, 2 new files
 on disk. Refresh to load.* Only the kinds with a count appear, and the
 chip is absent when nothing differs.

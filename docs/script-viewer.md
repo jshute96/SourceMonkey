@@ -180,7 +180,7 @@ Both name the script the same way, pivoted for where they're read.
    - **Every row refreshes** in the installed viewer, both sections:
      the refetch re-reads that copy from its own collection, so a
      different-URL copy is as refreshable as a same-URL one — and a row
-     wearing a `modified` chip ([file-changes.md](file-changes.md))
+     wearing a `refresh pending` chip ([file-changes.md](file-changes.md))
      always has the button that acts on it, wherever the anchor filed
      it. **Refresh all**, in the first table's header, covers the whole
      panel. A preview offers **Update** (and *Update all*) on same-URL

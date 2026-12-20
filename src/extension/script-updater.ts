@@ -1068,10 +1068,10 @@ export type OutcomeKind = 'check' | 'files' | 'skipped';
 function emitPendingLog(scriptId: string, prior: ScriptMeta | undefined, next: StoredScript, source: string): void {
   const pending = next.pendingUpdate;
   if (pending && pending.hash !== prior?.pendingUpdate?.hash) {
-    logScriptEvent(scriptId, { level: 'info', state: 'refresh-pending', source, message: pendingUpdateHint(pending) });
+    logScriptEvent(scriptId, { level: 'info', source, message: pendingUpdateHint(pending) });
   } else if (!pending && prior?.pendingUpdate && next.contentHash === prior.contentHash) {
     logScriptEvent(scriptId, {
-      level: 'info', state: 'ok', source,
+      level: 'info', source,
       message: 'The script\'s URL has the loaded copy again. No new copy is waiting.',
     });
   }
@@ -1244,11 +1244,11 @@ async function ensureOutdatedInLogTab(script: ScriptMeta): Promise<void> {
   await appendScriptLog(script.id, { ...outdatedLogEntry(probe, loadedVersion), source: 'extension-startup' });
 }
 
-// Restate REFRESH PENDING, with the same wording as the check's own row.
+// Restate a new copy waiting, with the same wording as the check's own row.
 async function ensurePendingInLogTab(script: ScriptMeta): Promise<void> {
   if (!script.pendingUpdate || script.status !== 'ok') return;
   await appendScriptLog(script.id, {
-    level: 'info', state: 'refresh-pending', source: 'extension-startup', message: pendingUpdateHint(script.pendingUpdate),
+    level: 'info', source: 'extension-startup', message: pendingUpdateHint(script.pendingUpdate),
   });
 }
 
