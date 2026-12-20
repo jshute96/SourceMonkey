@@ -29,6 +29,8 @@ Key spaces in `chrome.storage.local`:
 | `"firstRunComplete"`   | `boolean`           | Set once the SW has opened the collections page on install (see [First run](#first-run)). |
 | `"smScriptsOn"`        | `false`             | The global switch: `false` while script injection is off, absent when on (see [script-enablement.md](script-enablement.md#the-global-switch)). |
 | `"smShowSuggestions"`  | `boolean`           | Whether the collections page's suggestion box shows; absent means on (see [suggestions.md](suggestions.md)). |
+| `"smAutoRefresh"`     | `boolean`           | Whether collections are refreshed in the background once a day; absent means on (see [updates.md](updates.md#daily-background-refresh)). |
+| `"smAutoRefreshLast"` | `number`            | When the daily refresh last ran, in epoch ms (see [updates.md](updates.md#when-it-runs)). |
 | `"smLocalFileRoots"`   | `string[]`          | Canonical `file://` directory URLs searched for local stand-ins, in order (see [local-file-overrides.md](local-file-overrides.md)). |
 | `"scratch:<url>"`      | `string`            | The text of a scratch or imported script, keyed by its `scratch:///…` or `imported:///…` location (see [Container collections](#container-collections)). |
 | `"scratchFiles:<url>"` | `Record<ref, PushedFile>` | The `@require` / `@resource` bodies sm-dev pushed with a scratch script, or a backup held for an imported one, by ref; absent when there were none. |
@@ -351,6 +353,9 @@ keys would look like a wiped profile.
   `@require` / `@resource` / `@icon`. Only an explicit `false` disables
   it, so rows persisted before the field existed read as enabled. See
   [local-file-overrides.md](local-file-overrides.md#per-collection-opt-out).
+- `autoRefresh?` — per-collection opt-out of the [daily background
+  refresh](updates.md#daily-background-refresh). Only an explicit `false`
+  disables it.
 - `displayName?` — the name shown on the collections page heading, the
   viewer's Collection row, and the install page's dropdown. Seeded from
   `inferDisplayName(path)` at add time (and backfilled on first read
@@ -1193,10 +1198,10 @@ content, no header) before the refresh that loads it — see
     `{kind: 'newCollection', collection}`. Returns `null` if the collection path
     is already registered.
 - `createCollection(spec)` — what the collection dialog calls.
-  `{kind: 'scripts', name, localFiles?}` writes an empty
-  `container:<uuid>` row; `{kind: 'location', path, name?, localFiles?}`
+  `{kind: 'scripts', name, localFiles?, autoRefresh?}` writes an empty
+  `container:<uuid>` row; `{kind: 'location', path, name?, localFiles?, autoRefresh?}`
   is the directory / manifest / github-dir half of `addCollection` plus
-  the dialog's name and local-overrides choice. Throws when a chosen
+  the dialog's name and options. Throws when a chosen
   name is already in use.
   - Adding a removed collection again (the history page) also gives
     whether it is on and which scripts come in turned off. For a scripts
@@ -1250,7 +1255,7 @@ content, no header) before the refresh that loads it — see
   nothing written. Throws with the reason when the location can't be
   read; returns the script count otherwise (so the dialog can warn
   about an empty directory without refusing it).
-- `setCollectionOptions(id, {displayName?, localFiles?})` — the dialog's
+- `setCollectionOptions(id, {displayName?, localFiles?, autoRefresh?})` — the dialog's
   Save. A blank name on a location collection goes back to the
   inferred one; a chosen name is held unique. `setCollectionLocalFiles`
   remains as a thin wrapper for the test surface.

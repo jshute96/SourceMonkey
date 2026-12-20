@@ -370,7 +370,7 @@ Using one control shouldn't move the rest of the page. Opening something
   `src/styles.css`): the extension icon, the
   `SourceMonkey | <page>` heading, and that page's cross-page
   navigation pushed to the right edge.
-  - Collections carries the global switch, Help, Options, Refresh All and
+  - Collections carries the global switch, the history bell, Help, Options, Refresh All and
     a ⋯ menu; Options carries Help and Collections; the toolbar popup
     carries Open and a ⋯ menu; the viewer carries none.
   - Collections has these controls in its HTML in finished form, glyph

@@ -388,7 +388,8 @@ sourcemonkey-backup-2026-10-17T12-34-56-789Z.zip
       "kind": "directory",
       "location": "/home/me/userscripts",
       "enabled": true,
-      "local_files": true
+      "local_files": true,
+      "auto_refresh": true
     },
     {
       "uuid": "b2e4f6a8-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
@@ -397,7 +398,8 @@ sourcemonkey-backup-2026-10-17T12-34-56-789Z.zip
       "builtin": "http",
       "location": null,
       "enabled": true,
-      "local_files": false
+      "local_files": false,
+      "auto_refresh": true
     }
   ],
   "scripts": [
@@ -437,6 +439,7 @@ Per collection, in the collections page's order:
 | `builtin` | For a built-in scripts collection: `file`, `http` or `github`. Absent otherwise |
 | `enabled` | The collection's on/off |
 | `local_files` | Whether local files stand in for its `@require` / `@resource` URLs |
+| `auto_refresh` | Whether the daily background refresh includes it. Absent means `true` |
 
 Per script, in each collection's order:
 

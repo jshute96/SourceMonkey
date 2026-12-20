@@ -9,6 +9,7 @@
 // everything is read defensively, and one unreadable script becomes a
 // problem to report while the rest still import.
 
+import { togglesFromBackup, type CollectionToggles } from './collection-settings.js';
 import { strFromU8, unzipSync, type Unzipped } from '../vendor/fflate.js';
 import { getValue, parseHeader, type ParsedHeader } from '../userscript-header.js';
 import { distillRequires, distillResources, type PushedFile } from '../external-files.js';
@@ -53,7 +54,7 @@ export interface BackupScript {
 }
 
 // A collection in SourceMonkey's export (`collections` in its manifest).
-export interface BackupCollection {
+export interface BackupCollection extends Required<CollectionToggles> {
   uuid: string;
   name: string;
   kind: 'directory' | 'manifest' | 'scripts';
@@ -63,7 +64,6 @@ export interface BackupCollection {
   // For a built-in scripts collection: the scheme it is the default for.
   builtin?: 'file' | 'http' | 'github';
   enabled: boolean;
-  localFiles: boolean;
 }
 
 export interface ParsedBackup {
@@ -350,7 +350,7 @@ function readZip(bytes: Uint8Array): ParsedBackup {
         kind,
         location: kind === 'scripts' ? null : location,
         enabled: c.enabled !== false,
-        localFiles: c.local_files !== false,
+        ...togglesFromBackup(c),
       };
       if (kind === 'scripts' && (c.builtin === 'file' || c.builtin === 'http' || c.builtin === 'github')) collection.builtin = c.builtin;
       collections.push(collection);

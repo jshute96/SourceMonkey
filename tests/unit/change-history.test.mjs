@@ -281,10 +281,10 @@ test('withinTouched keeps only what an operation touched', () => {
 });
 
 test('a removed collection keeps its settings, and which scripts were off', () => {
-  const collection = { id: 'c1', path: DIR, displayName: 'Mine', enabled: false, localFiles: false };
+  const collection = { id: 'c1', path: DIR, displayName: 'Mine', enabled: false, localFiles: false, autoRefresh: false };
   const snap = new Map([['c1', { collection, scripts: [script('a', { enabled: false })] }]]);
   const [entry] = entriesFromSnapshots(by('remove-collection'), snap, new Map());
-  assert.deepEqual(entry.collection.settings, { enabled: false, localFiles: false });
+  assert.deepEqual(entry.collection.settings, { enabled: false, localFiles: false, autoRefresh: false });
   assert.equal(entry.scripts[0].enabled, false);
 });
 

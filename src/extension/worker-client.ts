@@ -106,6 +106,7 @@ export const syncAfterUserScriptsAllowed = op('syncAfterUserScriptsAllowed');
 export const updateScript = op('updateScript');
 export const updateCollection = op('updateCollection');
 export const updateAllCollections = op('updateAllCollections');
+export const autoRefresh = op('autoRefresh');
 export const addCollection = op('addCollection');
 export const installScript = op('installScript');
 export const importScripts = op('importScripts');

@@ -45,6 +45,7 @@
 // the collection row and leaves every existing script untouched — see
 // that function's docstring for the rationale.
 
+import { togglesGiven, togglesOff, type CollectionToggles } from './collection-settings.js';
 import {
   canonicalCollectionInput,
   containerKind,
@@ -389,6 +390,9 @@ export interface StoredCollection {
   // sitting next to a script should NOT quietly stand in for the
   // library it names.
   localFiles?: boolean;
+  // Per-collection opt-out of the daily background refresh
+  // (src/extension/auto-refresh.ts). Only an explicit `false` disables it.
+  autoRefresh?: boolean;
   // A `file://` manifest's own listing size and mtime at the last
   // successful scan, so a page can tell the manifest was edited without
   // re-reading it (file-changes.ts). Absent for every other kind, and
@@ -1466,12 +1470,11 @@ export function collectionNameInUseMessage(name: string): string {
 }
 
 // What `createCollection` is asked to make.
-export type NewCollectionSpec =
+export type NewCollectionSpec = CollectionToggles & (
   | {
       // A folder of individually installed scripts. Named by the user.
       kind: 'scripts';
       name: string;
-      localFiles?: boolean;
       // For a removed collection added again: the `container:` path it
       // had, so its history and a built-in default still match it; the
       // locations of its scripts, to install again; and the rest as below.
@@ -1486,12 +1489,11 @@ export type NewCollectionSpec =
       path: string;
       // Blank → inferred from the path, as the Add field always did.
       name?: string;
-      localFiles?: boolean;
       // For a removed collection added again: whether it's on, and the
       // locations (`fileUrl`s) of the scripts that come in turned off.
       enabled?: boolean;
       turnedOff?: string[];
-    };
+    });
 
 // Register a new collection from a raw user input — the Add field's
 // one-string entry point. Dispatches by input shape:
@@ -1562,8 +1564,8 @@ export async function createCollection(
         scriptIds: [],
         enabled: spec.enabled !== false,
         displayName: name,
+        ...togglesOff(spec),
       };
-      if (spec.localFiles === false) seed.localFiles = false;
       await writeLocal({
         [COLLECTIONS_INDEX_KEY]: [...collections.map((s) => s.id), id],
         [collectionKey(id)]: seed,
@@ -1620,7 +1622,7 @@ export async function probeCollectionLocation(
 // location, then refresh to populate the scripts.
 async function createLocationCollection(
   path: string,
-  opts: { name?: string; localFiles?: boolean; enabled?: boolean; turnedOff?: string[] },
+  opts: CollectionToggles & { name?: string; enabled?: boolean; turnedOff?: string[] },
   onCreated?: (id: string) => void,
 ): Promise<AddCollectionResult> {
   // Only a name the user actually chose is held to the uniqueness rule.
@@ -1658,8 +1660,8 @@ async function createLocationCollection(
       // any other reader) doesn't briefly see a row whose name only
       // materialises on the next backfill pass.
       displayName: explicitName || inferred,
+      ...togglesOff(opts),
     };
-    if (opts.localFiles === false) seed.localFiles = false;
     const nextIndex = [...collections.map((s) => s.id), id];
     await writeLocal({
       [COLLECTIONS_INDEX_KEY]: nextIndex,
@@ -1884,7 +1886,7 @@ export interface ImportInstall {
 
 // A collection from a SourceMonkey export, made again with its scripts.
 // Its next refresh then loads what its location has now.
-export interface ImportRestore {
+export interface ImportRestore extends CollectionToggles {
   name: string;
   kind: 'directory' | 'manifest' | 'scripts';
   // The folder, manifest or GitHub URL. Null for a scripts collection.
@@ -1892,7 +1894,6 @@ export interface ImportRestore {
   // A built-in scripts collection's scheme.
   builtin?: 'file' | 'http' | 'github';
   enabled: boolean;
-  localFiles: boolean;
   installs: ImportInstall[];
 }
 
@@ -2052,8 +2053,8 @@ async function restoreTarget(restore: Omit<ImportRestore, 'installs'>, now: numb
     scriptIds: [],
     enabled: restore.enabled,
     displayName: restore.name.trim() || inferDisplayName(path),
+    ...togglesOff(restore),
   };
-  if (!restore.localFiles) seed.localFiles = false;
   return seed;
 }
 
@@ -3094,6 +3095,9 @@ export async function reconcileScriptMembership(): Promise<number> {
 // (304 from the server). This keeps "Refresh All" cheap when most
 // scripts are unchanged.
 export interface RefreshOptions {
+  // Refresh All only: the ids of the collections to refresh. All of
+  // them when left out.
+  only?: ReadonlySet<string>;
   // `@require` + `@resource` recheck policy. Defaults to 'all'
   // (explicit-Refresh semantics) so callers that don't care get the
   // conservative behavior. The script-updater passes 'preserve' on
@@ -4248,7 +4252,7 @@ export async function fetchOrSkipInParallel(
 export async function refreshAllCollections(
   opts: RefreshOptions = {},
 ): Promise<Map<string, RefreshedCollection>> {
-  const collections = await getCollections();
+  const collections = (await getCollections()).filter((c) => !opts.only || opts.only.has(c.id));
   // One shared file-fetch cache across every collection in this pass so
   // two scripts (across two collections) referencing the same canonical
   // URL share one fetch. Caller can override by passing their own.
@@ -4595,16 +4599,15 @@ async function applyEnablement(w: EnablementWrite, t: PhaseTimer): Promise<Enabl
 }
 
 // The per-collection settings the collection dialog edits.
-export interface CollectionOptions {
+export interface CollectionOptions extends CollectionToggles {
   // The name shown everywhere. For a scripts collection it is required
   // and must be unique; for a location collection blank means "back to
   // the name inferred from the path".
   displayName?: string;
-  // Per-collection opt-out of local stand-ins. Writing the field only —
-  // nothing is refetched here, because the flag changes what the NEXT
-  // refresh resolves to, and the collections page follows a change with
-  // its own Refresh so the user sees the effect immediately.
-  localFiles?: boolean;
+  // For the toggles, writing the field only — nothing is refetched
+  // here. `localFiles` changes what the NEXT refresh resolves to, and
+  // the collections page follows a change with its own Refresh so the
+  // user sees the effect immediately.
 }
 
 export async function setCollectionOptions(
@@ -4630,7 +4633,7 @@ export async function setCollectionOptions(
       }
       next.displayName = name || inferred;
     }
-    if (options.localFiles !== undefined) next.localFiles = options.localFiles;
+    Object.assign(next, togglesGiven(options));
     await writeLocal({ [collectionKey(id)]: next });
     return next;
   });

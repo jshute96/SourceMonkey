@@ -153,6 +153,7 @@ import {
   updateCollection,
 } from './script-updater.js';
 import type { ProbePolicy } from '../version-probe.js';
+import { AUTO_REFRESH_ALARM, ensureAutoRefreshScheduled, onAutoRefreshAlarm } from './auto-refresh.js';
 import { expireHistory, type HistoryTrigger } from './change-history.js';
 import {
   getDirectoryListingFetches,
@@ -6346,6 +6347,12 @@ chrome.runtime.onStartup.addListener(() => {
   expireHistory().catch((err: unknown) => console.info('[SourceMonkey] could not delete old change history:', err));
 });
 installBlobSweep();
+// The daily background refresh (docs/updates.md#daily-background-refresh).
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== AUTO_REFRESH_ALARM) return;
+  onAutoRefreshAlarm(alarm.scheduledTime).catch((err: unknown) => console.info('[SourceMonkey] automatic refresh failed:', err));
+});
+ensureAutoRefreshScheduled().catch((err: unknown) => console.info('[SourceMonkey] could not schedule the automatic refresh:', err));
 void ensureLogIdsLoaded();
 // Number new scripts and collections before each registration sync
 // registers them, and reconcile the numbers at startup (see

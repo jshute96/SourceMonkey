@@ -271,7 +271,7 @@ test('a script\'s path in its restored collection: given, or worked out for a di
 
 test('a restore takes its collection\'s scripts whatever their match; scripts collections go by name', () => {
   const collections = [
-    { uuid: 'd', name: 'Dir', kind: 'directory', location: '/home/me/s', enabled: false, localFiles: false },
+    { uuid: 'd', name: 'Dir', kind: 'directory', location: '/home/me/s', enabled: false, localFiles: false, autoRefresh: false },
     { uuid: 'w', name: 'Web', kind: 'scripts', location: null, builtin: 'http', enabled: false, localFiles: true },
     { uuid: 'm', name: 'Mine', kind: 'scripts', location: null, enabled: true, localFiles: true },
   ];
@@ -290,7 +290,7 @@ test('a restore takes its collection\'s scripts whatever their match; scripts co
   // Only a directory, manifest or GitHub collection restores, even if asked.
   const request = buildImportRequest(b, plan, new Set(), DEFAULT_CHOICES, { newCollectionName: 'Imported' }, planned, new Set(['d', 'w']));
   assert.deepEqual(request.restores.map((r) => ({ ...r, installs: r.installs.map((i) => [i.name, i.relativePath, i.linkTo, i.values]) })), [
-    { name: 'Dir', kind: 'directory', location: '/home/me/s', enabled: false, localFiles: false,
+    { name: 'Dir', kind: 'directory', location: '/home/me/s', enabled: false, localFiles: false, autoRefresh: false,
       installs: [['InDir', 'a.user.js', undefined, { a: 1 }]] },
   ]);
   assert.deepEqual(request.installs, []);
@@ -304,7 +304,7 @@ test('a restore takes its collection\'s scripts whatever their match; scripts co
   // here, or one made like the backup's. The rest go `into`.
   const named = buildImportRequest(b, plan, new Set([1, 2, 3]), DEFAULT_CHOICES, { newCollectionName: 'Imported' }, planned, new Set(['d']));
   assert.deepEqual(named.named.map((g) => ({ ...g, installs: g.installs.map((i) => [i.name, i.linkTo]) })), [
-    { create: { name: 'Web', kind: 'scripts', location: null, builtin: 'http', enabled: false, localFiles: true },
+    { create: { name: 'Web', kind: 'scripts', location: null, builtin: 'http', enabled: false, localFiles: true, autoRefresh: true },
       installs: [['OnWeb', 'https://example.com/w.user.js']] },
     { collectionId: 'mine-here', installs: [['Kept', undefined]] },
   ]);

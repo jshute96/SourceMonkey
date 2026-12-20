@@ -1,5 +1,5 @@
 // Options page controller. Owns the actual configurable settings
-// (link capture, debug-logging gate, history retention,
+// (automatic refresh, link capture, debug-logging gate, history retention,
 // local-file-override search roots,
 // GitHub auth token), plus a read-only storage-usage table. The
 // per-collection management UI lives on `collections.html` /
@@ -12,6 +12,7 @@ import {
   loadDebugLoggingFlag,
 } from '../debug-log.js';
 import { GITHUB_AUTH_TOKEN_KEY } from '../github-auth.js';
+import { AUTO_REFRESH_KEY } from './collection-settings.js';
 import { INSTALL_CAPTURE_KEY } from './install-capture.js';
 import { SHOW_SUGGESTIONS_KEY } from '../suggestions.js';
 import {
@@ -74,6 +75,7 @@ onNamedTabFocus('options', () => {
 // absent value means, so they share one binder. `defaultValue` is what
 // an unset key reads back as — capture is opt-out, debug logging is
 // opt-in.
+initBooleanSetting('auto-refresh', AUTO_REFRESH_KEY, true);
 initBooleanSetting('capture-userjs', INSTALL_CAPTURE_KEY, true);
 // This page both sets the flag AND reads storage through shared code
 // that logs under it (the storage-read timings in `storage-scan`), so

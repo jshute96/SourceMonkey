@@ -61,7 +61,7 @@ export interface SmApi {
   reconcileScriptMembership(): Promise<number>;
   setCollectionOptions(
     id: string,
-    options: { displayName?: string; localFiles?: boolean },
+    options: { displayName?: string; localFiles?: boolean; autoRefresh?: boolean },
   ): Promise<unknown>;
   removeCollection(id: string): Promise<void>;
   getCollections(): Promise<{

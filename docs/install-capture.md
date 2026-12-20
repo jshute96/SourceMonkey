@@ -479,7 +479,7 @@ path those differ.
 
 ## The option
 
-- Options page: **Capture `.user.js` links**, on by default
+- Options page: **Handle `.user.js` links**, on by default
   (`smCaptureUserJsLinks` in `chrome.storage.local`; absent means on).
 - Turning it off leaves the URL to Chrome, which renders it as source
   text.

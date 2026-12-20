@@ -344,6 +344,8 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 }
 .sm-dialog .dlg-check input { margin: 0; position: relative; top: 1px; flex: 0 0 auto; }
 .sm-dialog .dlg-hint { color: #666; font-size: 0.85em; }
+/* Under the checkbox it goes with, lined up with its text. */
+.sm-dialog .dlg-auto-refresh { margin: 3px 0 10px 19px; line-height: 17px; }
 .sm-dialog .dlg-check.off { opacity: 0.5; cursor: default; }
 .sm-dialog .dlg-error-row {
   display: flex;

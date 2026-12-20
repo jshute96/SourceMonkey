@@ -1,11 +1,14 @@
 // Single entry point for every userscript refresh path.
 //
-// Two trigger modes share the same underlying work (refreshScript /
+// The trigger modes share the same underlying work (refreshScript /
 // refreshCollection / refreshAllCollections in script-store.ts):
 //
 //   - 'manual'        — the user clicked a Refresh button. Always runs.
 //                       Awaited by the caller so the UI can show a
 //                       spinner and react to the result.
+//   - 'scheduled'     — the daily background refresh (auto-refresh.ts).
+//                       Always runs, and re-reads the same files as
+//                       'manual', but logs like 'opportunistic'.
 //   - 'opportunistic' — the SW noticed a page that uses some scripts
 //                       and wants to check whether their source files
 //                       changed on disk. Fire-and-forget. Rate-limited
@@ -13,7 +16,7 @@
 //                       the previous completion, and never concurrent
 //                       for the same resource.
 //
-// In both modes a check that's currently in flight for a resource is
+// In any mode a check that's currently in flight for a resource is
 // shared — a manual click that lands while an opportunistic check is
 // already running awaits that existing promise instead of starting a
 // second pass. This holds PER gate key: the script gate
@@ -80,7 +83,7 @@ import {
   type ChangeOrigin, type HistoryTrigger, type NewHistoryEntry,
 } from './change-history.js';
 
-export type UpdateMode = 'manual' | 'opportunistic';
+export type UpdateMode = 'manual' | 'opportunistic' | 'scheduled';
 
 // What a check records in the change history (docs/change-history.md).
 // Left out, an opportunistic check is `background` and a manual one is
@@ -277,6 +280,19 @@ export function updateAllCollections(
   ) as Promise<Map<string, RefreshedCollection>>;
 }
 
+// The daily background refresh, of the collections `ids`. Its own gate
+// entry, so a Refresh All clicked meanwhile still covers all of them.
+export function refreshInBackground(ids: ReadonlySet<string>): Promise<Map<string, RefreshedCollection>> {
+  return gate<unknown>(
+    allCollectionsState,
+    'scheduled',
+    'scheduled',
+    () => runAllCollectionsCheck('scheduled', 'if-stale', 'background', undefined, ids) as Promise<unknown>,
+    new Map(),
+    'the daily refresh',
+  ) as Promise<Map<string, RefreshedCollection>>;
+}
+
 // ---------- Task wrappers that log lifecycle to the SW console -------
 //
 // Each user-visible check goes through these so the SW console tells
@@ -294,7 +310,7 @@ export function updateAllCollections(
 // preserve the cached entries verbatim and only fetch newly-declared
 // refs — keeping page-load cost bounded.
 function fileRecheckMode(mode: UpdateMode): 'all' | 'preserve' {
-  return mode === 'manual' ? 'all' : 'preserve';
+  return mode === 'opportunistic' ? 'preserve' : 'all';
 }
 
 async function runScriptCheck(
@@ -474,6 +490,8 @@ async function runAllCollectionsCheck(
   probe: ProbePolicy,
   trigger: HistoryTrigger | null,
   triggerDetail: string | undefined,
+  // The collections to refresh, for the daily refresh; all when left out.
+  only?: ReadonlySet<string>,
 ): Promise<Map<string, RefreshedCollection>> {
   console.log(`[SourceMonkey] refreshing all collections (${mode})`);
   // Same split as runCollectionCheck: each collection times its own
@@ -486,11 +504,11 @@ async function runAllCollectionsCheck(
   // Snapshot priors BEFORE the refresh; reading after would just give
   // back the post-refresh state and the summary would always say 0
   // updated / 0 added.
-  const priorByCollectionId = await snapshotAllCollectionScripts();
+  const priorByCollectionId = await snapshotAllCollectionScripts(only);
   timer.mark('snapshot');
   let result: Map<string, RefreshedCollection>;
   try {
-    result = await refreshAllCollections({ recheckFiles: fileRecheckMode(mode) });
+    result = await refreshAllCollections({ recheckFiles: fileRecheckMode(mode), ...(only ? { only } : {}) });
   } catch (err) {
     const msg = describe(err);
     console.info(`[SourceMonkey] refresh all failed: ${msg}`);
@@ -754,8 +772,8 @@ interface SourceSnapshot {
 // Pre-refresh state per collection: the collection row (for its
 // `scanError`, so a still-down collection doesn't re-log) plus its
 // scripts by ID.
-async function snapshotAllCollectionScripts(): Promise<Map<string, SourceSnapshot>> {
-  const collections = await getCollections();
+async function snapshotAllCollectionScripts(only?: ReadonlySet<string>): Promise<Map<string, SourceSnapshot>> {
+  const collections = (await getCollections()).filter((c) => !only || only.has(c.id));
   const entries = await Promise.all(collections.map(async (s) => {
     const data = await getCollectionWithScriptMeta(s.id);
     const scripts = new Map((data?.scripts ?? []).map((sc) => [sc.id, sc]));
@@ -970,9 +988,8 @@ export function emitScriptOutcomeLog(
 //
 // Plain append. A collection that stays unreadable re-logs on each pass,
 // which is honest — every one of those passes really did try to read
-// it. Only reachable from a Refresh / Refresh All click (see the
-// `updateCollection` / `updateAllCollections` callers in
-// collections.ts), so the user asked for each repeat.
+// it. Reached from a Refresh / Refresh All click, and once a day from
+// the background refresh.
 function logCollectionEventToScripts(
   scripts: readonly ScriptMeta[],
   mode: UpdateMode,

@@ -167,10 +167,11 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/background.ts` | Service worker entrypoint; per-tab badge, toolbar click / double click / right-click items and the popup's view + requests, sm:* listener, the pages' `sm:op` worker-ops port, focus-triggered local refresh, the pages' http-read and log-write relays, injector + match-index bootstrap, first-run collections-page open |
 | `src/extension/stall-monitor.ts` | Under debug logging, logs each time the service worker's thread was blocked for over 200 ms |
 | `src/extension/install-capture.ts` | Captures http(s) + file:// navigations to `*.user.js` and opens the viewer's preview mode, in a new tab beside a page |
-| `src/extension/collections.ts` | Collections page controller — Add-field routing into the dialog, options gear, render, membership repair, in-place updates, refresh highlights + dropped-row ghosts, repaint-from-storage on change, suggestion box, `?refresh`/`?refresh_local`/`?refresh_file`/`?add` triggers |
-| `src/extension/collection-dialog.ts` | The create / edit collection dialog shared by the collections page and the install page: name / location / local-overrides fields, an inferred Type row, live validation, pre-create readability probe, create/install/move wording |
+| `src/extension/collections.ts` | Collections page controller — Add-field routing into the dialog, options gear, render, membership repair, in-place updates, refresh highlights + dropped-row ghosts, repaint-from-storage on change, suggestion box, `?refresh`/`?refresh_local`/`?refresh_file`/`?auto_refresh`/`?add` triggers |
+| `src/extension/collection-dialog.ts` | The create / edit collection dialog shared by the collections page and the install page: name / location / options fields, an inferred Type row, live validation, pre-create readability probe, create/install/move wording |
 | `src/extension/history.ts` | Change history page controller: filters, checkbox menus, the entry and script rows, collapsing, Install and Re-add collection |
 | `src/extension/history-recorder.ts` | Wraps an add, remove, install, move or import so it is recorded in the change history, from reads before and after it |
+| `src/extension/collection-settings.ts` | A collection's on/off settings, with their defaults and backup names, and the global automatic refresh setting |
 | `src/extension/change-history.ts` | The change history's entries: the before/after diff, merging nearby changes, chunked storage with its cap, the bell's unseen count |
 | `src/extension/refresh-targets.ts` | Picks the collections/scripts a `?refresh_local` or `?refresh_file=<path>` trigger should refresh |
 | `src/extension/popup.ts` | Toolbar popup controller: renders the worker's view, the global and collection switches, script toggles, menus, menu commands, reloads |
@@ -229,6 +230,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/github-provider.ts` | GitHub-only provider integration: URL parsing, default-branch resolution, blob→raw rewrite, Contents-API recursive dir scanner, per-script raw/display URL builders |
 | `src/extension/structural-keys.ts` | Storage key layout of the collection index, collection and script rows, `touchesStructuralRows`, the active-times key |
 | `src/extension/script-store.ts` | Persistent userscript store (chrome.storage.local) plus load/refresh pipeline, addCollection / createCollection / installScript / moveScript / setCollectionOptions / probeCollectionLocation, refreshAllCollections, the enable write that stamps active times, membership reconcile, first-run flag, legacy `source:*` key migration, the storage format gate |
+| `src/extension/auto-refresh.ts` | The daily background refresh: its alarm, catching up on a missed run, and which collections it covers |
 | `src/extension/script-updater.ts` | Single entry point for refresh; rate-limits opportunistic background checks, and mirrors every load/refresh outcome into the per-script Log |
 | `src/extension/version-probe-fetch.ts` | Fetching half of update probes — reads a probe URL's `@version`, with bounded size, timeout, and fan-out |
 | `src/extension/collection-display.ts` | Collection-display helpers: bubble key (kind + scheme) and its tooltip, per-row scheme chip, display-name inference, name-in-use + reserved-name checks, free-name numbering, manifest flag, anchor id, disabled-collection label |
@@ -487,6 +489,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/refresh-failed.spec.ts` | Refresh failures (markup response, soft 200-not-a-script, hard 404) keep the prior good copy running with `refreshError`, and land in the script's Log once |
 | `tests/e2e/install-capture.spec.ts` | E2E for the `.user.js` capture: preview in a new tab, middle-click, attachments, another manager's page, Install, web pages, option off |
 | `tests/e2e/install-capture-file.spec.ts` | E2E for the `file://` half of the capture: preview takeover, bare-path install + refresh, dedup, bypass paths |
+| `tests/e2e/auto-refresh.spec.ts` | The daily background refresh, run by `?auto_refresh`, and the settings that control it |
 | `tests/e2e/refresh-triggers.spec.ts` | The collections page's `?refresh_local` / `?refresh_file=<path>` triggers, incl. the no-match and bad-shape messages |
 | `tests/e2e/refresh-error.spec.ts` | A refresh that reads fine but can't be saved: the recorded reason, untouched scripts, the rolled-back install, and the page's message + banner |
 | `tests/e2e/file-access-banner.spec.ts` | "File access is disabled." banner with the toggle probe stubbed off: where it appears, where it must not, and that a good Refresh clears it |
@@ -517,6 +520,8 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/version-probe.test.mjs` | Unit tests for probe target selection, the outdated verdict, and the staleness gate |
 | `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED status + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
+| `tests/unit/auto-refresh.test.mjs` | Unit tests for when the daily refresh runs: the window, missed and late runs, no network |
+| `tests/unit/collection-settings.test.mjs` | Unit tests for collection settings' defaults and backup names |
 | `tests/unit/change-history.test.mjs` | Unit tests for the change history: script diff, entries from snapshots, the bell's count, append, merging and retention |
 | `tests/unit/script-sites.test.mjs` | Unit tests for the hosting-site page rewrites, the cross-spelling identity key, and the row's suppression rules |
 | `tests/unit/script-links.test.mjs` | Unit tests for the viewer link helpers: URL/text tokenizer + `// @tag value` line parser + header-marker detectors |

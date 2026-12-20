@@ -88,7 +88,7 @@ Fork, GitHub, your own disk or anywhere else), SourceMonkey redirects the link
 to open the install page for that script.
 
 To let Chrome handle these links instead (for example, when another
-userscript manager installs them), turn off **Capture .user.js links**
+userscript manager installs them), turn off **Handle .user.js links**
 on the [Options](#options) page.
 
 ## Script install page
@@ -249,10 +249,16 @@ there you can:
 
 ## Updating scripts
 
-SourceMonkey doesn't update scripts automatically in the background.
-It checks for updates when you click a Refresh button, load a page, or
-switch to a tab:
+SourceMonkey checks for updates once per day, and when you click a
+Refresh button, load a page, or switch to a tab:
 
+- **Once per day**, SourceMonkey refreshes your collections in the
+  background. The bell on the collections page shows when something
+  changed.
+  - To turn this off, uncheck **Refresh automatically** on the Options
+    page.
+  - To exclude one collection, edit it and uncheck **Allow automatic
+    refresh**.
 - **Refresh buttons** check for updates right away:
   - **Refresh All**, on the collections page, checks all collections.
   - A collection's refresh button checks that collection.
@@ -325,7 +331,9 @@ The **Options** page can be opened from the collections page or the toolbar cont
 
 Options include:
 
-- **Capture .user.js links**: open SourceMonkey's
+- **Refresh automatically**: refresh collections in the background
+  once per day. See [Updating scripts](#updating-scripts).
+- **Handle .user.js links**: open SourceMonkey's
   [install page](#script-install-page) when you open a
   `.user.js` link. Turn this off to have Chrome show the file instead.
 - **Show suggested scripts**: show the box of suggested scripts and

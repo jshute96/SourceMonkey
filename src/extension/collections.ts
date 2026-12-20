@@ -49,7 +49,7 @@ import {
   type StoredCollection,
 } from './script-store.js';
 import {
-  createCollection, updateAllCollections, updateCollection, updateScript,
+  autoRefresh, createCollection, updateAllCollections, updateCollection, updateScript,
   backfillCollectionDisplayNames, moveCollection, reconcileScriptMembership, removeCollection, syncAfterUserScriptsAllowed,
   removeDeletedCopy, removeScript, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive, setScriptsOn,
   writeSetting,
@@ -251,7 +251,7 @@ async function paintHistoryBell(): Promise<void> {
   const { entries } = await readHistory(seenId);
   const { count, failed } = unseenChanges(entries, seenId);
   bellBadge.hidden = count === 0;
-  bellBadge.textContent = count > 99 ? '99+' : String(count);
+  bellBadge.textContent = count === 0 ? '' : count > 99 ? '99+' : String(count);
   bellBadge.classList.toggle('failed', failed);
   historyBell.title = count === 0
     ? 'Show the change history'
@@ -1436,6 +1436,9 @@ function forgetScriptsExcept(keep: ReadonlySet<string>): void {
 //     noticed) plus any individually-added local script it names.
 // See src/extension/refresh-targets.ts for the selection rules.
 //
+// `?auto_refresh` does what the daily background refresh would do now,
+// which is nothing if automatic refresh is off.
+//
 // `?add=<path-or-url>` does the equivalent of typing the value
 // into the Add field and clicking Add. Validates the input;
 // shows an error if it doesn't look like an absolute path or URL.
@@ -1475,6 +1478,11 @@ async function bootstrap(): Promise<void> {
   if (params.has('refresh')) {
     await onRefreshAll('refresh');
     scrubQueryParams(['refresh']);
+  }
+  // The daily background refresh, run now: for trying it out, and tests.
+  if (params.has('auto_refresh')) {
+    await onAutoRefresh();
+    scrubQueryParams(['auto_refresh']);
   }
   const addArg = params.get('add');
   if (addArg !== null) {
@@ -2874,6 +2882,19 @@ async function onRefreshCollection(id: string, btn: HTMLButtonElement): Promise<
     await refreshAndHighlight([id], 'collection refresh', () => updateCollection(id, 'manual'));
   } finally {
     setGlyphButtonBusy(btn, false, REFRESH_COLLECTION_LABELS);
+  }
+}
+
+// What it changes shows as it would for a daily refresh that ran with
+// this page open: the rows repaint and the bell lights.
+async function onAutoRefresh(): Promise<void> {
+  setRefreshAllBusy(true);
+  try {
+    console.info(`[SourceMonkey] automatic refresh: ${await autoRefresh()}`);
+  } catch (err) {
+    console.info('[SourceMonkey] automatic refresh failed', err);
+  } finally {
+    setRefreshAllBusy(false);
   }
 }
 

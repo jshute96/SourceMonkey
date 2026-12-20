@@ -21,7 +21,6 @@ import { isSmDevCollection } from './location-kinds.js';
 import { isRelativeRef, mirrorPath, relativeRefPath } from './local-copy.js';
 import { dataUrlContent, ensureIconForUrl } from './site-icon.js';
 import {
-  collectionUsesLocalFiles,
   getCollectionWithScripts,
   getCollections,
   isCollectionEnabled,
@@ -30,6 +29,7 @@ import {
   type StoredScript,
 } from './script-store.js';
 import { readScriptValues } from './worker-client.js';
+import { togglesToBackup, type BackupToggles } from './collection-settings.js';
 import { buildZip, type ZipEntry } from './zip-writer.js';
 
 export const EXPORT_FORMAT = 'sourcemonkey-export';
@@ -65,14 +65,13 @@ export interface ExportPlan {
 
 // ---------- Manifest shape ----------
 
-interface ManifestCollection {
+interface ManifestCollection extends BackupToggles {
   uuid: string;
   name: string;
   kind: 'directory' | 'manifest' | 'scripts';
   location: string | null;
   builtin?: 'file' | 'http' | 'github';
   enabled: boolean;
-  local_files: boolean;
 }
 
 interface ManifestScript {
@@ -141,7 +140,7 @@ function manifestCollection(collection: StoredCollection): ManifestCollection {
     kind,
     location: kind === 'scripts' ? null : collection.path,
     enabled: isCollectionEnabled(collection),
-    local_files: collectionUsesLocalFiles(collection),
+    ...togglesToBackup(collection),
   };
   const builtin = containerKind(collection.path);
   if (builtin) out.builtin = builtin;

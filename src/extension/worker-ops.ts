@@ -37,6 +37,8 @@ import { deleteAllCachedIcons, deleteCachedIcon, ensureCachedIcon, refreshCached
 import { startPhaseTimer } from '../phase-timing.js';
 import { WORKER_OP_PORT, type WorkerOpReply, type WorkerOpRequest } from './worker-client.js';
 import { deleteHistory, HISTORY_RETENTION_KEY, markHistorySeen, type HistoryTrigger } from './change-history.js';
+import { runAutoRefresh } from './auto-refresh.js';
+import { AUTO_REFRESH_KEY } from './collection-settings.js';
 import { recorded, touchAdded } from './history-recorder.js';
 
 // The settings a page may change: Options, the local copy's Downloads
@@ -45,7 +47,7 @@ import { recorded, touchAdded } from './history-recorder.js';
 // the worker does.
 const SETTING_KEYS: readonly string[] = [
   INSTALL_CAPTURE_KEY, DEBUG_LOGGING_KEY, LOCAL_ROOTS_KEY, GITHUB_AUTH_TOKEN_KEY, DOWNLOADS_COPIES_KEY,
-  SHOW_SUGGESTIONS_KEY, HISTORY_RETENTION_KEY,
+  SHOW_SUGGESTIONS_KEY, HISTORY_RETENTION_KEY, AUTO_REFRESH_KEY,
 ];
 
 const WORKER_OPS = {
@@ -153,6 +155,9 @@ const WORKER_OPS = {
   ): Promise<void> {
     await updateAllCollections(mode, probe, trigger, triggerDetail);
   },
+  // What the daily refresh does, now, for `collections.html?auto_refresh`.
+  // Answers with what it did, to log.
+  autoRefresh: runAutoRefresh,
   // A single script installed (or a `.user.js` added) is checked for a
   // newer version at once, without the page waiting for it.
   addCollection: recorded('add-collection', async (rec, rawPath: string): Promise<AddCollectionResult> => {

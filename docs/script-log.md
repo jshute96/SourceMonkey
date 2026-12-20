@@ -153,7 +153,7 @@ Load pipeline (service-worker side, never carries a `tabId`):
 | Source | Emitted by | Means |
 | --- | --- | --- |
 | `manual-refresh` | `emitScriptOutcomeLog` | The user clicked Refresh / Refresh All. |
-| `background-refresh` | same | An opportunistic check, triggered by a page navigation. |
+| `background-refresh` | same | An opportunistic check, triggered by a page navigation, or the daily background refresh. |
 | `add` | `emitInitialLoadLog` | The script was installed: the install line, and a failure on its first load. |
 | `extension-startup` | `ensureLoadStateInLogTab`, `ensureOutdatedInLogTab` | Restated after a browser restart — see below. |
 | `parser` | `ensureStartupLogsInLogTab`, the refresh paths, and `emitInitialLoadLog` | Parse-time diagnostics from `script.startupLogs`: at install, when new content lands, restated on a manual no-change refresh, and replayed at boot. |

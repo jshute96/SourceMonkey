@@ -82,16 +82,20 @@
       <div id="settings" class="settings">
         <h2 class="settings-heading">Settings</h2>
         <label class="settings-row">
-          <input id="capture-userjs" type="checkbox" />
-          <span>Capture <code>.user.js</code> links</span>
+          <input id="auto-refresh" type="checkbox" />
+          <span>Refresh automatically</span>
         </label>
         <p class="settings-hint">
-          Opening a <code>.user.js</code> link (or a <code>.user.js</code>
-          file on this computer) shows SourceMonkey's install prompt
-          instead of leaving it to Chrome, which just shows the file's
-          source rather than offering to install it. On by default. Turn
-          this off to get Chrome's stock behavior back, including for
-          local files.
+          Scripts and collections will be refreshed in the background once per day.<br />
+          A collection can be excluded in that collection's options.
+        </p>
+        <label class="settings-row">
+          <input id="capture-userjs" type="checkbox" />
+          <span>Handle <code>.user.js</code> links</span>
+        </label>
+        <p class="settings-hint">
+          Opening a <code>.user.js</code> link redirects to SourceMonkey's script install page.<br />
+          If disabled, Chrome opens the URL and shows the script.
         </p>
         <label class="settings-row">
           <input id="show-suggestions" type="checkbox" />

@@ -309,13 +309,13 @@
       .history-bell svg { width: 18px; height: 18px; fill: none; stroke: #444; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
       .history-bell .bell-badge {
         position: absolute;
-        top: -6px;
-        right: -7px;
+        bottom: -4px;
+        right: -3px;
         min-width: 16px;
         height: 16px;
         padding: 0 4px;
         box-sizing: border-box;
-        border-radius: 8px;
+        border-radius: 4px;
         background: #2e7d32;
         color: #fff;
         font-size: 10px;
@@ -348,7 +348,7 @@
           </label>
           <!-- The change history (history.html). collections.ts paints the
                count of unseen background changes on it. -->
-          <button id="open-history" class="history-bell" type="button" title="Show the change history" aria-label="Change history">
+          <button id="open-history" class="history-bell" type="button" title="Show the change history" aria-label="Show the change history">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
             <span class="bell-badge" hidden></span>
           </button>

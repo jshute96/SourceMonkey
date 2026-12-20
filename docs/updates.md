@@ -27,7 +27,8 @@ Every collection kind already auto-updates from where it was installed:
 
 Both run on manual Refresh and opportunistically when a matching page
 loads (rate-limited; see `UPDATE_MIN_INTERVAL_MS` in
-`script-updater.ts`). So a local edit and a published update both land
+`script-updater.ts`), and once a day in the [background
+refresh](#daily-background-refresh). So a local edit and a published update both land
 without the user doing anything.
 
 ## Focus-triggered refresh
@@ -146,6 +147,53 @@ inside that window is a no-op.
 - **It doesn't reload anything.** The page keeps running the old body
   until the user reloads — see [TODO.md](../TODO.md) for the auto-reload
   idea this is the conservative half of.
+
+## Daily background refresh
+
+`src/extension/auto-refresh.ts` refreshes collections once a day with
+nobody watching.
+
+- **Settings**: both are on unless turned off.
+  - **Refresh automatically** on the Options page (`smAutoRefresh`).
+  - **Allow automatic refresh** in each collection's dialog
+    (`StoredCollection.autoRefresh`).
+- **What it refreshes**: the collections that allow it, including ones
+  that are turned off, like Refresh All. sm-dev's test collections are
+  skipped.
+- **How**: the `scheduled` update mode.
+  - It re-reads `@require` and `@resource` files, like Refresh All.
+  - It makes an extension call every 20 seconds, so that Chrome doesn't
+    stop the worker during a long download ([worker-writes.md](worker-writes.md)).
+  - It stays quiet in the script Logs when nothing changed, like a
+    page-load check.
+- **What it changes** is recorded in the [change
+  history](change-history.md) as a background refresh, which lights the
+  bell.
+
+### When it runs
+
+- **At a random time from 2 to 6 a.m.**, local time, chosen anew each
+  day. One alarm (`auto-refresh`) holds the next run.
+- **A missed run is made up** 5 minutes after Chrome starts or the
+  computer wakes.
+  - `smAutoRefreshLast` is the time of the last run. If a window has
+    started since then and there is no alarm, one was missed.
+  - Chrome may also keep the alarm and fire it late. A late alarm is put
+    off for 5 minutes.
+- **With no network**, it tries again every 30 minutes. Otherwise every
+  script from the web would be recorded as failed.
+- **While automatic refresh is off**, the alarm still fires and counts as
+  a run. Turning it on later then doesn't look like a missed run.
+
+### Running it now
+
+`collections.html?auto_refresh` does what the scheduled run would do at
+that moment, for debugging and tests.
+
+- It does nothing if automatic refresh is off, no collection allows it,
+  or there is no network. The outcome is logged to the page's console and
+  the worker's.
+- It doesn't change the schedule.
 
 ## Probe: what `@updateURL` / `@downloadURL` claim
 

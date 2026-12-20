@@ -55,8 +55,9 @@ Each script becomes a `BackupScript`:
 | `collection`, `relativePath` | SM: its collection's uuid, and its path in a directory, manifest or GitHub collection (`relative_path`) |
 
 - SM's collections are read too, as `BackupCollection`s: name, kind,
-  location, built-in scheme, enabled and local-files flags. One of a
-  kind this importer doesn't know is left out.
+  location, built-in scheme, enabled, local-files and
+  automatic-refresh flags. One of a kind this importer doesn't know is
+  left out.
 
 - An empty store means the values were left out (TM writes `{}` when
   storage is unchecked), so it is read as none, never as "clear them".
@@ -133,8 +134,8 @@ their collections ([below](#scripts-collections)).
   4. A user's scripts collection with the same name, ignoring case.
 - **Only one that isn't here is restored** (`restorable`). One that is
   shows as Already exists ([below](#collections-here)).
-- A restored collection takes its name, kind, location and local-files
-  flag from the backup. Its enabled flag too, with the Directory
+- A restored collection takes its name, kind, location, local-files flag
+  and automatic-refresh flag from the backup. Its enabled flag too, with the Directory
   collections section's Enabled state on; otherwise it is on.
 - **All its scripts go into it,** whatever they match here, from the
   backup's text, each at its `relativePath`: the path the collection's
@@ -181,7 +182,7 @@ made again (`updatable`, then `additions` in the request).
   request):
   - The one here it matches (rules 1, 3 and 4 above), or
   - One made like the backup's: its name, built-in scheme, local-files
-    flag, and its enabled flag with the New section's Enabled state on.
+    and automatic-refresh flags, and its enabled flag with the New section's Enabled state on.
 - This is offered only when every new script has such a collection.
   Otherwise, as from TM or VM, they all go into one picked collection.
 - Existing scripts stay where they are installed.

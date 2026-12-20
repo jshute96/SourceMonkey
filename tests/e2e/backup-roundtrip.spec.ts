@@ -73,7 +73,7 @@ async function snapshot(sm: Sm, getServiceWorker: GetSw): Promise<unknown> {
   const rows = await sw.evaluate(async () => {
     const all = await chrome.storage.local.get(null);
     const index = (all['collections'] ?? []) as string[];
-    return index.map((id) => all[`collection:${id}`]) as { id: string; path: string; enabled: boolean; displayName?: string; localFiles?: boolean }[];
+    return index.map((id) => all[`collection:${id}`]) as { id: string; path: string; enabled: boolean; displayName?: string; localFiles?: boolean; autoRefresh?: boolean }[];
   });
   const out = [];
   for (const c of rows) {
@@ -94,6 +94,7 @@ async function snapshot(sm: Sm, getServiceWorker: GetSw): Promise<unknown> {
       path: c.path.startsWith('container:') && !/^container:(file|http|github)$/.test(c.path) ? 'container:*' : c.path,
       enabled: c.enabled !== false,
       localFiles: c.localFiles !== false,
+      autoRefresh: c.autoRefresh !== false,
       scripts: list,
     });
   }
@@ -146,7 +147,7 @@ test.describe('backup round trip', () => {
     write(manifestDir, 'script_manifest.json', JSON.stringify({ scripts: [{ path: './m1.user.js' }, { path: 'sub/m2.user.js' }] }));
     const manifest = (await sm.addCollection(path.join(manifestDir.path, 'script_manifest.json')))!;
     await sm.setCollectionEnabled(manifest.id, false);
-    await sm.setCollectionLocalFiles(manifest.id, false);
+    await sm.setCollectionOptions(manifest.id, { localFiles: false, autoRefresh: false });
 
     // A GitHub folder.
     const github = (await sm.addCollection(GH_TREE))!;

@@ -95,7 +95,7 @@ test('the manifest comes first, with collections and per-script fields', () => {
   assert.equal(m.format, 'sourcemonkey-export');
   assert.equal(m.exported_at, 5000);
   assert.deepEqual(m.collections, [{
-    uuid: 'c-1', name: '/home/me/s', kind: 'directory', location: '/home/me/s', enabled: true, local_files: true,
+    uuid: 'c-1', name: '/home/me/s', kind: 'directory', location: '/home/me/s', enabled: true, local_files: true, auto_refresh: true,
   }]);
   assert.deepEqual(m.scripts, [{
     path: 'A/A.user.js', uuid: 'id-1', collection: 'c-1', location: '/home/me/s/a.user.js', enabled: true, relative_path: 'a.user.js',
@@ -103,12 +103,12 @@ test('the manifest comes first, with collections and per-script fields', () => {
 });
 
 test('a built-in scripts collection has no location and names its kind', () => {
-  const c = { id: 'c-2', path: 'container:http', scriptIds: ['id-1'], enabled: true, localFiles: false };
+  const c = { id: 'c-2', path: 'container:http', scriptIds: ['id-1'], enabled: true, localFiles: false, autoRefresh: false };
   const s = script({ collectionId: 'c-2', relativePath: 'https://e.com/a.user.js', fileUrl: 'https://e.com/a.user.js' });
   const m = jsonOf(plan([{ collection: c, scripts: [s] }]), 'script_manifest.json');
   assert.deepEqual(m.collections[0], {
     uuid: 'c-2', name: 'Scripts from web', kind: 'scripts', location: null,
-    enabled: true, local_files: false, builtin: 'http',
+    enabled: true, local_files: false, auto_refresh: false, builtin: 'http',
   });
   assert.equal(m.scripts[0].location, 'https://e.com/a.user.js');
 });

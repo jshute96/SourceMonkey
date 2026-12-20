@@ -313,7 +313,7 @@ test.describe('change history', () => {
     const beta = (await sm.getCollectionWithScripts(added.id))!.scripts.find((s) => s.relativePath === 'b.user.js')!;
     await sm.setScriptEnabled(beta.id, false);
     await sm.setCollectionEnabled(added.id, false);
-    await sm.setCollectionLocalFiles(added.id, false);
+    await sm.setCollectionOptions(added.id, { localFiles: false, autoRefresh: false });
 
     const history = await extensionContext.newPage();
     await history.goto(`chrome-extension://${extensionId}/history.html`);
@@ -324,7 +324,7 @@ test.describe('change history', () => {
     await history.getByRole('button', { name: 'Re-add collection' }).click();
     await expect(history.locator('.entry')).toHaveCount(2);
     const [back] = await sm.getCollections();
-    expect(back).toMatchObject({ path: dir.path, enabled: false, localFiles: false });
+    expect(back).toMatchObject({ path: dir.path, enabled: false, localFiles: false, autoRefresh: false });
     const scripts = (await sm.getCollectionWithScripts(back.id))!.scripts;
     expect(scripts.map((s) => [s.relativePath, s.enabled]).sort()).toEqual([['a.user.js', true], ['b.user.js', false]]);
     await history.close();

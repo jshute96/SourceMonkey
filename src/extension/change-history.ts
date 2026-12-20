@@ -13,6 +13,7 @@
 // - Recording never throws into the change it describes: a history
 //   write that fails is reported to the worker's console and dropped.
 
+import { readToggles, type CollectionToggles } from './collection-settings.js';
 import { assertWorkerContext } from '../run-context.js';
 import { getValue } from '../userscript-header.js';
 import { scriptDisplayName } from '../script-display.js';
@@ -85,9 +86,8 @@ export interface CollectionRef {
   location: string;
 }
 
-export interface CollectionSettings {
+export interface CollectionSettings extends CollectionToggles {
   enabled?: boolean;
-  localFiles?: boolean;
 }
 
 export interface HistoryEntry {
@@ -182,7 +182,7 @@ export function collectionRef(collection: StoredCollection): CollectionRef {
 }
 
 function collectionSettings(collection: StoredCollection): CollectionSettings {
-  return { enabled: isCollectionEnabled(collection), localFiles: collection.localFiles !== false };
+  return { enabled: isCollectionEnabled(collection), ...readToggles(collection) };
 }
 
 function headerValue(script: ScriptMeta, tag: string): string | undefined {

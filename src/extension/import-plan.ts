@@ -4,6 +4,7 @@
 // the page reads the rows, and the worker applies the request it builds
 // (`importScripts` in script-store.ts).
 
+import { readToggles } from './collection-settings.js';
 import { compareVersions } from '../version-compare.js';
 import { getValue, type ParsedHeader } from '../userscript-header.js';
 import { identityKey, locationKey } from './script-keys.js';
@@ -410,7 +411,7 @@ export function buildImportRequest(
     const installs = c.scripts.map((i) => ({ ...installItem(plan[i].script, choices.restore, undefined), relativePath: restorePath(plan[i].script, bc)! }));
     const restore: ImportRestore = {
       name: bc.name, kind: bc.kind, location: bc.location,
-      enabled: choices.restore.enabled ? bc.enabled : true, localFiles: bc.localFiles, installs,
+      enabled: choices.restore.enabled ? bc.enabled : true, ...readToggles(bc), installs,
     };
     if (bc.builtin) restore.builtin = bc.builtin;
     restores.push(restore);
@@ -443,7 +444,7 @@ export function buildImportRequest(
         group = c.here ? { collectionId: c.here.id, installs: [] } : {
           create: {
             name: bc.name, kind: 'scripts', location: null, ...(bc.builtin ? { builtin: bc.builtin } : {}),
-            enabled: choices.new.enabled ? bc.enabled : true, localFiles: bc.localFiles,
+            enabled: choices.new.enabled ? bc.enabled : true, ...readToggles(bc),
           },
           installs: [],
         };

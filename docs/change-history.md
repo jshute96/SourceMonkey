@@ -7,9 +7,10 @@ added and removed, and scripts added, updated, moved and removed.
 
 ## Goals
 
-- **See what background work changed.** A future auto-refresh feature
-  will update scripts with nobody watching. The history shows what it
-  did, and a bell on the collections page counts its new changes.
+- **See what background work changed.** The [daily background
+  refresh](updates.md#daily-background-refresh) updates scripts with
+  nobody watching. The history shows what it did, and a bell on the
+  collections page counts its new changes.
 - **Get removed things back.** A removed script or collection keeps its
   entry, with the location it came from, so it can be added again.
 - **Look up a script's past.** When a version arrived, and from where.
@@ -51,6 +52,7 @@ interface HistoryEntry {
     settings?: {
       enabled?: boolean;
       localFiles?: boolean;
+      autoRefresh?: boolean;
     };
   };
   scripts: ScriptChange[]; // newest first; empty only for a collection
@@ -155,7 +157,7 @@ badge's tooltip.
 | `trigger` | Started by |
 |-----------|------------|
 | `ui` | A click on an extension page or the popup |
-| `background` | The recheck of some scripts after an extension update, and the future scheduled refresh |
+| `background` | The [daily background refresh](updates.md#daily-background-refresh), including one started by `collections.html?auto_refresh`, and the recheck of some scripts after an extension update |
 | `tab-focus` | A tab running a local script coming to the front ([updates.md](updates.md#focus-triggered-refresh)) |
 | `page-load` | The local check when a page loads ([injection.md](injection.md#reload-fast-path)) |
 | `url` | A URL launch from a script or skill: `collections.html?refresh`, `?refresh_local`, `?refresh_file=` |
@@ -281,8 +283,8 @@ the latest change:
 - **A removed collection** gets **Re-add collection**, which calls
   `createCollection` with its location and old name, while no
   collection has that location.
-  - The collection's on/off and local files settings come back too, and
-    scripts that were off stay off.
+  - The collection's on/off, local files and automatic refresh settings
+    come back too, and scripts that were off stay off.
   - If a directory or manifest can't be read, nothing is added. The page shows the
     reason beside the button, which can be used again.
   - A scripts collection has no location of its own. It is added with its
@@ -317,7 +319,8 @@ the latest change:
 - **Collections page header: a bell button**, left of Help.
   - It shows a count of the unseen script changes made by background
     refreshes. A refresh that updated 3 scripts and failed on 1 adds 4. The
-    count is a badge in the toolbar badge's colors (`BADGE_GREEN` and
+    count is a badge at the bottom right, as on the toolbar icon, in the
+    same colors (`BADGE_GREEN` and
     `BADGE_RED` in `src/extension/tab-status.ts`).
   - The badge is green, or red when the latest change to one of those
     scripts is `failed`.

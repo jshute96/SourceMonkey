@@ -50,7 +50,8 @@ import { MANIFEST_FILENAME } from '../collection-scan.js';
 import { collectionSupportsLocalFiles } from '../local-file-overrides.js';
 import { dlog } from '../debug-log.js';
 import { previewUrl } from '../script-display.js';
-import { openExtensionTab } from './page-links.js';
+import { AUTO_REFRESH_KEY, readAutoRefresh } from './collection-settings.js';
+import { namedPageUrl, openExtensionTab, openNamedTab } from './page-links.js';
 import { setGlyphButton, setGlyphButtonLabel } from './glyph.js';
 import { makeCopyButton } from './copy-button.js';
 import { isAbsolutePath, isFileUrl, isHttpUrl, isManifestCollection, pathToFileUrl } from '../file-locations.js';
@@ -159,6 +160,9 @@ interface DialogElements {
   name: HTMLInputElement;
   typeBubble: HTMLElement;
   typeHint: HTMLElement;
+  autoRefresh: HTMLInputElement;
+  autoRefreshGlobal: HTMLElement;
+  autoRefreshWill: HTMLElement;
   localFilesLabel: HTMLLabelElement;
   localFiles: HTMLInputElement;
   localFilesHint: HTMLElement;
@@ -238,6 +242,31 @@ function buildDialog(): DialogElements {
   form.appendChild(typeRow);
 
   form.appendChild(el('span', 'dlg-label', 'Options'));
+  const autoRefreshLabel = el<HTMLLabelElement>('label', 'dlg-check');
+  const autoRefresh = el<HTMLInputElement>('input');
+  autoRefresh.type = 'checkbox';
+  autoRefresh.id = 'collection-dialog-auto-refresh';
+  autoRefreshLabel.append(autoRefresh, el('span', undefined, 'Allow automatic refresh'));
+  // Both settings decide whether it is refreshed, so this shows the
+  // other one and the result. Outside the label, since it has a link.
+  const autoRefreshNote = el<HTMLElement>('div', 'dlg-hint dlg-auto-refresh');
+  const autoRefreshGlobal = el<HTMLElement>('b');
+  const optionsLink = el<HTMLAnchorElement>('a', undefined, 'global options page');
+  optionsLink.href = namedPageUrl('options');
+  optionsLink.onclick = (event) => {
+    event.preventDefault();
+    void openNamedTab('options');
+  };
+  const autoRefreshWill = el<HTMLElement>('b');
+  const willLine = el<HTMLElement>('div');
+  willLine.append('This collection ', autoRefreshWill, '.');
+  const globalLine = el<HTMLElement>('div');
+  globalLine.append('Automatic refresh is ', autoRefreshGlobal, ' on the ', optionsLink, '.');
+  autoRefreshNote.append(globalLine, willLine);
+  const options = el<HTMLElement>('div', 'dlg-collection-options');
+  form.appendChild(options);
+  options.append(autoRefreshLabel, autoRefreshNote);
+
   const localFilesLabel = el<HTMLLabelElement>('label', 'dlg-check');
   const localFiles = el<HTMLInputElement>('input');
   localFiles.type = 'checkbox';
@@ -247,7 +276,7 @@ function buildDialog(): DialogElements {
   const localFilesHint = el<HTMLElement>('span', 'dlg-hint');
   localText.appendChild(localFilesHint);
   localFilesLabel.append(localFiles, localText);
-  form.appendChild(localFilesLabel);
+  options.appendChild(localFilesLabel);
 
   // The message and its optional action sit side by side in one row, so
   // the offer and the reason for it read as one thing. The button is a
@@ -277,7 +306,7 @@ function buildDialog(): DialogElements {
   document.body.appendChild(dialog);
   return {
     dialog, form, title, locationLabel, locationRow, location, copyLocation, openLocation, name, typeBubble, typeHint,
-    localFilesLabel, localFiles, localFilesHint, error, errorAction, cancel, ok,
+    autoRefresh, autoRefreshGlobal, autoRefreshWill, localFilesLabel, localFiles, localFilesHint, error, errorAction, cancel, ok,
   };
 }
 
@@ -332,6 +361,8 @@ async function runDialog(
   // is open is caught by the store's own check on submit.
   const others = (await getCollections()).filter((c) => c.id !== editing?.id);
 
+  let globalAutoRefresh = readAutoRefresh((await chrome.storage.local.get(AUTO_REFRESH_KEY))[AUTO_REFRESH_KEY]);
+
   // ---- state ----
   // A location is off the table for a scripts-only create, and fixed
   // (shown read-only, or absent) when editing.
@@ -347,11 +378,26 @@ async function runDialog(
   // keystroke debounce.
   let firstPaint = true;
 
+  const paintAutoRefresh = (): void => {
+    ui.autoRefreshGlobal.textContent = globalAutoRefresh ? 'enabled' : 'disabled';
+    ui.autoRefreshWill.textContent = globalAutoRefresh && ui.autoRefresh.checked
+      ? 'will be updated automatically'
+      : 'will not be updated automatically';
+  };
+  // The global setting can change in the options tab the link opens.
+  const onStorage = (changes: Record<string, chrome.storage.StorageChange>): void => {
+    const change = changes[AUTO_REFRESH_KEY];
+    if (!change) return;
+    globalAutoRefresh = readAutoRefresh(change.newValue);
+    paintAutoRefresh();
+  };
+
   const finish = (outcome: CollectionDialogOutcome | null): void => {
     if (settled) return;
     settled = true;
     // A pending classification has nothing left to update.
     if (probeTimer !== undefined) clearTimeout(probeTimer);
+    chrome.storage.local.onChanged.removeListener(onStorage);
     if (ui.dialog.open) ui.dialog.close();
     resolve(outcome);
   };
@@ -375,6 +421,8 @@ async function runDialog(
   ui.name.value = editing
     ? editing.displayName?.trim() || inferDisplayName(editing.path)
     : request.prefill?.name ?? '';
+  ui.autoRefresh.checked = editing?.autoRefresh !== false;
+  paintAutoRefresh();
   ui.localFiles.checked = editing ? collectionUsesLocalFiles(editing) : true;
 
   const setError = (text: string, warn = false): void => {
@@ -584,6 +632,8 @@ async function runDialog(
   };
   ui.name.oninput = () => refresh();
   ui.localFiles.onchange = () => refresh();
+  ui.autoRefresh.onchange = paintAutoRefresh;
+  chrome.storage.local.onChanged.addListener(onStorage);
   ui.cancel.onclick = () => finish(null);
   ui.dialog.onclose = () => finish(null);
   ui.form.onsubmit = (event) => {
@@ -615,12 +665,14 @@ async function runDialog(
     if (ui.ok.disabled) return;
     const name = ui.name.value.trim();
     const localFiles = ui.localFiles.disabled ? undefined : ui.localFiles.checked;
+    const autoRefresh = ui.autoRefresh.checked;
     const loc = showLocation ? ui.location.value.trim() : '';
     try {
       if (editing) {
         const priorLocal = collectionUsesLocalFiles(editing);
         const updated = await busy(() => setCollectionOptions(editing.id, {
           displayName: name,
+          autoRefresh,
           ...(localFiles === undefined ? {} : { localFiles }),
         }));
         if (!updated) {
@@ -639,7 +691,7 @@ async function runDialog(
         // location); the scripts branch throws on the one thing it
         // refuses, a name already in use. A null here would be a store
         // bug, so it says so rather than guessing at a cause.
-        const result = await busy(() => createCollection({ kind: 'scripts', name, localFiles }));
+        const result = await busy(() => createCollection({ kind: 'scripts', name, localFiles, autoRefresh }));
         if (!result) {
           setError('Internal error: the collection was not created');
           return;
@@ -657,7 +709,7 @@ async function runDialog(
         setError(EMPTY_LOCATION_WARNING, true);
         return;
       }
-      const result = await busy(() => createCollection({ kind: 'location', path: loc, name, localFiles }));
+      const result = await busy(() => createCollection({ kind: 'location', path: loc, name, localFiles, autoRefresh }));
       if (!result) {
         setError(COLLECTION_ALREADY_REGISTERED);
         return;

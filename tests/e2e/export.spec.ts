@@ -64,6 +64,7 @@ test.describe('backup export', () => {
       location: scriptsDir.path,
       enabled: true,
       local_files: true,
+      auto_refresh: true,
     }]);
     expect(manifest.scripts).toEqual(expect.arrayContaining([
       { path: 'Alpha/Alpha.user.js', uuid: alpha.id, collection: collection!.id, location: `${scriptsDir.path}/alpha.user.js`, relative_path: 'alpha.user.js', enabled: true },

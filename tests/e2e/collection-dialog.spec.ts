@@ -277,7 +277,7 @@ test.describe('collection dialog', () => {
       await expect(dialog.locator('#collection-dialog-name'))
         .toHaveAttribute('placeholder', 'Name is optional for manifest collections');
       await expect(dialog.locator('#collection-dialog-local-files')).toBeDisabled();
-      await expect(dialog.locator('.dlg-check')).toContainText('Not applicable for scripts loaded over http');
+      await expect(dialog.locator('.dlg-check', { hasText: 'local file' })).toContainText('Not applicable for scripts loaded over http');
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await page.close();
     } finally {
