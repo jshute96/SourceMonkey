@@ -470,7 +470,8 @@ select.install-target {
 /* Every button whose content is a glyph — the removal cans, the
    refresh arrow, the options gear — is one control with one look, on
    every page. `.icon-btn` is put on by the code that paints the glyph,
-   so a button can't get the icon without the box.
+   so a button can't get the icon without the box. The one exception is
+   Refresh All, whose class and glyph are written in collections.html.
 
    The box is SET, not inferred. Letting each button size itself off
    its content is what gave five identically-sized icons five different
@@ -760,7 +761,6 @@ input[type="checkbox"].switch.small:checked::before { transform: translateX(10px
   cursor: pointer;
   white-space: nowrap;
 }
-.scripts-switch[hidden] { display: none; }
 
 /* The collections page's banner while script injection is off: the
    yellow of the other warnings, with its message as a heading. */

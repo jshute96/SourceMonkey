@@ -344,9 +344,15 @@ How one extension page opens another — the rules live in
   `src/styles.css`): the extension icon, the
   `SourceMonkey | <page>` heading, and that page's cross-page
   navigation pushed to the right edge.
-  - Collections carries Help, Options and Refresh All; Options carries
-    Help and Collections; the toolbar popup carries Open and a ⋯ menu; the
-    viewer carries none.
+  - Collections carries the global switch, Help, Options, Refresh All and
+    a ⋯ menu; Options carries Help and Collections; the toolbar popup
+    carries Open and a ⋯ menu; the viewer carries none.
+  - Collections has these controls in its HTML in finished form, glyph
+    included. The page paints before its script runs, so a control the
+    script added or resized would make the row jump on every load.
+  - The HTML draws the global switch as on, which is the usual state.
+    While script injection is off, the switch shows on until the script
+    reads the setting.
   - The icon and the product name are a link home to the collections
     page on every page but Collections itself — see "Cross-page
     navigation" above.

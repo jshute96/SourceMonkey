@@ -136,7 +136,7 @@ stay directly in `src/` so the extension's URLs have no folder in them.
 | `src/manifest.json` | MV3 extension manifest |
 | `src/parse-sandbox.html` | Sandboxed page (manifest `sandbox.pages`) — the only context allowed `'unsafe-eval'` / `'unsafe-inline'` |
 | `src/offscreen.html` | Offscreen document markup — hosts the sandboxed parse iframe |
-| `src/collections.html` | Collections page markup: header bar with the global switch and Help / Options / Refresh All, scripts-off banner, Add field, banner slot, collection list |
+| `src/collections.html` | Collections page markup: header bar with the global switch, Help / Options / Refresh All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
 | `src/popup.html` | Toolbar popup markup ("Active scripts"): header bar with a ⋯ menu (popup.ts adds the global switch), banners, script area |
 | `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), local search-roots box + file-access banner slot, Downloads-folder field, GitHub auth token, storage-usage table with links to the debug pages |
 | `src/userscript.html` | Userscript viewer markup: header bar, status box (banner + versions panel), controls row, install callout + preview actions, details panel, tab strip, code box, log pane |
@@ -440,6 +440,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/reload-fast-path-sharing.spec.ts` | Navigation-triggered checks share one collection read, list no folder, and still catch a per-script edit |
 | `tests/e2e/collections.spec.ts` | Collection lifecycle (add/refresh/remove/vanished files) via the real file:// scan pipeline |
 | `tests/e2e/layout-metrics.spec.ts` | Guards the whole-pixel vertical metrics behind uniform checkbox rendering on collections, viewer, and Options |
+| `tests/e2e/header-first-paint.spec.ts` | The collections page's header controls are in its HTML in finished form, so its script doesn't shift them |
 | `tests/e2e/live-updates.spec.ts` | Live watchers: collections page + viewer follow `storage.local` writes from another origin without a reload (issue #10) |
 | `tests/e2e/refresh-highlights.spec.ts` | After a refresh: new vs updated rows, red over either when broken, and the inert ghost a dropped script leaves |
 | `tests/e2e/repaint-rows.spec.ts` | Collections page repaints only changed script rows; collection changes and renames repaint all |

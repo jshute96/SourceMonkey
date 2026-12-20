@@ -221,18 +221,14 @@ const REFRESH_COLLECTION_LABELS = {
   busy: 'Refreshing this collection…',
 };
 
-setGlyphButton(refreshAllBtn, '#sm-refresh', 'Refresh all collections', { text: 'Refresh All' });
 refreshAllBtn.addEventListener('click', () => void onRefreshAll());
 
 // The page's ⋯ menu, right of Refresh All: actions on every collection.
-const pageMenuBtn = moreMenuButton('More actions');
-pageMenuBtn.id = 'page-menu';
-pageMenuBtn.title = 'More actions';
+const pageMenuBtn = document.getElementById('page-menu') as HTMLButtonElement;
 pageMenuBtn.addEventListener('click', () => openMenu(pageMenuBtn, [
   { label: 'Import scripts\u2026', run: () => void openImportDialog() },
   { label: 'Export all collections\u2026', run: () => openExportDialog({ scope: { all: true } }) },
 ]));
-refreshAllBtn.after(pageMenuBtn);
 // The menu is fixed in place, so it would stay put while its button
 // scrolls or the layout moves it.
 window.addEventListener('scroll', closeMenu, { passive: true });
@@ -256,8 +252,6 @@ scriptsOffBanner.querySelector('span')!.textContent = SCRIPTS_OFF_HEADING;
 
 function paintScriptsSwitch(on: boolean): void {
   scriptsSwitch.checked = on;
-  // Shown once its state is known, so it never shows on while off.
-  (scriptsSwitch.closest('label') as HTMLElement).hidden = false;
   (scriptsSwitch.closest('label') as HTMLElement).title = on ? TURN_OFF_ALL_TITLE : TURN_ON_ALL_TITLE;
   scriptsOffBanner.hidden = on;
   document.body.classList.toggle('scripts-off', !on);
@@ -3483,6 +3477,7 @@ function setBulkBusy(btn: HTMLButtonElement, busy: boolean): void {
 
 function setRefreshAllBusy(busy: boolean): void {
   setGlyphButtonBusy(refreshAllBtn, busy, {
+    // The button's title in collections.html, which must match.
     idle: 'Refresh all collections',
     busy: 'Refreshing all collections…',
   });

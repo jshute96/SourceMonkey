@@ -319,20 +319,21 @@
       <div class="page-header-inner">
         <img class="page-icon" src="icons/icon-48.png" alt="" />
         <h1><span class="brand">SourceMonkey |</span> Collections</h1>
+        <!-- These controls are drawn here in their finished form, because
+             the page paints before collections.js runs. Any control the
+             script added or resized would make the row jump on each load. -->
         <div class="page-header-actions">
           <!-- The global switch that turns script injection off
-               (src/extension/scripts-switch.ts). collections.ts sets its
-               state and title, and shows it once that's read. -->
-          <label class="scripts-switch" title="Turn off script injection" hidden>
+               (src/extension/scripts-switch.ts). It starts on, the usual
+               state, and collections.ts corrects it when it's off. -->
+          <label class="scripts-switch" title="Turn off script injection">
             <input id="scripts-switch" type="checkbox" class="switch" role="switch" aria-label="Script injection" checked />
           </label>
           <button id="open-help" type="button" title="Open the SourceMonkey user guide">Help</button>
           <button id="open-options" type="button" title="Open the options page">Options</button>
-          <!-- The label ships in the markup so the button is never blank:
-               collections.js is a deferred module, and `setGlyphButton`
-               (src/extension/collections.ts) replaces this text with the same word
-               beside a glyph once it runs. -->
-          <button id="refresh-all" type="button">Refresh All</button>
+          <!-- The same elements `setGlyphButton` (src/extension/glyph.ts) builds. -->
+          <button id="refresh-all" type="button" class="icon-btn" title="Refresh all collections"><svg viewBox="0 0 24 24" class="btn-glyph" aria-hidden="true"><use href="#sm-refresh"></use></svg><span class="btn-label">Refresh All</span></button>
+          <button id="page-menu" type="button" class="more-menu" title="More actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
         </div>
       </div>
     </header>
