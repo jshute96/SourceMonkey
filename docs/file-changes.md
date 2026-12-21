@@ -104,6 +104,14 @@ page would describe the file as it was last read, so it checks.
   takes its chip with it. (The collections page's name cell is only
   rebuilt when its inputs move, so the row's size and mtime are part
   of that key — otherwise the tag would keep the pre-refresh stat.)
+- **A repaint keeps the chips it already knows.** Before the probe,
+  each file gets the chip from its last probe on this page
+  (`lastFileStates`), keyed by its path and the row's stored size and
+  mtime. Without it, rows rebuilt by a repaint (an enable toggle in the
+  viewer's versions table) lose their chips until the probe lands.
+  - That chip stands until the probe confirms or removes it, so a file
+    put back since the last probe can show its old chip for that
+    moment.
 
 ### The collection's `refresh pending` chip
 

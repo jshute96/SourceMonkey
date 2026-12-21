@@ -213,6 +213,9 @@ is reported when the script loads instead (`checkScriptIcon` in
   under `pathIcon:` / `siteIcon:` as usual), including the sites an
   `@exclude` names. A deliberate choice — the row is there to show
   which sites those are.
+- An icon this page already fetched or read from the cache is drawn
+  before its slot is shown (`settledSiteIcon`). A repaint of the panel, such as after an enable
+  toggle, keeps the favicon on screen instead of flashing the globe.
 
 ## How an origin and link URL are picked
 

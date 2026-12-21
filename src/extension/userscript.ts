@@ -1025,7 +1025,7 @@ async function removeCopy(
   const copyCollection = snapshot.collections.find((c) => c.id === copy?.collectionId);
   // Read here if no panel paint has yet: without it a local copy would
   // lose its record and keep its file.
-  copiesSetting ??= await readCopiesSetting();
+  if (copiesSetting === undefined) copiesSetting = await readCopiesSetting();
   const deletesFile = !!copy && deletableCopyPath(copy, copyCollection, copiesSetting) !== null;
   if (copy && deletesFile) {
     const result = await openDeleteDialog({ script: copy });
@@ -1661,7 +1661,7 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
     installInto,
     location: args.location,
     version: args.header ? getValue(args.header, 'version') : undefined,
-    canDeleteFile: (row, collection) => deletableCopyPath(row, collection, copiesSetting) !== null,
+    canDeleteFile: (row, collection) => deletableCopyPath(row, collection, copiesSetting ?? null) !== null,
     message: relatedVersionsMessage,
   });
 
@@ -1900,12 +1900,12 @@ function panelStatusChanged(changes: Record<string, unknown>): boolean {
 }
 
 // Where local copies live, from the `smDownloadsCopies` setting, as of
-// the last panel paint. Null before the first copy ever, and until the
-// first read lands — in both cases no row claims a file it can delete,
-// which is the safe answer. Re-read per paint rather than watched: the
-// answer only moves when a copy is made, which repaints the panel
-// anyway.
-let copiesSetting: DownloadsCopiesSetting | null = null;
+// the last read: a panel paint, or the controls row's trash can. Null
+// before the first copy ever; undefined until the first read lands. In
+// both cases no row claims a file it can delete, which is the safe
+// answer. Re-read per paint rather than watched: the answer only moves
+// when a copy is made, which repaints the panel anyway.
+let copiesSetting: DownloadsCopiesSetting | null | undefined;
 
 const REMOVED_HERE = 'This script has been uninstalled';
 const REMOVED_FILE_HERE = 'This script\'s file has been deleted';
@@ -3201,9 +3201,12 @@ function oneOfMany(rows: readonly RelatedScript[], id: string): boolean {
 //   - A script from a directory or manifest collection can't be removed
 //     on its own, so the button is disabled, with the table's tooltip.
 //
-// Hidden until the copies setting is read, which decides between the
-// two trash cans: the row is painted synchronously, so the button is
-// built off-screen and revealed rather than the whole row waiting.
+// The copies setting decides between the two trash cans. On the first
+// render the button is hidden until the setting is read: the row is
+// painted synchronously, so the button is built off-screen and revealed
+// rather than the whole row waiting. Later renders paint at once from
+// the last read (`copiesSetting`), then again once a fresh read lands,
+// so the row beside it doesn't shrink and grow back.
 function makeRemoveControl(
   script: StoredScript,
   collection: StoredCollection | null,
@@ -3235,7 +3238,12 @@ function makeRemoveControl(
     wrap.hidden = false;
   };
   repaintRemoveControl = paint;
+  if (copiesSetting !== undefined) {
+    deletesFile = deletableCopyPath(script, collection, copiesSetting) !== null;
+    paint();
+  }
   void readCopiesSetting().then((setting) => {
+    copiesSetting = setting;
     deletesFile = deletableCopyPath(script, collection, setting) !== null;
     paint();
   });

@@ -272,12 +272,39 @@ export async function markFileChanges(
   const tagged = [...root.querySelectorAll<HTMLElement>('[data-fs-path]')];
   const states = new Map<HTMLElement, FileState>();
   if (tagged.length === 0) return states;
+  // A repaint rebuilds its rows with no chips. Paint each file's last
+  // known state at once, before the probe, so a chip that is still
+  // right doesn't vanish and come back once the probe lands.
+  const known = new Map<HTMLElement, FileState>();
+  for (const el of tagged) {
+    const last = lastFileStates.get(fileStateKey(el));
+    if (last !== undefined) known.set(el, last);
+  }
+  paintFileChips([...known.keys()], known);
   const probed = await probeFiles(tagged.map((el) => ({
     path: el.dataset.fsPath!,
     size: el.dataset.fsSize === undefined ? undefined : Number(el.dataset.fsSize),
     mtime: el.dataset.fsMtime === undefined ? undefined : Number(el.dataset.fsMtime),
   })), maxAgeMs);
-  tagged.forEach((el, i) => states.set(el, probed[i]));
+  tagged.forEach((el, i) => {
+    states.set(el, probed[i]);
+    lastFileStates.set(fileStateKey(el), probed[i]);
+  });
+  paintFileChips(tagged, states);
+  return states;
+}
+
+// The last probe's answer for each file, keyed by its path and the
+// size and mtime the row stored: a row refreshed since then has new
+// ones, and its old answer no longer applies.
+const lastFileStates = new Map<string, FileState>();
+function fileStateKey(el: HTMLElement): string {
+  return `${el.dataset.fsPath}|${el.dataset.fsSize ?? ''}|${el.dataset.fsMtime ?? ''}`;
+}
+
+// Put each tagged path's chip beside it, replacing a chip an earlier
+// pass painted.
+function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTMLElement, FileState>): void {
   for (const el of tagged) {
     // The chip follows the path — and a copy button that directly
     // follows the path, since that button belongs beside the text it
@@ -309,7 +336,6 @@ export async function markFileChanges(
     chip.title = hint;
     anchor.after(chip);
   }
-  return states;
 }
 
 // ---------- Wording ----------

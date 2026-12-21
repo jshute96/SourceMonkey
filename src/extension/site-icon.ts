@@ -616,7 +616,7 @@ const inflight = new Map<string, Promise<string | null>>();
 // Answers already known on this page, by the same storage keys: a
 // usable cache row read here, or a fetch finished here. Lets a slot
 // whose icons are all known be drawn finished, with no globe first;
-// see `renderSiteIconInto`. Page-lifetime, like the cache rows it
+// see `renderSiteIconInto` and `renderPatternIconInto`. Page-lifetime, like the cache rows it
 // mirrors, which last days.
 const settled = new Map<string, string | null>();
 
@@ -1059,8 +1059,14 @@ export function renderPatternIconInto(
   noLinkTitle?: string,
 ): void {
   const inner = buildInner(slot, linkUrl, noLinkTitle);
+  if (target) {
+    // Draw an icon this page already knows before the slot is shown. A
+    // repaint then keeps the favicon instead of flashing the globe.
+    const known = settledSiteIcon(target);
+    if (known !== undefined) showIcon(inner, known);
+    else void paintIcon(inner, ensureSiteIcon(target.origin, target.linkUrl));
+  }
   slot.replaceChildren(inner);
-  if (target) void paintIcon(inner, ensureSiteIcon(target.origin, target.linkUrl));
 }
 
 // Tooltip for a script with no site to link to: the inert globe here,

@@ -219,6 +219,53 @@ test.describe('site-icon slot', () => {
     }
   });
 
+  test('a viewer repaint draws the Match rows\' known favicons at once, with no globe first', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    await extensionContext.route('https://*.sm-repaint.invalid/**', async (route) => {
+      const host = new URL(route.request().url()).host;
+      const icon = `data:image/png;base64,${host.split('.')[0].toUpperCase()}0000`;
+      await route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<html><head><link rel="icon" href="${icon}"></head></html>`,
+      });
+    });
+    try {
+      scriptsDir.write({
+        relativePath: 'repaint.user.js',
+        meta: { name: 'Repaint', match: ['https://one.sm-repaint.invalid/*', 'https://two.sm-repaint.invalid/*'] },
+        body: '',
+      });
+      const collection = await sm.addCollection(scriptsDir.path);
+      const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
+
+      const page = await extensionContext.newPage();
+      await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
+      const icons = page.locator('#header-summary .pattern-icon');
+      await expect(icons.locator('img')).toHaveCount(2);
+
+      // Turning the script off repaints the page. Record any point at
+      // which a Match row showed its globe instead of its favicon. The
+      // slots on screen now are marked, to tell when the repaint has
+      // replaced them.
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll<HTMLElement>('#header-summary .pattern-icon')) el.dataset.old = '1';
+        const w = window as unknown as { smGlobes: number };
+        w.smGlobes = 0;
+        new MutationObserver(() => {
+          w.smGlobes = Math.max(w.smGlobes, document.querySelectorAll('#header-summary .pattern-icon .site-icon-globe').length);
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      await page.locator('#enable-checkbox').uncheck();
+      await expect(page.locator('#header-summary .pattern-icon[data-old]')).toHaveCount(0);
+      await expect(icons.locator('img')).toHaveCount(2);
+      expect(await page.evaluate(() => (window as unknown as { smGlobes: number }).smGlobes)).toBe(0);
+      await page.close();
+    } finally {
+      await extensionContext.unroute('https://*.sm-repaint.invalid/**');
+    }
+  });
+
   test('the viewer heading shows more sites than a collections row', async ({
     extensionContext, extensionId, sm,
   }) => {

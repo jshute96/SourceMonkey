@@ -293,6 +293,58 @@ test.describe('file-change chips', () => {
     await expect(manRow.locator(CHIP)).toHaveText('refresh pending');
     await page.close();
   });
+  test('toggling a copy in the versions panel repaints without dropping the chips or the trash can', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    // Two copies of one edited file: the page's own Location row and
+    // both panel rows carry a REFRESH PENDING chip.
+    scriptsDir.write({
+      relativePath: 'shared.user.js',
+      meta: { name: 'Shared', match: ['https://example.com/*'] },
+      body: '',
+    });
+    const manifestPath = path.posix.join(scriptsDir.path, 'script_manifest.json');
+    fs.writeFileSync(manifestPath, JSON.stringify(['shared.user.js']));
+    const dir = await sm.addCollection(scriptsDir.path);
+    const man = await sm.addCollection(manifestPath);
+    const dirCopy = (await sm.getCollectionWithScripts(dir!.id))!.scripts[0];
+    const manCopy = (await sm.getCollectionWithScripts(man!.id))!.scripts[0];
+    fs.appendFileSync(path.join(scriptsDir.path, 'shared.user.js'), '// edited\n');
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${dirCopy.id}`);
+    const chips = page.locator(`${CHIP}-modified`);
+    await expect(chips).toHaveCount(3);
+    await expect(page.locator('#delete-copy-btn')).toBeVisible();
+
+    // Watch every DOM change while the toggle repaints: the fewest chips,
+    // and whether the trash can was ever hidden, at each point the page
+    // could have painted.
+    await page.evaluate(() => {
+      const w = window as unknown as { __minChips: number; __trashHidden: boolean };
+      w.__minChips = Infinity;
+      w.__trashHidden = false;
+      new MutationObserver(() => {
+        w.__minChips = Math.min(w.__minChips, document.querySelectorAll('.file-change-chip-modified').length);
+        const trash = document.querySelector<HTMLElement>('#delete-copy-btn');
+        if (!trash || trash.closest<HTMLElement>('[hidden]')) w.__trashHidden = true;
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    const box = page.locator(`#other-versions tr[data-script-id="${manCopy.id}"] input[type="checkbox"]`);
+    const wasChecked = await box.isChecked();
+    await box.click();
+    await expect.poll(async () => (await sm.getCollectionWithScripts(man!.id))!.scripts[0].enabled !== false)
+      .toBe(!wasChecked);
+    await expect(box).toBeChecked({ checked: !wasChecked });
+    await expect(chips).toHaveCount(3);
+    const seen = await page.evaluate(() => {
+      const w = window as unknown as { __minChips: number; __trashHidden: boolean };
+      return { minChips: w.__minChips, trashHidden: w.__trashHidden };
+    });
+    expect(seen).toEqual({ minChips: 3, trashHidden: false });
+    await page.close();
+  });
+
   test('Refresh on the only copy of a deleted file says why the page emptied', async ({
     extensionContext, extensionId, sm,
   }) => {
