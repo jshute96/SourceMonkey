@@ -57,6 +57,12 @@ import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../use
 import { versionRelation, type VersionRelation } from '../version-compare.js';
 import { probeLabel, type VersionProbe } from '../version-probe.js';
 
+// What an install preview calls its download: the line over its
+// details panel here, and its side's Collection value on the compare
+// page. A download that fails validation can't be installed at all.
+export const DOWNLOADED_VERSION_LABEL = 'Downloaded version (not installed yet)';
+const DOWNLOADED_INVALID_LABEL = 'Downloaded version (can\'t be installed)';
+
 export interface DetailsModel {
   header: ParsedHeader | null;
   // Which viewer is rendering. Only the label tooltips read it — a
@@ -85,6 +91,12 @@ export interface DetailsModel {
   // `sameDirLinkUrl`). Distinct from `location.href`, which for a
   // github collection is the blob *page*, not the file.
   scriptUrl?: string;
+  // A preview of a script that already has installed copies: the panel
+  // opens with a line naming it as the download, and its Version and
+  // Location values take the compare page's green for the new side.
+  // Without it, the panel could read as one of the copies in the table
+  // above. `invalid`: the download failed validation.
+  downloaded?: 'installable' | 'invalid';
   // Installed scripts only.
   logId?: string;
   collection?: StoredCollection | null;
@@ -123,6 +135,20 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
   const dl = document.createElement('dl');
   const h = model.header;
 
+  if (model.downloaded) {
+    // A line of its own above the rows rather than a row: it names what
+    // the whole panel shows, not one value.
+    const line = document.createElement('p');
+    line.className = 'new-version';
+    line.textContent = model.downloaded === 'invalid' ? DOWNLOADED_INVALID_LABEL : DOWNLOADED_VERSION_LABEL;
+    container.append(line);
+  }
+  // The tint goes on the value's text, so it stops before the Location
+  // row's copy button.
+  const newSide = (dd: HTMLElement | undefined): void => {
+    if (dd && model.downloaded) (dd.querySelector('.filename-text') ?? dd).classList.add('new-side');
+  };
+
   if (h) {
     // Bold: the name is what the rest of the panel describes.
     const name = getValue(h, 'name');
@@ -138,7 +164,7 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     // It gets one reading `<none>` when a probe DID find a version
     // upstream: that absence is one half of the comparison, and the
     // probe row directly below is meaningless without it.
-    if (version) addText(dl, 'Version', version);
+    if (version) newSide(addText(dl, 'Version', version));
     else if (probes.length > 0) appendRow(dl, 'Version', document.createTextNode(NO_VERSION));
     addVersionProbes(dl, version, probes);
   }
@@ -152,7 +178,7 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     appendRow(dl, 'Collection', collectionCell(model.collection, model.collectionTrailing));
   }
   if (model.location) {
-    appendRow(dl, 'Location', locationCell(model.location));
+    newSide(appendRow(dl, 'Location', locationCell(model.location)));
     addSitePage(dl, model.location.href, h ? declaredHomepage(h) : undefined);
   }
   // Straight after the hosting-site row: both name a page about this
@@ -354,9 +380,9 @@ function addSitePage(dl: HTMLDListElement, locationUrl: string, homepage: string
   appendRow(dl, row.label, openInNewTabAnchor(row.url, row.url));
 }
 
-function addText(dl: HTMLDListElement, label: string, value: string | undefined): void {
-  if (!value) return;
-  appendRow(dl, label, document.createTextNode(value));
+function addText(dl: HTMLDListElement, label: string, value: string | undefined): HTMLElement | undefined {
+  if (!value) return undefined;
+  return appendRow(dl, label, document.createTextNode(value));
 }
 
 // `@connect` row: hosts and the wildcard/`self` forms, rendered like

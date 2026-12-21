@@ -58,7 +58,7 @@ import {
   scriptLabel,
   viewerUrl,
 } from '../script-display.js';
-import { collectionCell } from './script-details.js';
+import { collectionCell, DOWNLOADED_VERSION_LABEL } from './script-details.js';
 import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../userscript-header.js';
 import {
   headingPrefixEl,
@@ -466,7 +466,7 @@ function collectionValue(side: Side): Node {
   if (side.collection) return collectionCell(side.collection);
   const span = document.createElement('span');
   span.className = side.kind === 'installed' ? 'none' : 'side-preview';
-  span.textContent = side.importFrom ?? (side.kind === 'installed' ? 'Collection removed' : 'Not installed');
+  span.textContent = side.importFrom ?? (side.kind === 'installed' ? 'Collection removed' : DOWNLOADED_VERSION_LABEL);
   return span;
 }
 

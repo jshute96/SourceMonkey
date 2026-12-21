@@ -18,6 +18,36 @@ async function openPopup(context: BrowserContext, extensionId: string, tabId: nu
   return popup;
 }
 
+// Each pill in the open menu shows its whole label inside its slot,
+// and the slots are all one width, so the locations line up. The
+// label's own width is measured against the room inside the pill's
+// padding: `scrollWidth` doesn't count text that overflows a flex item.
+// A pill too wide for its slot keeps its label but spills out over the
+// open icon, so the pill is measured against its slot too.
+async function expectPillsFit(page: Page): Promise<void> {
+  const pills = await page.locator(`${MENU} .vm-pill`).evaluateAll((els) => els.map((p) => {
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const cs = getComputedStyle(p);
+    return {
+      label: p.textContent,
+      text: range.getBoundingClientRect().width,
+      room: p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+      pill: p.getBoundingClientRect().width,
+      slot: p.parentElement!.getBoundingClientRect().width,
+    };
+  }));
+  expect(pills.length).toBeGreaterThan(0);
+  for (const p of pills) {
+    expect(p.text, p.label ?? '').toBeLessThanOrEqual(p.room);
+    expect(p.pill, p.label ?? '').toBeLessThanOrEqual(p.slot);
+  }
+  const widths = await page.locator(`${MENU} .vm-pill-slot`).evaluateAll(
+    (slots) => slots.map((el) => el.getBoundingClientRect().width),
+  );
+  expect(new Set(widths).size).toBe(1);
+}
+
 async function collectionsPage(context: BrowserContext, extensionId: string): Promise<Page> {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/collections.html`);
@@ -102,6 +132,13 @@ test.describe('versions menu', () => {
     const again = await openPopup(extensionContext, extensionId, tabId);
     await expect(again.locator(`.row[data-script-id="${one}"] .pill`)).toHaveText('Still running');
     await expect(again.locator(`.row[data-script-id="${two}"] .pill`)).toHaveText('Reload to run');
+    // The menu shows the same pills, the popup's longest labels, whole
+    // and one width.
+    await again.locator(`.row[data-script-id="${one}"] button.versions-btn`).click();
+    await expect(again.locator(`${MENU} .vm-pill`)).toHaveText(['Still running', 'Reload to run']);
+    await expectPillsFit(again);
+    await again.keyboard.press('Escape');
+    await expect(again.locator(MENU)).toHaveCount(0);
 
     // The banner's Reload places the rows afresh: the old copy, no
     // longer running, drops out without reopening the popup.
@@ -271,6 +308,37 @@ test.describe('versions menu', () => {
     await expect(menu).toHaveCount(0);
     await expect(page.locator(`tr[data-script-id="${two}"] .toggle input`)).toBeChecked();
     await expect(page.locator(`tr[data-script-id="${one}"] .toggle input`)).not.toBeChecked();
+    await page.close();
+  });
+
+  test('the collections page\'s menu leaves out the pill column with no pills, and fits a wide one', async ({
+    extensionContext, fixtureServer, sm, getServiceWorker, extensionId,
+  }) => {
+    const { one, two } = await setup(sm, fixtureServer.baseUrl);
+    const page = await collectionsPage(extensionContext, extensionId);
+    const menu = page.locator(MENU);
+    // Both copies are OK, so neither gets a pill or a slot for one.
+    await page.locator(`tr[data-script-id="${one}"] button.versions-btn`).click();
+    await expect(menu.locator('.vm-row')).toHaveCount(2);
+    await expect(menu.locator('.vm-pill-slot')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+
+    // A failed refresh on one copy: its pill shows the whole label, and
+    // the other row keeps an empty slot of the same width.
+    const sw = await getServiceWorker();
+    await sw.evaluate(async (id: string) => {
+      const key = `script:${id}`;
+      const row = (await chrome.storage.local.get(key))[key] as Record<string, unknown>;
+      await (self as unknown as { SourceMonkey: { seedStorage(items: Record<string, unknown>): Promise<void> } })
+        .SourceMonkey.seedStorage({ [key]: { ...row, refreshError: 'The file could not be read' } });
+    }, two);
+    await expect(page.locator(`tr[data-script-id="${two}"]`)).toContainText('REFRESH FAILED');
+    await page.locator(`tr[data-script-id="${one}"] button.versions-btn`).click();
+    const pill = menu.locator(`.vm-row[data-script-id="${two}"] .vm-pill`);
+    await expect(pill).toHaveText('REFRESH FAILED');
+    await expect(menu.locator('.vm-pill-slot')).toHaveCount(2);
+    await expectPillsFit(page);
     await page.close();
   });
 

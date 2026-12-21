@@ -2406,6 +2406,7 @@ function renderPreview(text: string): void {
   // Same validation the store runs when a script is added, so what the
   // preview says about a file matches what installing it would produce.
   const error = previewValidationError(text, previewHeader);
+  previewInvalid = error !== null;
 
   // Painted either way — a file that won't install is exactly when the
   // copies you already have are worth seeing — but an invalid one gets
@@ -2671,6 +2672,15 @@ function locationIn(line: number | undefined): DiagnosticLocation {
 function renderInvalidPreview(error: PreviewWarning): void {
   renderBanner(error);
   hideInstallCallout();
+  // The table of installed copies still shows, so the details panel
+  // still says it is the download.
+  void findRelatedHere().then(
+    (related) => setPreviewHasCopies(related.sameLocation.length > 0 || related.sameIdentity.length > 0),
+    () => {
+      // Only costs the panel its line; the banner already says what's
+      // wrong with the file.
+    },
+  );
   // Nothing to install or update, but if we already hold a copy of
   // this location the user still wants a way to reach it — a broken
   // fetch of a script you have installed is exactly when you'd want to
@@ -2789,6 +2799,7 @@ function renderPreviewDetails(): void {
   renderDetails(summaryEl, {
     header: previewHeader,
     mode: 'preview',
+    downloaded: !previewHasCopies ? undefined : previewInvalid ? 'invalid' : 'installable',
     files: previewFiles,
     scriptUrl: previewFileUrl,
     location: {
@@ -2802,6 +2813,20 @@ function renderPreviewDetails(): void {
     },
     size: formatBytes(new TextEncoder().encode(previewText).length),
   });
+}
+
+// Whether any copy of the previewed script is installed, which gives
+// the details panel its Downloaded version line. Known only once
+// `wireInstallButtons` (or, for an invalid download,
+// `renderInvalidPreview`) has looked, after the first paint, so a
+// change repaints the panel.
+let previewHasCopies = false;
+// Whether the download failed validation, which words that line.
+let previewInvalid = false;
+function setPreviewHasCopies(has: boolean): void {
+  if (has === previewHasCopies) return;
+  previewHasCopies = has;
+  renderPreviewDetails();
 }
 
 // Local search roots for the previewed file. Not gated on a stored
@@ -2889,6 +2914,7 @@ async function wireInstallButtons(): Promise<void> {
   // "Not installed" means no copy ANYWHERE, not just none at this URL:
   // a same-`@name` copy from a mirror is still this script, installed.
   if (!existing && !related.sameIdentity.length) {
+    setPreviewHasCopies(false);
     clearBanner();
     // Nothing of this script anywhere, so Install is the only thing to
     // do here and reads as the default. No options means a location
@@ -2898,7 +2924,12 @@ async function wireInstallButtons(): Promise<void> {
     else hideInstallCallout();
     return;
   }
-  renderInstalledBanner();
+  setPreviewHasCopies(true);
+  renderInstalledBanner({
+    update: !!existing,
+    install: !!related.installOptions,
+    version: previewHeader ? getValue(previewHeader, 'version') : undefined,
+  });
   hideInstallCallout();
 }
 
@@ -3564,19 +3595,37 @@ function makeBanner(content: BannerContent, extraClass = ''): HTMLElement {
 // this banner's box rather than under it (the `merged` class), and the
 // wording names the choice without having to point anywhere.
 //
-// "instance", not "version": the table has a Version column holding
+// The wording names only what the table offers: Update on a copy from
+// this same location, and the section that installs another copy.
+// "copy", not "version": the table has a Version column holding
 // `@version` strings, and asking the user to pick a version next to it
 // would read as picking one of those rather than one of the rows.
-function renderInstalledBanner(): void {
+function renderInstalledBanner(offers: { update: boolean; install: boolean; version: string | undefined }): void {
   // One line: the bold statement and what to do about it, with the
   // table of copies directly under it inside the same box. Two
   // sentences, so unlike every other user-visible string in the
   // extension this one is punctuated — see docs/diagnostics.md#wording.
-  replaceBanner(makeBanner({
-    lead: 'This script is already installed.',
-    message: 'Select which instance to update or install.',
-  }, 'installed'));
+  const banner = makeBanner({ lead: 'This script is already installed.', message: '' }, 'installed');
+  banner.querySelector('p')!.append(...installedBannerMessage(offers));
+  replaceBanner(banner);
   statusBoxEl.classList.add('merged');
+}
+
+// The banner's second sentence, after its bold lead. The version an
+// Update would bring is bold too, so it stands out. Nothing when the
+// table offers neither, which a previewable `.user.js` never does.
+function installedBannerMessage(
+  { update, install, version }: { update: boolean; install: boolean; version: string | undefined },
+): (string | HTMLElement)[] {
+  if (!update) return install ? ['Select where to install another copy.'] : [];
+  const parts: (string | HTMLElement)[] = ['Select which copy to update'];
+  if (version) {
+    const v = document.createElement('strong');
+    v.textContent = `to version ${version}`;
+    parts.push(' (', v, ')');
+  }
+  parts.push(install ? ', or where to install another copy.' : '.');
+  return parts;
 }
 
 // No banner — the install callout carries the page's question — but

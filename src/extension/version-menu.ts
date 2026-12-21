@@ -24,8 +24,7 @@ const OPEN_SCRIPT_TITLE = 'Open script page';
 const POPUP_MAX_HEIGHT = 590;
 
 // A copy's status pill. `className` picks its colours: the popup's own
-// pill classes, or a `.vm-pill` tone from styles.css (`tone-error`,
-// `tone-warning`).
+// pill classes, or `.vm-pill.tone-error` from styles.css.
 export interface VersionPill {
   label: string;
   className: string;
@@ -162,10 +161,18 @@ function draw(m: OpenMenu): void {
   if (running > 1) {
     el.append(div('vm-note', `${running} versions are enabled. Choosing one turns the others off.`));
   }
-  for (const c of model.collections) {
-    const copies = model.copies
+  // The copies drawn, by group, and each one's pill, worked out once.
+  // With no pills, the rows get no pill column at all, and the
+  // locations take its room.
+  const groups = model.collections.map((c) => ({
+    c,
+    copies: model.copies
       .filter((copy) => copy.collectionId === c.id)
-      .sort((a, b) => a.location.localeCompare(b.location));
+      .sort((a, b) => a.location.localeCompare(b.location)),
+  }));
+  const pills = new Map(groups.flatMap((g) => g.copies).map((copy) => [copy.id, model.pillFor(copy)]));
+  const hasPills = [...pills.values()].some((p) => p !== null);
+  for (const { c, copies } of groups) {
     if (copies.length === 0) continue;
     const group = div('vm-group' + (c.enabled ? '' : ' off'));
     const head = div('vm-group-head');
@@ -179,12 +186,33 @@ function draw(m: OpenMenu): void {
     head.append(name);
     if (!c.enabled) head.append(span('vm-off-note', COLLECTION_OFF_TITLE));
     group.append(head);
-    for (const copy of copies) group.append(row(m, copy, c));
+    for (const copy of copies) group.append(row(m, copy, c, hasPills ? pills.get(copy.id) ?? null : undefined));
     el.append(group);
   }
+  if (hasPills) sizePillColumn(el);
 }
 
-function row(m: OpenMenu, copy: VersionCopy, collection: VersionMenuCollection): HTMLElement {
+// One width for all the menu's pills, so the locations line up: the
+// widest pill's own, or a floor that the short labels share. Only a
+// wide label (`REFRESH FAILED`) widens the column. Measured once the
+// pills are laid out at their natural widths.
+const PILL_MIN_WIDTH = 72;
+function sizePillColumn(el: HTMLElement): void {
+  el.style.removeProperty('--vm-pill-width');
+  // The exact width, rounded up: `offsetWidth` rounds, and a pill a
+  // fraction too narrow cuts off its label.
+  const widest = Math.max(0, ...[...el.querySelectorAll<HTMLElement>('.vm-pill')].map((p) => p.getBoundingClientRect().width));
+  el.style.setProperty('--vm-pill-width', `${Math.max(PILL_MIN_WIDTH, Math.ceil(widest))}px`);
+}
+
+// `pill`: the copy's pill, null for none, or undefined when no copy in
+// the menu has one and the row gets no slot for it.
+function row(
+  m: OpenMenu,
+  copy: VersionCopy,
+  collection: VersionMenuCollection,
+  pill: VersionPill | null | undefined,
+): HTMLElement {
   const r = div('vm-row' + (copy.enabled ? ' on' : ''));
   r.setAttribute('role', 'menuitemradio');
   r.setAttribute('aria-checked', String(copy.enabled));
@@ -207,18 +235,19 @@ function row(m: OpenMenu, copy: VersionCopy, collection: VersionMenuCollection):
   loc.title = copy.locationTitle;
   r.append(loc);
 
-  const slot = span('vm-pill-slot');
-  const pill = m.model.pillFor(copy);
-  if (pill) {
-    const a = document.createElement('a');
-    a.className = `vm-pill ${pill.className}`;
-    a.href = viewerUrl(copy.id, 'log');
-    a.textContent = pill.label;
-    a.title = pill.title;
-    m.actions.wireLink(a, { kind: 'log', id: copy.id });
-    slot.append(a);
+  if (pill !== undefined) {
+    const slot = span('vm-pill-slot');
+    if (pill) {
+      const a = document.createElement('a');
+      a.className = `vm-pill ${pill.className}`;
+      a.href = viewerUrl(copy.id, 'log');
+      a.textContent = pill.label;
+      a.title = pill.title;
+      m.actions.wireLink(a, { kind: 'log', id: copy.id });
+      slot.append(a);
+    }
+    r.append(slot);
   }
-  r.append(slot);
 
   const openLink = document.createElement('a');
   openLink.className = 'vm-open';

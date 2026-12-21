@@ -716,7 +716,7 @@ test.describe('switching copies from the versions panel', () => {
     // why the banner no longer points "below" and the panel drops its
     // own heading.
     await expect(page.locator('#banner-slot'))
-      .toHaveText('This script is already installed. Select which instance to update or install.');
+      .toHaveText('This script is already installed. Select which copy to update (to version 1.0.0), or where to install another copy.');
     await expect(page.locator('#status-box.merged')).toHaveCount(1);
     await expect(page.locator('#status-box.merged #other-versions')).toBeVisible();
     await expect(page.locator(`${PANEL} h2`)).toHaveCount(0);

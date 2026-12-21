@@ -659,30 +659,27 @@ function versionMenuModel(id: string): VersionMenuModel | null {
 }
 
 // The menu's pill for a copy: only the statuses that say something is
-// wrong with the copy itself, worded and titled as the Status column,
-// and OUTDATED, worded as its chip. A REFRESH PENDING copy gets none.
+// wrong with the copy itself, worded and titled as the Status column.
+// The OUTDATED and REFRESH PENDING chips get none: they are about a
+// newer copy that isn't installed, and the copy's own row shows them.
 function versionPill(script: ScriptMeta): VersionPill | null {
   const rejection = currentRejections[script.id];
   const effective = effectiveScriptStatus(
     { status: script.status, refreshError: script.refreshError },
     currentLogLevels.get(script.id), rejection !== undefined,
   );
-  const chip = scriptUpdateChip(script);
   let detail: string | undefined;
-  let className = 'tone-error';
   if (effective === 'invalid') {
     detail = script.errorMessage ? describeDiagnostic(script.errorMessage, script.errorLocation) : undefined;
   } else if (effective === 'rejected') {
     detail = rejection;
   } else if (effective === 'refresh-failed') {
     detail = script.refreshError;
-  } else if (chip?.kind === 'outdated') {
-    return { label: 'OUTDATED', className: 'tone-warning', title: `${chip.hint}\n${POPUP_PILL_CLICK_HINT}` };
   } else {
     return null;
   }
   const label = formatScriptStatusLabel(effective);
-  return { label, className, title: `${detail || label}\n${POPUP_PILL_CLICK_HINT}` };
+  return { label, className: 'tone-error', title: `${detail || label}\n${POPUP_PILL_CLICK_HINT}` };
 }
 
 const VERSION_MENU_ACTIONS: VersionMenuActions = {

@@ -43,11 +43,11 @@ table, then a diff of each file they run. `src/compare.html` +
 - The table's head is two labelled rows, Collection and Location: the
   collection's type bubble and name (linked to the collections page),
   and the location linked to that copy's own page — the viewer, or the
-  install preview. A preview side reads "Not installed" in place of a
-  collection, and an import side "Import from *file*"; an import
-  side's location is where it would be stored (the installed copy's),
-  with no link. Both rows tint like the fields below when the
-  two sides differ — two collections, or two locations.
+  install preview. A preview side reads "Downloaded version (not
+  installed yet)" in place of a collection, and an import side "Import
+  from *file*"; an import side's location is where it would be stored (the
+  installed copy's), with no link. Both rows tint like the fields below
+  when the two sides differ — two collections, or two locations.
 
 ## The fields table
 

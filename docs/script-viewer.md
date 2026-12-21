@@ -259,6 +259,19 @@ Both name the script the same way, pivoted for where they're read.
    `renderDetails` in [`src/extension/script-details.ts`](../src/extension/script-details.ts).
    Row order is fixed and a row is omitted when its value is absent, so
    the panel doesn't reshuffle between modes.
+   - **A preview marks the panel as the download** when any copy of
+     the script is installed. Without it, the panel under the table of
+     installed copies could read as one of them.
+     - A line above the rows reads *Downloaded version (not installed
+       yet)*, the compare page's Collection value for a preview side,
+       from one constant (`DOWNLOADED_VERSION_LABEL`).
+     - A download that fails validation reads *Downloaded version
+       (can't be installed)* instead.
+     - That line and the `Version` and `Location` values take the
+       compare page's green for the new side.
+     - They show up after the first paint: the panel is repainted once
+       `wireInstallButtons` (or `renderInvalidPreview`) has found the
+       installed copies.
    - **Every label carries a tooltip**, from the one table in
      [`src/extension/details-tooltips.ts`](../src/extension/details-tooltips.ts). Several
      rows report something the label can't convey — what we checked but
@@ -915,7 +928,7 @@ Banner (`#banner-slot`) states what this file is; the action row
 | Situation | Banner slot | Buttons |
 |-----------|-------------|---------|
 | Not installed anywhere | the **install callout**: **Install** *into [collection ▾]* | Cancel, View raw source |
-| Any copy exists, here or elsewhere | one line — **This script is already installed.** *Select which instance to update or install.* — with the versions panel under it in the same box | Cancel, View raw source — the panel carries Open / Update per copy, and an **Install another copy of this script** section |
+| Any copy exists, here or elsewhere | one line — **This script is already installed.** *Select which copy to update (**to version V**), or where to install another copy.* — with the versions panel under it in the same box. The update part shows only when a copy is installed from this URL, and the version only when the file declares one | Cancel, View raw source — the panel carries Open / Update per copy, and an **Install another copy of this script** section |
 | Not installable | the parse / validation error | **Continue to page** / **Continue to file**, Cancel, View raw source |
 
 - **Install into** — the button leads and the dropdown follows

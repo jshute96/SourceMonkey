@@ -1086,22 +1086,23 @@ See [docs/harness-design.md](docs/harness-design.md).
 - **Script states the collections page shows that sm-dev doesn't.**
   When sm-dev lists a person's own collections (`managed-items.ts`,
   `src/harness/manager-commands.ts`), it shows `INVALID`, a failed
-  refresh and changes on disk, but lists these as `ok`:
+  refresh and changes on disk. It lists these statuses as `ok`:
   - `REJECTED`: Chrome refused the registration, so the script never
     runs (the injector's rejection map, `script-rejection.ts`). The
     most misleading one.
-  - `OUTDATED`: an `@updateURL` / `@downloadURL` declares a newer
-    `@version` (`versionProbes` on the row).
   - `WARNING` / `ERROR`: the script logged at that level this session
     (the Log's `loglevel:` marker).
 
-  It also doesn't show a web script's `REFRESH PENDING` chip
-  (`pendingUpdate`): a new copy found at its URL while automatic
-  updates are off. sm-dev shows a local file's edit as "modified on
-  disk", which could note it alongside.
+  It also doesn't show the chips the collections page puts beside a
+  script (`scriptUpdateChip`):
+  - `OUTDATED`: an `@updateURL` / `@downloadURL` declares a newer
+    `@version` (`versionProbes` on the row).
+  - A web script's `REFRESH PENDING`: a new copy found at its URL while
+    automatic updates are off (`pendingUpdate`). sm-dev shows a local
+    file's edit as "modified on disk", which could note it alongside.
 
-  One change could add them all, the statuses worked out as the
-  collections page does (`effectiveScriptStatus`). It changes what
+  One change could add them all, worked out as the collections page
+  does (`effectiveScriptStatus`, `scriptUpdateChip`). It changes what
   crosses to sm-dev, so bump the `SM_DEV_PROTOCOL` minor.
 - **Fold other per-frame lines in the stream, as starts are.** A
   script's `skipped in a frame` and `threw` lines, and its own console
@@ -1716,16 +1717,12 @@ The preview (`userscript.html?preview=<url>`) is where a captured
 `.user.js` click and a single-script Add Collection both land. See
 [docs/script-viewer.md](docs/script-viewer.md#preview-mode).
 
-- **Compare against the installed copy.** When the URL is already
-  installed the banner prints both `@version` strings if they differ,
-  and nothing else. It should say which is newer (`compareVersions`
-  in `src/version-compare.ts`), and whether the
-  bodies are identical at all — an unchanged body under a bumped
-  version, or a changed body under the same version, are both worth
-  saying out loud.
-- **Diff view.** Follow-on from the comparison: a two-pane
-  before/after per tab, so "what would Update actually change" is
-  answerable without leaving the page. Applies to `@require` tabs too.
+- **Flag a downgrade.** The table of installed copies shows each
+  copy's `@version` beside the download's, and its Compare column says
+  whether the code is the same. Nothing marks an Update that would
+  replace a newer installed copy with an older one. A marker on that
+  row's Update button (`compareVersions` in `src/version-compare.ts`)
+  would catch it.
 - **Preview a whole source.** Directory / manifest / github-dir adds
   still go straight to `addCollection`. Previewing a listing needs a
   different UI — a table of the scripts that would be added, with
@@ -1997,7 +1994,7 @@ they follow are in
   is what's left.)
 - `@updateURL` as a bandwidth optimization: fetch the small `.meta.js`
   first and skip the body fetch when the version hasn't moved. Probing
-  already fetches it for the OUTDATED status, but the two paths are
+  already fetches it for the OUTDATED chip, but the two paths are
   separate — the refresh still does its own conditional GET. Worth
   little for hosts that return ETags; worth more for a large script on
   a host that doesn't.

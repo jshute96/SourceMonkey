@@ -323,6 +323,28 @@
         color: #b67200;
         font-weight: 600;
       }
+      /* A preview with copies installed: the line naming the panel as
+         the download, and its Version and Location values, in the
+         compare page's green for the new side (`--diff-add-bg` / `-fg`
+         there). The tint hugs the text, and the negative margin cancels
+         its padding so the text stays level with the labels. */
+      #header-summary .new-version,
+      #header-summary .new-side {
+        justify-self: start;
+        margin-left: -5px;
+        padding: 0 5px;
+        border-radius: 3px;
+        background: #e3f6e8;
+        color: #14532d;
+      }
+      /* The path is a link, which the panel's link rule below would
+         otherwise set back to the inherited colour. */
+      #header-summary dd .filename-text.new-side { color: #14532d; }
+      #header-summary .new-version {
+        width: fit-content;
+        margin: 0 0 0.25em -5px;
+        font-weight: 600;
+      }
       #header-summary ul {
         margin: 0;
         padding-left: 1.1em;

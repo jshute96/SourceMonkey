@@ -889,6 +889,9 @@ test.describe('other-versions panel', () => {
     // stays down.
     await expect(page.locator('#install-callout')).toBeHidden();
     await expect(page.locator('#banner-slot')).toContainText('already installed');
+    // With copies installed, the details panel opens by saying it shows
+    // the download.
+    await expect(page.locator('#header-summary .new-version')).toHaveText('Downloaded version (not installed yet)');
 
     await page.locator(`${PANEL} .versions-remove`).click();
 
@@ -897,6 +900,7 @@ test.describe('other-versions panel', () => {
     // versions left — hides itself.
     await expect(page.locator('#install-callout')).toBeVisible();
     await expect(page.locator('#install-btn')).toBeEnabled();
+    await expect(page.locator('#header-summary .new-version')).toHaveCount(0);
     await expect(page.locator('#open-btn')).toBeHidden();
     await expect(page.locator('#banner-slot')).not.toContainText('already installed');
     await expect(page.locator(PANEL)).toBeHidden();
@@ -966,7 +970,29 @@ test.describe('other-versions panel', () => {
     // The table carries every action, so the banner's one line says so
     // and the header keeps no button that acts on a copy.
     await expect(page.locator('#banner-slot'))
-      .toContainText('This script is already installed. Select which instance to update or install.');
+      .toContainText('This script is already installed. Select which copy to update (to version 1.0.0), or where to install another copy.');
+    // The details panel opens with a line naming it as the download, its
+    // text level with the labels under it, and its Version and Location
+    // values are green, as the new side is on the compare page.
+    const newLine = page.locator('#header-summary .new-version');
+    await expect(newLine).toHaveText('Downloaded version (not installed yet)');
+    const textLeft = (sel: string) => page.locator(sel).first().evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Math.round(range.getBoundingClientRect().left);
+    });
+    expect(await textLeft('#header-summary .new-version')).toBe(await textLeft('#header-summary dt'));
+    expect(await page.locator('#header-summary .new-side').evaluateAll(
+      (els) => els.map((el) => el.closest('dd')!.previousElementSibling!.textContent),
+    )).toEqual(['Version', 'Location']);
+    // On the Location row only the path is green, not its copy button.
+    await expect(page.locator('#header-summary .new-side.filename-text')).toHaveCount(1);
+    // Both values' text is green too, the path's link styling included.
+    expect(await page.locator('#header-summary .new-side').evaluateAll(
+      (els) => els.map((el) => getComputedStyle(el).color),
+    )).toEqual(['rgb(20, 83, 45)', 'rgb(20, 83, 45)']);
+    // The version an Update brings is bold, as the lead is.
+    await expect(page.locator('#banner-slot strong').nth(1)).toHaveText('to version 1.0.0');
     await expect(page.locator('#install-callout')).toBeHidden();
     await expect(page.locator('#open-btn')).toBeHidden();
     // Cancel and View raw source are about the preview itself, not
@@ -1061,6 +1087,9 @@ test.describe('other-versions panel', () => {
     // …but no offer row, and so no Install button anywhere in it.
     await expect(page.locator(`${PANEL} tr.is-offer`)).toHaveCount(0);
     await expect(page.locator(`${PANEL} button`).filter({ hasText: 'Install' })).toHaveCount(0);
+    // The details panel still says it is the download, worded for a file
+    // that can't be installed.
+    await expect(page.locator('#header-summary .new-version')).toHaveText('Downloaded version (can\'t be installed)');
     await page.close();
   });
 
@@ -1379,8 +1408,9 @@ test.describe('other-versions panel', () => {
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator('#banner-slot'))
       .toContainText('This script is already installed');
+    // No @version, so no version to name.
     await expect(page.locator('#banner-slot'))
-      .toContainText('Select which instance to update or install');
+      .toContainText('Select which copy to update, or where to install another copy.');
     // Two copies plus the offer row.
     await expect(page.locator(ROWS)).toHaveCount(3);
     await expect(page.locator(`${PANEL} tr.is-offer`)).toHaveCount(1);
@@ -1405,7 +1435,8 @@ test.describe('other-versions panel', () => {
     await expect(page.locator('#preview-actions')).toBeVisible();
     await expect(page.locator('#banner-slot'))
       .toContainText('This script is already installed');
-    await expect(page.locator('#banner-slot')).toContainText('Select which instance to update or install');
+    // No copy from this URL, so nothing to update.
+    await expect(page.locator('#banner-slot')).toContainText('Select where to install another copy.');
     // Nothing installed at THIS url, so nothing for Open to act on; the
     // table carries Install on its offer row.
     await expect(page.locator('#open-btn')).toBeHidden();

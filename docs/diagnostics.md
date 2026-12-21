@@ -270,8 +270,9 @@ One message per problem, phrased to survive every place it lands.
     reasons don't reach it: it lands in exactly one place, takes no
     prefix, and carries no `(in <where>)`. Ordinary punctuation wins
     over a rule about strings that get spliced — see the viewer's
-    *This script is already installed. Select which instance to update or install.*
-    Anything that can be spliced still takes no period.
+    *This script is already installed. Select which copy to update (to
+    version 1.2), or where to install another copy.* Anything that can
+    be spliced still takes no period.
 - **No prefix the location already carries.** The parse check says
   `Syntax error: …`, not `Script source has a syntax error: …` — the
   location names the file, which is routinely a `@require`.

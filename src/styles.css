@@ -1036,7 +1036,7 @@ button.versions-btn:hover, button.versions-btn[aria-expanded="true"] {
 .versions-count { font-variant-numeric: tabular-nums; }
 
 .version-menu {
-  position: fixed; z-index: 20; width: 340px; box-sizing: border-box;
+  position: fixed; z-index: 20; width: 400px; box-sizing: border-box;
   max-height: calc(100vh - 8px); overflow-y: auto;
   background: #dbecd6; border: 1px solid #b9d4b1; border-radius: 6px;
   box-shadow: 0 6px 20px rgba(40, 60, 30, 0.22);
@@ -1083,14 +1083,17 @@ button.versions-btn:hover, button.versions-btn[aria-expanded="true"] {
   flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: #3d5a36; font-size: 11.5px;
 }
-.version-menu .vm-pill-slot { width: 84px; flex: none; display: inline-flex; }
+/* The pill column is as wide as the menu's widest pill, and 72px at
+   least (`--vm-pill-width`, set by `sizePillColumn` in version-menu.ts). Before
+   that is set, the slot and its pill take the label's own width, which
+   is what gets measured. */
+.version-menu .vm-pill-slot { width: var(--vm-pill-width, auto); flex: none; display: inline-flex; }
 .version-menu .vm-pill {
-  width: 84px; margin: 0; box-sizing: border-box; padding: 0;
+  width: var(--vm-pill-width, auto); margin: 0; box-sizing: border-box; padding: 0 5px;
   font-size: 10.5px; font-weight: 600; line-height: 15px; text-align: center;
   border-radius: 8px; border: 1px solid transparent; color: #fff; text-decoration: none; white-space: nowrap;
 }
 .version-menu .vm-pill.tone-error { background: #d32f2f; }
-.version-menu .vm-pill.tone-warning { background: #fff8e1; color: #7a5800; border-color: #f9a825; }
 .version-menu .vm-open {
   width: 16px; height: 16px; flex: none; display: inline-flex; color: #2e5d28; visibility: hidden;
 }

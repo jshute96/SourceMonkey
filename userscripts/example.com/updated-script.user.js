@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         example.com: Updated script
 // @namespace    https://github.com/jshute96/SourceMonkey
-// @version      1.0.7
+// @version      1.0.8
 // @description  Bullet text includes a version constant so manual edits to the source file are visible on reload.
 // @author       Jeff Shute <jshute@gmail.com>
 // @license      MIT

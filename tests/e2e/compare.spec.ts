@@ -479,7 +479,7 @@ test.describe('compare page', () => {
     );
     const sides = page.locator('#fields thead tr.side-location td.value');
     await expect(sides.nth(0)).toContainText(dir.path);
-    await expect(page.locator('#fields thead tr.side-collection td.value').nth(1)).toHaveText('Not installed');
+    await expect(page.locator('#fields thead tr.side-collection td.value').nth(1)).toHaveText('Downloaded version (not installed yet)');
     await expect(sides.nth(1)).toContainText(path);
     await expect(row(page, 'Version').locator('td.value.left')).toHaveText('1.0.0');
     await expect(row(page, 'Version').locator('td.value.right')).toHaveText('1.0.1');

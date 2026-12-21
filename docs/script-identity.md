@@ -721,8 +721,15 @@ opened from the toolbar popup and the collections page
   copy's Log tab.
   - In the popup: this tab's status for each copy the popup lists, and
     Invalid for any other copy that failed to load.
-  - On the collections page: Invalid, Rejected, Refresh failed and
-    Outdated.
+  - On the collections page: Invalid, Rejected and Refresh failed.
+    The OUTDATED and REFRESH PENDING chips get no pill: they are about
+    a newer copy that isn't installed, and the copy's own row shows
+    them.
+  - The pill column takes the width of the menu's widest pill, but no
+    less than a minimum that fits the short labels. Only a long label
+    such as `REFRESH FAILED` makes it wider (`sizePillColumn`).
+  - A menu where no copy has a pill has no pill column, and the
+    locations take its room.
 
 ### What a click does
 
@@ -872,7 +879,7 @@ what it adds.
 | What exists | Banner | Header | Table |
 |---|---|---|---|
 | Nothing, anywhere | none | the **install callout**: **Install** *into [dropdown]* | none |
-| Any copy, here or from a mirror | one line: ***This script is already installed.*** *Select which instance to update or install.* | Cancel, View raw source | every copy, plus an **Install another copy of this script** section with the same dropdown |
+| Any copy, here or from a mirror | one line: ***This script is already installed.*** *Select which copy to update (**to version V**), or where to install another copy.* The update part shows only for a copy from this URL, and the version only when the file declares one. | Cancel, View raw source | every copy, plus an **Install another copy of this script** section with the same dropdown |
 
 - **"Not installed" means nowhere**, not merely not here: a same-`@name`
   copy from a mirror is still this script, installed.
