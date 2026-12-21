@@ -73,10 +73,13 @@ test.describe('layout metrics', () => {
       }
     }
     // A name long enough to wrap, so a two-line row is covered too.
+    // It is far longer than the name column, so it still wraps if the
+    // page gets wider.
     dirs[0].write({
       relativePath: 'long.user.js',
       meta: {
-        name: 'A deliberately very long script name that has to wrap onto a second line in the name column',
+        name: 'A deliberately very long script name that has to wrap onto a second line in the name column, '
+          + 'even when the page is wide and the name column has plenty of room for an ordinary name',
         match: ['https://example.com/*'],
       },
       body: '',
@@ -94,9 +97,15 @@ test.describe('layout metrics', () => {
 
     // The wrapped row is only coverage while it really wraps.
     const heights = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('tbody tr')).map((tr) => tr.getBoundingClientRect().height),
+      Array.from(document.querySelectorAll('tbody tr')).map((tr) => ({
+        long: tr.textContent!.includes('A deliberately very long'),
+        height: tr.getBoundingClientRect().height,
+      })),
     );
-    expect(Math.max(...heights)).toBeGreaterThan(Math.min(...heights));
+    const longRow = heights.filter((h) => h.long).map((h) => h.height);
+    const others = heights.filter((h) => !h.long).map((h) => h.height);
+    expect(longRow).toHaveLength(1);
+    expect(longRow[0]).toBeGreaterThan(Math.max(...others));
     await page.close();
   });
 
