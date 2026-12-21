@@ -804,7 +804,7 @@ GM.xmlHttpRequest(details)    // → a Promise of the response, with abort on it
 | `overrideMimeType` | Its charset decodes the text in place of the response's. (`text/plain; charset=x-user-defined` gives one character per byte, for reading binary data from `responseText`.) Its type is also the `blob`'s type, and picks how a `document` is parsed. |
 | `context` | Any value. Every response object has it as `context`. |
 | `nocache` / `revalidate` | TM's: `nocache` skips the browser's cache, and `revalidate` checks a cached copy with the server first. |
-| `redirect` | TM's: `'error'` makes a redirect fail the request with `onerror`. Any other value follows redirects. |
+| `redirect` | TM's: `'error'` makes a redirect fail the request with `onerror`. `'manual'` stops at a redirect and gives `onload` the 3xx response, with its headers and an empty body, without contacting the target. Any other value follows redirects. |
 | `anonymous` | `true` sends the request without the user's cookies. Default `false`: see [Credentials](#credentials). |
 | `onload`, `onerror`, `ontimeout`, `onabort` | Final callbacks: exactly one of them runs. |
 | `onloadstart` | Runs when the request starts, with `readyState: 1`. |
@@ -942,7 +942,8 @@ how SourceMonkey sets these headers, and its limits.
   this.
 - A redirect to a host `@connect` doesn't allow still sends that
   request, with the user's cookies. The script can't read the
-  response, but the request reaches that host.
+  response, but the request reaches that host. Use
+  `redirect: 'manual'` to stop at the redirect instead.
 
 #### Request caveats
 

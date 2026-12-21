@@ -431,6 +431,14 @@ Architecture:
   (`XHR_HEADER_STALL_MS`) bounds the wait for *response headers* only —
   the phase the header rule is live for. A slow body is untouched. See
   [xhr-header-surgery.md](xhr-header-surgery.md#what-ends-a-rule).
+- `redirect: 'error'` and `'manual'` both fetch with
+  `redirect: 'manual'`, which stops at a redirect with an opaque
+  response (status 0, no headers).
+  - `'error'` reports it through `onerror`.
+  - `'manual'` gives `onload` the 3xx, as TM does. Its status and
+    headers come from `webRequest.onHeadersReceived`
+    (`src/extension/gm-xhr-redirect.ts`), matched to the request by a
+    URL fragment tag like the header rule's.
 - Closing a tab aborts its in-flight requests (`abortXhrsForTab`, from
   the `chrome.tabs.onRemoved` listener) — the response has nowhere to
   go, and leaving it running would hold a header rule live.

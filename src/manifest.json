@@ -6,7 +6,7 @@
   "description": "A userscript manager that treats userscripts like source code, built and managed with real developer tools, including coding agents",
   "homepage_url": "https://github.com/jshute96/SourceMonkey",
   "minimum_chrome_version": "152",
-  "permissions": ["alarms", "contextMenus", "declarativeNetRequestWithHostAccess", "downloads", "favicon", "notifications", "offscreen", "scripting", "storage", "userScripts", "webNavigation"],
+  "permissions": ["alarms", "contextMenus", "declarativeNetRequestWithHostAccess", "downloads", "favicon", "notifications", "offscreen", "scripting", "storage", "userScripts", "webNavigation", "webRequest"],
   "sandbox": {
     "pages": ["parse-sandbox.html"]
   },

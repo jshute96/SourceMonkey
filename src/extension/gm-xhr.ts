@@ -55,6 +55,7 @@ import {
   headerRuleFailedMessage,
   headerStallMessage,
   redirectRefusedMessage,
+  redirectUnreadMessage,
   unreachableMessage,
 } from '../gm-connect.js';
 import {
@@ -63,6 +64,7 @@ import {
   whenStaleRulesCleared,
   type HeaderRuleSpec,
 } from './gm-xhr-headers.js';
+import { redirectTaggedUrl, watchRedirect } from './gm-xhr-redirect.js';
 import type { GmXhrBody, GmXhrEvent, GmXhrRequestPayload, GmXhrStreamEvent } from '../gm-xhr-types.js';
 
 // Per-request abort handles. Key: request id. `tabId` is the tab that
@@ -155,6 +157,14 @@ class UnreachableError extends Error {
   }
 }
 
+// The URL as `Response.url` would give it: canonical, with no fragment.
+function withoutFragment(url: string): string {
+  const parsed = URL.parse(url);
+  if (!parsed) return url;
+  parsed.hash = '';
+  return parsed.href;
+}
+
 // Run a fetch on behalf of the page. Always resolves to the terminal
 // event to send back, including for aborts and timeouts — the page-side
 // runtime fires its own `onabort` immediately as well, so a script sees
@@ -238,6 +248,9 @@ export async function runXhr(
   // comes off however the request ends.
   const { passthrough, surgical } = splitHeaders(request.headers);
   let installedRuleId: number | null = null;
+  // Set for `redirect: 'manual'`, which reads the redirect's status and
+  // headers from `webRequest` (`gm-xhr-redirect.ts`).
+  let redirectWatch: ReturnType<typeof watchRedirect> | null = null;
   try {
     const method = (request.method ?? 'GET').toUpperCase();
     // Built once: `buildHeaderRule` allocates an id, so asking it twice
@@ -288,23 +301,28 @@ export async function runXhr(
     }
     if (request.nocache) init.cache = 'no-store';
     else if (request.revalidate) init.cache = 'no-cache';
-    // 'manual' keeps the redirect from being followed, and the response
-    // it gives says it was one.
-    if (request.redirect === 'error') init.redirect = 'manual';
+    // For the script's 'error' and 'manual' alike, fetch's 'manual'
+    // stops at a redirect and gives an opaque response that marks it as
+    // one. For the script's 'manual', the status and headers come from
+    // `webRequest` instead.
+    const manualRedirect = request.redirect === 'manual';
+    if (request.redirect === 'error' || manualRedirect) init.redirect = 'manual';
     // The tagged URL where there's a rule: the tag is what the rule
     // matches on, and it never leaves the browser (a fragment isn't
-    // transmitted, and `res.url` comes back without it).
-    //
+    // transmitted, and `res.url` comes back without it). A 'manual'
+    // request needs a tag too, for its `webRequest` event.
+    const target = spec?.target ?? (manualRedirect ? redirectTaggedUrl(request.url) : request.url);
+    if (manualRedirect) redirectWatch = watchRedirect(target, controller.signal);
     // Chrome's message for a network failure is exactly "Failed to
     // fetch"; other `TypeError`s (a header name `fetch` won't take)
     // name their own problem and pass through.
-    const res = await fetch(spec?.target ?? request.url, init).catch((err: unknown) => {
+    const res = await fetch(target, init).catch((err: unknown) => {
       if (!controller.signal.aborted && err instanceof TypeError && err.message === 'Failed to fetch') {
         throw new UnreachableError(request.url);
       }
       throw err;
     });
-    if (res.type === 'opaqueredirect') {
+    if (res.type === 'opaqueredirect' && !redirectWatch) {
       return { kind: 'error', message: redirectRefusedMessage() };
     }
     // Headers are in, so the stall backstop has nothing left to guard —
@@ -329,12 +347,39 @@ export async function runXhr(
     // Aborted (or timed out) while the check asked the user.
     if (controller.signal.aborted) return terminalAbortEvent();
     if (refusal !== null) return { kind: 'error', message: refusal };
-    const total = bodyLength(res.headers);
-    const responseHeaders = serializeHeaders(res.headers);
     // A push that fails means the page is gone; said in our words.
     const pushOrStop = (event: GmXhrStreamEvent): Promise<void> => push(event).catch(() => {
       throw new PageGoneError();
     });
+    // 'manual' stopped at a redirect: the script gets the 3xx itself,
+    // with no body. As in TM, `statusText` is empty and `finalUrl` is
+    // the URL asked for, since the target was never contacted.
+    if (res.type === 'opaqueredirect' && redirectWatch) {
+      const redirect = await redirectWatch.response();
+      if (controller.signal.aborted) return terminalAbortEvent();
+      if (!redirect) return { kind: 'error', message: redirectUnreadMessage() };
+      const finalUrl = withoutFragment(request.url);
+      const responseHeaders = serializeHeaders(redirect.headers);
+      const mimeType = redirect.headers.get('content-type') ?? '';
+      await pushOrStop({
+        kind: 'headers', status: redirect.status, statusText: '', finalUrl, responseHeaders, mimeType, total: null,
+      });
+      return {
+        kind: 'load',
+        response: {
+          status: redirect.status,
+          statusText: '',
+          responseURL: finalUrl,
+          responseText: '',
+          response: null,
+          responseMimeType: mimeType,
+          responseHeaders,
+          finalUrl,
+        },
+      };
+    }
+    const total = bodyLength(res.headers);
+    const responseHeaders = serializeHeaders(res.headers);
     await pushOrStop({
       kind: 'headers', status: res.status, statusText: res.statusText, finalUrl: res.url, responseHeaders,
       mimeType: res.headers.get('content-type') ?? '', total,
@@ -372,6 +417,7 @@ export async function runXhr(
   } finally {
     if (timeoutTimer != null) clearTimeout(timeoutTimer);
     clearHeaderStall();
+    redirectWatch?.stop();
     activeXhrs.delete(id);
     // Ends a body nobody read (a redirect refused, a page gone before
     // the headers went out), which would otherwise hold its connection.

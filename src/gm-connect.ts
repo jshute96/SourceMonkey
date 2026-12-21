@@ -282,6 +282,12 @@ export function redirectRefusedMessage(): string {
   return gmXhrError('The server redirected the request, and the script asked to fail on a redirect (redirect: "error")');
 }
 
+// For a `redirect: 'manual'` request that stopped at a redirect, when
+// Chrome didn't report the redirect's status and headers.
+export function redirectUnreadMessage(): string {
+  return gmXhrError('Internal error: The server redirected the request, but its redirect response could not be read');
+}
+
 // For a request that never got a response: Chrome's `fetch` rejects
 // with a bare "Failed to fetch" for a name that doesn't resolve, a
 // refused or dropped connection, a failed TLS handshake, and a request

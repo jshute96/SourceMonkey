@@ -26,7 +26,8 @@ export interface GmXhrRequestPayload {
   // `revalidate` checks a cached copy with the server first.
   nocache?: boolean;
   revalidate?: boolean;
-  // TM's: 'error' makes a redirect fail the request. Anything else
+  // TM's: 'error' makes a redirect fail the request, and 'manual'
+  // gives the redirect response itself to `onload`. Anything else
   // follows redirects.
   redirect?: string;
   // GET/HEAD requests can't have a body. The runner doesn't enforce

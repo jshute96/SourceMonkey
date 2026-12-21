@@ -1274,6 +1274,11 @@ Might do later:
 Negative-path / edge-case tests that would catch real bugs noticed
 during cumulative review of the GM_* phases:
 
+- **`redirect: 'manual'` against a harness request fake is untested.**
+  The 3xx status and headers come from `webRequest.onHeadersReceived`.
+  It isn't known whether that event fires for a redirect the harness
+  fakes through CDP's `Fetch.fulfillRequest`. If it doesn't, such a
+  script gets the internal error rather than the 3xx.
 - **Storage**: circular-object `GM_setValue` (silent cycle drop on
   JSON serialize), `chrome.storage.local.set` quota rejection (cache
   diverges from storage), listener-throws (sibling listeners should

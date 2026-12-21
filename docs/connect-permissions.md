@@ -186,6 +186,9 @@ if real reports come in.
     but `fetch` has already sent the request to the redirect target.
   - `fetch` gives no per-hop hook, and `redirect: 'manual'` yields an
     opaque response with no readable `Location`.
+  - A script that asks for `redirect: 'manual'` gets the redirect
+    response itself, and the target isn't contacted, so no check of
+    the target is needed.
   - That hop carries the user's cookies. So a script can provoke a
     blind credentialed request to a site it wasn't allowed: the
     response stays out of reach, the side effect on the target doesn't.

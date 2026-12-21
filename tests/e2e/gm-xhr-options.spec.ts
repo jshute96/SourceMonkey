@@ -1,8 +1,8 @@
 // End-to-end tests for GM_xmlhttpRequest's request bodies and the
 // options TM and VM support beyond the basics: `context`,
 // `overrideMimeType` and the response's charset, GM.xmlHttpRequest's
-// Promise, a missing `url`, `redirect: 'error'`, and a callback that
-// throws.
+// Promise, a missing `url`, `redirect: 'error'` and `'manual'`, and a
+// callback that throws.
 
 import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
@@ -176,6 +176,40 @@ test.describe('GM_xmlhttpRequest options', () => {
       'hello c', 'function', 'rejected 0', '[SourceMonkey] GM_xmlhttpRequest: url required',
     ]);
     expect(out[4]).toBe('error [SourceMonkey] GM_xmlhttpRequest: The server redirected the request, and the script asked to fail on a redirect (redirect: "error")');
+    await page.close();
+  });
+
+  // TM's `'manual'`: onload gets the 3xx itself, and the target isn't
+  // contacted, so a target host outside `@connect` brings no prompt.
+  // The second request sets a `Referer`, which goes out by a header
+  // rule and so takes that rule's URL tag.
+  test('redirect: "manual" gives the redirect response to onload', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    const target = `${dataServer.baseUrl.replace('127.0.0.1', 'localhost')}/hello`;
+    dataServer.setRoute('/hello', 'hello', { contentType: 'text/plain' });
+    dataServer.setRedirect('/moved', target);
+    writeScript(fixtureServer.baseUrl, 'Manual', `
+      (async () => {
+        const get = (headers) => new Promise((resolve) => GM_xmlhttpRequest({
+          url: '${dataServer.baseUrl}/moved?a=1#frag', redirect: 'manual', headers,
+          onload: (r) => resolve([r.status, r.statusText, r.finalUrl, r.responseText,
+            /^location: (.*)\\r$/m.exec(r.responseHeaders)?.[1]]),
+          onerror: (e) => resolve('error ' + e.error),
+        }));
+        const out = [await get({}), await get({ Referer: '${dataServer.baseUrl}/' })];
+        document.body.dataset.smOut = JSON.stringify(out);
+      })();
+    `);
+    await sm.addCollection(scriptsDir.path);
+    await sm.syncNow();
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-out', /.+/);
+    const out = JSON.parse((await page.locator('body').getAttribute('data-sm-out'))!) as unknown[];
+    const expected = [302, '', `${dataServer.baseUrl}/moved?a=1`, '', target];
+    expect(out).toEqual([expected, expected]);
+    expect(dataServer.requestLog.filter((e) => e.path === '/hello')).toEqual([]);
     await page.close();
   });
 
