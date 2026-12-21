@@ -27,7 +27,8 @@ import {
   type DirectoryListingCache,
 } from '../file-locations.js';
 import { dlog } from '../debug-log.js';
-import { pendingSummary, type PendingOnDisk } from '../script-display.js';
+import { pendingSummary, updateChip, type PendingOnDisk, type UpdateChip } from '../script-display.js';
+import { isStoredTextUrl } from './location-kinds.js';
 import type { StoredScript } from '../script-build.js';
 
 // What the disk says about a file the page names, against what the
@@ -292,6 +293,11 @@ export async function markFileChanges(
     const hint = state === 'missing'
       ? el.dataset.missingHint
       : state === 'modified' ? el.dataset.modifiedHint : undefined;
+    // An edit's REFRESH PENDING outranks an OUTDATED chip beside it, as
+    // a stored pending copy does (`updateChip`): the edit may be the
+    // newer version.
+    const outdatedChip = anchor.parentElement?.querySelector<HTMLElement>(`:scope > .${FILE_CHIP_CLASS}-outdated`);
+    if (outdatedChip) outdatedChip.hidden = state === 'modified' && el.dataset.modifiedHint !== undefined;
     // A modified file with no hint is one this surface doesn't report
     // edits for.
     if (!hint) continue;
@@ -439,9 +445,25 @@ export function syncRefreshPendingChip(nameEl: HTMLElement, hint: string): void 
 
 // A REFRESH PENDING chip: something changed that a refresh would load.
 export function refreshPendingChip(hint: string): HTMLSpanElement {
-  const chip = document.createElement('span');
-  chip.className = REFRESH_PENDING_CHIP_CLASS;
-  chip.textContent = 'refresh pending';
-  chip.title = hint;
-  return chip;
+  return updateChipElement({ kind: 'pending', hint });
 }
+
+// The chip for a newer copy a script hasn't loaded (`updateChip`):
+// teal REFRESH PENDING, or amber OUTDATED.
+export function updateChipElement(chip: UpdateChip): HTMLSpanElement {
+  const el = document.createElement('span');
+  el.className = chip.kind === 'pending' ? REFRESH_PENDING_CHIP_CLASS : OUTDATED_CHIP_CLASS;
+  el.textContent = chip.kind === 'pending' ? 'refresh pending' : 'outdated';
+  el.title = chip.hint;
+  return el;
+}
+
+// `updateChip` for a script on a page: what every surface showing one
+// calls, so a script kept only as text gets its own tooltip everywhere.
+export function scriptUpdateChip(
+  script: Parameters<typeof updateChip>[0],
+): UpdateChip | null {
+  return updateChip(script, isStoredTextUrl(script.fileUrl));
+}
+
+export const OUTDATED_CHIP_CLASS = `${FILE_CHIP_CLASS} ${FILE_CHIP_CLASS}-outdated`;

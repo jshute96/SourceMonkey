@@ -6,7 +6,8 @@ import { appendWithSlashBreaks, displayLocation } from '../script-display.js';
 import { isFileUrl, isHttpUrl, isStoredTextUrl, locationFsPath, pathToFileUrl } from './directories.js';
 import { githubRawToBlobUrl } from '../github-urls.js';
 import { makeCopyButton } from './copy-button.js';
-import { refreshPendingChip, tagLocalFile, type LocalFileTag } from './file-changes.js';
+import { tagLocalFile, updateChipElement, type LocalFileTag } from './file-changes.js';
+import type { UpdateChip } from '../script-display.js';
 
 export interface LocationRow {
   // What the row reads as — the decoded URL, or the bare fs path for
@@ -22,9 +23,9 @@ export interface LocationRow {
   // tagged, so the caller can run that over the panel after the render
   // (see file-changes.ts).
   localFile?: LocalFileTag;
-  // The tooltip of a REFRESH PENDING chip after the location: a new copy
-  // found at an http(s) script's URL, not loaded.
-  pendingHint?: string;
+  // A chip after the location for a newer copy the script hasn't
+  // loaded (`updateChip`).
+  updateChip?: UpdateChip;
   // A location nothing can open: a scratch script's, which names a
   // storage row rather than a place. Rendered as text, no anchor.
   unopenable?: boolean;
@@ -51,6 +52,7 @@ export function locationCell(row: LocationRow): Node {
     appendWithSlashBreaks(textEl, row.text);
     cell.appendChild(textEl);
     if (row.trailing) cell.appendChild(row.trailing);
+    if (row.updateChip) cell.appendChild(updateChipElement(row.updateChip));
     return cell;
   }
 
@@ -89,7 +91,7 @@ export function locationCell(row: LocationRow): Node {
   // moves it into the new cell on every render, so any in-flight
   // "Copied" flash carries across.
   if (row.trailing) cell.appendChild(row.trailing);
-  if (row.pendingHint) cell.appendChild(refreshPendingChip(row.pendingHint));
+  if (row.updateChip) cell.appendChild(updateChipElement(row.updateChip));
 
   return cell;
 }

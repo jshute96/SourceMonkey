@@ -70,7 +70,7 @@ interface LogEntry {
 
 `state` is set on entries that record a **state transition** rather
 than something the script did. Type `LoadState` (`script-display.ts`):
-`refresh-failed`, `invalid`, `rejected`, `outdated`, and
+`refresh-failed`, `invalid`, `rejected`, and
 `ok` for the matching recovery — `warning` / `error` are excluded
 because they are derived *from* the sentinel. It drives two things:
 
@@ -79,8 +79,8 @@ because they are derived *from* the sentinel. It drives two things:
   like the badge.
 - The entry never bumps `loglevel:`.
   - The badge for a state comes from the row (`status`,
-    `refreshError`, the rejection map, the probes) and clears when the
-    row recovers.
+    `refreshError`, the rejection map) and clears when the row
+    recovers.
   - WARNING / ERROR are left to mean "the script itself did something":
     a runtime error, a parse-time diagnostic, a refused `GM_download`.
   - A transient refresh failure therefore leaves no residue once it
@@ -128,8 +128,8 @@ Row vs. entry, deliberately separate:
 - Every write that moves the row into a load state (or back) appends
   the entry with that `state` in the same step.
 - Across a restart, `replayScriptLogsAtBoot` restates whatever is
-  still badged — `invalid` / `refreshError` rows and a
-  persisted OUTDATED probe — so a badge never outlives its line.
+  still badged — `invalid` / `refreshError` rows — and a persisted
+  OUTDATED probe, so a badge or chip never outlives its line.
 
 The viewer's table renders `tabId · source` together when `tabId` is
 present, and just `source` otherwise.
@@ -297,9 +297,10 @@ Beyond the load pipeline:
   timestamp and a permanent home. See
   [injection.md](injection.md#rejected-registrations).
 - **Outdated** (`probeOneScript` in `src/extension/script-updater.ts`, source
-  `version-probe`) — an upstream copy moved ahead of ours. Warning
-  level, `state: 'outdated'`; the probe going quiet again logs
-  `Up to date again` with `state: 'ok'`. Restated at boot with source
+  `version-probe`) — an upstream copy moved ahead of ours. Plain
+  `info`, with no `state`: OUTDATED is a chip beside the script, not a
+  status. The probe going quiet again logs `Up to date again`, also
+  plain `info`. Restated at boot with source
   `extension-startup`, since the probe persists while the log doesn't.
 
 ### Collection-level failures
@@ -536,11 +537,12 @@ tracked in `TODO.md`.
     on shutdown while the row that explains the badge is not, and the
     refresh paths only log on a state change — so without this a
     long-broken script would show a red badge over an empty Log.
-  - The OUTDATED row too, for a row whose persisted probe is still
-    ahead of it — same reasoning, same wording as the probe's own row.
+  - The OUTDATED entry too (plain `info`, no `state`), for a row whose
+    persisted probe is still ahead of it — same reasoning, same wording
+    as the probe's own entry.
 - **Update probes** (`src/extension/script-updater.ts`, source `version-probe`):
   - `Newer version <v> at <update|download> URL (running <v>): <url>`
-    (warning) — an `@updateURL` / `@downloadURL` declares a version
+    (info) — an `@updateURL` / `@downloadURL` declares a version
     ahead of the copy we run. Emitted only when the newer version
     *changes*, so an upstream that's been ahead for a month doesn't
     add a row every check. Nothing is logged for a probe that fails,

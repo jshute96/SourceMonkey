@@ -288,9 +288,9 @@ once at SW startup and walks every stored script, emitting:
 - one `extension-startup` row for a script whose persisted probe still
   puts an upstream ahead of it (OUTDATED).
 
-The refresh paths and the probe only log on a state *change*, so
-without this a script that was already broken or outdated before the
-restart would show a red or amber badge over an empty Log. See
+The refresh paths and the probe only log on a *change*, so without
+this a script that was already broken or outdated before the restart
+would show a badge or an OUTDATED chip over an empty Log. See
 [script-log.md](script-log.md#every-surfaced-failure-lands-in-the-log).
 
 - Gated by a sentinel key in `chrome.storage.session`. The sentinel
@@ -326,7 +326,7 @@ restart would show a red or amber badge over an empty Log. See
     restart.
   - For the OUTDATED leg, the replay reads its snapshot before the
     refresh lands, so a first-navigation refresh whose new content
-    catches up can be followed by a stale `OUTDATED` restatement. Same
+    catches up can be followed by a stale "Newer version" entry. Same
     bound; the `source` column is again the tell.
 
 See [script-log.md].

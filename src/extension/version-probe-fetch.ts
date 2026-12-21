@@ -23,7 +23,7 @@ const PROBE_TIMEOUT_MS = 5000;
 // `prior` is this target's previous row, when there is one. A failed
 // attempt carries its `version` forward: retracting a verdict we
 // already established, because the host happened to 500 this
-// afternoon, would flap the OUTDATED badge and re-log the transition
+// afternoon, would flap the OUTDATED chip and re-log the transition
 // every time the host recovered.
 export async function runProbe(
   target: ProbeTarget,

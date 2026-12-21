@@ -369,7 +369,7 @@ export interface DiagnosticLocationLike {
 }
 
 // `LoadState` from src/script-display.ts, same reasoning.
-export type LoadStateLike = 'ok' | 'invalid' | 'rejected' | 'refresh-failed' | 'outdated';
+export type LoadStateLike = 'ok' | 'invalid' | 'rejected' | 'refresh-failed';
 
 // `ParseVerdict` from src/parse-check-protocol.ts, same reasoning.
 export interface ParseVerdictLike {

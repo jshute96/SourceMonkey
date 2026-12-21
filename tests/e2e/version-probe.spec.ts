@@ -160,7 +160,7 @@ test.describe('update probes', () => {
     expect(server.requestLog.filter((e) => e.path === '/thing.user.js').length).toBe(before + 1);
   });
 
-  test('the Log records OUTDATED and, once the copy catches up, OK', async ({ sm }) => {
+  test('the Log records OUTDATED, and Up to date again once the copy catches up', async ({ sm }) => {
     server.setRoute('/thing.meta.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
@@ -170,17 +170,17 @@ test.describe('update probes', () => {
     await sm.updateCollection(collection!.id, 'manual');
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
 
-    // The transition carries the badge's state, and — because it does —
-    // leaves the script-originated max level alone: OUTDATED is not a
-    // WARNING the user has to clear.
+    // A plain info entry, with no state: OUTDATED is a chip beside the
+    // script, not a WARNING the user has to clear.
     const outdated = (await sm.getScriptLog(scriptId)).filter((e) => /Newer version 2\.0/.test(e.message));
     expect(outdated).toHaveLength(1);
-    expect(outdated[0].state).toBe('outdated');
+    expect(outdated[0]).toMatchObject({ level: 'info' });
+    expect(outdated[0].state).toBeUndefined();
     expect(await sm.getMaxLogLevel(scriptId)).toBe('info');
 
     // The collection catches up. The probe answer is unchanged (2.0);
     // it is OUR version that moved, so the refresh outcome — not the
-    // probe — is what notices the badge going back to OK.
+    // probe — is what notices the chip going away.
     server.setRoute('/thing.user.js', versionedScript({
       version: '2.0',
       updateUrl: `${server.baseUrl}/thing.meta.js`,
@@ -189,10 +189,10 @@ test.describe('update probes', () => {
     await sm.updateCollection(collection!.id, 'manual');
     const recovered = (await sm.getScriptLog(scriptId)).filter((e) => /Up to date again/.test(e.message));
     expect(recovered).toHaveLength(1);
-    expect(recovered[0]).toMatchObject({ state: 'ok', message: 'Up to date again (running 2.0)' });
+    expect(recovered[0]).toMatchObject({ message: 'Up to date again (running 2.0)' });
   });
 
-  test('a persisted OUTDATED is restated at startup, so the badge has a line', async ({ sm }) => {
+  test('a persisted OUTDATED is restated at startup, so the chip has a line', async ({ sm }) => {
     server.setRoute('/thing.meta.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
@@ -204,7 +204,7 @@ test.describe('update probes', () => {
 
     // Chrome restart: the session log is gone, the probe on the row is
     // not. The probe only reports a transition, and re-probing finds
-    // the same 2.0, so without the replay the badge would sit over an
+    // the same 2.0, so without the replay the chip would sit over an
     // empty Log for the whole session.
     await sm.clearScriptLog(scriptId);
     await sm.replayScriptLogsAtBoot();
@@ -212,7 +212,7 @@ test.describe('update probes', () => {
     const restated = (await sm.getScriptLog(scriptId)).filter((e) => e.source === 'extension-startup');
     expect(restated).toHaveLength(1);
     expect(restated[0]).toMatchObject({
-      state: 'outdated',
+      level: 'info',
       message: `Newer version 2.0 at update URL (running 1.0): ${server.baseUrl}/thing.meta.js`,
     });
   });
@@ -235,7 +235,7 @@ test.describe('update probes', () => {
       expect((await sm.getCollectionWithScripts(collection!.id))!.scripts[0].versionProbes).toHaveLength(1);
 
       // The script goes bad in place. The stale probe stays on the row
-      // (INVALID outranks OUTDATED on the badge, so nothing is on screen
+      // (an invalid row shows no OUTDATED chip, so nothing is on screen
       // that shouldn't be), but the replay must not restate it: the row
       // isn't running 1.0, and the line would land after the INVALID one.
       dir.writeRaw('thing.user.js', 'not a userscript\n');
@@ -250,6 +250,62 @@ test.describe('update probes', () => {
     } finally {
       dir.cleanup();
     }
+  });
+
+  test('a local edit\'s REFRESH PENDING chip hides the OUTDATED chip', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const dir = ScriptsDir.create();
+    const page = await extensionContext.newPage();
+    try {
+      server.setRoute('/thing.meta.js', metaBlock('2.0'));
+      const text = versionedScript({ version: '1.0', updateUrl: `${server.baseUrl}/thing.meta.js` });
+      dir.writeRaw('thing.user.js', text);
+      const collection = await sm.addCollection(dir.path);
+      await sm.updateCollection(collection!.id, 'manual');
+      await page.goto(`chrome-extension://${extensionId}/collections.html`);
+      const outdated = page.locator('.script-table .file-change-chip-outdated');
+      await expect(outdated).toBeVisible();
+      // The edit may be the newer version.
+      dir.writeRaw('thing.user.js', `${text}// edited\n`);
+      await page.reload();
+      const edited = page.locator('.script-table .file-change-chip-modified');
+      await expect(edited).toHaveText('refresh pending');
+      await expect(outdated).toBeHidden();
+      // A Refresh loads the edit, which is still behind the probe.
+      await sm.updateCollection(collection!.id, 'manual');
+      await page.reload();
+      await expect(edited).toHaveCount(0);
+      await expect(outdated).toBeVisible();
+    } finally {
+      await page.close();
+      dir.cleanup();
+    }
+  });
+
+  test('a script kept as text shows OUTDATED on its page and in the other versions table', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    const text = versionedScript({ version: '1.0', updateUrl: `${server.baseUrl}/thing.meta.js` });
+    server.setRoute('/thing.user.js', text);
+    // Two copies of one script: one from a URL, one pushed by sm-dev.
+    const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
+    await sm.updateCollection(collection!.id, 'manual');
+    const pushed = await sm.writeRunScript({ run: 'probe-run', text });
+    await sm.updateScript(pushed.scriptId, 'manual', 'force');
+    await expect.poll(async () => (await sm.getAllScriptMetas() as { id: string; versionProbes?: unknown[] }[])
+      .find((s) => s.id === pushed.scriptId)?.versionProbes?.length ?? 0).toBe(1);
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${pushed.scriptId}`);
+    const own = page.locator('#header-summary .filename-cell .file-change-chip-outdated');
+    await expect(own).toHaveText('outdated');
+    await expect(own).toHaveAttribute('title', /\nThis script has no location to update from, so it doesn't update\./);
+    await expect(own).toHaveAttribute('title', /\n\nInstalled version: 1\.0\n/);
+    // Both copies, in the other versions table.
+    await expect(page.locator('#other-versions td.col-location .file-change-chip-outdated')).toHaveCount(2);
+    await page.close();
   });
 
   test('dropping @updateURL clears a stale probe annotation', async ({ sm }) => {
@@ -270,11 +326,10 @@ test.describe('update probes', () => {
 
     expect((await sm.getCollectionWithScripts(collection!.id))!.scripts[0].versionProbes)
       .toBeUndefined();
-    // The badge went from OUTDATED to OK, so the Log says so.
+    // The OUTDATED chip went away, so the Log says so.
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
     const recovered = (await sm.getScriptLog(scriptId)).filter((e) => /Up to date again/.test(e.message));
     expect(recovered).toHaveLength(1);
-    expect(recovered[0].state).toBe('ok');
   });
 
   test('dropping one of two upstreams clears just that row', async ({ sm }) => {
@@ -353,7 +408,7 @@ test.describe('update probes', () => {
       .toBe(afterFirst + 1);
   });
 
-  test('the collections page shows OUTDATED with the newer version on hover', async ({
+  test('the collections page shows an OUTDATED chip with the newer version on hover', async ({
     extensionContext, extensionId, sm,
   }) => {
     server.setRoute('/thing.meta.js', metaBlock('2.5'));
@@ -367,15 +422,20 @@ test.describe('update probes', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/collections.html`);
-    const status = page.locator('.script-table td.status-cell a');
-    await expect(status).toHaveText('OUTDATED');
-    await expect(status).toHaveAttribute('title', /Version 2\.5 at update URL/);
+    // The status shows how it runs; the chip after the name says a newer
+    // version is elsewhere.
+    await expect(page.locator('.script-table td.status-cell a')).toHaveText('OK');
+    const chip = page.locator('.script-table .file-change-chip-outdated');
+    await expect(chip).toHaveText('outdated');
+    await expect(chip).toHaveAttribute('title', new RegExp(
+      `^This script's @updateURL has a newer version\\.\\n.*\\n\\nInstalled version: 1\\.0 from ${server.baseUrl}/thing\\.user\\.js\\nUpdate URL version: 2\\.5 at `));
 
     // And the viewer's details panel carries the comparison.
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
     await expect(page.locator('#header-summary')).toContainText('Version at update URL');
     await expect(page.locator('#header-summary dd.version-newer')).toHaveText('2.5 (Newer)');
+    await expect(page.locator('#header-summary .filename-cell .file-change-chip-outdated')).toHaveCount(1);
     await page.close();
   });
 

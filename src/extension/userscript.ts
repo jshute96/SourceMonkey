@@ -128,7 +128,6 @@ import {
   fullSource,
   requireBasename,
   scriptBasename,
-  pendingUpdateHint,
   scriptStatusView,
   INSTALL_INTO_PARAM,
   previewUrl,
@@ -214,7 +213,7 @@ import {
 } from './worker-client.js';
 import { CodeTabsView, type CodeTab } from './code-tabs.js';
 import { makeCopyButton } from './copy-button.js';
-import { markFileChanges, missingFiles, scriptFileTag } from './file-changes.js';
+import { markFileChanges, missingFiles, scriptFileTag, scriptUpdateChip } from './file-changes.js';
 import { renderDetails, renderRemovedDetails, type RemovedDetails } from './script-details.js';
 import {
   connectGrantsKey,
@@ -964,7 +963,7 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
           unopenable: isStoredTextUrl(script.fileUrl),
           trailing: filenameCopyBtn,
           localFile: collectionPath ? scriptFileTag(script, collectionPath) ?? undefined : undefined,
-          ...(script.pendingUpdate ? { pendingHint: pendingUpdateHint(script.pendingUpdate) } : {}),
+          updateChip: scriptUpdateChip(script) ?? undefined,
           // This href is a `.user.js` URL for nearly every installed
           // script, so a plain navigation would be captured and land
           // the user in a preview of the script they are already
@@ -2187,7 +2186,7 @@ function codeTabProvenance(
 // Build the Status row content: an anchor whose href is `#Log` so
 // clicking switches the viewer to the Log tab via the regular
 // hashchange listener. Labeled with the effective status (INVALID /
-// REJECTED / OUTDATED / ERROR / WARNING / OK) computed
+// REJECTED / REFRESH FAILED / ERROR / WARNING / OK) computed
 // against the current log level and registration verdict.
 function buildStatusCell(script: StoredScript): Node {
   // The same verdict, wording, and hover text the panel's Status

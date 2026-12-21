@@ -10,8 +10,9 @@
 
 import type { PendingUpdate, StoredScript } from './script-build.js';
 import { getValue, joinFullSource, type ParsedHeader } from './userscript-header.js';
-import { outdatedProbe, probeLabel, type VersionProbe } from './version-probe.js';
+import { outdatedProbe, type VersionProbe } from './version-probe.js';
 import { describeDiagnostic } from './diagnostic-location.js';
+import { isFileUrl, locationFsPath } from './file-locations.js';
 
 // ---------- Names and paths ----------
 
@@ -224,9 +225,6 @@ export function formatScriptSize(script: Pick<StoredScript, 'status' | 'size'>):
 //   refresh-failed — running fine on its cached copy, but the latest
 //                    refresh failed (unreachable collection, or a fetched
 //                    copy that wasn't a valid script)
-//   outdated       — running fine and up to date with its own collection,
-//                    but an `@updateURL` / `@downloadURL` elsewhere
-//                    declares a newer `@version` (see version-probe.ts)
 //   error          — script loaded fine but its Log has an error entry
 //   warning        — script loaded fine but its Log has a warning entry
 //   ok             — no logs, or only info-level logs
@@ -234,15 +232,16 @@ export function formatScriptSize(script: Pick<StoredScript, 'status' | 'size'>):
 // `invalid` / `rejected` always win because "can't run" is the most
 // actionable surface. (The two can't co-occur — an invalid script is
 // never offered to Chrome.)
-// `refresh-failed` and `outdated` rank above the Log-derived levels for
-// the same reason: both are specific facts about the update pipeline
-// that have no other surface in the collections list, whereas the
-// running script's own runtime errors still show up in the Log tab
-// regardless. `refresh-failed` outranks `outdated` because a collection
-// we can't reach at all subsumes "some other copy is ahead".
+// `refresh-failed` ranks above the Log-derived levels for the same
+// reason: it is a specific fact about the update pipeline that has no
+// other surface in the collections list, whereas the running script's
+// own runtime errors still show up in the Log tab regardless.
+//
+// A newer copy somewhere else isn't a status: it's a chip beside the
+// script (`updateChip`), so the status still shows how it runs.
 export type DisplayStatus =
   | 'ok' | 'invalid' | 'rejected'
-  | 'refresh-failed' | 'outdated' | 'warning' | 'error';
+  | 'refresh-failed' | 'warning' | 'error';
 
 // The states a Log entry can record moving a script into (see
 // `LogEntry.state` in script-log.ts): everything above except
@@ -250,30 +249,27 @@ export type DisplayStatus =
 // so can't be the state an entry announces.
 export type LoadState = Exclude<DisplayStatus, 'warning' | 'error'>;
 export const LOAD_STATES: readonly LoadState[] =
-  ['ok', 'invalid', 'rejected', 'refresh-failed', 'outdated'];
+  ['ok', 'invalid', 'rejected', 'refresh-failed'];
 export function isLoadState(value: unknown): value is LoadState {
   return (LOAD_STATES as readonly unknown[]).includes(value);
 }
 
 export type LogLevelForStatus = 'info' | 'warning' | 'error';
 
-// `outdated` and `rejected` come in as caller-computed flags rather
-// than being derived here: neither lives on the script row (one is a
-// version probe, the other is session state the injector writes), and
-// the collections page's repaint path rebuilds status cells from DOM
-// datasets with no script row in hand. Both callers read `outdated`
-// from `scriptOutdatedProbe` below and `rejected` from the shared
-// rejection map, so the two surfaces can't drift.
+// `rejected` comes in as a caller-computed flag rather than being
+// derived here: it doesn't live on the script row (it is session state
+// the injector writes), and the collections page's repaint path
+// rebuilds status cells from DOM datasets with no script row in hand.
+// Both callers read it from the shared rejection map, so the two
+// surfaces can't drift.
 export function effectiveScriptStatus(
   script: Pick<StoredScript, 'status' | 'refreshError'>,
   maxLogLevel: LogLevelForStatus | undefined,
-  outdated = false,
   rejected = false,
 ): DisplayStatus {
   if (script.status === 'invalid') return 'invalid';
   if (rejected) return 'rejected';
   if (script.refreshError) return 'refresh-failed';
-  if (outdated) return 'outdated';
   if (maxLogLevel === 'error') return 'error';
   if (maxLogLevel === 'warning') return 'warning';
   return 'ok';
@@ -284,6 +280,56 @@ export function effectiveScriptStatus(
 export function pendingUpdateHint(pending: Pick<PendingUpdate, 'version'>): string {
   const found = pending.version ? `Version ${pending.version}` : 'A new copy';
   return `${found} is available at the script's URL. Use Refresh to load it.`;
+}
+
+// The tooltip of a script's OUTDATED chip: a newer `@version` at an
+// `@updateURL` / `@downloadURL` it doesn't update from. Locations are
+// shown as the viewer shows them: a local file as its path, a URL
+// decoded. `storedText` is for a script kept only as text (imported, or
+// an sm-dev scratch script), which has no location and doesn't update.
+export function outdatedHint(
+  probe: Pick<VersionProbe, 'version' | 'kinds' | 'url'>,
+  script: Pick<StoredScript, 'header' | 'fileUrl'>,
+  storedText = false,
+): string {
+  const update = probe.kinds.includes('update');
+  const tag = update ? '@updateURL' : '@downloadURL';
+  const installed = script.header ? getValue(script.header, 'version') : undefined;
+  const from = isFileUrl(script.fileUrl) ? locationFsPath(script.fileUrl) : displayLocation(script.fileUrl);
+  return [
+    `This script's ${tag} has a newer version.`,
+    storedText
+      ? `This script has no location to update from, so it doesn't update. Install it from its ${tag} to get updates.`
+      : `Scripts update only from their install location, not from their ${tag}.`,
+    // A blank line, before the two with long locations.
+    '',
+    storedText ? `Installed version: ${installed ?? 'none'}` : `Installed version: ${installed ?? 'none'} from ${from}`,
+    `${update ? 'Update URL' : 'Download URL'} version: ${probe.version} at ${displayLocation(probe.url)}`,
+  ].join('\n');
+}
+
+// The chip beside a script for a newer copy it hasn't loaded, if any:
+// REFRESH PENDING for one a Refresh loads (`pendingUpdate`), else
+// OUTDATED for one at an `@updateURL` / `@downloadURL`. The pending one
+// wins: its copy may well be the newer version. Only a running script
+// gets one. A local file's edit gets its REFRESH PENDING chip from the
+// page's disk check (`markFileChanges`), which hides an OUTDATED chip
+// beside it.
+export interface UpdateChip {
+  kind: 'pending' | 'outdated';
+  hint: string;
+}
+//
+// The pages call `scriptUpdateChip` (file-changes.ts), which knows
+// whether the script is kept only as text.
+export function updateChip(
+  script: Pick<StoredScript, 'status' | 'pendingUpdate' | 'header' | 'versionProbes' | 'fileUrl'>,
+  storedText = false,
+): UpdateChip | null {
+  if (script.status !== 'ok') return null;
+  if (script.pendingUpdate) return { kind: 'pending', hint: pendingUpdateHint(script.pendingUpdate) };
+  const outdated = scriptOutdatedProbe(script);
+  return outdated ? { kind: 'outdated', hint: outdatedHint(outdated, script, storedText) } : null;
 }
 
 // The probe (if any) saying an upstream copy is ahead of the version we
@@ -298,8 +344,7 @@ export function scriptOutdatedProbe(
 
 // Text shown in the "Status" cell. REJECTED means the script is fine but Chrome refused to register it. REFRESH
 // FAILED means the script still runs from its cached copy but the last
-// update attempt failed. OUTDATED means a newer version exists at a URL
-// we deliberately don't update from. WARNING / ERROR mean the script
+// update attempt failed. WARNING / ERROR mean the script
 // loaded fine but its Log carries entries at that level (see
 // `effectiveScriptStatus`).
 export function formatScriptStatusLabel(status: DisplayStatus): string {
@@ -308,7 +353,6 @@ export function formatScriptStatusLabel(status: DisplayStatus): string {
     case 'invalid': return 'INVALID';
     case 'rejected': return 'REJECTED';
     case 'refresh-failed': return 'REFRESH FAILED';
-    case 'outdated': return 'OUTDATED';
     case 'warning': return 'WARNING';
     case 'error': return 'ERROR';
   }
@@ -376,7 +420,7 @@ export interface ScriptStatusView {
 // What a script's Status cell should say. The label follows
 // `effectiveScriptStatus`; the hover text follows whatever the cell is
 // actually showing — Chrome's rejection reason, the refresh-failure
-// reason, the newer version found upstream, or the load error.
+// reason, or the load error.
 //
 // Shared by the viewer's own Status row and the "Other versions"
 // panel's Status column, which would otherwise explain the same
@@ -386,23 +430,17 @@ export interface ScriptStatusView {
 export function scriptStatusView(
   script: Pick<
     StoredScript,
-    'status' | 'refreshError' | 'errorMessage' | 'errorLocation' | 'header' | 'versionProbes'
+    'status' | 'refreshError' | 'errorMessage' | 'errorLocation'
   >,
   maxLogLevel: LogLevelForStatus | undefined,
   rejection: string | undefined,
 ): ScriptStatusView {
-  const outdated = scriptOutdatedProbe(script);
-  const status = effectiveScriptStatus(
-    script, maxLogLevel, outdated !== null, rejection !== undefined,
-  );
+  const status = effectiveScriptStatus(script, maxLogLevel, rejection !== undefined);
   return { status, label: formatScriptStatusLabel(status), title: statusTitle() };
 
   function statusTitle(): string | undefined {
     if (status === 'rejected' && rejection) return rejection;
     if (status === 'refresh-failed') return script.refreshError;
-    if (status === 'outdated' && outdated) {
-      return `Version ${outdated.version} at ${probeLabel(outdated.kinds)}: ${outdated.url}`;
-    }
     if (script.errorMessage) return describeDiagnostic(script.errorMessage, script.errorLocation);
     return undefined;
   }

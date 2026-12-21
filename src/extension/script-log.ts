@@ -66,17 +66,17 @@ export interface LogEntry {
   // newlines.
   message: string;
   // The load state as of this event, when the entry records a
-  // load-state / registration / probe transition rather than something
+  // load-state or registration transition rather than something
   // the script itself did: `refresh-failed`, `invalid`, `missing`,
-  // `rejected`, `outdated`, or `ok` for the matching recovery (and for
+  // `rejected`, or `ok` for the matching recovery (and for
   // new content loading cleanly). The Log tab shows it in place of the
   // level, in the same words as the Status badge, so the event that put
   // a badge there reads like the badge. It is what THIS event knows: an
-  // `ok` row can sit under a badge that is still REJECTED or OUTDATED
+  // `ok` row can sit under a badge that is still REJECTED
   // for a reason this event didn't touch.
   //
   // Two separate things, deliberately: the row (`status`,
-  // `refreshError`, the rejection map, the probes) is the durable
+  // `refreshError`, the rejection map) is the durable
   // truth of what state the script is in; this is the session-scoped
   // record of when it got there. An entry with `state` never bumps the
   // `loglevel:` sentinel — the badge it explains already comes from the

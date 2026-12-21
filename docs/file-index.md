@@ -522,7 +522,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/import-backup.test.mjs` | Unit tests for the backup reader: each format, value decoding, dependency files, an SM export read back |
 | `tests/unit/import-plan.test.mjs` | Unit tests for the import planner: matching order, Here states, collection restores, the choices' actions, the request |
 | `tests/unit/version-probe.test.mjs` | Unit tests for probe target selection, the outdated verdict, and the staleness gate |
-| `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED status + viewer rows |
+| `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED chip + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
 | `tests/unit/auto-refresh.test.mjs` | Unit tests for when the daily refresh runs: the window, missed and late runs, no network |
 | `tests/unit/auto-refresh-result.test.mjs` | Unit tests for the Options page's summary of the last daily refresh |

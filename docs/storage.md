@@ -571,7 +571,7 @@ script when its own *fetch* fails.
 ### Displayed status (UI-level)
 
 `src/script-display.ts` exports `effectiveScriptStatus(script,
-maxLogLevel, outdated, rejected)` which is what the collections page +
+maxLogLevel, rejected)` which is what the collections page +
 viewer render. Priority order (highest wins):
 
 - `INVALID` — `status === 'invalid'`.
@@ -585,11 +585,6 @@ viewer render. Priority order (highest wins):
   script runs from its cached copy; the last update failed). Ranks
   above the log-derived levels — staleness is a distinct, specific
   signal — but below `INVALID`, which means it can't run at all. Rendered in amber, distinct from red `INVALID`.
-- `OUTDATED` — an update probe found a newer `@version` at a URL we
-  deliberately don't update from. Same rationale (and same amber) as
-  `REFRESH FAILED`, and ranks just under it: a collection we can't reach at
-  all subsumes "some other copy is ahead". See
-  [updates.md](updates.md).
 - `ERROR` — `status === 'ok'`, no `refreshError`, but the per-script
   log has a script-originated error entry (max log level = `error`).
 - `WARNING` — `status === 'ok'` and the per-script log has a

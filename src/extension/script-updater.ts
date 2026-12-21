@@ -707,16 +707,16 @@ async function probeOneScript(
 ): Promise<void> {
   // Only rows that are actually running get probed. An `invalid` row's
   // header may not have parsed at all. Its stored probes are left alone
-  // rather than cleared: INVALID outranks OUTDATED so nothing stale is
-  // on screen, and a row that recovers gets its annotation back without
-  // a refetch.
+  // rather than cleared: an invalid row shows no OUTDATED chip, so
+  // nothing stale is on screen, and a row that recovers gets its
+  // annotation back without a refetch.
   if (script.status !== 'ok') return;
   const loadedVersion = script.header ? getValue(script.header, 'version') : undefined;
   const targets = probeTargets(script.header, script.fileUrl);
   if (targets.length === 0) {
     // The script no longer names an upstream we don't already fetch
     // from (or never did). Clear any annotation left from when it did,
-    // so a removed `@updateURL` doesn't strand an OUTDATED badge.
+    // so a removed `@updateURL` doesn't strand an OUTDATED chip.
     if (script.versionProbes) {
       const wasOutdated = outdatedProbe(loadedVersion, script.versionProbes);
       await setVersionProbes(script.id, []);
@@ -736,9 +736,9 @@ async function probeOneScript(
 
   // Report the transition, not the state: an upstream that has been
   // ahead of us for a month shouldn't add a Log entry every interval.
-  // Both directions carry the `state` they leave the badge in, so the
-  // Log's status column reads OUTDATED / OK exactly where the badge
-  // changed.
+  // Plain `info` entries, without a `state`: OUTDATED is a chip beside
+  // the script, not its status, and the script's own warnings decide
+  // its WARNING badge.
   //
   // `before` is computed against the row this probe was handed, which
   // is the freshly refreshed one — so "our copy caught up" is already
@@ -760,7 +760,7 @@ async function probeOneScript(
   logScriptEvent(script.id, { ...entry, source: 'version-probe' });
 }
 
-// The OUTDATED row, minus its source: written by the probe when the
+// The OUTDATED entry, minus its source: written by the probe when the
 // upstream moves ahead, and restated at boot for a probe that persisted
 // across a restart. One formatter so both read alike.
 function outdatedLogEntry(
@@ -768,21 +768,21 @@ function outdatedLogEntry(
   loadedVersion: string | undefined,
 ): Omit<AppendLogInput, 'source'> {
   return {
-    level: 'warning',
-    state: 'outdated',
+    level: 'info',
     message:
       `Newer version ${probe.version} at ${probeLabel(probe.kinds)} ` +
       `(running ${loadedVersion}): ${probe.url}`,
   };
 }
 
-// The OUTDATED → OK row. One message for every way the badge can go:
+// The entry for an OUTDATED chip going away. One message for every way
+// it can go:
 // our copy caught up (seen by the refresh outcome), the upstream rolled
 // back (seen by the probe), or the header stopped naming an upstream
 // (the probe's clear path).
 function logUpToDateAgain(scriptId: string, loadedVersion: string | undefined): void {
   logScriptEvent(scriptId, {
-    level: 'info', state: 'ok', source: 'version-probe',
+    level: 'info', source: 'version-probe',
     message: `Up to date again (running ${loadedVersion ?? '<none>'})`,
   });
 }
@@ -1048,7 +1048,7 @@ export function emitScriptOutcomeLog(
     // A manual refresh is the user asking what state this script is in,
     // so a parse-time problem that is STILL TRUE gets restated — the
     // same reason `replayScriptLogsAtBoot` restates load state and
-    // OUTDATED rather than leaving a badge over a silent Log. Without
+    // OUTDATED rather than leaving a badge or chip over a silent Log. Without
     // it the only line a permanently misconfigured script ever gets is
     // the one from the refresh that first loaded it: it scrolls away,
     // Clear log wipes it, and nothing brings it back until the next
@@ -1179,7 +1179,7 @@ const BOOT_REPLAY_SENTINEL_KEY = 'sm:startup-logs-replayed-at';
 //   - **Outdated** — a row whose persisted `versionProbes` put an
 //     upstream ahead of it. The probe only logs the *transition*, and a
 //     re-probe after the restart finds the same answer, so this is the
-//     only line the OUTDATED badge would ever get.
+//     only line the OUTDATED chip would ever get.
 //   - **Parse-time diagnostics** — `script.startupLogs`.
 //
 // The sentinel makes it idempotent: SW restarts within the same Chrome

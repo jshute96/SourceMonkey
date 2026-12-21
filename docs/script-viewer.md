@@ -433,12 +433,12 @@ Both name the script the same way, pivoted for where they're read.
        doesn't include; that it was declared at all is the code view's
        story, where it has its own tab.
    - `Status` — installed mode only. `OK` / `INVALID` / `REJECTED` /
-     `REFRESH FAILED` / `OUTDATED` / `WARNING` / `ERROR`
+     `REFRESH FAILED` / `WARNING` / `ERROR`
      (see [storage.md → Displayed status](storage.md#displayed-status-ui-level)),
      color-coded.
      - The row's `title` carries Chrome's refusal reason for a
        `REJECTED` row, the `refreshError` reason for a `REFRESH FAILED`
-       one, the newer upstream version for an `OUTDATED` one, else
+       one, else
        `errorMessage` when present.
      - Rendered as an `<a href="#Log">` so clicking switches to the Log
        tab via the same hashchange listener as a manual tab click.

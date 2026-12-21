@@ -533,7 +533,7 @@ takes effect:
   scripts kept as text.
 - [updates.md](updates.md) — how a script updates from its install
   source, `@updateURL` / `@downloadURL` probing, `@version` ordering,
-  the OUTDATED status.
+  the OUTDATED chip.
 - [script-viewer.md](script-viewer.md) — userscript viewer page, header parsing,
   syntax highlighting.
 - [match-rules.md](match-rules.md) — what `@match`/`@include`/`@exclude`

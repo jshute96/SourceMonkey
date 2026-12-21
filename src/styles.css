@@ -905,6 +905,12 @@ a.filename-text:hover { text-decoration: underline; }
    unlike the amber the FILE-DIR bubble wears, which sits inches away. */
 .file-change-chip-modified,
 .file-change-chip-pending { background: #0f766e; }
+/* Amber for a newer version at an `@updateURL` / `@downloadURL` that a
+   Refresh doesn't load: something to act on elsewhere. */
+.file-change-chip-outdated { background: #b67200; }
+/* `display: inline-block` above would otherwise beat `hidden` (an
+   OUTDATED chip hidden behind an edit's REFRESH PENDING). */
+.file-change-chip[hidden] { display: none; }
 /* Inside a flex row that already spaces its children with `gap` (the
    viewer's Location and Local overrides rows), the margin would double
    the gap on the chip's left only. */

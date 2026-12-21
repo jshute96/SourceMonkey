@@ -23,6 +23,7 @@ import {
   scriptDisplayName,
   scriptOutdatedProbe,
   stripSriFragment,
+  updateChip,
 } from '../../dist/script-display.js';
 
 // ---------- formatBytes ----------
@@ -91,9 +92,6 @@ test('formatScriptStatusLabel: distinct labels per display status', () => {
   assert.equal(formatScriptStatusLabel('ok'), 'OK');
   assert.equal(formatScriptStatusLabel('invalid'), 'INVALID');
   assert.equal(formatScriptStatusLabel('refresh-failed'), 'REFRESH FAILED');
-  // OUTDATED: the script runs and is current with its own collection, but a
-  // URL we deliberately don't update from declares a newer @version.
-  assert.equal(formatScriptStatusLabel('outdated'), 'OUTDATED');
   assert.equal(formatScriptStatusLabel('warning'), 'WARNING');
   assert.equal(formatScriptStatusLabel('error'), 'ERROR');
 });
@@ -143,36 +141,20 @@ test('pendingUpdateHint names the version found', () => {
   assert.match(pendingUpdateHint({}), /^A new copy is available/);
 });
 
-test('effectiveScriptStatus: outdated ranks under refresh-failed, over log levels', () => {
-  // OUTDATED is an update-pipeline fact with no other surface in the
-  // collections list, so it outranks the log-derived levels — but a collection
-  // we can't reach at all subsumes "some other copy is ahead".
-  assert.equal(effectiveScriptStatus({ status: 'ok' }, undefined, true), 'outdated');
-  assert.equal(effectiveScriptStatus({ status: 'ok' }, 'error', true), 'outdated');
-  assert.equal(
-    effectiveScriptStatus({ status: 'ok', refreshError: 'x' }, undefined, true),
-    'refresh-failed',
-  );
-  assert.equal(effectiveScriptStatus({ status: 'invalid' }, undefined, true), 'invalid');
-  // Defaults to false, so every existing caller keeps its behavior.
-  assert.equal(effectiveScriptStatus({ status: 'ok' }, undefined), 'ok');
-});
-
 test('effectiveScriptStatus: a rejected registration ranks just under invalid', () => {
   // REJECTED means the script loaded fine but Chrome refused to
   // register it, so it never runs — a can't-run state like INVALID.
-  assert.equal(effectiveScriptStatus({ status: 'ok' }, undefined, false, true), 'rejected');
-  assert.equal(effectiveScriptStatus({ status: 'ok' }, 'error', false, true), 'rejected');
-  assert.equal(effectiveScriptStatus({ status: 'ok' }, undefined, true, true), 'rejected');
+  assert.equal(effectiveScriptStatus({ status: 'ok' }, undefined, true), 'rejected');
+  assert.equal(effectiveScriptStatus({ status: 'ok' }, 'error', true), 'rejected');
   assert.equal(
-    effectiveScriptStatus({ status: 'ok', refreshError: 'x' }, undefined, false, true),
+    effectiveScriptStatus({ status: 'ok', refreshError: 'x' }, undefined, true),
     'rejected',
   );
   // INVALID still wins. The two can't co-occur in practice — an invalid
   // script is never offered to Chrome — but the order is defined.
-  assert.equal(effectiveScriptStatus({ status: 'invalid' }, undefined, false, true), 'invalid');
-  // Defaults to false, so every existing caller keeps its behavior.
-  assert.equal(effectiveScriptStatus({ status: 'ok' }, undefined, false), 'ok');
+  assert.equal(effectiveScriptStatus({ status: 'invalid' }, undefined, true), 'invalid');
+  // Defaults to false.
+  assert.equal(effectiveScriptStatus({ status: 'ok' }, undefined), 'ok');
 });
 
 test('formatScriptStatusLabel: every display status has a label', () => {
@@ -206,6 +188,28 @@ test('scriptOutdatedProbe: reports the probe that is ahead of us', () => {
 test('scriptOutdatedProbe: an unversioned or unprobed script is never outdated', () => {
   assert.equal(scriptOutdatedProbe({ header: null, versionProbes: [upstream('2.0')] }), null);
   assert.equal(scriptOutdatedProbe({ header: headerWithVersion('1.0') }), null);
+});
+
+test('updateChip: REFRESH PENDING over OUTDATED, and only on a running script', () => {
+  const outdated = {
+    status: 'ok', header: headerWithVersion('1.0'), versionProbes: [{ ...upstream('2.0'), url: 'https://a.example/my%20x.meta.js' }],
+    fileUrl: 'file:///home/me/my%20scripts/x.user.js',
+  };
+  assert.deepEqual(updateChip(outdated), {
+    kind: 'outdated',
+    hint: [
+      "This script's @updateURL has a newer version.",
+      'Scripts update only from their install location, not from their @updateURL.',
+      '',
+      'Installed version: 1.0 from /home/me/my scripts/x.user.js',
+      'Update URL version: 2.0 at https://a.example/my x.meta.js',
+    ].join('\n'),
+  });
+  // A pending copy may be the newer version, so it wins.
+  const pendingUpdate = { hash: 'h', version: '2.0', foundAt: 1 };
+  assert.equal(updateChip({ ...outdated, pendingUpdate })?.kind, 'pending');
+  assert.equal(updateChip({ ...outdated, status: 'invalid' }), null);
+  assert.equal(updateChip({ status: 'ok', header: headerWithVersion('2.0'), fileUrl: 'https://a.example/x.user.js' }), null);
 });
 
 // ---------- names and paths ----------

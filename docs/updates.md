@@ -397,7 +397,7 @@ One `VersionProbe` per target on `StoredScript.versionProbes`:
   `@version`.
 - `version` survives a later failure, so the two fields can coexist.
   Retracting a verdict because the host 500'd this afternoon would flap
-  the OUTDATED badge off and on and re-log the transition each time it
+  the OUTDATED chip off and on and re-log the transition each time it
   recovered. The viewer keeps showing the version and moves the failure
   into the row's tooltip.
 - Every failure reads `could not fetch`: the shared byte-fetcher
@@ -435,16 +435,26 @@ compare, "same" would be a lie.
 
 ### Collections page
 
-The Status cell shows **OUTDATED** (amber) when a probe found a newer
-version; hovering gives the version and the URL.
+An amber **OUTDATED** chip after the script's name shows when a probe
+found a newer version; hovering gives the version and the URL
+(`updateChip`, `outdatedHint` in `script-display.ts`).
 
-- Ranks below `REFRESH FAILED` — a collection we can't reach at all
-  subsumes "some other copy is ahead".
-- Ranks above the log-derived `ERROR` / `WARNING`, which have their own
-  surface in the Log tab. See
-  [storage.md](storage.md#displayed-status-ui-level).
+- **A chip, not a status**: the Status cell still shows how the script
+  runs, so an outdated script logging errors still shows `ERROR`.
+- **The same place as `REFRESH PENDING`**, the teal chip for a newer
+  copy a Refresh would load. A script gets one or the other:
+  - A pending copy (`pendingUpdate`) wins, since it may be the newer
+    version.
+  - So does a local file's edit: the page's disk check
+    (`markFileChanges`) hides the OUTDATED chip beside its own.
+- **Only a running script** gets one: an `invalid` row keeps its probes
+  but shows no chip.
+- **Also shown** after the Location on the script page, after the
+  location in the other-versions table, and as the versions menu's
+  pill.
+- **The Log entries** are plain `info`, with no `state`.
 - Running *ahead* of the published version is normal for a local edit,
-  so it isn't a status — only a details row.
+  so it gets no chip — only a details row.
 - A probe *failure* isn't a status either, which is why the details row
   is load-bearing rather than supplementary — see the viewer section
   below.

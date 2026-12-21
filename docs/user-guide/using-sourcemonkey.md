@@ -133,15 +133,17 @@ which usually has more details.
 | `INVALID` | The script can't run: its headers are bad or missing, a `@require` file didn't load, or it has a syntax error. |
 | `REJECTED` | The script is valid, but Chrome refused to register it. |
 | `REFRESH FAILED` | The last update failed. The script still runs its last good copy. |
-| `OUTDATED` | A newer version of the script is available. See [Updating scripts](#updating-scripts). |
 | `ERROR` / `WARNING` | The script loaded, but it has logged errors or warnings this session. |
 
-Chips after a script's name or location show changes that haven't been
-loaded:
+Chips after a script's name or location show newer versions or changes
+that haven't been loaded:
 
 - `REFRESH PENDING` means a refresh would load a new version: the
   local file changed on disk, or a new version was found online while
   automatic updates are off.
+- `OUTDATED` means a newer version is available at the script's
+  `@updateURL` or `@downloadURL`, which it doesn't update from. See
+  [Update URLs](#update-urls).
 - `DELETED` means the local file was deleted since SourceMonkey last
   read it.
 - `REFRESH PENDING` after a collection's name means it has changes
@@ -298,9 +300,9 @@ Each script updates only from the URL it was installed from.
 
 Some scripts also list another URL as `@updateURL` or `@downloadURL`.
 
-- SourceMonkey checks the version at those URLs, and shows
-  `OUTDATED` when that's newer than the installed version. Hover over the
-  status to see the version and URL.
+- SourceMonkey checks the version at those URLs, and shows an
+  `OUTDATED` chip when that's newer than the installed version. Hover
+  over the chip to see the version and URL.
 - SourceMonkey doesn't install the script from that location.
   - To get updates from that URL, install the script from it.
   - This stops a published script from overwriting your local version.
