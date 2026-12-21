@@ -286,6 +286,9 @@ version. Scripts and collections with changes that haven't been loaded
 show a `REFRESH PENDING` chip on the collections page and the script
 page.
 
+The script page also shows the new version under **Version**. Use
+**DIFF** to see what changed, and **Refresh** to load it.
+
 ### Updating scripts manually
 
 Refresh buttons check for updates right away, and load any new version:
@@ -303,6 +306,9 @@ Some scripts also list another URL as `@updateURL` or `@downloadURL`.
 - SourceMonkey checks the version at those URLs, and shows an
   `OUTDATED` chip when that's newer than the installed version. Hover
   over the chip to see the version and URL.
+- The script page shows the version at each URL. Use **DIFF** to compare
+  it with the installed version, and **Install…** to install it from
+  that URL as another copy.
 - SourceMonkey doesn't install the script from that location.
   - To get updates from that URL, install the script from it.
   - This stops a published script from overwriting your local version.

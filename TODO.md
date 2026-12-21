@@ -1466,12 +1466,6 @@ See [docs/file-changes.md](docs/file-changes.md).
   and to the refresh's skip alike, since both compare the listing's
   whole-second mtime. A content hash would need the read the skip
   exists to avoid.
-- **Showing what changed.** A file's `REFRESH PENDING` chip says it differs; a
-  diff against the stored copy is the natural next step, and the
-  stored body is already there to diff against.
-  - The versions panel's Compare column has this: its `DIFF` button
-    opens the compare page. That chip's diff would be the same page
-    with the file on disk as one side.
 - **Compare page** (docs/compare.md) follow-ups:
   - Intra-line highlighting: mark the changed span within a replaced
     line pair, the way GitHub does. A common prefix / suffix per pair

@@ -315,14 +315,23 @@
         overflow-wrap: anywhere;
         word-break: normal;
       }
-      /* An upstream copy that's ahead of the one we run — same amber as
-         the OUTDATED chip this row is the detail behind. Only the
-         "newer" direction is highlighted; running ahead of the published
-         version is normal for a local edit. */
-      #header-summary dd.version-newer {
-        color: #b67200;
+      /* A newer copy the script hasn't loaded, tinted like its chip:
+         magenta for an upstream copy ahead of ours (OUTDATED: its version
+         and URL), teal for the copy a refresh would load (REFRESH
+         PENDING). Only the "newer" direction of an upstream copy is
+         tinted; running ahead of the published version is normal for a
+         local edit. The negative margin cancels the padding, so the
+         text stays level with the other values. */
+      #header-summary .version-newer,
+      #header-summary .version-pending {
         font-weight: 600;
+        margin-left: -5px;
+        padding: 0 5px;
+        border-radius: 3px;
       }
+      #header-summary .version-newer { background: #f9e4ec; color: #7a0033; }
+      #header-summary .version-pending { background: #d3eeea; color: #0b4f4a; }
+      #header-summary dd .filename-text.version-newer { color: #7a0033; font-weight: normal; }
       /* A preview with copies installed: the line naming the panel as
          the download, and its Version and Location values, in the
          compare page's green for the new side (`--diff-add-bg` / `-fg`
@@ -370,6 +379,10 @@
          keeps the height of its neighbours. */
       .connect-answer { display: inline-flex; align-items: center; gap: 0.25em; }
       .connect-answer button { height: 20px; padding: 0 7px; margin-left: 0.4em; font-size: 0.9em; }
+      /* DIFF, Refresh and Install after a version row's value, sized like
+         the Reset buttons above. DIFF is the versions panel's blue. */
+      #header-summary button.version-action { height: 20px; padding: 0 7px; margin-left: 0.5em; font-size: 0.9em; }
+      #header-summary button.version-diff { font-size: 12px; font-weight: 600; color: #1d4ed8; }
       /* Match and Network access rows: each value is led by its
          site's favicon (a globe when it names no site), between the
          bullet and the URL. The slot is a flex item so a wrapping pattern's

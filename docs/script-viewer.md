@@ -313,9 +313,25 @@ Both name the script the same way, pivoted for where they're read.
          [TODO.md](../TODO.md).
    - Parsed-header fields (when a metadata block is present):
      - `Name` (in bold), `Description`, `Version`
-     - `Version at <update|download> URL` — one row per
-       stored update probe, immediately under `Version`. The probed URL
-       is the row's tooltip; only `(Newer)` is highlighted.
+     - `Version on disk` / `Version at URL` — immediately under
+       `Version`, for a newer copy a Refresh would load. Its value is
+       tinted like the REFRESH PENDING chip, in a lighter teal, and has
+       `DIFF` (the compare page, with that copy as the preview side,
+       labeled as this row) and `Refresh` buttons after it.
+       - `Version at URL`: the script's `pendingUpdate`, a copy found at
+         its URL while automatic updates are off. Drawn with the
+         render.
+       - `Version on disk`: a local file the file probe finds changed
+         (`modified`; see [file-changes.md](file-changes.md)). The
+         viewer reads the file for its `@version` after the probe, and
+         `paintPendingVersion` adds the row. The version is kept by
+         script id, size and mtime, so a repaint draws the row at once.
+     - `Update URL` / `Download URL`, then `Version at URL` — two rows
+       per stored update probe, after those: the probed URL with a copy
+       button, and its version. Only `(Newer)` is highlighted, in the
+       OUTDATED chip's magenta, the URL with it. A URL serving a whole
+       script gets `DIFF`, and a newer one `Install…`, which opens its
+       install preview.
        - **Only for a probe that has something to say** — the one
          dropped case is a version matching ours whose latest check
          also succeeded.

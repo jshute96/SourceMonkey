@@ -435,7 +435,7 @@ compare, "same" would be a lie.
 
 ### Collections page
 
-An amber **OUTDATED** chip after the script's name shows when a probe
+A magenta **OUTDATED** chip after the script's name shows when a probe
 found a newer version; hovering gives the version and the URL
 (`updateChip`, `outdatedHint` in `script-display.ts`).
 
@@ -461,13 +461,15 @@ found a newer version; hovering gives the version and the URL
 
 ### Script viewer
 
-Under the `Version` row, one row per probe:
+Under the `Version` row, two rows per probe: the URL, then `Version at
+URL` under it.
 
-- Label — `Version at update URL` or `Version at download URL`. One URL
-  named by BOTH headers is labeled `update URL`, not spelled out as
-  both: `@updateURL` is the header that means "check here for a new
-  version", so it names what we did, and the combined form was the
-  longest label in the panel for a distinction nobody can act on.
+- The URL row's label is `Update URL` or `Download URL`, which names the
+  header, so the version row's label can stay short. One URL named by
+  BOTH headers is labeled `Update URL`, not spelled out as both:
+  `@updateURL` is the header that means "check here for a new version",
+  so it names what we did, and the combined form would be a long label
+  for a distinction nobody can act on.
 - **A probe only gets a row when it has something to say**, so any row
   present is one to act on. Exactly one case is dropped: its version
   matches ours **and** the latest check succeeded — the expected state
@@ -496,13 +498,28 @@ Under the `Version` row, one row per probe:
   - versions differ → value `2.1 (Newer)` / `1.0 (Older)`.
   - a local edit → value `2.0 (Base of this local edit)`.
   - only they have a version → value is the bare number, no qualifier.
-  - versions agree, check failed → value is the error, tooltip adds
-    `last known version 2.0`.
+  - versions agree, check failed → value is the error, tooltip reads
+    `Last known version: 2.0`.
   - no version at all → value is the error.
-  - The tooltip is always the URL, plus `last check failed: …` whenever
-    there's an error the value isn't already showing.
+  - The tooltip reads `Last check failed: …` whenever there's an error
+    the value isn't already showing.
 - The `(Newer)` case is highlighted; nothing else is — an upstream we
   can't rank is not "newer".
+- **The URL row's text and tooltip show the URL decoded.** Its copy
+  button gives it with its `%` escapes, as the Location row's does.
+- **A `(Newer)` probe is tinted like the OUTDATED chip**, in a lighter
+  magenta: the URL, and the version under it.
+- **Buttons after the value**, when the URL serves a whole script and
+  the versions differ:
+  - `DIFF` opens the compare page with that URL as the preview side
+    (`compare.html?preview=<url>&other=<id>&as=<update|download>`),
+    labeled with the row's own label.
+  - `Install…`, on a `(Newer)` row only, opens the install preview for
+    the URL. It installs as another copy: the copy on screen keeps
+    updating from its own location.
+  - A URL serves a whole script when it is an `@downloadURL`, or an
+    `@updateURL` whose path doesn't end in `.meta.js` (the usual
+    header-only form).
 
 Preview mode shows no probe rows. A not-yet-installed script hasn't
 been probed, and rendering a row would imply we had checked.

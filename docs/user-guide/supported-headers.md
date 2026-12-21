@@ -398,7 +398,7 @@ See [updates.md](../updates.md).
 | Header | SourceMonkey | TM | VM | GM4 | Notes |
 |-----|:----------:|:--:|:--:|:--:|-------|
 | `@updateURL` | ✅ | ✓ |   |   | SourceMonkey checks it for a newer `@version`, and marks the script with an OUTDATED chip when it finds one. It has to be an absolute `http:` or `https:` URL. VM reads it too, though its docs don't list it. |
-| `@downloadURL` | ✅ | ✓ | ✓ |   | SourceMonkey checks it the same way as `@updateURL`. SourceMonkey never downloads the script from it, so a script can't move its own updates to a site you didn't install it from. |
+| `@downloadURL` | ✅ | ✓ | ✓ |   | SourceMonkey checks it the same way as `@updateURL`. SourceMonkey never updates the script from it, so a script can't move its own updates to a site you didn't install it from. The script page has an Install button to install it from there as another copy. |
 
 ---
 

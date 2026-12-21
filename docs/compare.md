@@ -43,11 +43,15 @@ table, then a diff of each file they run. `src/compare.html` +
 - The table's head is two labelled rows, Collection and Location: the
   collection's type bubble and name (linked to the collections page),
   and the location linked to that copy's own page — the viewer, or the
-  install preview. A preview side reads "Downloaded version (not
-  installed yet)" in place of a collection, and an import side "Import
-  from *file*"; an import side's location is where it would be stored (the
-  installed copy's), with no link. Both rows tint like the fields below
-  when the two sides differ — two collections, or two locations.
+  install preview. In place of a collection:
+  - A preview side reads "Downloaded version (not installed yet)".
+  - A preview side opened by DIFF on one of the script page's newer
+    copies reads as that row's label, such as "Version on disk" or
+    "Version at download URL". The `as` parameter names which.
+  - An import side reads "Import from *file*". Its location is where it
+    would be stored (the installed copy's), with no link.
+- Both rows tint like the fields below when the two sides differ — two
+  collections, or two locations.
 
 ## The fields table
 
@@ -58,8 +62,12 @@ table, then a diff of each file they run. `src/compare.html` +
 - A row appears when either side has something for it; a field only one
   side declares reads `none` on the other.
 - A row whose values differ is tinted in the diff's own colours (red
-  left, green right). In a list row, the items the other side lacks are
-  the ones marked, so a Match row with one new pattern shows which.
+  left, green right).
+  - In a list row, only the items the other side lacks are tinted, so a
+    Match row with one new pattern shows which. The items both sides
+    have stay plain.
+  - A list that differs only in order, or a list against `none`, has
+    its whole cells tinted.
 - No Status row: Status is a live verdict about one copy rather than a
   difference between two.
 

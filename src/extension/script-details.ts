@@ -38,21 +38,28 @@ import type { ConnectGrants } from './connect-grants.js';
 import { makeCopyButton } from './copy-button.js';
 import { standInTag, tagLocalFile } from './file-changes.js';
 import { locationCell, type LocationRow } from './location-cell.js';
-import { rowTooltip, type DetailsMode } from './details-tooltips.js';
+import { PENDING_ONLINE_TOOLTIP, rowTooltip, type DetailsMode } from './details-tooltips.js';
 import { matchTargetInfo, sameDirLinkUrl, type MatchTarget } from '../match-targets.js';
 import { connectLinkUrl } from '../script-links.js';
 import { renderPatternIconInto } from './site-icon.js';
 import type { StoredCollection } from './script-store.js';
 import type { StoredRequire, StoredResource } from '../external-files.js';
 import { isContainerCollection, locationFsPath } from '../file-locations.js';
-import { appendWithSlashBreaks, displayLocation, formatBytes, logIdScriptNumber, stripSriFragment } from '../script-display.js';
+import {
+  appendWithSlashBreaks,
+  displayLocation,
+  formatBytes,
+  logIdScriptNumber,
+  stripSriFragment,
+  type PreviewSideKind,
+} from '../script-display.js';
 import { sitePageRow } from './script-sites.js';
 import {
   effectiveDisplayName,
   makeCollectionTypeBubble,
   collectionAnchorId,
 } from './collection-display.js';
-import { wireNamedTabLink } from './page-links.js';
+import { openExtensionTab, wireNamedTabLink } from './page-links.js';
 import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../userscript-header.js';
 import { versionRelation, type VersionRelation } from '../version-compare.js';
 import { probeLabel, type VersionProbe } from '../version-probe.js';
@@ -62,6 +69,18 @@ import { probeLabel, type VersionProbe } from '../version-probe.js';
 // page. A download that fails validation can't be installed at all.
 export const DOWNLOADED_VERSION_LABEL = 'Downloaded version (not installed yet)';
 const DOWNLOADED_INVALID_LABEL = 'Downloaded version (can\'t be installed)';
+
+// What a newer copy the script page names is called, by kind: the
+// labels of the `Version on disk` / `Version at URL` rows, and for a
+// probed URL its version row's label with the URL's header named. The
+// compare page labels its preview side with these when DIFF on one of
+// those rows opened it.
+export const PREVIEW_SIDE_LABELS: Readonly<Record<PreviewSideKind, string>> = {
+  disk: 'Version on disk',
+  online: 'Version at URL',
+  update: 'Version at update URL',
+  download: 'Version at download URL',
+};
 
 export interface DetailsModel {
   header: ParsedHeader | null;
@@ -113,10 +132,40 @@ export interface DetailsModel {
   // published" read together. A preview passes nothing — it hasn't been
   // probed, and inventing a row would imply we had checked.
   versionProbes?: readonly VersionProbe[];
+  // A newer copy a Refresh would load: the edited file on disk, or a
+  // copy found at the script's URL while automatic updates are off.
+  // Rendered under the Version row, with DIFF and Refresh buttons.
+  pendingVersion?: PendingVersion;
+  // The buttons on the version rows above. Without them, the rows show
+  // only their values.
+  versionActions?: VersionRowActions;
   // The user's answers to the connection prompt for this script, listed
   // under Network access after the `@connect` values, each with a button
   // that takes it back. Installed scripts only.
   connect?: ConnectAnswersRow;
+}
+
+// A copy a Refresh would load, for the `Version on disk` or
+// `Version at URL` row.
+export interface PendingVersion {
+  where: 'disk' | 'online';
+  // Its `@version`, if it has one.
+  version?: string;
+  // Where it is, as a preview location: what the DIFF compares against.
+  location: string;
+}
+
+// What the version rows' buttons do. The viewer supplies them, since
+// they open pages and run a refresh.
+export interface VersionRowActions {
+  // The compare page for `location` against this copy, its side
+  // labeled as `as`.
+  diffHref: (location: string, as: PreviewSideKind) => string;
+  refresh: () => void;
+  // Open the install preview for `url`.
+  install: (url: string) => void;
+  // Open `url` itself, for the URL rows' links.
+  openRaw: (url: string) => void;
 }
 
 export interface ConnectAnswersRow {
@@ -152,21 +201,34 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
   if (h) {
     // Bold: the name is what the rest of the panel describes.
     const name = getValue(h, 'name');
+    let beforeVersion: HTMLElement | undefined;
     if (name) {
       const b = document.createElement('b');
       b.textContent = name;
-      appendRow(dl, 'Name', b);
+      beforeVersion = appendRow(dl, 'Name', b);
     }
-    addText(dl, 'Description', getValue(h, 'description'));
+    beforeVersion = addText(dl, 'Description', getValue(h, 'description')) ?? beforeVersion;
     const version = getValue(h, 'version');
     const probes = probesWorthShowing(version, model.versionProbes);
     // A script with no `@version` normally gets no Version row at all.
-    // It gets one reading `<none>` when a probe DID find a version
-    // upstream: that absence is one half of the comparison, and the
-    // probe row directly below is meaningless without it.
-    if (version) newSide(addText(dl, 'Version', version));
-    else if (probes.length > 0) appendRow(dl, 'Version', document.createTextNode(NO_VERSION));
-    addVersionProbes(dl, version, probes);
+    // It gets one reading `<none>` when a probe or a copy a Refresh
+    // would load DID find a version: that absence is one half of the
+    // comparison, and the rows below are meaningless without it.
+    // Marked so `paintPendingVersion` can find it after the render, or
+    // where to put one.
+    if (beforeVersion) beforeVersion.dataset.row = 'before-version';
+    const versionDd = version
+      ? addText(dl, 'Version', version)
+      : probes.length > 0 || model.pendingVersion
+        ? appendRow(dl, 'Version', document.createTextNode(NO_VERSION))
+        : undefined;
+    newSide(versionDd);
+    if (versionDd) versionDd.dataset.row = 'version';
+    versionContext = { version, actions: model.versionActions };
+    if (model.pendingVersion && versionDd) {
+      dl.append(...pendingVersionRow(model.pendingVersion));
+    }
+    addVersionProbes(dl, version, probes, model.versionActions);
   }
 
   // Collection row: the colored bubble + display name combo the
@@ -272,29 +334,171 @@ export function probesWorthShowing(
   });
 }
 
-// One row per probe worth showing, labeled by the header that named it
-// — "Version at update URL" or "Version at download URL".
+// The installed version and the row buttons, from the last
+// `renderDetails`, for `paintPendingVersion` to build its row with.
+// Set the same way as `currentMode`, and for the same reason.
+let versionContext: { version?: string; actions?: VersionRowActions } = {};
+
+// Put the `Version on disk` / `Version at URL` row under the Version
+// row, replacing one there, or remove it when `pending` is null. For a
+// local file the viewer learns this after the render, once the file
+// probe has run and the file has been read. A panel with no Version
+// row gets one reading `<none>` with it, as `renderDetails` would draw,
+// and loses it with the row.
+export function paintPendingVersion(container: HTMLElement, pending: PendingVersion | null): void {
+  for (const el of container.querySelectorAll('[data-row="pending-version"]')) el.remove();
+  if (!pending) return;
+  const versionDd = container.querySelector('dd[data-row="version"]');
+  if (versionDd) {
+    versionDd.after(...pendingVersionRow(pending));
+    return;
+  }
+  const dl = container.querySelector('dl');
+  if (!dl) return;
+  const [dt, dd] = makeRow('Version', document.createTextNode(NO_VERSION));
+  dt.dataset.row = 'pending-version';
+  dd.dataset.row = 'pending-version';
+  const before = dl.querySelector(':scope > dd[data-row="before-version"]');
+  if (before) before.after(dt, dd, ...pendingVersionRow(pending));
+  else dl.prepend(dt, dd, ...pendingVersionRow(pending));
+}
+
+// The row for a copy a Refresh would load: its version, relative to
+// ours, with DIFF and Refresh.
+function pendingVersionRow(pending: PendingVersion): [HTMLElement, HTMLElement] {
+  const { version, actions } = versionContext;
+  const relation = versionRelation(version, pending.version);
+  const value = versionValue(pending.version, relation);
+  // Tinted like the REFRESH PENDING chip: this is the copy it means.
+  value.classList.add('version-pending');
+  const [dt, dd] = makeRow(PREVIEW_SIDE_LABELS[pending.where], value);
+  // `Version at URL` is also the label under a probed URL, whose
+  // tooltip points at the URL row above. This one has no such row.
+  if (pending.where === 'online') dt.title = PENDING_ONLINE_TOOLTIP;
+  if (actions) {
+    dd.append(
+      diffButton(actions.diffHref(pending.location, pending.where),
+        pending.where === 'disk' ? 'Show the differences in the file on disk' : 'Show the differences in the version at the location URL'),
+      rowButton('Refresh',
+        pending.where === 'disk' ? 'Update to this version from disk' : 'Update to this version from the location URL',
+        actions.refresh),
+    );
+  }
+  dt.dataset.row = 'pending-version';
+  dd.dataset.row = 'pending-version';
+  return [dt, dd];
+}
+
+// Two rows per probe worth showing: the URL, labeled by the header
+// that named it ("Update URL" or "Download URL"), and "Version at URL"
+// under it.
 //
 // The value says how that copy relates to ours ("2.1 (Newer)") because
 // the relation is the part a user acts on; the bare number alone would
 // make them do the comparison themselves. Where there is no relation to
-// state, the bare number is all we can honestly report. The URL rides
-// along as the row's tooltip rather than a third column of text.
+// state, the bare number is all we can honestly report.
+//
+// A copy we can install gets DIFF, and a newer one gets Install too. It
+// installs as another copy: scripts update only from their own
+// location.
 function addVersionProbes(
   dl: HTMLDListElement,
   loadedVersion: string | undefined,
   probes: readonly VersionProbe[],
+  actions: VersionRowActions | undefined,
 ): void {
   for (const probe of probes) {
     const relation = versionRelation(loadedVersion, probe.version);
+    const kind = probe.kinds.includes('update') ? 'update' : 'download';
+    // Not `locationRowFor`: that shows a GitHub raw URL as its blob
+    // page, and this row shows the URL the header names.
+    // The URL first: its row's label names which header it is, so the
+    // version row under it can be just `Version at URL`. The text and
+    // tooltip show the URL decoded. The copy button gives it as
+    // requested, with its % escapes, as the Location row's does.
+    const href = escapedUrl(probe.url);
+    const label = probeLabel(probe.kinds);
+    const urlDd = appendRow(dl, label.charAt(0).toUpperCase() + label.slice(1), locationCell({
+      text: displayLocation(probe.url),
+      title: displayLocation(probe.url),
+      href,
+      trailing: makeCopyButton({ label: 'Copy URL to clipboard', text: () => href }),
+      ...(actions ? { onActivate: () => actions.openRaw(href) } : {}),
+    }));
+    // A newer copy there is what the OUTDATED chip means: its URL and
+    // version take the chip's tint. On the text only, so the tint stops
+    // before the copy button.
+    if (relation === 'newer') urlDd.querySelector('.filename-text')?.classList.add('version-newer');
     const dd = appendRow(
       dl,
-      `Version at ${probeLabel(probe.kinds)}`,
-      document.createTextNode(probeValueText(probe, relation)),
+      'Version at URL',
+      probe.version === undefined || relation === 'same'
+        ? document.createTextNode(probeValueText(probe, relation))
+        : versionValue(probe.version, relation, probeValueText(probe, relation)),
     );
-    dd.title = probeTitleText(probe, relation);
-    if (relation === 'newer') dd.className = 'version-newer';
+    const tip = probeTitleText(probe, relation);
+    if (tip) dd.title = tip;
+    if (actions && probe.version !== undefined && relation !== 'same' && probeIsScript(probe)) {
+      dd.append(diffButton(actions.diffHref(probe.url, kind), `Show the differences in the version at the ${label}`));
+      if (relation === 'newer') {
+        dd.append(rowButton('Install…', `Open the install page with the script at the ${label}`,
+          () => actions.install(probe.url)));
+      }
+    }
   }
+}
+
+function escapedUrl(url: string): string {
+  try {
+    return new URL(url).href;
+  } catch {
+    return url;
+  }
+}
+
+// Whether a probed URL serves the whole script, so it can be compared
+// and installed. An `@updateURL` is often a `.meta.js` holding only the
+// metadata block; an `@downloadURL` is the script.
+function probeIsScript(probe: VersionProbe): boolean {
+  if (probe.kinds.includes('download')) return true;
+  try {
+    return !new URL(probe.url).pathname.endsWith('.meta.js');
+  } catch {
+    return false;
+  }
+}
+
+// A version value: the text, highlighted when it is newer than ours.
+// In a span of its own, so buttons can follow it.
+function versionValue(version: string | undefined, relation: VersionRelation, text?: string): HTMLElement {
+  const span = document.createElement('span');
+  span.className = 'version-value';
+  if (relation === 'newer') span.classList.add('version-newer');
+  span.textContent = text ?? (version === undefined ? NO_VERSION
+    : relation === 'newer' ? `${version} (Newer)`
+    : relation === 'older' ? `${version} (Older)`
+    : relation === 'edited' ? `${version} (Base of this local edit)`
+    : version);
+  return span;
+}
+
+// DIFF on a version row: opens the compare page in a new tab, like the
+// versions panel's DIFF.
+function diffButton(href: string, title: string): HTMLButtonElement {
+  const btn = rowButton('DIFF', title, () => { void openExtensionTab(href); });
+  btn.classList.add('version-diff');
+  btn.dataset.href = href;
+  return btn;
+}
+
+function rowButton(label: string, title: string, onClick: () => void): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'version-action';
+  btn.textContent = label;
+  btn.title = title;
+  btn.addEventListener('click', onClick);
+  return btn;
 }
 
 // What the row reads as. Whichever of the version and the error is the
@@ -320,18 +524,16 @@ function probeValueText(probe: VersionProbe, relation: VersionRelation): string 
   return probe.error ?? probe.version;
 }
 
+// The URL has its own row below, so the tooltip carries only what the
+// value displaced. Empty when there is nothing to add.
 function probeTitleText(probe: VersionProbe, relation: VersionRelation): string {
-  if (!probe.error) return probe.url;
+  if (!probe.error) return '';
   // The value is showing a version, so the tooltip carries the failure
   // — otherwise the row reads as freshly confirmed when it isn't.
-  if (relation !== 'same') {
-    return `${probe.url} (last check failed: ${probe.error})`;
-  }
+  if (relation !== 'same') return `Last check failed: ${probe.error}`;
   // The value is showing the error, so the tooltip carries the version
   // we last saw there, which is the part it displaced.
-  return probe.version !== undefined
-    ? `${probe.url} (last known version ${probe.version})`
-    : probe.url;
+  return probe.version !== undefined ? `Last known version: ${probe.version}` : '';
 }
 
 // What the page keeps of a script that was uninstalled while it was
@@ -755,14 +957,19 @@ export function collectionCell(collection: StoredCollection, trailing?: Node): N
 let currentMode: DetailsMode = 'installed';
 
 function appendRow(dl: HTMLDListElement, label: string, value: Node): HTMLElement {
+  const [dt, dd] = makeRow(label, value);
+  dl.append(dt, dd);
+  return dd;
+}
+
+function makeRow(label: string, value: Node): [HTMLElement, HTMLElement] {
   const dt = document.createElement('dt');
   dt.textContent = label;
   const tip = rowTooltip(label, currentMode);
   if (tip) dt.title = tip;
   const dd = document.createElement('dd');
   dd.appendChild(value);
-  dl.append(dt, dd);
-  return dd;
+  return [dt, dd];
 }
 
 // Header values are file content, so a `@homepage` can be anything.

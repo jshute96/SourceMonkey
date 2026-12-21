@@ -433,9 +433,63 @@ test.describe('update probes', () => {
     // And the viewer's details panel carries the comparison.
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
-    await expect(page.locator('#header-summary')).toContainText('Version at update URL');
-    await expect(page.locator('#header-summary dd.version-newer')).toHaveText('2.5 (Newer)');
+    await expect(page.locator('#header-summary')).toContainText('Version at URL');
+    await expect(page.locator('#header-summary .version-value.version-newer')).toHaveText('2.5 (Newer)');
     await expect(page.locator('#header-summary .filename-cell .file-change-chip-outdated')).toHaveCount(1);
+    await page.close();
+  });
+
+  test('the viewer offers DIFF and Install for a newer copy at the download URL', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const updateUrl = `${server.baseUrl}/thing.meta.js`;
+    const downloadUrl = `${server.baseUrl}/new.user.js`;
+    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/new.user.js', versionedScript({ version: '2.0', body: "console.log('new');" }));
+    server.setRoute('/thing.user.js', versionedScript({ version: '1.0', updateUrl, downloadUrl }));
+    const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
+    await sm.updateCollection(collection!.id, 'manual');
+    await sm.syncNow();
+    const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
+    expect(script.versionProbes).toHaveLength(2);
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
+    const dt = (label: string) => page.locator('#header-summary dt').filter({ hasText: new RegExp(`^${label}$`) });
+    const dd = (label: string) => dt(label).locator('+ dd');
+    // Each URL has a row of its own, with its version right under it.
+    const version = (urlLabel: string) => dt(urlLabel).locator('+ dd + dt + dd');
+    await expect(dt('Update URL').locator('+ dd + dt')).toHaveText('Version at URL');
+    await expect(dd('Update URL')).toHaveText(updateUrl);
+    await expect(dt('Download URL').locator('+ dd + dt')).toHaveText('Version at URL');
+    await expect(dd('Download URL')).toHaveText(downloadUrl);
+    // The update URL serves only the metadata block, so there is
+    // nothing there to compare or install.
+    await expect(version('Update URL').locator('.version-value')).toHaveText('2.0 (Newer)');
+    await expect(version('Update URL').locator('button')).toHaveCount(0);
+    // A newer copy there is what OUTDATED means, so its URL is tinted
+    // too. Each URL has a copy button.
+    await expect(dd('Download URL').locator('.filename-text')).toHaveClass(/version-newer/);
+    await expect(dd('Update URL').locator('.copy-btn')).toHaveCount(1);
+
+    const download = version('Download URL');
+    await expect(download.locator('.version-value')).toHaveText('2.0 (Newer)');
+    await expect(download.locator('button.version-diff')).toHaveAttribute(
+      'data-href', `compare.html?preview=${encodeURIComponent(downloadUrl)}&other=${script.id}&as=download`);
+    const [compare] = await Promise.all([
+      extensionContext.waitForEvent('page'),
+      download.locator('button.version-diff').click(),
+    ]);
+    await expect(compare.locator('.side-preview')).toHaveText('Version at download URL');
+    await compare.close();
+    // Install opens the install preview for the download URL.
+    const [preview] = await Promise.all([
+      extensionContext.waitForEvent('page'),
+      download.getByRole('button', { name: 'Install…' }).click(),
+    ]);
+    await expect(preview).toHaveURL(
+      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(downloadUrl)}`);
+    await preview.close();
     await page.close();
   });
 
@@ -462,7 +516,7 @@ test.describe('update probes', () => {
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
     // Anchored, since a bare `hasText` would also match the
-    // `Version at update URL` row this test is asserting is absent.
+    // `Version at URL` row this test is asserting is absent.
     await expect(page.locator('#header-summary dt').filter({ hasText: /^Version$/ }))
       .toHaveCount(1);
     await expect(page.locator('#header-summary dt', { hasText: 'Version at' })).toHaveCount(0);
@@ -498,13 +552,13 @@ test.describe('update probes', () => {
     expect(probe.error).toBeTruthy();
 
     await page.reload();
-    const row = page.locator('#header-summary dt', { hasText: 'Version at update URL' })
+    const row = page.locator('#header-summary dt', { hasText: 'Version at URL' })
       .locator('+ dd');
     // The version matches ours and is old news; the failed re-check is
     // what the row is here to say, so it's the value.
     await expect(row).toHaveText(probe.error!);
     // …and the version it displaced rides along in the tooltip.
-    await expect(row).toHaveAttribute('title', /last known version 1\.0/);
+    await expect(row).toHaveAttribute('title', /Last known version: 1\.0/);
     await page.close();
   });
 
@@ -534,12 +588,12 @@ test.describe('update probes', () => {
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
     await expect(page.locator('#header-summary dt').filter({ hasText: /^Version$/ })
       .locator('+ dd')).toHaveText('<none>');
-    const row = page.locator('#header-summary dt', { hasText: 'Version at update URL' })
+    const row = page.locator('#header-summary dt', { hasText: 'Version at URL' })
       .locator('+ dd');
     // Bare number: we can't say which is ahead, so no (Newer)/(Older)…
     await expect(row).toHaveText('2.0');
     // …and no highlight, which is reserved for a known-newer upstream.
-    await expect(page.locator('#header-summary dd.version-newer')).toHaveCount(0);
+    await expect(page.locator('#header-summary .version-newer')).toHaveCount(0);
     await page.close();
   });
 
@@ -561,11 +615,11 @@ test.describe('update probes', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
-    const row = page.locator('#header-summary dt', { hasText: 'Version at update URL' })
+    const row = page.locator('#header-summary dt', { hasText: 'Version at URL' })
       .locator('+ dd');
     await expect(row).toHaveText(probeError);
     // Not highlighted — there's no newer version, there's no answer.
-    await expect(page.locator('#header-summary dd.version-newer')).toHaveCount(0);
+    await expect(page.locator('#header-summary .version-newer')).toHaveCount(0);
     // And the status is untouched: a probe failure is not a script failure.
     await expect(page.locator('#header-summary dt', { hasText: 'Status' }).locator('+ dd'))
       .toHaveText('OK');
@@ -593,7 +647,7 @@ test.describe('update probes', () => {
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
     await expect(page.locator('#header-summary')).toContainText('1.0 (Older)');
-    await expect(page.locator('#header-summary dd.version-newer')).toHaveCount(0);
+    await expect(page.locator('#header-summary .version-newer')).toHaveCount(0);
     await page.close();
   });
   // A probe result is a display annotation, but it is stored on the

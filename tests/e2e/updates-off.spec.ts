@@ -142,11 +142,18 @@ test.describe('automatic updates off', () => {
       await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
       const viewerChip = viewer.locator('.filename-cell .file-change-chip-pending');
       await expect(viewerChip).toHaveAttribute('title', /^Version 2 is available/);
+      // The row under Version shows the new copy, with DIFF and Refresh.
+      const online = viewer.locator('#header-summary dt', { hasText: 'Version at URL' });
+      await expect(online.locator('+ dd .version-value')).toHaveText('2 (Newer)');
+      await expect(online.locator('+ dd button.version-diff')).toHaveAttribute(
+        'data-href', `compare.html?preview=${encodeURIComponent(`${server.baseUrl}/live.user.js`)}&other=${id}&as=online`);
+      await expect(online.locator('+ dd').getByRole('button', { name: 'Refresh' })).toBeVisible();
 
       // Refresh loads it, and the state goes.
       await sm.updateCollection(added.id, 'manual');
       await expect(chip).toHaveCount(0);
       await expect(viewerChip).toHaveCount(0);
+      await expect(online).toHaveCount(0);
       await expect(collections.locator('.collection-display-name .file-change-chip-pending')).toHaveCount(0);
       expect((await row()).pendingUpdate).toBeUndefined();
       await sm.syncNow();

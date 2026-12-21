@@ -383,15 +383,21 @@ export function viewerUrl(scriptId: string, tab?: 'log'): string {
 // download a preview is showing, or a backup's copy the import dialog
 // offers (by its token); `other` is the copy to hold up against it.
 export function compareUrl(
-  base: { script: string } | { preview: string } | { import: string },
+  base: { script: string } | { preview: string; as?: PreviewSideKind } | { import: string },
   other: string,
 ): string {
   const params = new URLSearchParams(
     'script' in base ? { script: base.script } : 'preview' in base ? { preview: base.preview } : { import: base.import },
   );
   params.set('other', other);
+  if ('preview' in base && base.as) params.set('as', base.as);
   return `compare.html?${params.toString()}`;
 }
+
+// What a compare page's preview side is, when it isn't a download from
+// the install preview: a newer copy the script page named, by the row
+// it was named in. The compare page labels the side to match.
+export type PreviewSideKind = 'disk' | 'online' | 'update' | 'download';
 
 // The install-preview URL for a location the user typed or pasted.
 // Page-relative for the same reason `viewerUrl` is; callers that need

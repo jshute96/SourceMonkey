@@ -96,9 +96,14 @@ test.describe('compare page', () => {
     await expect(row(page, 'Version').locator('td.value.left')).toHaveText('1.1.0');
     await expect(row(page, 'Version').locator('td.value.right')).toHaveText('1.0.0');
     // A list value marks the item the other side lacks.
-    await expect(row(page, 'Match')).toHaveClass('differs');
+    await expect(row(page, 'Match')).toHaveClass('differs by-item');
     await expect(row(page, 'Match').locator('td.value.left li.only')).toHaveText('https://example.org/*');
     await expect(row(page, 'Match').locator('td.value.right li.only')).toHaveCount(0);
+    // Only that item is tinted: the cells and the paired items stay plain.
+    await expect(row(page, 'Match').locator('td.value.right')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(row(page, 'Match').locator('td.value.left li:not(.only)').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    expect(await row(page, 'Match').locator('td.value.left li.only').evaluate(
+      (el) => getComputedStyle(el, '::before').backgroundColor)).toBe('rgb(253, 232, 232)');
     // Neither declares a homepage, so there is no row for it.
     await expect(row(page, 'Homepage')).toHaveCount(0);
 

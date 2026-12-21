@@ -16,6 +16,8 @@ export interface LocationRow {
   // What the anchor points at (and what the tooltip surfaces): always
   // the real, encoded URL.
   href: string;
+  // The link's tooltip, in place of `href`.
+  title?: string;
   // Optional trailing control, e.g. the viewer's copy-to-clipboard
   // button. Moved into the cell on every render.
   trailing?: HTMLElement;
@@ -73,7 +75,7 @@ export function locationCell(row: LocationRow): Node {
   // away and the user can see what would open (file://... vs
   // http://...) without clicking through. Slash-aware appender lets
   // long paths wrap at `/` boundaries before breaking mid-segment.
-  pathEl.title = row.href;
+  pathEl.title = row.title ?? row.href;
   appendWithSlashBreaks(pathEl, row.text);
   if (row.onActivate) {
     const handler = row.onActivate;

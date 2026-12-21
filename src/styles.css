@@ -905,9 +905,11 @@ a.filename-text:hover { text-decoration: underline; }
    unlike the amber the FILE-DIR bubble wears, which sits inches away. */
 .file-change-chip-modified,
 .file-change-chip-pending { background: #0f766e; }
-/* Amber for a newer version at an `@updateURL` / `@downloadURL` that a
-   Refresh doesn't load: something to act on elsewhere. */
-.file-change-chip-outdated { background: #b67200; }
+/* Magenta for a newer version at an `@updateURL` / `@downloadURL` that a
+   Refresh doesn't load: something to act on elsewhere. No bubble or
+   other chip uses magenta, so it stands apart from the FILE-DIR amber
+   beside it. */
+.file-change-chip-outdated { background: #96003f; }
 /* `display: inline-block` above would otherwise beat `hidden` (an
    OUTDATED chip hidden behind an edit's REFRESH PENDING). */
 .file-change-chip[hidden] { display: none; }

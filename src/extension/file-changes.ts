@@ -475,7 +475,7 @@ export function refreshPendingChip(hint: string): HTMLSpanElement {
 }
 
 // The chip for a newer copy a script hasn't loaded (`updateChip`):
-// teal REFRESH PENDING, or amber OUTDATED.
+// teal REFRESH PENDING, or magenta OUTDATED.
 export function updateChipElement(chip: UpdateChip): HTMLSpanElement {
   const el = document.createElement('span');
   el.className = chip.kind === 'pending' ? REFRESH_PENDING_CHIP_CLASS : OUTDATED_CHIP_CLASS;

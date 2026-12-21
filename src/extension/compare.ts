@@ -58,7 +58,7 @@ import {
   scriptLabel,
   viewerUrl,
 } from '../script-display.js';
-import { collectionCell, DOWNLOADED_VERSION_LABEL } from './script-details.js';
+import { collectionCell, DOWNLOADED_VERSION_LABEL, PREVIEW_SIDE_LABELS } from './script-details.js';
 import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../userscript-header.js';
 import {
   headingPrefixEl,
@@ -116,6 +116,17 @@ const baseScriptId = params.get('script');
 const previewInput = params.get('preview');
 const importToken = params.get('import');
 const otherScriptId = params.get('other');
+// What the preview side is, when the script page's DIFF on a newer
+// copy opened this page (`PreviewSideKind`). Absent: an install
+// preview's download.
+const previewAs = params.get('as');
+const previewAsLabel = previewAs && Object.hasOwn(PREVIEW_SIDE_LABELS, previewAs)
+  ? PREVIEW_SIDE_LABELS[previewAs as keyof typeof PREVIEW_SIDE_LABELS]
+  : undefined;
+const previewLabel = previewAsLabel ?? DOWNLOADED_VERSION_LABEL;
+// What a failure to load the preview side names: the row that opened
+// this page, or the install preview's download.
+const previewSubject = previewAsLabel ?? 'The script being previewed';
 
 const headingEl = document.getElementById('heading')!;
 const messageEl = document.getElementById('message')!;
@@ -270,7 +281,7 @@ async function loadPreview(input: string): Promise<Side> {
   // The preview page refuses to install this; a diff of a file that
   // cannot be installed would only be misread as one that can.
   if (script.status !== 'ok') {
-    throw new Error(`The script being previewed cannot be compared: ${script.errorMessage ?? 'It is not a valid userscript'}`);
+    throw new Error(`${previewSubject} cannot be compared: ${script.errorMessage ?? 'It is not a valid userscript'}`);
   }
   const fetchCache: FileFetchCache = new Map();
   const localRoots = localSearchRoots(fileUrl, { enabled: true });
@@ -285,7 +296,7 @@ async function loadPreview(input: string): Promise<Side> {
     localRoots,
   });
   if (files.errorMessage) {
-    throw new Error(`The script being previewed cannot be compared: ${files.errorMessage}`);
+    throw new Error(`${previewSubject} cannot be compared: ${files.errorMessage}`);
   }
   return {
     kind: 'preview',
@@ -466,7 +477,7 @@ function collectionValue(side: Side): Node {
   if (side.collection) return collectionCell(side.collection);
   const span = document.createElement('span');
   span.className = side.kind === 'installed' ? 'none' : 'side-preview';
-  span.textContent = side.importFrom ?? (side.kind === 'installed' ? 'Collection removed' : DOWNLOADED_VERSION_LABEL);
+  span.textContent = side.importFrom ?? (side.kind === 'installed' ? 'Collection removed' : previewLabel);
   return span;
 }
 
@@ -527,6 +538,14 @@ function fieldRow(row: FieldRow): HTMLTableRowElement {
   const [a, b] = row.values;
   const differs = !sameItems(a.items, b.items);
   tr.className = differs ? 'differs' : 'same';
+  // A list whose difference is in its items: only those items are
+  // tinted, and the items both sides have stay plain. A list that
+  // differs only in order has no such item, and a side with no items
+  // has nothing to tint, so those cells keep the row's tint.
+  const asList = (a.items.length > 1 || b.items.length > 1) && a.items.length > 0 && b.items.length > 0;
+  const unpaired = a.items.some((item) => !b.items.includes(item))
+    || b.items.some((item) => !a.items.includes(item));
+  if (differs && asList && unpaired) tr.classList.add('by-item');
   tr.appendChild(label(row.label));
   tr.appendChild(valueCell(a, b, 'left'));
   const gap = document.createElement('td');

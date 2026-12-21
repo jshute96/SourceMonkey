@@ -176,7 +176,7 @@ import {
   notePainted,
   setPageTitle,
 } from './page-heading.js';
-import { installHomeLinkHandler, onScriptTabFocus, openTabBeside, stopAutoscroll, wireOpenButton } from './page-links.js';
+import { installHomeLinkHandler, onScriptTabFocus, openExtensionTab, openTabBeside, stopAutoscroll, wireOpenButton } from './page-links.js';
 import { historyUrl } from './change-history.js';
 import { MarkupResponseError } from '../markup-response.js';
 import { resolveScriptResource } from '../file-loader.js';
@@ -213,8 +213,15 @@ import {
 } from './worker-client.js';
 import { CodeTabsView, type CodeTab } from './code-tabs.js';
 import { makeCopyButton } from './copy-button.js';
-import { markFileChanges, missingFiles, scriptFileTag, scriptUpdateChip } from './file-changes.js';
-import { renderDetails, renderRemovedDetails, type RemovedDetails } from './script-details.js';
+import { markFileChanges, missingFiles, scriptFileTag, scriptUpdateChip, type FileState } from './file-changes.js';
+import {
+  paintPendingVersion,
+  renderDetails,
+  renderRemovedDetails,
+  type PendingVersion,
+  type RemovedDetails,
+  type VersionRowActions,
+} from './script-details.js';
 import {
   connectGrantsKey,
   getConnectGrants,
@@ -679,6 +686,74 @@ function logIdOf(id: string, all: ScriptMeta[], numbers: Awaited<ReturnType<type
   return computeLogIds(all, numberMap(numbers)).get(id) ?? '';
 }
 
+// The `Version on disk` row's version for a local script whose file has
+// changed, by script id and the size and mtime its row stored. A
+// repaint draws the row from here at once, as the file chips are drawn
+// from their last state, and the file is read again whenever the probe
+// finds it changed.
+const diskVersions = new Map<string, string | undefined>();
+// Counts `paintDiskVersion` calls, so a file read that lands after a
+// later probe has answered doesn't paint over that answer.
+let diskVersionPaints = 0;
+function diskVersionKey(script: StoredScript): string {
+  return `${script.id}|${script.size ?? ''}|${script.fsMtime ?? ''}`;
+}
+
+// The copy a Refresh would load, for the row under Version: a new copy
+// found online, or the changed file on disk when this page has read it.
+function pendingVersionFor(script: StoredScript): PendingVersion | undefined {
+  if (script.pendingUpdate) {
+    // The REFRESH PENDING chip's rule (`updateChip`).
+    return script.status === 'ok'
+      ? { where: 'online', version: script.pendingUpdate.version, location: script.fileUrl }
+      : undefined;
+  }
+  const key = diskVersionKey(script);
+  return isFileUrl(script.fileUrl) && diskVersions.has(key)
+    ? { where: 'disk', version: diskVersions.get(key), location: script.fileUrl }
+    : undefined;
+}
+
+// After the file probe: read a changed file's `@version` and show the
+// `Version on disk` row, or take the row away when the file is no
+// longer changed. A file that can't be read gets no row; its chip still
+// shows that it changed.
+async function paintDiskVersion(script: StoredScript, states: ReadonlyMap<HTMLElement, FileState>): Promise<void> {
+  if (!isFileUrl(script.fileUrl) || script.pendingUpdate) return;
+  const paint = ++diskVersionPaints;
+  const fsPath = locationFsPath(script.fileUrl);
+  const state = [...states].find(([el]) => el.dataset.fsPath === fsPath)?.[1];
+  const key = diskVersionKey(script);
+  const stillShown = (): boolean => !!currentScript && currentScript.id === script.id && diskVersionKey(currentScript) === key;
+  if (state !== 'modified') {
+    // `unknown`: the folder didn't list, so keep what we had.
+    if (state !== undefined && state !== 'unknown' && diskVersions.delete(key) && stillShown()) {
+      paintPendingVersion(summaryEl, null);
+    }
+    return;
+  }
+  let version: string | undefined;
+  try {
+    const header = parseHeader(await fetchSingleFileText(script.fileUrl));
+    version = header ? getValue(header, 'version') : undefined;
+  } catch {
+    return;
+  }
+  if (paint !== diskVersionPaints) return;
+  diskVersions.set(key, version);
+  if (stillShown()) paintPendingVersion(summaryEl, { where: 'disk', version, location: script.fileUrl });
+}
+
+// The buttons on the details panel's version rows.
+function versionRowActions(script: StoredScript): VersionRowActions {
+  return {
+    diffHref: (location, as) => compareUrl({ preview: location, as }, script.id),
+    refresh: () => void onRefresh(),
+    install: (url) => void openExtensionTab(previewUrl(url)),
+    openRaw: (url) => navigateRaw(url),
+  };
+}
+
 async function onRefresh(): Promise<void> {
   if (!scriptId) return;
   // Same capture as `loadStored`: the user can pick another copy from
@@ -977,6 +1052,8 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
     size: formatScriptSize(script),
     status: buildStatusCell(script),
     versionProbes: script.versionProbes,
+    pendingVersion: pendingVersionFor(script),
+    versionActions: versionRowActions(script),
     ...(currentConnectAnswers ? {
       connect: {
         grants: currentConnectAnswers,
@@ -988,7 +1065,8 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
   });
   // After the panel is on screen: a chip on the Location row or a Local
   // overrides entry whose file has gone or changed (file-changes.ts).
-  void markFileChanges(summaryEl);
+  // Then the `Version on disk` row, once the probe says the file changed.
+  void markFileChanges(summaryEl).then((states) => paintDiskVersion(script, states));
 
   if (!panelAnchorId) panelAnchorId = script.id;
   void repaintRelatedVersions({

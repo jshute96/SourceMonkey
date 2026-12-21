@@ -73,11 +73,19 @@
          the table reads as the diff of the header. */
       tr.differs td.value.left { background: var(--diff-del-bg); color: var(--diff-del-fg); }
       tr.differs td.value.right { background: var(--diff-add-bg); color: var(--diff-add-fg); }
-      /* A list value: one item per line, and an item the other side
-         lacks is what carries the row's tint. */
+      /* A list value: one item per line. When items differ, only the
+         items the other side lacks are tinted; the items both sides
+         have stay plain. The tint is a layer behind the item that
+         reaches left over its bullet, which sits outside the item's
+         box. */
       table.fields ul { margin: 0; padding-left: 1.1em; }
-      tr.differs td.value.left li.only { background: #f7c4c4; }
-      tr.differs td.value.right li.only { background: #bfe8c9; }
+      tr.differs.by-item td.value { background: none; color: inherit; }
+      tr.differs.by-item li.only { position: relative; z-index: 0; }
+      tr.differs.by-item li.only::before { content: ''; position: absolute; inset: 0 0 0 -1.1em; z-index: -1; }
+      tr.differs.by-item td.value.left li.only { color: var(--diff-del-fg); }
+      tr.differs.by-item td.value.left li.only::before { background: var(--diff-del-bg); }
+      tr.differs.by-item td.value.right li.only { color: var(--diff-add-fg); }
+      tr.differs.by-item td.value.right li.only::before { background: var(--diff-add-bg); }
       /* A field one side declares and the other does not. */
       .none { color: #999; }
       /* The collection's bubble and name, as the viewer's Collection

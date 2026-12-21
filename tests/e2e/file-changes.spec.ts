@@ -114,6 +114,110 @@ test.describe('file-change chips', () => {
     await page.close();
   });
 
+  test('the viewer shows a changed file\'s version on disk, with DIFF and Refresh', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const file = path.join(scriptsDir.path, 'main.user.js');
+    const text = (version: string) => [
+      '// ==UserScript==',
+      '// @name        Disk Version',
+      `// @version     ${version}`,
+      '// @match       https://example.com/*',
+      '// ==/UserScript==',
+      `console.log(${JSON.stringify(version)});`,
+      '',
+    ].join('\n');
+    fs.writeFileSync(file, text('1.0'));
+    const collection = await sm.addCollection(scriptsDir.path);
+    const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
+    const versionDt = page.locator('#header-summary dt').filter({ hasText: /^Version$/ });
+    const onDisk = page.locator('#header-summary dt', { hasText: 'Version on disk' });
+    await expect(versionDt.locator('+ dd')).toHaveText('1.0');
+    await expect(page.locator('.filename-cell ' + CHIP)).toHaveCount(0);
+    await expect(onDisk).toHaveCount(0);
+
+    // A different size, so the listing can't agree with the row.
+    fs.writeFileSync(file, text('1.10'));
+    await page.reload();
+    await expect(page.locator('.filename-cell ' + CHIP)).toHaveText('refresh pending');
+    // Right under the Version row.
+    await expect(versionDt.locator('+ dd + dt')).toHaveText('Version on disk');
+    const row = onDisk.locator('+ dd');
+    await expect(row.locator('.version-value')).toHaveText('1.10 (Newer)');
+    // Tinted like the REFRESH PENDING chip.
+    await expect(row.locator('.version-value')).toHaveClass(/version-pending/);
+    const diff = row.locator('button.version-diff');
+    await expect(diff).toHaveAttribute(
+      'data-href', `compare.html?preview=${encodeURIComponent(script.fileUrl)}&other=${script.id}&as=disk`);
+    const [compare] = await Promise.all([extensionContext.waitForEvent('page'), diff.click()]);
+    await expect(compare.locator('body')).toContainText('1.10');
+    // The side is named as the row that opened it.
+    await expect(compare.locator('.side-preview')).toHaveText('Version on disk');
+    await compare.close();
+
+    // Refresh loads it, and the row goes.
+    await row.getByRole('button', { name: 'Refresh' }).click();
+    await expect(versionDt.locator('+ dd')).toHaveText('1.10');
+    await expect(onDisk).toHaveCount(0);
+    await expect(page.locator('.filename-cell ' + CHIP)).toHaveCount(0);
+    await page.close();
+  });
+
+  test('a changed file gets its version on disk on the first paint when the script has no @version', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const file = path.join(scriptsDir.path, 'main.user.js');
+    const text = (version?: string) => [
+      '// ==UserScript==',
+      '// @name        No Version',
+      '// @description Gets a version',
+      ...(version ? [`// @version     ${version}`] : []),
+      '// @match       https://example.com/*',
+      '// ==/UserScript==',
+      '',
+    ].join('\n');
+    fs.writeFileSync(file, text());
+    const collection = await sm.addCollection(scriptsDir.path);
+    const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
+    fs.writeFileSync(file, text('1.0'));
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
+    // The `<none>` Version row comes with it, under Description.
+    const descriptionDt = page.locator('#header-summary dt').filter({ hasText: /^Description$/ });
+    await expect(descriptionDt.locator('+ dd + dt')).toHaveText('Version');
+    await expect(descriptionDt.locator('+ dd + dt + dd')).toHaveText('<none>');
+    await expect(descriptionDt.locator('+ dd + dt + dd + dt')).toHaveText('Version on disk');
+    await expect(descriptionDt.locator('+ dd + dt + dd + dt + dd .version-value')).toHaveText('1.0');
+    await page.close();
+  });
+
+  test('a DIFF on a changed file that does not parse names the file on disk', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const file = path.join(scriptsDir.path, 'main.user.js');
+    fs.writeFileSync(file, [
+      '// ==UserScript==',
+      '// @name        Broken Later',
+      '// @version     1.0',
+      '// @match       https://example.com/*',
+      '// ==/UserScript==',
+      '',
+    ].join('\n'));
+    const collection = await sm.addCollection(scriptsDir.path);
+    const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
+    // Mid-edit: no metadata block at all.
+    fs.writeFileSync(file, 'console.log("no header");\n');
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/compare.html?preview=${encodeURIComponent(script.fileUrl)}&other=${script.id}&as=disk`);
+    await expect(page.locator('body')).toContainText('Version on disk cannot be compared: ');
+    await page.close();
+  });
+
   test('the collections page marks deleted, modified and new files until a refresh applies them', async ({
     extensionContext, extensionId, sm,
   }) => {

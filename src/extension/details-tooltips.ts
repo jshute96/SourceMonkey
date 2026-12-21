@@ -3,7 +3,7 @@
 // Why the rows carry tooltips at all: the panel is a curated set, not a
 // dump of the metadata block, so several rows report something the
 // label alone can't convey — what we checked but deliberately didn't
-// act on (`Version at update URL`), what a value is NOT (`Homepage` is
+// act on (`Version at URL`), what a value is NOT (`Homepage` is
 // an unverified claim), or where a name shows up outside this page
 // (`Log ID`). The tooltip's job is to correct the likely misreading,
 // not to restate the label.
@@ -24,8 +24,10 @@ const FIXED: Readonly<Record<string, string>> = {
   Name: "The script's @name",
   Description: "The script's @description",
 
-  'Version at update URL': "The version published at the script's @updateURL",
-  'Version at download URL': "The version published at the script's @downloadURL",
+  'Version at URL': 'The version published at the URL above',
+  'Update URL': "The script's @updateURL",
+  'Download URL': "The script's @downloadURL",
+  'Version on disk': 'The @version of the changed file on disk, which a refresh loads',
 
   Collection:
     'The collection this script was added from.\n'
@@ -79,3 +81,8 @@ export function rowTooltip(label: string, mode: DetailsMode): string | undefined
   if (label.endsWith(SITE_PAGE_SUFFIX)) return SITE_PAGE_TOOLTIP;
   return FIXED[label];
 }
+
+// The `Version at URL` row for a new copy found at the script's own
+// location. It shares its label with the row under a probed URL, so the
+// tooltip can't be keyed by the label.
+export const PENDING_ONLINE_TOOLTIP = "The @version of a new copy found at the script's location, which a refresh loads";

@@ -174,7 +174,7 @@ test.describe('local copy of a script', () => {
     // The upstream probe reads the -local tail as an edit of 1.2, not
     // as being behind it.
     await sm.updateScript(copyId, 'manual', 'force');
-    await expect(page.locator('dd', { hasText: 'Base of this local edit' })).toHaveText('1.2 (Base of this local edit)');
+    await expect(page.locator('dd .version-value', { hasText: 'Base of this local edit' })).toHaveText('1.2 (Base of this local edit)');
 
     // The Options page shows what was learned.
     await page.goto(`chrome-extension://${extensionId}/options.html`);

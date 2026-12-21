@@ -93,7 +93,10 @@ page would describe the file as it was last read, so it checks.
   marks nothing. A chip on a file that is fine would be worse than
   none.
 - **Cheap.** One small listing per folder on the page, however many
-  rows it settles; no file bodies are read. It runs after the
+  rows it settles; no file bodies are read. The one exception is the
+  viewer's own script file: when it reads as `modified`, the viewer
+  reads it for its `Version on disk` row
+  ([script-viewer.md](script-viewer.md)). The probe runs after the
   synchronous paint and is never awaited by it.
   - The collections page repaints on every storage write — an enable
     toggle included — so it passes a `maxAgeMs` and a listing read in
