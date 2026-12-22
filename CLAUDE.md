@@ -156,6 +156,8 @@ Tampermonkey (TM) and Violentmonkey (VM):
   [docs/user-guide/supported-GM-APIs.md](docs/user-guide/supported-GM-APIs.md).
 
 ## Working on userscripts with our tools
+- **Run `sm-dev` here as `pnpm sm-dev`**, not `npx sm-dev` (which tries
+  to install the project in this checkout).
 - When developing, debugging or testing userscripts with `sm-dev` or the
   harness (not when changing the tools themselves), use the
   `SourceMonkey-dev` skill for how to work with them, and

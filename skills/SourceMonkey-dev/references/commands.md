@@ -1,6 +1,6 @@
 # sm-dev commands by task
 
-A summary. `pnpm sm-dev help` lists the help topics, and
+A summary. `sm-dev help` lists the help topics, and
 `help <topic>` shows one. `help <command>` (or `<command> --help`)
 shows a command's exact options, and `help script save` (or
 `script save --help`) one subcommand's; `help commands` lists the

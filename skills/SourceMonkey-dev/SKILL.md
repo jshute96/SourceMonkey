@@ -11,7 +11,7 @@ description: Develop, debug and test userscripts with SourceMonkey's sm-dev tool
   It ships as a dev dependency, `sourcemonkey`, with its built
   extension and install checks, so tests and tools use the manager's
   real behavior instead of stubs.
-- **`sm-dev`** (`pnpm sm-dev ...`) is the interactive tool. It starts a
+- **`sm-dev`** is the interactive tool. It starts a
   **run**: a background process that connects to a Chromium over CDP
   (Chrome DevTools Protocol), pushes your scripts as they are on disk
   into the SourceMonkey extension there, opens tabs, and streams what
@@ -51,7 +51,7 @@ Where to look:
   a script end to end, with
   [references/test-results-format.md](references/test-results-format.md)
   for its JSON results. See [Testing a script](#testing-a-script-end-to-end).
-- `pnpm sm-dev help`: the authoritative, current reference. Alone it
+- `sm-dev help`: the authoritative, current reference. Alone it
   lists the topics; `help <topic>`, `help <command>` or
   `help <command> <subcommand>` (`help script save`) shows one,
   `help commands` lists the commands, and `help all` everything.
@@ -65,6 +65,25 @@ Where to look:
 - Full docs, when the above isn't enough:
   [sm-dev-reference.md](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev-reference.md).
   Long; search it rather than reading it through.
+
+## Finding the sm-dev command
+
+sm-dev may be installed globally, in the repo, or not at all. Before
+running anything, find which install to use and choose the command that
+runs it. Use that command everywhere this skill and its references
+write `sm-dev`.
+
+- If the repo's instructions (`CLAUDE.md`, `AGENTS.md`) name a command,
+  use that.
+- Otherwise, if `sm-dev` is on the PATH (`command -v sm-dev`), use
+  `sm-dev`. That's a global install. Inside a repo with its own `sourcemonkey` dependency,
+  it runs the repo's copy.
+- Otherwise, in a repo with the `sourcemonkey` dependency installed
+  (`node_modules/.bin/sm-dev` exists), use `npx sm-dev`. That works
+  whether the repo installed it with npm or pnpm. If the repo lists the
+  dependency but it isn't installed, ask the person to run the repo's
+  install command (`npm install` or `pnpm install`).
+- Otherwise, use `npx sm-dev@latest`.
 
 ## Rules that save the most time
 
@@ -89,7 +108,7 @@ Where to look:
 - **Don't use `--stop-after-seconds`.** A run that expires mid-test leaves pages
   with no script, and results that look like bugs. Use `--detach`, and
   `stop` when done.
-- **Name your run**: `pnpm sm-dev --run Dagent start ... --detach`,
+- **Name your run**: `sm-dev --run Dagent start ... --detach`,
   then `--run Dagent` on each command. Run IDs start with `D`.
   - The person may have runs of their own. `start --detach` without
     `--run` stops earlier detached runs, and with several runs active,
@@ -122,13 +141,13 @@ Where to look:
 
 A line picks one browser mode:
 
-- `pnpm sm-dev start ...` (the default): a temp, throwaway
+- `sm-dev start ...` (the default): a temp, throwaway
   browser for that run, on a random port, closed when the run ends,
   with SourceMonkey loaded and ready. Good for pages with no login. Its
   profile is empty. Hidden, unless the line goes to a prompt;
   `--headed` or `--headless` says outright. Like the other browser
-  options, they go before the command: `pnpm sm-dev --headed start ...`.
-- `pnpm sm-dev --open-browser`: a visible browser on port 9233 (or
+  options, they go before the command: `sm-dev --headed start ...`.
+- `sm-dev --open-browser`: a visible browser on port 9233 (or
   `--browser PORT`) that stays open, with a kept profile, so sign-ins
   persist. Use it for sites that need a login; ask the person to sign
   in there. A no-op if one is already up. Then pass `--open-browser`
@@ -141,7 +160,7 @@ The run needs SourceMonkey in the browser, with "Allow User Scripts" on.
 
 - A temp browser always has it. An `--open-browser` or
   `--existing-browser` browser needs it loaded once:
-  `pnpm sm-dev --existing-browser manager install` loads it, with
+  `sm-dev --existing-browser manager install` loads it, with
   "Allow User Scripts" on.
 - The run's first line (`Connected to browser ... (Chrome ..., has
   SourceMonkey)`) and `status` say which: `has SourceMonkey`,
@@ -153,7 +172,7 @@ The run needs SourceMonkey in the browser, with "Allow User Scripts" on.
 - Another manager enabled there (Tampermonkey, Violentmonkey) runs its
   scripts in the run's tabs too. The run's first lines and `status`
   warn of it: ask the person before turning it off with
-  `pnpm sm-dev --existing-browser --manager tm manager disable`.
+  `sm-dev --existing-browser --manager tm manager disable`.
 
 A headless temp browser is often blocked by large sites (Reddit,
 Google, Amazon, Vimeo, IMDb, parts of YouTube).
@@ -172,7 +191,7 @@ In the shared `--open-browser` browser:
 ## The core loop
 
 ```sh
-R="pnpm sm-dev --run Dagent"
+R="sm-dev --run Dagent"
 
 $R validate sites/x/y.user.js                        # header, @require, syntax (see below)
 $R match sites/x/y.user.js https://x.com/some/page   # would it run there, and why
@@ -233,7 +252,7 @@ What the stream looks like:
   In a connected browser, cross-site iframes and workers keep the
   browser's languages; use a temp browser for a script in frames.
 
-A person at a terminal can use `pnpm sm-dev start ...` with no commands
+A person at a terminal can use `sm-dev start ...` with no commands
 after `start` for an interactive prompt. An agent should use `--detach`
 and separate commands.
 
@@ -876,7 +895,9 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
 });
 ```
 
-- Run it with `pnpm exec playwright test sites/x/y.spec.mjs`.
+- Run it with `npx playwright test sites/x/y.spec.mjs`.
+- Specs need the repo's `sourcemonkey` dev dependency. A global
+  `sm-dev` doesn't provide the fixture.
 - [references/specs.md](references/specs.md) has the rest: mapping
   sm-dev commands to the fixture, network requests, and pages with no
   site behind them.
@@ -889,10 +910,10 @@ script is portable, or to debug a difference between managers by
 running the same script and page under each.
 
 ```sh
-pnpm sm-dev --manager tm manager fetch     # once each: download Tampermonkey,
-pnpm sm-dev --manager vm manager fetch     # and Violentmonkey
-pnpm sm-dev --manager tm --run Dtm start sites/x/y.user.js https://x.com/ --detach
-pnpm sm-dev --manager vm --run Dvm start sites/x/y.user.js https://x.com/ --detach
+sm-dev --manager tm manager fetch     # once each: download Tampermonkey,
+sm-dev --manager vm manager fetch     # and Violentmonkey
+sm-dev --manager tm --run Dtm start sites/x/y.user.js https://x.com/ --detach
+sm-dev --manager vm --run Dvm start sites/x/y.user.js https://x.com/ --detach
 ```
 
 It reports much less than SourceMonkey: which scripts a tab runs is
@@ -943,13 +964,18 @@ node "${CLAUDE_SKILL_DIR}/scripts/gather-scripts.mjs" --out <temp dir> <source>.
   [How a run uses the extension](#how-a-run-uses-the-extension)).
 - **`start` reports that Playwright needs a Chromium build that isn't
   installed**: Playwright was updated. Run the install command the
-  error gives (`pnpm exec playwright install chromium` in a repo).
+  error gives (`npx playwright install chromium` in a repo).
 - **The run refuses to start, or says `no SourceMonkey` / `SourceMonkey
   disabled`**: see [Getting a browser](#getting-a-browser).
 - **A command these docs name is unknown**: sm-dev is older than the
-  docs. Ask the person whether to update it: `pnpm run build` in the
-  SourceMonkey checkout, then `pnpm install` in a userscript repo. A
-  run keeps the code it started with, so start it again after.
+  docs. Ask the person whether to update it. When `sm-dev --version`
+  reports a newer version, it gives the update command. Otherwise:
+  - In a userscript repo, use `npm install -D sourcemonkey@latest`, or
+    `pnpm update --latest sourcemonkey` with pnpm.
+  - For a global install, use `npm update -g sm-dev`.
+  - For a repo that takes it from a SourceMonkey checkout, use
+    `pnpm run build` there, then the repo's own install command.
+  - A run keeps the code it started with, so start it again after.
 - **`start` says sm-dev or SourceMonkey is older than the other**:
   ask the person whether to update it as the message says. Building
   changes the code under other running sessions. If the run still
@@ -961,7 +987,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/gather-scripts.mjs" --out <temp dir> <source>.
   `update` (it skips files whose modification time hasn't changed; a
   `touch` forces it).
 - **After changing SourceMonkey itself**: `pnpm run build` there, then
-  `pnpm install` in the userscript repo. The dependency is a copy of
+  the userscript repo's install command (`npm install` or
+  `pnpm install`). The dependency is a copy of
   the build, taken at install time.
 - **`start` hangs connecting**: a tab in that browser is showing a
   dialog. The run names it; answer it or close the tab.

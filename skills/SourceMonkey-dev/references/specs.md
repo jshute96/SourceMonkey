@@ -16,7 +16,7 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
 });
 ```
 
-- Run it with `pnpm exec playwright test sites/x/y.spec.mjs`, using the
+- Run it with `npx playwright test sites/x/y.spec.mjs`, using the
   repo's own `playwright.config`. The script runs in the real
   SourceMonkey: by default a hidden browser per worker with the
   package's build loaded. A repo's fixture file may connect to its own

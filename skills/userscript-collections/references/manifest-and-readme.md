@@ -127,8 +127,8 @@ script, or changing its `@icon` or `@match` lines, then run
   site's new favicon.
 * Scripts on the same site share one file. Files no script uses any
   more are deleted.
-* It needs `pnpm sm-dev` working in the checkout it's run from (the
-  `sourcemonkey` dev dependency), and Pillow (the Python imaging
+* It needs a global `sm-dev`, or the `sourcemonkey` dependency installed
+  in the checkout it's run from, and Pillow (the Python imaging
   library) to scale icons down. If Pillow is missing, ask the person to
   install it: `python3-pil` on Debian or Ubuntu, `brew install pillow`
   with Homebrew's Python, else `pip install pillow`.

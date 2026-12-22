@@ -86,8 +86,8 @@ directory itself, outside git), or on the collection `--root` names.
 `update_site_icons.py` uses `sm-dev`, SourceMonkey's development tool
 (see the `SourceMonkey-dev` skill), to load each script in a temp
 browser: a fresh, logged-out browser profile it launches and closes.
-That needs `pnpm sm-dev` working in the checkout it's run from. Some repos keep symlinks to them (for
-example in their own `scripts/`), for running by hand.
+That needs a global `sm-dev`, or the `sourcemonkey` dependency installed
+in the checkout it's run from.
 
 ## Multiple collections
 

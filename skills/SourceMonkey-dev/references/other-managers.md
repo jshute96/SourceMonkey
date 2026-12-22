@@ -8,8 +8,8 @@ not another. Both work the same way; the examples use VM, and
 side, with different `--run` ids, to compare.
 
 ```sh
-pnpm sm-dev --manager vm manager fetch     # once: download VM into sm-dev's cache
-R="pnpm sm-dev --manager vm --run Dvm"
+sm-dev --manager vm manager fetch     # once: download VM into sm-dev's cache
+R="sm-dev --manager vm --run Dvm"
 
 $R start sites/x/y.user.js https://x.com/ --detach
 $R scripts                                 # each tab's expected scripts, with their VM ids
@@ -27,7 +27,7 @@ $R stop                                    # removes the run's scripts from VM
     temp browser loads, but off by default for one from the Chrome
     Web Store.
 - For a site that needs a login, the person's `--open-browser` browser
-  needs VM: `pnpm sm-dev --existing-browser --manager vm manager
+  needs VM: `sm-dev --existing-browser --manager vm manager
   install`. Ask first, and about turning SourceMonkey off there
   (`--existing-browser --manager sm manager disable`), since every
   enabled manager runs its scripts.

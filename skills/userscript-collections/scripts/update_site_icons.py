@@ -36,10 +36,10 @@ Usage:
   update_site_icons.py --root DIR         # another collection repo with the same layout
   update_site_icons.py --run D1           # use a running sm-dev run that has the scripts loaded
 
-sm-dev is SourceMonkey's development tool. It runs as `pnpm sm-dev` in
-the git checkout holding the working directory, which needs the
-`sourcemonkey` dev dependency installed; --root can then name another
-collection that has none of its own. Needs Pillow to scale
+sm-dev is SourceMonkey's development tool. It runs in the git checkout
+holding the working directory: a global `sm-dev` if there is one, else
+the checkout's own, from its `sourcemonkey` dev dependency. With --root,
+it can act on another collection that has no sm-dev of its own. Needs Pillow to scale
 the icons (`python3-pil` on Debian or Ubuntu, else `pip install pillow`).
 """
 
@@ -70,20 +70,36 @@ def find_repo_root():
     return Path.cwd().resolve()
 
 
-# Where `pnpm sm-dev` runs: the checkout the command is run from.
+# Where sm-dev runs: the checkout the command is run from.
 REPO_ROOT = find_repo_root()
 ICON_DIR = 'site-icons'
 MAX_SIZE = 32
 
 
+def sm_dev_command():
+  """The sm-dev to run: a global one, else REPO_ROOT's own.
+
+  A global sm-dev runs the checkout's copy when it has one, so it's
+  tried first. The checkout's copy is run from node_modules/.bin, not
+  through npx, which could fetch or install a package instead. On
+  Windows the command is sm-dev.cmd, which only a full path finds
+  without a shell, and shutil.which gives that.
+  """
+  found = (shutil.which('sm-dev')
+           or shutil.which('sm-dev', path=str(REPO_ROOT / 'node_modules' / '.bin')))
+  if not found:
+    sys.exit('sm-dev not found. Install it globally (npm install -g sm-dev), '
+             f'or install the sourcemonkey dev dependency in {REPO_ROOT}.')
+  return found
+
+
 def sm_dev(*args, check=True):
-  """Run `pnpm sm-dev` in REPO_ROOT; return the CompletedProcess.
+  """Run sm-dev in REPO_ROOT; return the CompletedProcess.
 
   It runs here even for another collection (given absolute paths), so
   that collection needs no sm-dev or browser of its own.
   """
-  # On Windows, pnpm is pnpm.cmd, which only a full path finds without a shell.
-  result = subprocess.run([shutil.which('pnpm') or 'pnpm', 'sm-dev', *args], cwd=REPO_ROOT,
+  result = subprocess.run([sm_dev_command(), *args], cwd=REPO_ROOT,
                           capture_output=True, text=True, encoding='utf-8')
   if check and result.returncode != 0:
     sys.exit(f'sm-dev {" ".join(args)} failed:\n{result.stdout}{result.stderr}')

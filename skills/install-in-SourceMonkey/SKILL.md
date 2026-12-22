@@ -30,7 +30,7 @@ browser that has SourceMonkey.
 ## Pushing a script for a quick try
 
 Installing is for a script the person keeps. While iterating, run it
-with `pnpm sm-dev start <script> --detach` instead (see the
+with `sm-dev start <script> --detach` instead (see the
 `SourceMonkey-dev` skill): it pushes the file's text into a test
 collection of the run's own, which only the run's tabs use and which
 is removed when the run ends. Nothing on disk is scanned for it, so no

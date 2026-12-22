@@ -4,8 +4,8 @@ How to test any userscript on its live site and report whether it works: a
 file, a URL, or many of them.
 
 An agent can take this file as its whole brief, along with the SourceMonkey-dev
-skill for driving `sm-dev`. Here `sm-dev` means however the repo runs it, such as
-`pnpm sm-dev`.
+skill for driving `sm-dev`. Here `sm-dev` means the command chosen in that
+skill's "Finding the sm-dev command" section.
 
 ## Whose script it is
 

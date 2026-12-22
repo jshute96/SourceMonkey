@@ -35,8 +35,15 @@ pnpm run watch       # rebuild when TypeScript files change
 ## Running the `sm-dev` built here
 
 `scripts/sm-dev` runs the `sm-dev` built in this checkout. So does
-`pnpm sm-dev` (a `package.json` script), which is how the skills run it
-in other repos. Neither one builds `lib/` first.
+`pnpm sm-dev` (a `package.json` script), and so does a global `sm-dev`
+run from inside the checkout, which hands off to the checkout's copy.
+None of them builds `lib/` first.
+
+- Use `pnpm sm-dev` here, not `npx sm-dev`. In this checkout, `npx`
+  tries to install the project, which only pnpm may do.
+- The `SourceMonkey-dev` skill's "Finding the sm-dev command" section
+  describes how agents choose the command in a repo. This repo's
+  `CLAUDE.md` names `pnpm sm-dev`.
 
 ```sh
 scripts/sm-dev --help
