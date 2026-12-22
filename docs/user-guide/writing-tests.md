@@ -31,12 +31,16 @@ In a repo of userscripts, install the package with Playwright and its
 Chromium:
 
 ```sh
+npm install -D sourcemonkey @playwright/test
+npx playwright install chromium
+
+# Or, with pnpm:
 pnpm add -D sourcemonkey @playwright/test
 pnpm exec playwright install chromium
 ```
 
-- Run `pnpm exec playwright install chromium` again after each
-  Playwright update. Each Playwright version needs its own Chromium
+- Run `npx playwright install chromium` again after each Playwright
+  update. Each Playwright version needs its own Chromium
   build.
 - To install from a SourceMonkey checkout on disk, see
   [Installing from a SourceMonkey checkout](sm-dev-reference.md#installing-from-a-sourcemonkey-checkout).
@@ -70,7 +74,7 @@ test('adds the button to the toolbar', async ({ page, loadUserscript, gm, report
 });
 ```
 
-Run the tests with `pnpm exec playwright test`.
+Run the tests with `npx playwright test`.
 
 ## How it runs the scripts
 

@@ -8,7 +8,7 @@ This page covers all of `sm-dev`'s commands and options.
 - For how it works inside, see [harness-design.md](../harness-design.md)
   and [sm-dev-design.md](../sm-dev-design.md).
 - For coding agents, the
-  [SourceMonkey-dev skill](../../skills/SourceMonkey-dev/SKILL.md) is a
+  [`SourceMonkey-dev` skill](../../skills/SourceMonkey-dev/SKILL.md) is a
   shorter, task-focused version of this guide.
 
 ## Contents
@@ -34,10 +34,10 @@ This page covers all of `sm-dev`'s commands and options.
 [Getting sm-dev](sm-dev.md#getting-sm-dev) covers the usual ways to
 install and run `sm-dev`. This section covers the details.
 
-- `sm-dev` requires Node 22+ and pnpm (or npm).
+- `sm-dev` requires Node 22+ and npm (or pnpm).
 - Commands that start a browser need Playwright's Chromium.
-  `pnpm install` doesn't fetch it. Run
-  `pnpm exec playwright install chromium`, and run it again after each
+  `npm install` doesn't fetch it. Run
+  `npx playwright install chromium`, and run it again after each
   Playwright update. Each Playwright version needs its own Chromium
   build.
   - Under `npx sm-dev@latest` or a global install, `@playwright/test`

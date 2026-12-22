@@ -2086,21 +2086,17 @@ The user guides are in `docs/user-guide/`, linked from the README.
 
 - Import and export need more detail in
   [using-sourcemonkey.md](docs/user-guide/using-sourcemonkey.md): what
-  each import choice does, and what an export contains.
-- A getting-started guide on moving from Tampermonkey or Violentmonkey:
-  importing their backups, and editing scripts without an in-browser
-  editor (local copies, or a directory collection).
-- A user guide on agentic testing: working out what a script is meant
-  to do, running it on its live site, and fixing a script that a site
-  change broke. The README's "Agentic userscript testing" section links
-  to nothing yet.
+  each import choice does, what an export contains, and how imported
+  scripts update (one edited in Tampermonkey is kept as imported text,
+  with no updates).
 - New guides:
   - A "Your first script" walkthrough of building a script with
     SourceMonkey and the agent skills: creating it, testing it, then
     editing it. Link it from the README.
   - Troubleshooting: a script doesn't run, and what each badge color
     means.
-  - Differences from Tampermonkey that users notice.
+  - Differences from Tampermonkey that users notice, such as editing
+    scripts as local copies instead of in the browser.
   - The trust and update model in one place.
 - Maybe a `sm-dev skills install` command, to replace the `ln -s`
   commands in [agentic-development.md](docs/user-guide/agentic-development.md).

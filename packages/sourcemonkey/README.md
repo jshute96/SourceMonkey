@@ -30,14 +30,14 @@ In a repo of userscripts, install it with Playwright, and the Chromium
 build Playwright drives:
 
 ```sh
-pnpm add -D sourcemonkey @playwright/test
-pnpm exec playwright install chromium
-pnpm sm-dev --help
-
-# Or, with npm:
 npm install -D sourcemonkey @playwright/test
 npx playwright install chromium
 npx sm-dev --help
+
+# Or, with pnpm:
+pnpm add -D sourcemonkey @playwright/test
+pnpm exec playwright install chromium
+pnpm sm-dev --help
 ```
 
 Or run `sm-dev` without installing anything:
@@ -49,7 +49,7 @@ npx sm-dev@latest --help
 Or install `sm-dev` globally:
 
 ```sh
-npm install -g sm-dev     # or: pnpm add -g sm-dev
+npm install -g sm-dev
 sm-dev --help
 ```
 
@@ -62,7 +62,7 @@ Commands that start a browser need Playwright's Chromium. If it's missing,
 ## Run a script
 
 ```sh
-pnpm sm-dev start path/script.user.js [http://example.com]
+npx sm-dev start path/script.user.js [http://example.com]
 ```
 
 This launches a browser with SourceMonkey loaded, loads the script,

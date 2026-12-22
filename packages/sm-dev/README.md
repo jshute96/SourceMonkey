@@ -15,7 +15,7 @@ npx sm-dev@latest --help
 Or install it globally, and run it as `sm-dev`:
 
 ```sh
-npm install -g sm-dev     # or: pnpm add -g sm-dev
+npm install -g sm-dev
 ```
 
 Inside a repo that has its own `sourcemonkey` or `sm-dev` dependency, the
@@ -26,7 +26,7 @@ same `sm-dev` command, plus the Playwright test fixture and the agent
 skills for working with them:
 
 ```sh
-pnpm add -D sourcemonkey     # or: npm install -D sourcemonkey
+npm install -D sourcemonkey     # or: pnpm add -D sourcemonkey
 ```
 
 See the [sm-dev reference](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev-reference.md).

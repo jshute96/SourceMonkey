@@ -73,21 +73,21 @@ as plain `sm-dev`, however you run it.
   downloaded first.
 - **Install it globally**, to run `sm-dev` directly:
   ```sh
-  npm install -g sm-dev       # or: pnpm add -g sm-dev
+  npm install -g sm-dev
 
   # To update later:
-  npm update -g sm-dev        # or: pnpm update -g --latest sm-dev
+  npm update -g sm-dev
   ```
 - **Add it to a repo of userscripts**, with Playwright for tests:
   ```sh
-  pnpm add -D sourcemonkey @playwright/test
-  pnpm exec playwright install chromium
-  pnpm sm-dev
-
-  # Or, with npm:
   npm install -D sourcemonkey @playwright/test
   npx playwright install chromium
   npx sm-dev
+
+  # Or, with pnpm:
+  pnpm add -D sourcemonkey @playwright/test
+  pnpm exec playwright install chromium
+  pnpm sm-dev
   ```
   - Inside a repo with this dependency, running a globally installed
     `sm-dev` runs the version installed in the repo instead. Set
@@ -298,7 +298,7 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
 });
 ```
 
-Run the tests with `pnpm exec playwright test`. See
+Run the tests with `npx playwright test`. See
 [Writing tests for userscripts](writing-tests.md) for more details.
 
 ## Design details

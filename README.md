@@ -179,8 +179,8 @@ for interactive web applications, media sites or multi-page interactions.
 
 For pages that require login or complex setup, development also works offline from an HTML snapshot. The agent can build and test a script without logging into the live page.
 
-See [Agentic development](docs/user-guide/agentic-development.md) to
-set up the skills.
+See [Agentic development](docs/user-guide/agentic-development.md) for
+setup and details.
 
 > [!TIP]
 > Screenshots are helpful to explain what you want a script to do. The [SeeWhatISee](https://github.com/jshute96/SeeWhatISee) screenshot extension works great with Claude to drive development from your browser.
@@ -206,6 +206,9 @@ You can use this to test and update your own scripts, or check whether scripts f
 We've already run these tests on a few thousand top scripts from Greasy Fork.
 [This userscript](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/show-test-results.user.js) shows those test results directly on Greasy Fork pages.
 See [Test results on Greasy Fork scripts](#test-results-on-greasy-fork-scripts) for more details.
+
+See [Testing scripts](docs/user-guide/agentic-development.md#testing-scripts)
+for how to ask for a test, and what the results mean.
 
 ## Example userscripts
 
@@ -280,7 +283,8 @@ See [greasyfork-testing/README.md](greasyfork-testing/README.md) for more detail
 - [Testing userscripts with sm-dev](docs/user-guide/sm-dev.md): getting
   `sm-dev`, and running scripts in a test browser.
 - [Agentic development](docs/user-guide/agentic-development.md):
-  using coding agents to build and test scripts.
+  setting up and using coding agents to build and test scripts, and
+  what each skill does.
 - [Writing tests for userscripts](docs/user-guide/writing-tests.md):
   the Playwright test fixture.
 

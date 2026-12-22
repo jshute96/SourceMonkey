@@ -50,6 +50,10 @@ a script.
   icon turns purple. Reload the page to run the latest version.
 - SourceMonkey checks each script at most once every 10 seconds. A
   second edit soon after the first can take a moment to show up.
+- If you turn off **Refresh automatically**, for the collection,
+  SourceMonkey doesn't pick up edits this way. Use the collection's
+  Refresh button after editing. See
+  [Automatic updates](using-sourcemonkey.md#automatic-updates).
 
 ### New, renamed and deleted scripts
 
@@ -148,7 +152,7 @@ Each entry can also be an object with a `path` field:
 
 - SourceMonkey ignores the other fields in these objects. You can add
   your own fields to track more details about each script. (The
-  [userscript-collections](../../skills/userscript-collections/SKILL.md)
+  [`userscript-collections`](../../skills/userscript-collections/SKILL.md)
   skill does this.)
 - Relative paths resolve against the manifest's location. The same
   manifest works from a web server and from local disk.
