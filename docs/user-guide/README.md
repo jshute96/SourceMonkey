@@ -23,10 +23,10 @@ SourceMonkey is and how to install it, see the
 
 ## Reference
 
-- [Supported GM APIs](supported-GM-APIs.md): each `GM_*` API, and how
-  it compares with other managers.
-- [Supported headers](supported-headers.md): each userscript header,
-  and how it compares with other managers.
+- [Supported GM APIs](supported-GM-APIs.md): what each `GM_*` API
+  does, and where other managers differ.
+- [Supported headers](supported-headers.md): what each userscript
+  header does, and where other managers differ.
 - [sm-dev reference](sm-dev-reference.md): all `sm-dev` commands and
   options.
 - [sm-dev JSON output](sm-dev-json.md): the spec of `--json` output,

@@ -1,8 +1,9 @@
 # Supported `GM_*` / `GM.*` APIs
 
-This page lists the `GM_*` and `GM.*` APIs SourceMonkey supports,
-what each one does, and how it compares with Tampermonkey (TM),
-Violentmonkey (VM) and Greasemonkey 4 (GM4).
+This page lists the `GM_*` and `GM.*` APIs SourceMonkey supports and
+what each one does. For scripts that also run in Tampermonkey (TM),
+Violentmonkey (VM) or Greasemonkey 4 (GM4), it notes where those
+managers differ.
 
 - For the headers, including `@grant` and `@connect`, see
   [Supported headers](supported-headers.md).
@@ -84,16 +85,17 @@ did. Sections with an example page link to it.
 
 ## How to read this page
 
-Each API, or small group of related APIs, has its own section. The
-section starts with a table of the managers that have the API:
+Each API, or small group of related APIs, has its own section:
 
-- ✅ under **SourceMonkey** means SourceMonkey supports it. The APIs it
-  doesn't support are listed under [Not supported](#not-supported).
-- ✓ under **TM**, **VM** or **GM4** means that manager documents it.
-
-Below the table, the section describes the API and shows
-its signatures and details. Where TM or VM behaves
-differently, the section describes the difference.
+- The section starts with a table of the managers that have the API.
+  - ✅ under **SourceMonkey** means SourceMonkey supports it. The APIs
+    it doesn't support are listed under [Not supported](#not-supported).
+  - ✓ under **TM**, **VM** or **GM4** means that manager documents it.
+- Below the table, the section describes what the API does in
+  SourceMonkey, with its signatures and details.
+- **In other managers**, at the end of a section, lists where TM, VM
+  or GM4 behave differently, or lack an option. A script that runs in
+  more than one manager shouldn't rely on those details.
 
 ## `GM_*` and `GM.*` forms
 
@@ -127,17 +129,21 @@ SourceMonkey supports both forms for all `GM_*` APIs:
     capitalization differs: `GM_xmlhttpRequest` is `GM.xmlHttpRequest`,
     and `GM_getResourceURL` is `GM.getResourceUrl`.
 - Every `GM.` form takes the same arguments as the `GM_` form, and
-  returns a Promise of what the `GM_` form returns, as in GM4 and TM.
+  returns a Promise of what the `GM_` form returns.
   Where the `GM_` form throws, the `GM.` form's Promise rejects.
   - `GM.xmlHttpRequest` and `GM.download` return a Promise of the
     result that arrives later, not of the `{ abort }` object. See their
     sections.
   - `GM.addStyle` and `GM.addElement` return the element, and
     `GM.openInTab` returns its control object. Each of these values has
-    a `then` on it, so it works both as the value and as a Promise, as
-    in VM.
+    a `then` on it, so it works both as the value and as a Promise.
 - `GM.setValue` doesn't wait for the value to be saved to disk, since
   `GM_setValue` doesn't either. Other tabs see the value shortly after.
+
+**In other managers:** TM's `GM.addStyle`, `GM.addElement` and
+`GM.openInTab` return only a Promise, so `GM.addStyle(css).remove()`
+doesn't work there. VM's `GM.addStyle` and `GM.addElement` give the
+element with a `then`, as SourceMonkey's do.
 
 **Example:** [`GM_` vs `GM.` return values](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/gm-return-values/gm-return-values.html).
 
@@ -158,13 +164,13 @@ script has them.
 - Calling a `GM_` function the script didn't grant throws a
   `ReferenceError`.
 - `@grant none` and no `@grant` line both give the script no `GM_*`
-  APIs. They differ in what the script's `window` is, as in TM and VM:
+  APIs. They differ in what the script's `window` is:
   - With `@grant none`, `window` is the page's own `window`, so the
     page can see what the script sets on it.
   - With no `@grant` line, `window` is the script's own sandbox, as for
     a script that grants APIs. The page's variables are still
     reachable through `unsafeWindow`.
-- A name SourceMonkey doesn't recognize (e.g. TM-only `GM_audio`, or a
+- A name SourceMonkey doesn't recognize (such as `GM_audio`, or a
   typo like `GM_setvalue`) is ignored. Calling it throws a
   `ReferenceError`, and the script's Log tab names the unknown grant.
 
@@ -201,17 +207,14 @@ GM.info    // the same object
   - `matches`, `includes`, `excludes`, `grant`, `require` and
     `connect`: arrays of the header's values, in order.
     - `grant` lists each granted API by its `GM_` name, so
-      `@grant GM.setValue` shows up as `GM_setValue`. TM and VM list
-      the `@grant` lines as written.
-    - TM calls the list of `@require` URLs `requires`. SourceMonkey uses
-      VM's name, `require`.
+      `@grant GM.setValue` shows up as `GM_setValue`.
   - `run-at`: the `@run-at` value, or `""` when the header has none.
   - `resources`: an array of `{ name, url }`, one for each `@resource`,
     with the URL as written.
   - `noframes`: `true` when the script has `@noframes`.
   - `author`, `homepage`, `icon`, `icon64`, `supportURL`, `updateURL`,
     `downloadURL`, `copyright` and `license`: the header's value, or
-    `null` when it has none, as in TM.
+    `null` when it has none.
 - `GM_info.scriptMetaStr` is the script's whole `==UserScript==`
   header, as written.
 - `GM_info.scriptHandler` is `"SourceMonkey"`, and `GM_info.version`
@@ -220,15 +223,20 @@ GM.info    // the same object
 - `GM_info.scriptWillUpdate` is always `true`, since SourceMonkey
   re-reads every script from where it came from.
 - `GM_info.userAgentData` has the browser's `brands`, `mobile` and
-  `platform`, from `navigator.userAgentData`, as in TM and VM.
+  `platform`, from `navigator.userAgentData`.
 - The object isn't frozen, so a script can add to it.
 - Code in a script's `@require` files can read `GM_info` too.
+
+**In other managers:**
+
 - Each manager has its own set of `GM_info` fields, and some name the
-  same field differently. For a script that runs in other managers,
-  check their docs:
+  same field differently. Check their docs:
   [TM](https://www.tampermonkey.net/documentation.php?locale=en&q=GM_info),
   [VM](https://violentmonkey.github.io/api/gm/#gm_info) and
   [GM4](https://wiki.greasespot.net/GM.info).
+- TM and VM list the `@grant` lines in `grant` as written.
+- TM names the list of `@require` URLs `requires`. VM names it
+  `require`, as SourceMonkey does.
 
 ### `unsafeWindow`
 
@@ -246,15 +254,17 @@ unsafeWindow    // the page's own window
 ```
 
 - In the page's world, a script's own `window` is a separate sandbox,
-  so `unsafeWindow === window` is `false`, as in TM and VM on Chrome.
-  With `@grant none`, `window` is the page's own `window`.
-- **A script can use `unsafeWindow` without granting it.** Neither TM
-  nor VM requires the grant, so many scripts never declare it.
+  so `unsafeWindow === window` is `false`. With `@grant none`,
+  `window` is the page's own `window`.
+- **A script can use `unsafeWindow` without granting it.**
   `GM_info.script.grant` still lists only the declared grants.
 - A script that asks for the isolated world (`@inject-into content` or
   `@sandbox DOM`) can't reach the page's variables, even through
   `unsafeWindow`, and SourceMonkey logs a warning. See
   [`@inject-into` and `@sandbox` values](supported-headers.md#inject-into-and-sandbox-values).
+
+**In other managers:** TM and VM don't require the grant either, so
+many scripts never declare it.
 
 ### `cloneInto`, `exportFunction`, `createObjectIn`
 
@@ -273,7 +283,7 @@ exportFunction(fn, target, options?)    // → fn
 createObjectIn(target, options?)        // → a new empty object
 ```
 
-- They don't copy anything, as in TM and VM.
+- They don't copy anything.
 - With `options.defineAs`, `exportFunction` and `createObjectIn` also
   set `target[options.defineAs]` to the function or the new object.
 - A script can declare its own functions with these names, which then
@@ -305,10 +315,9 @@ them when they load:
 - If not, the library sets a global variable instead, such as `_` for
   Lodash.
 
-SourceMonkey defines these names as `undefined` in every script, as TM
-and VM do. So a library loaded with `@require` always sets its global
-variable for the script to use, even on a page that has its own module
-system.
+SourceMonkey defines these names as `undefined` in every script. So a
+library loaded with `@require` always sets its global variable for the
+script to use, even on a page that has its own module system.
 
 - A script can refer to these names without an error.
 - If the page has its own `define`, the script can use it through
@@ -323,14 +332,18 @@ system.
      underscore in the slug, so "Non-`GM_*` grants" would anchor as
      `#non-gm_-grants` and every link below would 404. -->
 
-Tampermonkey's `@grant` accepts these names outside the `GM_*` /
-`GM.*` pattern. TM rejects any other (`window.open`, `window.alert`,
-…). GM4 has none of the `window.*` grants.
+Besides the `GM_*` / `GM.*` APIs, `@grant` takes these names:
 
 - `@grant none` gives the script no `GM_*` APIs, and makes its
   `window` the page's own. See [Granting access to GM APIs](#granting-access-to-gm-apis).
 - `@grant unsafeWindow` is optional: see [`unsafeWindow`](#unsafewindow).
-- Any other name is ignored, like any other unrecognized `@grant`.
+- `window.close`, `window.focus` and `window.onurlchange` are
+  described in the sections below.
+- Any other `window.*` name, such as `window.open`, is ignored, like
+  any other unrecognized `@grant`.
+
+**In other managers:** TM accepts the same names, and rejects any
+other `window.*` name. GM4 has none of the `window.*` grants.
 
 ### `window.close` / `window.focus`
 
@@ -357,7 +370,7 @@ refuse the page's own call.
 - `window.close()` closes **this** tab. The page's own call works only
   for a tab that page code opened with `window.open`.
   - SourceMonkey won't close the last open tab, since that would quit
-    the browser. TM refuses it too.
+    the browser.
 - `window.focus()` brings **this** tab to the front: it selects the tab
   in its window and raises the window, restoring it first if it was
   minimized. The page's own call does nothing for a background tab.
@@ -374,12 +387,15 @@ refuse the page's own call.
 - **Scripts in the isolated world share the grant.** Scripts with
   `@inject-into content` or `@sandbox DOM` all share one isolated
   world, so if one script there grants `window.close`, the others on
-  the same page can call it too. TM keeps the grant to the
-  one script. In the page's world, each script has its own.
+  the same page can call it too. In the page's world, each script has
+  its own.
 - A refused close or focus is logged to the page console and to the
   script's Log tab.
 - In a frame, `window.close()` stays the page's own, which does
   nothing there.
+
+**In other managers:** TM keeps the grant to the script that declares
+it.
 
 ### `window.onurlchange`
 
@@ -402,16 +418,16 @@ window.removeEventListener('urlchange', handler)
 How a script uses it:
 
 - `window.onurlchange === null` when the grant took effect, and
-  `undefined` when it didn't. That's TM's documented feature test.
+  `undefined` when it didn't, so a script can test for it.
 - `window.addEventListener('urlchange', handler)` adds a handler. The
-  handler receives a plain `{ url }` object with the new absolute URL,
-  as in TM. It isn't a DOM `Event`.
+  handler receives a plain `{ url }` object with the new absolute URL.
+  It isn't a DOM `Event`.
 - `window.onurlchange = fn` sets a handler too. It runs in order with
   the `addEventListener` handlers. Setting it to `null` removes only
   that handler.
 - `removeEventListener('urlchange', handler)` removes a handler.
 
-What fires it, matching Tampermonkey 5.5.0:
+What fires it:
 
 | Event | Fires? |
 |-------|:------:|
@@ -419,23 +435,28 @@ What fires it, matching Tampermonkey 5.5.0:
 | `history.replaceState` | ✅ |
 | back / forward within the same page | ✅ |
 | fragment change (`location.hash = …`) | ✅ |
-| `history.replaceState` to the *same* URL | ✅ (as in TM) |
-| initial page load | ❌ (handle the starting URL directly, then listen, as TM's own examples do) |
+| `history.replaceState` to the *same* URL | ✅ |
+| initial page load | ❌ (handle the starting URL directly, then listen) |
 | loading a new page, or a reload | ❌ (the script runs again on the new page) |
-| navigation in a frame, seen from the top frame | ❌ (each frame gets only its own events, as in TM) |
+| navigation in a frame, seen from the top frame | ❌ (each frame gets only its own events) |
 
-Differences from TM:
+Other details:
 
 - Once one script on a page grants `window.onurlchange`, other
-  SourceMonkey scripts on that page can use it too. TM keeps the grant
-  to the one script.
+  SourceMonkey scripts on that page can use it too.
 - The event arrives shortly after the URL changes, not during the
-  `pushState` call. TM's is delayed too.
+  `pushState` call.
 - In the page's world, `window.onurlchange` is on the page's own
   `window`, so a site can tell that a script has the grant. The page
   can't send `urlchange` events or see the handlers.
 
 See [GM-APIs.md](../GM-APIs.md#windowonurlchange) for details.
+
+**In other managers:**
+
+- What fires the event matches Tampermonkey 5.5.0, whose event also
+  arrives shortly after the URL changes.
+- TM keeps the grant to the script that declares it.
 
 ---
 
@@ -574,7 +595,7 @@ GM_getValues()            // → { key: value }
   set.
 - Given an object of `{ key: default }`, it returns every key, with
   its default for one that isn't set.
-- Given nothing, it returns all values, as in TM.
+- Given nothing, it returns all values.
 
 ### `GM_setValues`
 
@@ -609,7 +630,7 @@ GM_deleteValues(keys)    // → undefined
 ```
 
 - Calls `GM_deleteValue` for each key in the array `keys`.
-- Anything but an array is ignored, as in TM.
+- Anything but an array is ignored.
 
 ### `GM_addValueChangeListener`
 
@@ -635,10 +656,13 @@ listener(key, oldValue, newValue, remote)
   - For a change in the same tab, with `remote` set to `false`.
   - For a change from another tab, with `remote` set to `true`.
   - Not for a write that changes nothing, such as setting the same
-    number again or deleting a key that isn't set, as in TM.
+    number again or deleting a key that isn't set.
   - For every `GM_setValue` of an object, even one equal to the old
-    value. TM and VM skip that call.
+    value.
 - Returns an id for `GM_removeValueChangeListener`.
+
+**In other managers:** TM and VM don't call the listener when an object
+is set equal to the old value.
 
 ### `GM_removeValueChangeListener`
 
@@ -674,7 +698,7 @@ GM_removeValueChangeListener(id)    // → undefined
 
 - The page's Content Security Policy (CSP) doesn't apply to elements
   these calls add, so they work even on pages with a strict
-  `script-src 'self'`, as in Tampermonkey.
+  `script-src 'self'`.
 - A `<style>` or `<script>` the script appends itself
   (`document.head.appendChild(…)`) belongs to the page, and the page's
   CSP applies to it.
@@ -717,12 +741,10 @@ GM_addElement(parent, tag, attrs?)    // → the element
 
 - `tag` is the element's tag name.
 - With `parent`, it adds the element to `parent`.
-- Without `parent`, it picks the parent by tag, as VM does:
+- Without `parent`, it picks the parent by tag:
   - `script`, `style`, `link`, `meta`, `title` and `base` go in
     `<head>`.
   - Every other tag goes in `<body>`.
-  - TM puts every tag in `<head>`, so `GM_addElement('p', …)` ends up
-    in different places in the two managers.
 - `attrs` sets the element's attributes.
   - `textContent` in `attrs` sets the element's text.
   - An attribute set to `false` is left out, and one set to `true` is
@@ -732,6 +754,10 @@ GM_addElement(parent, tag, attrs?)    // → the element
     element instead.
 - `tag` is required. Without it, the call throws.
 - Returns the element.
+
+**In other managers:** VM picks the parent the same way, but TM puts
+every tag in `<head>`. So `GM_addElement('p', …)` without a parent ends
+up in different places.
 
 ---
 
@@ -752,10 +778,11 @@ GM_setClipboard(text, type?)    // → Promise<void>
 ```
 
 - `type` is ignored, since only plain text is supported.
-- Returns a Promise, so a script can wait for the copy. TM's
-  `GM_setClipboard` returns `undefined`.
+- Returns a Promise, so a script can wait for the copy.
 - The Promise rejects when the copy fails, which can happen when the
   page doesn't have focus.
+
+**In other managers:** TM and VM return `undefined`.
 
 ---
 
@@ -795,16 +822,16 @@ GM.xmlHttpRequest(details)    // → a Promise of the response, with abort on it
 | Field | Notes |
 |-------|-------|
 | `method` | Default `GET`. |
-| `url` | Required. A `URL` object works too. A relative URL is read relative to the page, as in TM and VM. Without one, the error goes to `onerror` when it's given (as in VM), and is thrown otherwise. |
+| `url` | Required. A `URL` object works too. A relative URL is read relative to the page. Without one, the error goes to `onerror` when it's given, and is thrown otherwise. |
 | `headers` | An object of headers to send. Any header works, including ones the browser normally forbids a script to set: see [Forbidden headers](#forbidden-headers). |
 | `data` | The body, in any form XMLHttpRequest's `send()` takes: a string, `FormData`, `URLSearchParams`, `Blob` / `File`, `ArrayBuffer`, a typed array or `DataView`. Anything else is sent as `String(data)`. The Content-Type follows from the body unless `headers` sets one. |
 | `binary` | `true` sends a string `data` as bytes, one per character (its low 8 bits). |
 | `timeout` | Milliseconds. Aborts the request and calls `ontimeout`. |
-| `responseType` | `text` (default), `json`, `blob`, `arraybuffer`, `document` or `stream`. With `stream` (as in TM), `response` is a `ReadableStream` of the body's bytes, from `onloadstart` on. |
+| `responseType` | `text` (default), `json`, `blob`, `arraybuffer`, `document` or `stream`. With `stream`, `response` is a `ReadableStream` of the body's bytes, from `onloadstart` on. |
 | `overrideMimeType` | Its charset decodes the text in place of the response's. (`text/plain; charset=x-user-defined` gives one character per byte, for reading binary data from `responseText`.) Its type is also the `blob`'s type, and picks how a `document` is parsed. |
 | `context` | Any value. Every response object has it as `context`. |
-| `nocache` / `revalidate` | TM's: `nocache` skips the browser's cache, and `revalidate` checks a cached copy with the server first. |
-| `redirect` | TM's: `'error'` makes a redirect fail the request with `onerror`. `'manual'` stops at a redirect and gives `onload` the 3xx response, with its headers and an empty body, without contacting the target. Any other value follows redirects. |
+| `nocache` / `revalidate` | `nocache` skips the browser's cache, and `revalidate` checks a cached copy with the server first. |
+| `redirect` | `'error'` makes a redirect fail the request with `onerror`. `'manual'` stops at a redirect and gives `onload` the 3xx response, with its headers and an empty body, without contacting the target. Any other value follows redirects. |
 | `anonymous` | `true` sends the request without the user's cookies. Default `false`: see [Credentials](#credentials). |
 | `onload`, `onerror`, `ontimeout`, `onabort` | Final callbacks: exactly one of them runs. |
 | `onloadstart` | Runs when the request starts, with `readyState: 1`. |
@@ -814,7 +841,7 @@ GM.xmlHttpRequest(details)    // → a Promise of the response, with abort on it
 
 - A callback that throws shows on the script's Log tab, like any other
   uncaught error in the script.
-- TM's `cookie`, `fetch`, `proxy`, `cookiePartition`, `user`,
+- The `cookie`, `fetch`, `proxy`, `cookiePartition`, `user`,
   `password` and `upload` fields aren't supported.
 - `GM.xmlHttpRequest` resolves with the response on `onload`. It
   rejects with the object that `onerror`, `ontimeout` or `onabort` gets.
@@ -831,7 +858,7 @@ For `responseType: 'text'` (default) and `'json'`:
 | `responseURL` / `finalUrl` | Final URL after redirects. |
 | `responseText` | The body as text, decoded with `overrideMimeType`'s charset, else the response's, else UTF-8. JSON is always UTF-8. |
 | `response` | Same as `responseText` for `text`. The parsed value for `json`, or `null` if the body isn't valid JSON. |
-| `responseHeaders` | The headers as `Name: value` lines, each ending in `\r\n`, as in TM and VM. |
+| `responseHeaders` | The headers as `Name: value` lines, each ending in `\r\n`. |
 | `readyState` | `4` (done) in the final callbacks, 1 to 3 in the earlier ones. |
 
 Other response types:
@@ -850,7 +877,7 @@ Failed requests:
   `statusText`, `responseText` and `responseHeaders`, and
   `response: null`. `finalUrl` is as far as the request got.
 - `onerror` gets the same, plus `error`, which describes what went wrong.
-- After `abort()`, `onreadystatechange` doesn't run, as in TM.
+- After `abort()`, `onreadystatechange` doesn't run.
   `onabort` runs after `abort()` returns.
 
 #### `@connect` gating
@@ -861,7 +888,7 @@ port), or to a host its `@connect` lines allow. See
 write them.
 
 For any other `http:` or `https:` host, SourceMonkey asks the user in
-a prompt, as TM does. The prompt's answers:
+a prompt. The prompt's answers:
 
 - **Allow once** or **Cancel** applies only to the requests waiting.
   The next request asks again. Closing the prompt counts as **Cancel**.
@@ -889,9 +916,9 @@ See [connect-permissions.md](../connect-permissions.md) for details.
 
 #### Credentials
 
-- Requests carry the user's cookies for the target site by default, as
-  in Tampermonkey and Violentmonkey. Reading another site as the
-  signed-in user is the main reason to use `GM_xmlhttpRequest`.
+- Requests carry the user's cookies for the target site by default.
+  Reading another site as the signed-in user is the main reason to use
+  `GM_xmlhttpRequest`.
 - `SameSite=Lax` and `SameSite=Strict` cookies are sent too.
 - `anonymous: true` sends a request without cookies or saved HTTP
   logins.
@@ -960,11 +987,22 @@ how SourceMonkey sets these headers, and its limits.
     the user's own cookies go there instead.
 - If SourceMonkey can't set the forbidden headers a request asks for,
   the request fails rather than going out without them.
-- There's no default `timeout`, as in TM and VM. But a request fails
-  with `onerror` when the server sends no response headers within 2
-  minutes, or when no data arrives for 5 minutes. A response that keeps
-  sending data can take as long as it needs.
+- There's no default `timeout`. But a request fails with `onerror`
+  when the server sends no response headers within 2 minutes, or when
+  no data arrives for 5 minutes. A response that keeps sending data can
+  take as long as it needs.
 - Closing the tab cancels its requests.
+
+#### In other managers
+
+- VM doesn't have `nocache`, `revalidate`, `redirect` or the `stream`
+  response type.
+- In TM, `redirect: 'error'` fails with a generic `status: 408` error,
+  so a script can't tell a redirect from a network failure there.
+- TM has `cookie`, `fetch`, `proxy`, `cookiePartition`, `user`,
+  `password` and `upload`, and VM has `user`, `password` and `upload`.
+- Like SourceMonkey, TM asks in a prompt for a host `@connect`
+  doesn't list. VM doesn't check `@connect` at all.
 
 ---
 
@@ -984,14 +1022,13 @@ notification list.
 
 ```js
 GM_notification(details, ondone?)                  // → a Promise of the notification's id
-GM_notification(text, title?, image?, onclick?)    // TM's older form
+GM_notification(text, title?, image?, onclick?)    // older form
 ```
 
 - `details` has these fields:
   - `text` (required), `title`, `image`, `timeout` (milliseconds before
     the notification closes) and `silent`.
-  - `tag` is accepted but ignored. In TM, a notification replaces an
-    earlier one with the same `tag`.
+  - `tag` is accepted but ignored.
   - `onclick`: runs when the user clicks the notification. It can run
     before `ondone`.
   - `ondone`: runs when the notification closes. The `ondone`
@@ -1008,6 +1045,9 @@ GM_notification(text, title?, image?, onclick?)    // TM's older form
 - The operating system has to allow Chrome's notifications.
 - If the tab that showed the notification closes before the user
   clicks or dismisses it, `onclick` and `ondone` never run.
+
+**In other managers:** TM replaces an earlier notification with the
+same `tag`.
 
 ---
 
@@ -1026,7 +1066,7 @@ when it closes.
 
 ```js
 GM_openInTab(url, options?)             // → { close(), closed, onclose }
-GM_openInTab(url, loadInBackground)     // TM's older form
+GM_openInTab(url, loadInBackground)     // older form
 ```
 
 - Opens `url` in a new tab. `url` has to be an absolute `http:` or
@@ -1039,14 +1079,16 @@ GM_openInTab(url, loadInBackground)     // TM's older form
   - `loadInBackground`: the opposite of `active`.
   - `insert`: `true` puts the new tab next to the current one. Chrome
     treats this as a hint, so the exact position isn't guaranteed.
-  - TM's other options, such as `setParent`, are ignored.
+  - Other options, such as `setParent`, are ignored.
 - The returned object has `close()`, `closed` and `onclose`.
   - `close()` closes the tab.
   - `closed` is `true` once the tab has closed.
   - `onclose` runs when the tab closes, whether the user closed it,
     the script called `close()`, or something else closed it.
-- If the tab that opened them closes, the new tabs stay open (as in
-  TM and VM), and their `onclose` doesn't run.
+- If the tab that opened them closes, the new tabs stay open, and
+  their `onclose` doesn't run.
+
+**In other managers:** TM has more options, such as `setParent`.
 
 ### `GM_getTab`
 
@@ -1129,17 +1171,17 @@ Saves a file to the browser's download folder.
 
 ```js
 GM_download(details)       // → { abort }
-GM_download(url, name)     // TM's short form
+GM_download(url, name)     // short form
 GM.download(details)       // → a Promise, with abort on it
 ```
 
 - `details` has these fields:
   - `url`: required; without it, the call throws. A `URL` object works
-    too, and a relative URL is read relative to the page, as in TM.
-    - A `Blob` or `File` works too, as in TM and VM. Without a `name`, a
+    too, and a relative URL is read relative to the page.
+    - A `Blob` or `File` works too. Without a `name`, a
       `File` is saved under its own name, and a `Blob` under a name the
       browser makes up.
-  - `name`: the file name. It's optional (TM requires it). Without it,
+  - `name`: the file name. It's optional. Without it,
     the browser picks the name from the URL or the server's response.
     - It can include folders (`pics/cat.png`), under the download
       folder. An absolute path or a `..` is refused.
@@ -1149,14 +1191,12 @@ GM.download(details)       // → a Promise, with abort on it
   - `timeout`: milliseconds before the download is cancelled.
   - `onload`, `onerror`, `onprogress`, `ontimeout` and `onabort`: see
     [Download callbacks](#download-callbacks).
-- `onabort` is SourceMonkey's own addition: see
-  [Download callbacks](#download-callbacks).
 - `abort()` cancels the download.
-- The `GM.download` Promise has `abort` on it, as in TM.
+- The `GM.download` Promise has `abort` on it.
   - It resolves with what `onload` gets.
   - On a failure, including `abort()`, it rejects with what `onerror`
     or `ontimeout` gets. If the script passed that callback, the
-    Promise resolves with the callback's argument instead, as in TM.
+    Promise resolves with the callback's argument instead.
 
 #### Download transports
 
@@ -1178,14 +1218,12 @@ that URL, so the download has to start there.
 | `onerror` | The download was refused or interrupted. | `{ error, details }`: see [Download error values](#download-error-values). |
 | `onprogress` | Every half second or so while the file downloads (`http(s)` only). | `{ lengthComputable, loaded, total }` |
 | `ontimeout` | `details.timeout` passed. The download is cancelled. | `{}` |
-| `onabort` | The script called `abort()`. TM doesn't have this callback. | `{ error: 'download_canceled', details }` |
+| `onabort` | The script called `abort()`. | `{ error: 'download_canceled', details }` |
 
 #### Download error values
 
-These are TM's documented values.
-
-- For an interrupted download, `details` has `current` and `previous`,
-  as in TM. `current` holds Chrome's reason, such as `USER_CANCELED`.
+- For an interrupted download, `details` has `current` and `previous`.
+  `current` holds Chrome's reason, such as `USER_CANCELED`.
   - Some scripts check it, for example to stop retrying after the user
     cancels.
 - A failure that never reached Chrome's download manager has
@@ -1197,13 +1235,11 @@ These are TM's documented values.
 | `not_succeeded` | Chrome's download manager refused the download, or it was interrupted. `details.current` gives Chrome's reason, such as `NETWORK_FAILED`, `USER_CANCELED` or `FILE_ACCESS_DENIED`. |
 | `not_supported` | SourceMonkey couldn't start the download. |
 | `download_canceled` | The script called `abort()`. |
-| `not_enabled` | Never given. In TM, it means downloads are turned off; SourceMonkey has no such setting. |
-| `not_whitelisted` | Never given. In TM, it means the file type isn't on TM's allowed list; SourceMonkey relies on Chrome's warnings for dangerous files instead. |
 
 #### `@connect` does not gate downloads
 
 `GM_download` can download from any host, whatever the script's
-`@connect` lines say. TM doesn't check `@connect` for downloads either.
+`@connect` lines say.
 
 - Scripts usually download from hosts they can't list in advance,
   such as video servers and signed per-file URLs. Checking `@connect`
@@ -1233,6 +1269,17 @@ send a request to any site, even though it can't read the response.
 - Failed `http:` and `https:` downloads show as warnings on the
   script's Log tab. Successful ones aren't logged.
 
+#### In other managers
+
+- TM and VM require `name`.
+- TM doesn't have `onabort`.
+- The `error` values are TM's documented ones. TM also gives
+  `not_enabled` when its downloads are turned off, and
+  `not_whitelisted` for a file type not on its allowed list.
+  SourceMonkey has no such settings, and relies on Chrome's warnings
+  for dangerous files.
+- TM doesn't check `@connect` for downloads either.
+
 ---
 
 ## Menu commands
@@ -1255,25 +1302,29 @@ Adds a command the user can run from the toolbar popup.
 GM_registerMenuCommand(name, callback, options?)    // → the command's id
 ```
 
-- `name` is the command's label in the popup. TM and VM show these
-  commands in their own toolbar popups.
+- `name` is the command's label in the popup.
 - `callback` runs when the user chooses the command. It's required:
   without a function, the call throws.
-  - `callback` gets no arguments. TM and VM pass it the click or key
-    event.
+  - `callback` gets no arguments.
 - `options.id` sets the command's id. Registering the same id again
-  updates that command instead of adding another, as in TM and VM.
-  - TM's other options (`accessKey`, `autoClose`, `title`) are
-    ignored, and so is an access key given as a string.
+  updates that command instead of adding another.
+  - The `accessKey`, `autoClose` and `title` options are ignored, and
+    so is an access key given as a string.
 - Returns the command's id, for `GM_unregisterMenuCommand`.
 - A name the script registers more than once in a tab (without the
   same `id`) shows once. Choosing it runs every registration, in the
-  order they were made, as in TM.
+  order they were made.
   - The same goes for frames: a script that registers a name in the
     top frame and in its iframes shows it once, and choosing it runs
     it in each frame.
   - Each registration still has its own id. Removing one keeps the
     command for the rest.
+
+**In other managers:**
+
+- TM and VM pass `callback` the click or key event.
+- TM has the `accessKey`, `autoClose` and `title` options.
+- TM's command ids are numbers. SourceMonkey's and VM's are strings.
 
 ### `GM_unregisterMenuCommand`
 
@@ -1324,8 +1375,14 @@ GM_getResourceText(name)    // → a string
 
 - Returns the text of the resource named `name`, decoded as UTF-8.
   For binary files, use `GM_getResourceURL`.
-- Returns `undefined` for an unknown name, as VM does, and `""` for a
-  resource that failed to download.
+- Returns `undefined` for an unknown name, and `""` for a resource
+  that failed to download.
+
+**In other managers:**
+
+- For an unknown name, TM returns `null`.
+- For a resource that failed to download, VM returns its URL in place
+  of `""`.
 
 ### `GM_getResourceURL`
 
@@ -1345,12 +1402,19 @@ GM_getResourceURL(name, false)    // → a data: URL
 
 - The `GM.` form is spelled `GM.getResourceUrl`, with `Url` in place
   of `URL`.
-- Returns a `blob:` URL for the resource named `name`, as VM does.
+- Returns a `blob:` URL for the resource named `name`.
 - With `false` as the second argument, it returns a `data:` URL, for
   pages that block `blob:` URLs.
 - Repeat calls give the same URL.
 - Returns `undefined` for an unknown name, and `""` for a resource
   that failed to download.
+
+**In other managers:**
+
+- TM returns a `data:` URL in place of a `blob:` URL.
+- For an unknown name, TM returns `null`.
+- For a resource that failed to download, VM returns its URL in place
+  of `""`.
 
 ---
 
@@ -1359,7 +1423,8 @@ GM_getResourceURL(name, false)    // → a data: URL
 Granting any of these logs a warning on the script's Log tab and in
 the page console. Calling one throws a `ReferenceError`.
 
-- `GM_cookie`: reads and changes cookies for any site. TM has it, and VM since 2.35.1.
-- `GM_audio`, `GM_webRequest`: TM only.
-- `GM.bootstrap`, `GM_NEXT_API_FROM_TM` and similar: TM's newer and
-  experimental APIs.
+- `GM_cookie`: reads and changes cookies for any site. TM has it, and
+  VM since 2.35.1.
+- `GM_audio` and `GM_webRequest`, which only TM has.
+- `GM.bootstrap`, `GM_NEXT_API_FROM_TM` and similar newer and
+  experimental TM APIs.

@@ -287,8 +287,8 @@ See [greasyfork-testing/README.md](greasyfork-testing/README.md) for more detail
 Reference docs:
 
 - [Supported GM APIs](docs/user-guide/supported-GM-APIs.md) and
-  [supported headers](docs/user-guide/supported-headers.md), compared with other
-  managers.
+  [supported headers](docs/user-guide/supported-headers.md): what each one
+  does, and where other managers differ.
 - [sm-dev reference](docs/user-guide/sm-dev-reference.md): all `sm-dev`
   commands and options.
 

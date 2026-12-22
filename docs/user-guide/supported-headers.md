@@ -1,8 +1,8 @@
 # Supported Userscript Headers
 
-This page lists the userscript headers SourceMonkey reads, what each
-one does, and how it compares with Tampermonkey (TM), Violentmonkey
-(VM) and Greasemonkey 4 (GM4).
+This page lists the userscript headers SourceMonkey reads and what each
+one does. For scripts that also run in Tampermonkey (TM), Violentmonkey
+(VM) or Greasemonkey 4 (GM4), it notes where those managers differ.
 
 A script's headers are in a comment block at the top of the file:
 
@@ -80,6 +80,12 @@ on it. The reference pages are:
 Where VM acts on an undocumented header (`@antifeature`, `@updateURL`),
 the Notes column mentions it.
 
+The text below a table describes what SourceMonkey does. Notes for
+headers SourceMonkey ignores describe what they do in other managers.
+**In other managers**, at the end of a section, lists where TM, VM or GM4 behave
+differently. A script that runs in more than one manager shouldn't rely
+on those details.
+
 ---
 
 ## Identity and display
@@ -87,17 +93,17 @@ the Notes column mentions it.
 | Header | SourceMonkey | TM | VM | GM4 | Notes |
 |-----|:----------:|:--:|:--:|:--:|-------|
 | `@name` | ✅ | ✓ | ✓ | ✓ | The script's name, shown in SourceMonkey's pages and logs. A script with no `@name` can't be installed. |
-| `@namespace` | ✅ | ✓ | ✓ | ✓ | Together with `@name`, identifies the script, as in TM, VM and GM4. Two installed scripts with the same pair are copies of one script: see [Duplicate scripts](using-sourcemonkey.md#duplicate-scripts-other-versions). |
+| `@namespace` | ✅ | ✓ | ✓ | ✓ | Together with `@name`, identifies the script. Two installed scripts with the same pair are copies of one script: see [Duplicate scripts](using-sourcemonkey.md#duplicate-scripts-other-versions). |
 | `@version` | ✅ | ✓ | ✓ | ✓ | Shown on the script page, and compared with the `@version` at `@updateURL` or `@downloadURL` (see [Updating scripts](#updating-scripts)). |
 | `@description` | 👁 | ✓ | ✓ | ✓ | Shown on the script page. |
 | `@author` | ⚪ | ✓ |   |   | The script's author. |
 | `@copyright` | ⚪ | ✓ |   |   | The script's copyright notice. |
-| `@homepageURL` / `@homepage` | 👁 | ✓ | ✓ |   | The script's home page. SourceMonkey shows it as the **Homepage** link on the script page. TM and VM link it from their script lists. |
-| `@website` / `@source` | 👁 | ✓ |   |   | TM's aliases of `@homepageURL`, also shown as the **Homepage** link. When a script has more than one of these headers, `@homepage` comes first, then `@homepageURL`, `@website` and `@source`. |
+| `@homepageURL` / `@homepage` | 👁 | ✓ | ✓ |   | The script's home page. SourceMonkey shows it as the **Homepage** link on the script page. |
+| `@website` / `@source` | 👁 | ✓ |   |   | Aliases of `@homepageURL`, also shown as the **Homepage** link. When a script has more than one of these headers, `@homepage` comes first, then `@homepageURL`, `@website` and `@source`. |
 | `@supportURL` | ⚪ | ✓ | ✓ |   | A page for support requests. TM and VM link it from their script lists. |
 | `@icon` | ✅ | ✓ | ✓ | ✓ | The icon shown beside the script in SourceMonkey's pages, in place of the site's favicon. Takes the same URLs as `@require`: see [`@require`, `@resource` and `@icon` URLs](#require-resource-and-icon-urls). |
-| `@iconURL` / `@defaulticon` | ✅ | ✓ |   |   | TM's aliases of `@icon`. When a script has more than one, SourceMonkey uses `@icon` first, then `@iconURL`, then `@defaulticon`. |
-| `@icon64` / `@icon64URL` | ✅ | ✓ |   |   | TM's 64×64 icon. SourceMonkey uses it only when the script has none of the headers above, since SourceMonkey shows icons at 16×16. |
+| `@iconURL` / `@defaulticon` | ✅ | ✓ |   |   | Aliases of `@icon`. When a script has more than one, SourceMonkey uses `@icon` first, then `@iconURL`, then `@defaulticon`. |
+| `@icon64` / `@icon64URL` | ✅ | ✓ |   |   | A 64×64 icon. SourceMonkey uses it only when the script has none of the headers above, since SourceMonkey shows icons at 16×16. |
 | `@tag` | ⚪ | ✓ | ✓ |   | Labels the script, for TM and VM to organize scripts in their dashboards. |
 | `@antifeature` | ⚪ | ✓ |   |   | Declares ads, tracking or similar in the script. Greasy Fork shows it, and VM shows it on its install page. |
 | `@license` | ⚪ |   |   |   | The script's license. Script sites such as Greasy Fork and OpenUserJS show it. |
@@ -117,7 +123,8 @@ least one `@match` or `@include`. It runs on a page when at least one
 | `@exclude` | ✅ | ✓ | ✓ | ✓ | The same patterns as `@include`. An `@exclude` match wins over any `@match` or `@include`. |
 | `@exclude-match` | ⚪ |   | ✓ |   | In VM, excludes pages with a match pattern. SourceMonkey doesn't support it yet, so its patterns don't exclude anything. |
 
-To see where TM and VM read these patterns differently, see
+**In other managers:** TM and VM read some `@match` and `@include`
+patterns differently: see
 [match-rules.md](../match-rules.md#compared-with-other-managers).
 
 ### `@match` patterns
@@ -187,9 +194,9 @@ including any `#fragment`. Matching is **case-insensitive**.
 ### `.tld` hosts
 
 A host ending in `.tld` (`*://www.google.tld/*`) means that name under
-any public suffix, such as `google.com`, `google.de` or
-`google.co.uk`, as in TM and VM. It works in `@match` patterns and in
-`@include` and `@exclude` globs, but not in a `/regex/`.
+any public suffix, such as `google.com`, `google.de` or `google.co.uk`.
+It works in `@match` patterns and in `@include` and `@exclude` globs,
+but not in a `/regex/`.
 
 - Public suffixes are the ones domain registries hand out names under,
   from the ICANN section of the Public Suffix List. Hosting suffixes
@@ -202,10 +209,10 @@ any public suffix, such as `google.com`, `google.de` or
 | Header | SourceMonkey | TM | VM | GM4 | Notes |
 |-----|:----------:|:--:|:--:|:--:|-------|
 | `@run-at` | ✅ | ✓ | ✓ | ✓ (partial) | When the script runs: see [`@run-at` values](#run-at-values) below. |
-| `@inject-into` | ✅ |   | ✓ |   | VM's header for choosing the world the script runs in: see [`@inject-into` and `@sandbox` values](#inject-into-and-sandbox-values) below. |
-| `@noframes` | ✅ | ✓ | ✓ | ✓ | Runs the script in the top frame only. Without it, a script runs in every frame whose own URL it matches, as in TM and VM: see [frames.md](../frames.md). Example: [Iframes and `@noframes`](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/frames/frames.html). |
+| `@inject-into` | ✅ |   | ✓ |   | Chooses the world the script runs in: see [`@inject-into` and `@sandbox` values](#inject-into-and-sandbox-values) below. |
+| `@noframes` | ✅ | ✓ | ✓ | ✓ | Runs the script in the top frame only. Without it, a script runs in every frame whose own URL it matches: see [frames.md](../frames.md). Example: [Iframes and `@noframes`](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/frames/frames.html). |
 | `@run-in` | ⚪ | ✓ (5.3+) |   |   | In TM, chooses which kinds of tab the script runs in, such as incognito tabs or Firefox containers. |
-| `@sandbox` | ✅ | ✓ (4.18+) |   |   | TM's header for choosing the world the script runs in: see [`@inject-into` and `@sandbox` values](#inject-into-and-sandbox-values) below. |
+| `@sandbox` | ✅ | ✓ (4.18+) |   |   | Chooses the world the script runs in: see [`@inject-into` and `@sandbox` values](#inject-into-and-sandbox-values) below. |
 | `@unwrap` | ⚪ | ✓ | ✓ |   | In TM and VM, runs the script without the manager's wrapper code. SourceMonkey always runs the script inside its own wrapper, which reports the script's errors. |
 | `@top-level-await` | ⚪ |   | ✓ |   | In VM, allows `await` at the top level of the script. TM has a setting for this instead. Chrome can't run a userscript as a module, so SourceMonkey can't support it. |
 
@@ -225,20 +232,22 @@ any public suffix, such as `google.com`, `google.de` or
   - To run it, click the SourceMonkey toolbar icon to open the
     **Active scripts** popup, and choose **Manual script: Run now**
     under the script's row. With [sm-dev](sm-dev.md), use the `menu` command.
-  - Tampermonkey runs these from a right-click menu item instead.
   - See [manual-scripts.md](../manual-scripts.md) for details on
     manual scripts.
 - Any other value runs at `document-idle`, with a warning in the Log
   tab and from `sm-dev validate`.
 
-In GM4, only `document-end` is reliable, by its own docs.
 See [injection.md](../injection.md#run-at-gating) for details on how
 SourceMonkey times each value.
 
+**In other managers:**
+
+- TM runs `context-menu` scripts from a right-click menu item.
+- GM4's docs say only `document-end` is reliable.
+
 ### `@inject-into` and `@sandbox` values
 
-Both headers choose the world a script runs in. VM uses `@inject-into`,
-and TM uses `@sandbox`.
+Both headers choose the world a script runs in.
 
 **Examples:** [`@inject-into`](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/headers-inject-into/headers-inject-into.html), [`unsafeWindow`](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/unsafe-window/unsafe-window.html).
 
@@ -251,11 +260,10 @@ and TM uses `@sandbox`.
 - When a script has both headers, `@inject-into` wins, except for
   `@inject-into auto`, which leaves the choice to `@sandbox`.
 - In both worlds, the script's own `window` doesn't show the page's
-  variables, as in TM and VM. The exception is a `@grant none` script
-  in the page's world, whose `window` is the page's own.
+  variables. The exception is a `@grant none` script in the page's
+  world, whose `window` is the page's own.
 - A script in the isolated world that uses `unsafeWindow` gets a
   warning that it can't reach the page's variables.
-- TM gives `@sandbox JavaScript` a separate world only on Firefox.
 - Running in the page's world has costs: the page can see and
   interfere with the script, and the page's Content Security Policy
   (CSP) applies to what the script adds to the DOM. See
@@ -263,6 +271,12 @@ and TM uses `@sandbox`.
 
 See [injection.md](../injection.md#execution-world) for details on the
 two worlds.
+
+**In other managers:**
+
+- VM uses `@inject-into`, and TM uses `@sandbox`. A script can give
+  both.
+- TM gives `@sandbox JavaScript` a separate world only on Firefox.
 
 ---
 
@@ -282,8 +296,7 @@ two worlds.
 - `*`: any host.
 - `self`: the hosts in the script's own `@match` and `@include`
   patterns, and the page's host.
-  - It matches those hosts exactly, not their subdomains. TM and VM
-    also allow the subdomains.
+  - It matches those hosts exactly, not their subdomains.
 - `example.com`: that host and its subdomains. It matches whole name
   parts only, so not `evilexample.com`. An IP address or a one-part
   name like `localhost` matches only itself.
@@ -294,7 +307,7 @@ How requests are checked:
 
 - A request to the page's own origin never needs `@connect`.
 - A request to any other `http:` or `https:` host that `@connect`
-  doesn't list opens a prompt asking whether to allow it, as in TM.
+  doesn't list opens a prompt asking whether to allow it.
   - SourceMonkey remembers **Allow**, **Allow all sites** and **Deny**
     for that script. **Allow once** and **Cancel** apply only to the
     requests waiting.
@@ -302,15 +315,21 @@ How requests are checked:
   with `@connect *`.
 - A request to another kind of URL is refused, unless the script has
   `@connect *`.
-- `@connect` doesn't apply to `GM_download`, which can reach any host,
-  as in TM. See
-  [supported-GM-APIs.md](supported-GM-APIs.md#connect-does-not-gate-downloads).
-- VM doesn't enforce `@connect` at all.
+- `@connect` doesn't apply to `GM_download`, which can reach any host.
+  See [supported-GM-APIs.md](supported-GM-APIs.md#connect-does-not-gate-downloads).
 - A script that grants `GM_xmlhttpRequest` but has no `@connect` gets
   a note on its Log tab, since its requests to other sites will open
   the prompt.
 
 See [connect-permissions.md](../connect-permissions.md) for details.
+
+**In other managers:**
+
+- In TM and VM, `@connect self` also allows subdomains of the script's
+  `@match` and `@include` hosts and the page's host.
+- Like SourceMonkey, TM asks in a prompt for a host `@connect` doesn't
+  list, and doesn't check `@connect` for `GM_download`.
+- VM doesn't enforce `@connect` at all.
 
 ---
 
@@ -334,26 +353,26 @@ Each URL can be:
     `/`. It can only reach files in the script's directory or its
     subdirectories.
 
-An absolute `file://` URL isn't accepted, and neither is TM's
-`tampermonkey://vendor/` scheme.
+An absolute `file://` URL isn't accepted, and neither is a
+`tampermonkey://vendor/` URL.
 
-In other managers:
+SourceMonkey downloads these files when it loads or refreshes the
+script, not on each page load. Each `@require` or `@resource` file can
+be up to 2 MB, and an `@icon` up to 128 KB.
+
+**In other managers:**
 
 - TM needs an absolute URL.
 - VM reads a relative path against the URL the script was installed
   from, as SourceMonkey does for a script from the web. A relative path
   in a local script works only in SourceMonkey.
 
-SourceMonkey downloads these files when it loads or refreshes the
-script, not on each page load. Each `@require` or `@resource` file can
-be up to 2 MB, and an `@icon` up to 128 KB.
-
 ### `@require`
 
 **Example:** [`@require` scope](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/require-scope/require-scope.html).
 
-- Required files run before the script's code, in the order listed,
-  as in TM and VM. A URL listed twice runs once.
+- Required files run before the script's code, in the order listed.
+  A URL listed twice runs once.
 - The script can use the top-level functions and variables a required
   file defines.
 - DevTools shows each required file separately, with its own line
@@ -374,12 +393,15 @@ See [requires.md](../requires.md) for details.
 - `GM_getResourceText(name)` gives its text, and
   `GM_getResourceURL(name)` a `blob:` URL for it (or a `data:` URL if
   given `false` as a second argument).
-- If a name is declared twice, the first one counts. VM uses the last
-  one.
+- If a name is declared twice, the first one counts.
 - A resource that fails to download doesn't stop the script. The
-  getters then give `""`, as in TM (VM gives the URL).
+  getters then give `""`.
 
 See [resources.md](../resources.md) for details.
+
+**In other managers:** VM uses the last of two resources with the same
+name, and its getters give the URL of a resource that failed to
+download.
 
 ---
 
@@ -415,10 +437,11 @@ value without a suffix.
 A `@require` or `@resource` URL may end in a `#sha256=…` (or `md5`,
 `sha1`, `sha384`, `sha512`) fragment. SourceMonkey accepts the
 fragment, but doesn't check the hash yet.
-TM documents the full syntax. VM and GM4 don't document these
-hashes.
 
 The script page and Log tab show these URLs without the hash.
+
+**In other managers:** TM documents the full syntax. VM and GM4 don't
+document these hashes.
 
 ---
 
@@ -451,4 +474,4 @@ still read it:
 - `GM_info.scriptMetaStr` holds the script's whole `==UserScript==`
   block, as written, in every manager.
 - `GM_info.script` has the values of `@author`, `@copyright`,
-  `@license`, `@homepage` and `@supportURL`, as in TM.
+  `@license`, `@homepage` and `@supportURL`.
