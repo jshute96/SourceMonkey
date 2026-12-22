@@ -55,6 +55,18 @@ test('--format object wraps the list in scripts', (t) => {
   assert.deepEqual(read(dir), { scripts: ['a.user.js'] });
 });
 
+test('--create makes an empty manifest for a directory with no scripts', (t) => {
+  const dir = sandbox({ 'sites/.keep': '' });
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const r = manifest(dir, '--dir', '.', 'sites', '--create', '--format', 'object');
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(read(dir), { scripts: [] });
+  // Without --create, finding no scripts is an error.
+  assert.match(manifest(dir, '.').err, /No \.user\.js files found/);
+  // So is a mistyped directory, with it.
+  assert.equal(manifest(dir, '--dir', '.', 'site', '--create').code, 2);
+});
+
 test('an update keeps other keys, fields and order, and adds objects beside objects', (t) => {
   const dir = sandbox({
     'sites/b/z.user.js': '', 'sites/b/a.user.js': '', 'sites/a/new.user.js': '',

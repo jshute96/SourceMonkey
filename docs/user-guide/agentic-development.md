@@ -201,8 +201,21 @@ useful default layout:
 - Each script has a Markdown doc, describing what it does and how it
   works.
 
+To create the manifest and README that layout uses, ask the agent to
+*"set up this directory as a userscript collection"*.
+
 You can include instructions that override the default conventions, or leave
 out that skill entirely and describe your own conventions.
+
+Your context file can also give default values for script header fields.
+For example:
+
+```markdown
+- In new userscripts, use these header values:
+  - `@author`: Your Name <your_name@site.com>
+  - `@namespace`: https://github.com/your-name/userscripts
+  - `@license`: MIT
+```
 
 #### Adding the directory to SourceMonkey
 

@@ -126,9 +126,10 @@ function entryKey(entry: string, base: string): string | null {
 
 /**
  * The scripts to add, as manifest entries (relative paths, or URLs as
- * given), and the directories searched, which `--prune` covers.
+ * given), and the directories searched, which `--prune` covers. With
+ * `allowEmpty`, a directory with no scripts in it is fine.
  */
-function scriptsToAdd(args: string[], dir: string, spelled: string, prune: boolean, cwd: string): { paths: string[]; searched: string[] } {
+function scriptsToAdd(args: string[], dir: string, spelled: string, allowEmpty: boolean, cwd: string): { paths: string[]; searched: string[] } {
   const paths: string[] = [];
   const searched: string[] = [];
   for (let word of args) {
@@ -152,10 +153,8 @@ function scriptsToAdd(args: string[], dir: string, spelled: string, prune: boole
       if (place === null) throw new UsageError(`${quoted(word)} isn't under ${quoted(spelled)}, where the manifest is`);
       searched.push(place);
     }
-    // With --prune, a directory whose scripts were all deleted is fine:
-    // it has entries to remove, and none to add.
     const files: string[] = [];
-    if (isDir && prune) walkScripts(resolved, word, files);
+    if (isDir && allowEmpty) walkScripts(resolved, word, files);
     else files.push(...expandPathArg(word, cwd, { scripts: true }));
     for (const found of files) {
       const file = path.resolve(cwd, found);
@@ -182,7 +181,9 @@ export function manifestCommand(args: string[], opts: ManifestOptions, out: (lin
   const base = pathToFileURL(file).href;
 
   // The arguments first, so a mistake in them is reported as one.
-  const { paths, searched } = scriptsToAdd(args.length > 0 ? args : [spelled], dir, spelled, opts.prune, cwd);
+  // A directory can have no scripts with --prune, when they were all
+  // deleted, and with --create, to start a collection before its first.
+  const { paths, searched } = scriptsToAdd(args.length > 0 ? args : [spelled], dir, spelled, opts.prune || opts.create, cwd);
   if (opts.prune && searched.length === 0) throw new UsageError(`The ${quoted('--prune')} flag needs a directory to check, among the arguments`);
 
   const read = readManifest(file, shown);

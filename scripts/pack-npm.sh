@@ -10,7 +10,9 @@
 # written for GitHub: npm shows the README inside the package, and pnpm
 # can't pack another. It also replaces lib/build-info.json, which names the
 # checkout it was built from, with a mark that this copy is a release (see
-# src/harness/rebuild-advice.ts).
+# src/harness/rebuild-advice.ts). And it makes the skills' scripts
+# executable, since the skills run them by path and `pnpm pack` clears that
+# mode on all files but the package's `bin`.
 
 set -euo pipefail
 
@@ -33,6 +35,10 @@ trap 'rm -rf "$STAGE"' EXIT
 tar -xzf "$PKG_TGZ" -C "$STAGE"
 cp packages/sourcemonkey/README.md "$STAGE/package/README.md"
 echo '{"release":true}' > "$STAGE/package/lib/build-info.json"
+# The scripts are the files that start with `#!`.
+find "$STAGE/package/skills" -type f -print0 | while IFS= read -r -d '' file; do
+  if head -n 1 "$file" | grep -aq '^#!'; then chmod +x "$file"; fi
+done
 # Extracting applied this shell's umask to the modes, so set them as npm
 # packs them: readable by all, directories and executables searchable.
 tar -czf "$PKG_TGZ" -C "$STAGE" --owner=0 --group=0 --numeric-owner \

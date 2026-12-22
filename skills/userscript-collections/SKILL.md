@@ -101,9 +101,11 @@ need `sm-dev` of its own.
 
 ## Starting a collection
 
-* Create `script_manifest.json` with
+* Make the `sites/` directory if there isn't one. Then create
+  `script_manifest.json` with
   `sm-dev manifest --dir . sites --create --format object`, which lists
-  each script under `sites/`. Add a `"libraries": []` list beside
+  each script under `sites/`, or makes an empty list if there are none
+  yet. Add a `"libraries": []` list beside
   `scripts` if there are libraries.
 * In `README.md`, add a `<!-- update_readme.py -->` line where the
   table should go, followed by a blank line, and a
