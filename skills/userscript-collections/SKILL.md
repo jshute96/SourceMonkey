@@ -1,6 +1,6 @@
 ---
 name: userscript-collections
-description: Keep a repo of userscripts organized as a collection: a directory per site, a script_manifest.json that SourceMonkey loads, generated README tables with site icons, and a doc file per script with a user-facing Summary and screenshots. Not every repo uses this layout; use the skill only in one that does (or asks to adopt it), when adding, renaming, removing or documenting a script, or regenerating the README.
+description: Keep a repo of userscripts organized as a collection: a directory per site, a script_manifest.json that SourceMonkey loads, generated README tables with site icons, and a doc file per script with a user-facing Summary and screenshots. Not every repo uses this layout; use the skill only in one that does (or asks to adopt it), when adding, renaming, removing or documenting a script, or regenerating the README. Also use it when asked to set up a directory or repo for userscripts, or to change its setup.
 ---
 
 # Userscript collections
@@ -99,27 +99,19 @@ update one in another directory; `update_site_icons.py` then runs
 `sm-dev` from the current checkout, so the other collection doesn't
 need `sm-dev` of its own.
 
-## Starting a collection
+## Setting up a collection
 
-* Make the `sites/` directory if there isn't one. Then create
-  `script_manifest.json` with
-  `sm-dev manifest --dir . sites --create --format object`, which lists
-  each script under `sites/`, or makes an empty list if there are none
-  yet. Add a `"libraries": []` list beside
-  `scripts` if there are libraries.
-* In `README.md`, add a `<!-- update_readme.py -->` line where the
-  table should go, followed by a blank line, and a
-  `<!-- update_readme.py libraries -->` line if there are libraries.
-  For separate tables per category, use `category=<name>,...` on each
-  (see [references/manifest-and-readme.md](references/manifest-and-readme.md)).
-* Give each script a doc, then run `update_site_icons.py` and
-  `update_readme.py`.
-* Install the collection in SourceMonkey (see `install-in-SourceMonkey`).
+When asked to set up a directory or repo for userscripts, or to change
+something about its configuration, follow
+[references/setup.md](references/setup.md). It covers setting up git,
+npm packages, skills, the context file (`CLAUDE.md` or `AGENTS.md`),
+the manifest and the README.
 
 ## References
 
 | Reference | Load when |
 | --- | --- |
+| [setup.md](references/setup.md) | Setting up a directory or repo, or changing its packages, skills, `.gitignore`, context file or header defaults |
 | [manifest-and-readme.md](references/manifest-and-readme.md) | Editing the manifest, adding a category, or a script's README row or icons look wrong |
 | [script-docs.md](references/script-docs.md) | Writing or updating a script's doc, `@name` / `@description` and Summary |
 | [screenshots.md](references/screenshots.md) | Adding screenshots to a doc |

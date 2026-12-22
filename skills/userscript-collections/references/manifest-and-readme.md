@@ -128,9 +128,9 @@ script, or changing its `@icon` or `@match` lines, then run
 * Scripts on the same site share one file. Files no script uses any
   more are deleted.
 * It needs a global `sm-dev`, or the `sourcemonkey` dependency installed
-  in the checkout it's run from, and Pillow (the Python imaging
-  library) to scale icons down. If Pillow is missing, ask the person to
-  install it: `python3-pil` on Debian or Ubuntu, `brew install pillow`
-  with Homebrew's Python, else `pip install pillow`.
+  in the checkout it's run from.
+* It scales large icons down if Pillow (the Python imaging library) is
+  installed, and otherwise saves them at full size. The README shows them
+  at the same size either way.
 * `--run <id>` uses an `sm-dev` run that already has the scripts
   loaded, instead of starting one.

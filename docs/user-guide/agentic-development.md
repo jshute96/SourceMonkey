@@ -168,61 +168,56 @@ The links point into `node_modules`, so updating the package also
 updates the skills. Use `npm install -D sourcemonkey@latest`, or
 `pnpm add -D sourcemonkey@latest` with pnpm.
 
+#### Setting up the directory with the agent
+
+Start the agent in your scripts directory, and ask it to *"set up this
+directory as a userscript collection"*.
+
+The agent follows the [`userscript-collections`](#userscript-collections)
+skill. It first shows a checklist of what it will set up, for you to
+confirm or customize. Then it creates the setup, including:
+
+- The context file, with [instructions for the agent](#instructions-for-the-agent).
+- `.gitignore`, for a git repo.
+- The manifest and README, which list your scripts.
+
+It also adds the directory to SourceMonkey in your browser, so
+SourceMonkey loads and runs all the scripts in the directory.
+
+You can ask for a different setup, or ask to change the setup later.
+
 #### Instructions for the agent
 
 Coding agents read standing instructions from a context file in your
 working directory. Claude Code uses `CLAUDE.md`. Most agents, including
 Claude Code, support `AGENTS.md`.
 
-Add this to that context file, to indicate this directory is a userscript
-collection:
+The agent creates this file when it sets up the directory. To write it
+yourself, start from the
+[template](../../skills/userscript-collections/references/setup.md#4-the-context-file).
 
-```markdown
-# Userscripts
+Edit the file to change how the agent works in this directory:
 
-This directory holds userscripts we are developing. SourceMonkey loads
-them from here as a local collection.
-
-- Before writing, changing or debugging a userscript, load the
-  `SourceMonkey-userscripts` skill. Load `SourceMonkey-dev` before
-  running or testing a script with `sm-dev`.
-- This directory uses the layout from the `userscript-collections`
-  skill. Load that skill when adding, renaming, removing or documenting
-  a script.
-- After adding, renaming or removing a script, refresh the collection
-  in SourceMonkey with the `install-in-SourceMonkey` skill, so I can
-  try it.
-```
-
-The [`userscript-collections`](#userscript-collections) skill describes a
-useful default layout:
-
-- Scripts are grouped by site, in `sites/<domain>/`.
-- Each script has a Markdown doc, describing what it does and how it
-  works.
-
-To create the manifest and README that layout uses, ask the agent to
-*"set up this directory as a userscript collection"*.
-
-You can include instructions that override the default conventions, or leave
-out that skill entirely and describe your own conventions.
-
-Your context file can also give default values for script header fields.
-For example:
-
-```markdown
-- In new userscripts, use these header values:
-  - `@author`: Your Name <your_name@site.com>
-  - `@namespace`: https://github.com/your-name/userscripts
-  - `@license`: MIT
-```
+- Give default values for script header fields, like `@author`,
+  `@namespace` and `@license`.
+- Override default conventions from the skills.
+- Describe your own layout, if you don't want the one from the
+  `userscript-collections` skill. Remove the instruction to use that
+  skill.
 
 #### Adding the directory to SourceMonkey
 
-Enter the directory's path in the **Add** box on SourceMonkey's
-collections page. Or ask the agent to *"add this directory to
-SourceMonkey as a collection"*, which it does with the
-[`install-in-SourceMonkey`](#skills-for-installing-scripts-in-managers) skill.
+Add your scripts directory to SourceMonkey as a collection, so
+SourceMonkey loads and runs all the scripts in it. Add it by:
+
+- Having the agent [set up the directory](#setting-up-the-directory-with-the-agent),
+  which includes this step.
+- Asking the agent to *"add this directory to SourceMonkey as a
+  collection"*. It uses the
+  [`install-in-SourceMonkey`](#skills-for-installing-scripts-in-managers)
+  skill.
+- Entering the directory's path in the **Add** box on SourceMonkey's
+  collections page.
 
 ## Building a script
 
@@ -531,8 +526,8 @@ site-icons/               # saved site icons, for the README
 - **The manifest** lists the scripts, and can be loaded as a
   [manifest collection](local-development.md#manifest-files) in SourceMonkey.
 
-To start a collection, ask the agent to *"set up this directory as a
-userscript collection"*.
+To start a collection, see
+[Setting up the directory with the agent](#setting-up-the-directory-with-the-agent).
 
 To change the layout, say so in your
 [context file](#instructions-for-the-agent). For example, you can keep

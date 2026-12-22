@@ -586,6 +586,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/userscripts-collection.test.mjs` | `userscripts/script_manifest.json` lists every userscript by directory, each directory has its own manifest, and the README tables are current |
 | `tests/unit/greasyfork-url-browser.test.mjs` | The browser command `greasyfork-url.py` runs on Linux, macOS and Windows, and its errors when there's no Chrome |
 | `tests/unit/greasyfork-tools.test.mjs` | The Greasy Fork publishing tools' paths and manifests: raw URLs, imports, `@require` rewrites, `match` and `link` |
+| `tests/unit/update-site-icons.test.mjs` | The collection icon tool, with a stand-in `sm-dev`: saved icons, manifest entries, and scaling with and without Pillow |
 | `tests/unit/convert-to-file-pointer.test.mjs` | install-in-Tampermonkey's pointer script: the header it keeps, the local `@require` it adds, and scripts it refuses |
 | `tests/unit/examples.test.mjs` | Example pages keep the footer, scripts are named `SourceMonkey example: <dir>: …`, each dir is linked from the index |
 | `tests/unit/eval-hook.test.mjs` | Where the eval hook goes in a program, and the keys it's kept under |
@@ -783,7 +784,7 @@ For userscript repos to install, so their coding agents know how to write script
 | `skills/install-in-Tampermonkey/scripts/convert-to-file-pointer.py` | Turns a userscript into a header-only pointer script that `@require`s the local file |
 | `skills/install-in-Violentmonkey/SKILL.md` | Installing scripts in Violentmonkey from a file: copies, or installs that track edits to the file |
 | `skills/userscript-collections/SKILL.md` | Optional repo layout for a collection of scripts: a directory per site, `script_manifest.json`, generated README tables and site icons, a doc per script |
-| `skills/userscript-collections/references/` | The manifest and README tables, script docs and the Summary, screenshot conventions |
+| `skills/userscript-collections/references/` | Setting up a collection, the manifest and README tables, script docs and the Summary, screenshot conventions |
 | `skills/userscript-collections/scripts/update_readme.py` | Regenerates a collection's README tables and doc titles from its manifest |
 | `skills/userscript-collections/scripts/update_site_icons.py` | Saves each script's icons into `site-icons/` with an `sm-dev` run, and lists them in the manifest |
 | `skills/publish-on-GreasyFork/SKILL.md` | Publishing and updating scripts and libraries on Greasy Fork through prefilled forms, optionally recording their IDs in the manifest |

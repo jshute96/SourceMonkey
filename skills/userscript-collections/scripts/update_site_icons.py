@@ -16,8 +16,9 @@ script N save --include icon,site-icons`. Then:
   named for its URL, so scripts with the same `@icon` share the file.
   A relative `@icon` is already a file beside the script, and is
   listed where it is.
-- A PNG bigger than 32x32 is scaled down to fit; the README shows them
-  at 16px.
+- A PNG bigger than 32x32 is scaled down to fit, if Pillow (the Python
+  imaging library) is installed. Otherwise it keeps its size. The README
+  shows icons at 16px either way.
 - Each manifest entry gets a `site_icons` list of repo-relative paths,
   or none when there's nothing to show (sm-dev's globe).
 - Scripts not named keep the icons they have, and so do scripts
@@ -39,8 +40,7 @@ Usage:
 sm-dev is SourceMonkey's development tool. It runs in the git checkout
 holding the working directory: a global `sm-dev` if there is one, else
 the checkout's own, from its `sourcemonkey` dev dependency. With --root,
-it can act on another collection that has no sm-dev of its own. Needs Pillow to scale
-the icons (`python3-pil` on Debian or Ubuntu, else `pip install pillow`).
+it can act on another collection that has no sm-dev of its own.
 """
 
 import argparse
@@ -53,7 +53,10 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
-from PIL import Image
+try:
+  from PIL import Image
+except ImportError:
+  Image = None  # Optional: `shrink` then does nothing.
 
 def find_repo_root():
   """The git checkout holding the working directory, or the directory itself.
@@ -133,8 +136,8 @@ def script_path(root, given):
 
 
 def shrink(path):
-  """Scale a PNG bigger than MAX_SIZE down to fit, in place."""
-  if path.suffix.lower() != '.png':
+  """Scale a PNG bigger than MAX_SIZE down to fit, in place, if Pillow is installed."""
+  if Image is None or path.suffix.lower() != '.png':
     return
   with Image.open(path) as img:
     if max(img.size) <= MAX_SIZE:
