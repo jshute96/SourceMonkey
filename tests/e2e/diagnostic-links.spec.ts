@@ -7,7 +7,7 @@
 // a link into the matching code tab. This file drives that end to end
 // in the two modes the viewer has:
 //
-//   - installed (`?script=<id>`), where the message bar explains why a
+//   - installed (`?script=<id>`), where the Status row explains why a
 //     row is INVALID, and the Log tab carries the same verdict
 //   - preview (`?preview=<url>`), where the warning describes what
 //     installing WOULD produce, against tabs built from a file that
@@ -27,7 +27,7 @@ test.describe('diagnostic location links', () => {
   test.afterEach(() => { scriptsDir.cleanup(); });
 
   // The one link class every diagnostic location renders as, in the
-  // message bar, in a banner, and in the Log tab alike.
+  // Status row, in a banner, and in the Log tab alike.
   const LINK = 'a.diagnostic-link';
 
   async function installAndOpen(
@@ -64,7 +64,7 @@ test.describe('diagnostic location links', () => {
     });
     const { page } = await installAndOpen(extensionContext, extensionId, sm, 'main.user.js');
 
-    const link = page.locator(`#message ${LINK}`);
+    const link = page.locator(`.meta-status ${LINK}`);
     await expect(link).toBeVisible();
     await expect(link).toHaveText(/lib\.js, line 4, column \d+$/);
 
@@ -88,11 +88,11 @@ test.describe('diagnostic location links', () => {
     );
     const { page } = await installAndOpen(extensionContext, extensionId, sm, 'nomatch.user.js');
 
-    const link = page.locator(`#message ${LINK}`);
+    const link = page.locator(`.meta-status ${LINK}`);
     // No column: only the parse check knows one, and inventing a
     // column for a header problem would be a made-up precision.
     await expect(link).toHaveText('nomatch.user.js, line 1');
-    await expect(page.locator('#message')).toContainText('No @match or @include in the metadata block');
+    await expect(page.locator('.meta-status')).toContainText('No @match or @include in the metadata block');
 
     await link.click();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('#nomatch.user.js:1');
@@ -110,9 +110,9 @@ test.describe('diagnostic location links', () => {
     scriptsDir.writeRaw('plain.user.js', "console.log('no metadata block here');\n");
     const { page } = await installAndOpen(extensionContext, extensionId, sm, 'plain.user.js');
 
-    const link = page.locator(`#message ${LINK}`);
+    const link = page.locator(`.meta-status ${LINK}`);
     await expect(link).toHaveText('plain.user.js');
-    await expect(page.locator('#message')).toContainText('No // ==UserScript== metadata block');
+    await expect(page.locator('.meta-status')).toContainText('No // ==UserScript== metadata block');
 
     await link.click();
     // The main tab with no highlight is the viewer's default landing,
@@ -140,7 +140,7 @@ test.describe('diagnostic location links', () => {
     });
     const { page } = await installAndOpen(extensionContext, extensionId, sm, 'main.user.js');
 
-    const link = page.locator(`#message ${LINK}`);
+    const link = page.locator(`.meta-status ${LINK}`);
     await expect(link).toHaveText(/^main\.user\.js, line \d+$/);
     // The `@require` line, wherever the metadata renderer put it.
     const expected = await page.evaluate(() => {
@@ -158,7 +158,7 @@ test.describe('diagnostic location links', () => {
   }) => {
     // A WARNING, not a failure: the script still runs. It is the one
     // located diagnostic that arrives through the Log rather than the
-    // message bar, so it exercises a different renderer.
+    // Status row, so it exercises a different renderer.
     scriptsDir.write({
       relativePath: 'main.user.js',
       meta: {

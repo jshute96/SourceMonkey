@@ -51,7 +51,7 @@ export const REJECTIONS_KEY = 'injector-rejections';
 export type RejectionMap = Record<string, string>;
 
 // The one sentence every surface uses for a refused registration: the
-// Log row, and the viewer's message bar. One message per problem —
+// Log row, and the viewer's Status row. One message per problem —
 // two copies would drift the moment either is reworded.
 //
 // `reason` is Chrome's own wording, appended rather than rephrased

@@ -364,7 +364,7 @@ test.describe('rejected registrations', () => {
     await page.close();
   });
 
-  test('the viewer shows REJECTED and explains it in the message bar', async ({
+  test('the viewer shows REJECTED and explains it in the Status row', async ({
     sm, extensionContext, extensionId,
   }) => {
     writeBad();
@@ -374,10 +374,10 @@ test.describe('rejected registrations', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${bad.id}`);
-    await expect(page.locator('.meta-status')).toHaveText('REJECTED');
-    const message = page.locator('#message');
-    await expect(message).toContainText("Chrome rejected this script's registration");
-    await expect(message).toContainText(INVALID_PORT);
+    const status = page.locator('.meta-status');
+    await expect(status).toHaveText(/^REJECTED: Chrome rejected this script's registration/);
+    await expect(status).toContainText(INVALID_PORT);
+    await expect(page.locator('#message')).toBeEmpty();
     await page.close();
   });
 });

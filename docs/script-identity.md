@@ -466,8 +466,8 @@ browser and dies with the element.
 ### Failures
 
 - The panel reports its own action failures **inside itself**, not in
-  the page's `#message` bar. That bar is rewritten from the current
-  script's stored state on every `storage.onChanged` repaint, and a
+  the page's `#message` bar. That bar is cleared on every
+  `storage.onChanged` repaint, and a
   refresh is exactly what triggers one — a message about another copy
   would be painted and wiped in the same breath.
 - A multi-copy refresh keeps going past a failure and names every copy
@@ -517,9 +517,10 @@ hides it.
 - **Status** is the same verdict the collections list and the viewer's
   own Status row show. `scriptStatusView` in `script-display.ts`
   computes label and hover text for all three.
-  - Titled only where the verdict has more to say, so a cell can't
-    carry an explanation the identical verdict in the details panel
-    lacks.
+  - Titled only where the verdict has more to say. The details panel
+    shows the same reason in its Status row, after the label.
+  - The logged message behind a `WARNING` / `ERROR` shows only in the
+    details panel, which has read that copy's Log.
   - **Links to that copy's Log tab**, which makes the panel a route to
     each copy's diagnostics rather than only a report on them.
   - **Every row links, OK ones included.** "Why is it OK" is the same
@@ -528,9 +529,8 @@ hides it.
   - **No `target="_blank"`**, unlike the collections page's status
     cell. That page is a list you come back to; this panel is already
     inside the viewer, a tab away from the Log.
-  - **Coloured**, unlike the controls row's status link, which inherits
-    its colour to read as one line of text. Down a column the colour is
-    what finds the broken copy among five.
+  - **Coloured**, like the details panel's Status row. Down a column
+    the colour is what finds the broken copy among five.
   - **Live for every row it draws**, on the preview as well as the
     viewer — that listener branch runs before the installed-script
     gate. A sibling that starts erroring while you sit here says so.

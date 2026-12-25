@@ -121,7 +121,7 @@ test.describe('file-access banner', () => {
     dir.remove('hello.user.js');
     await page.locator('#refresh-btn').click();
 
-    await expect(page.locator('#message')).toContainText('Refresh failed');
+    await expect(page.locator('.meta-status')).toContainText('REFRESH FAILED: ');
     await expect(page.locator('#banner-slot')).toContainText(BANNER);
 
     // And it goes away again once the read works, which is what the
@@ -132,7 +132,7 @@ test.describe('file-access banner', () => {
       body: 'console.log("back");\n',
     });
     await page.locator('#refresh-btn').click();
-    await expect(page.locator('#message')).toBeEmpty();
+    await expect(page.locator('.meta-status')).toHaveText('OK');
     await expect(page.locator('#banner-slot')).not.toContainText(BANNER);
     await page.close();
   });
@@ -156,7 +156,7 @@ test.describe('file-access banner', () => {
       `chrome-extension://${extensionId}/userscript.html?script=${scriptId}`,
     );
 
-    await expect(page.locator('#message')).toContainText('metadata block');
+    await expect(page.locator('.meta-status')).toContainText('metadata block');
     await expect(page.locator('#banner-slot')).not.toContainText(BANNER);
     await page.close();
   });

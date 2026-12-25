@@ -143,7 +143,7 @@ what the row now says.
 
 ### Where it shows up
 
-- **Viewer, installed** — the message bar, for an `invalid` row.
+- **Viewer, installed** — the Status row, for an `invalid` script.
   Painted after `setTabs`, since a location can only become a link once
   there are tabs to resolve it against.
 - **Viewer, preview** — the banner. Warnings are held structurally
@@ -248,8 +248,9 @@ One message per problem, phrased to survive every place it lands.
   [sm-dev-design.md](sm-dev-design.md#output-color-output-stylets)).
 
 - **Capitalized, no trailing period, subject included.** The same
-  string appears alone in the message bar and the Log tab, *and* after
-  the preview's `This file cannot be installed: ` prefix. A capital
+  string appears alone in the Log tab, *and* after the `INVALID: ` label
+  in the viewer's Status row and the preview's `This file cannot be
+  installed: ` prefix. A capital
   after that colon is fine — what isn't is a bare fragment (`Missing
   @name`), which reads badly in all three.
   - A period would land in the wrong place: surfaces render
@@ -386,7 +387,7 @@ constant, so the copies can't drift:
 | `NOTIFICATIONS_UNAVAILABLE` (`gm-notification.ts`) | both guards on `chrome.notifications` |
 | `LOCATION_SHAPES` (`file-locations.ts`) | the Add-field and preview validators' description of a valid location |
 | `gmValuesFailure` (`gm-bindings.ts`) | the injected console line and the `sm:error` payload |
-| `describeRejection` (`script-rejection.ts`) | the refused-registration sentence, in the Log row and the viewer's message bar |
+| `describeRejection` (`script-rejection.ts`) | the refused-registration sentence, in the Log row and the viewer's Status row |
 | `describeRefreshError` (`refresh-error.ts`) | the could-not-be-saved sentence, in the collection's section message |
 | `storageFullMessage` (`script-store.ts`) | the out-of-storage reason, wherever a refused `chrome.storage.local` write is reported |
 | `HTTP_STATUS_PREFIX` (`external-files.ts`, private) | shared by `describeFetchFailure` and `isFetchFailureMessage`, so printing and recognizing can't disagree |

@@ -754,7 +754,7 @@ function addLocalFiles(dl: HTMLDListElement, files: DetailsModel['files']): void
 // EMPTY lists, so one broken dependency drops the whole suffix. A
 // `@resource` the script runs without just isn't counted. The declarations
 // themselves stay visible in the metadata block either way, and the
-// error itself is what the message bar above the panel is for.
+// error itself is in the Status row.
 function dependencySizeSuffix(files: DetailsModel['files']): string {
   const parts: string[] = [];
   const groups: readonly [string, readonly LoadedFile[] | undefined][] = [

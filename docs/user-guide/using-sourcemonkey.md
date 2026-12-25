@@ -128,7 +128,8 @@ SourceMonkey title in the toolbar popup.
 ### Script status
 
 Each script row shows a status. Click it to open the script's log,
-which usually has more details.
+which usually has more details. The script's own page also shows the
+reason after the status.
 
 | Status | Meaning |
 | --- | --- |

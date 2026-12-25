@@ -94,6 +94,7 @@ import {
   type StoredResource,
 } from '../external-files.js';
 import {
+  entryBehindLevel,
   getAllMaxLogLevels,
   getMaxLogLevel,
   getScriptLog,
@@ -428,37 +429,37 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     // to WARNING / ERROR (or back down to OK) as entries arrive or
     // the log is cleared. Independent of the log-pane repaint below
     // because the Status row is visible on every tab.
+    // The Log itself is watched too: a newer warning changes the message
+    // beside the status without changing the level.
     const levelKey = `loglevel:${scriptId}`;
+    const logKey = `log:${scriptId}`;
+    if (logKey in changes) {
+      const nextLog = changes[logKey]?.newValue;
+      currentLogEntries = Array.isArray(nextLog) ? (nextLog as LogEntry[]) : [];
+    }
     if (levelKey in changes) {
       const nextLevel = changes[levelKey]?.newValue;
       currentLogLevel = (nextLevel === 'info' || nextLevel === 'warning' || nextLevel === 'error')
         ? nextLevel
         : undefined;
-      if (currentScript) repaintStatusRow(currentScript);
     }
+    if ((levelKey in changes || logKey in changes) && currentScript) repaintStatusRow(currentScript);
     // Same for the injector's rejection map: a sync that finally places
-    // this script (or newly refuses it) has to move the Status row and
-    // the message bar, both of which are visible from every tab.
+    // this script (or newly refuses it) has to move the Status row.
     if (REJECTIONS_KEY in changes) {
       currentRejection = coerceRejectionMap(changes[REJECTIONS_KEY]?.newValue)[scriptId];
-      if (currentScript) {
-        repaintStatusRow(currentScript);
-        paintScriptMessage(currentScript);
-      }
+      if (currentScript) repaintStatusRow(currentScript);
     }
     // Repaint the log pane only when THIS script's log changed and the
     // user is currently looking at it — the pane is hidden behind a
     // code tab the rest of the time, so we'd just be doing work the
     // user can't see.
-    const logKey = `log:${scriptId}`;
     if (!(logKey in changes)) return;
     if (logPaneEl.hidden) return;
-    const newValue = changes[logKey].newValue;
-    const entries = Array.isArray(newValue) ? (newValue as LogEntry[]) : [];
     // Bump the paint epoch so an in-flight renderLogPane() read from
     // before this event can't overwrite us with its (now stale) array.
     logPaintEpoch++;
-    paintLog(entries);
+    paintLog(currentLogEntries);
   }
 });
 
@@ -480,13 +481,15 @@ function sourceFieldsShownHereChanged(change: chrome.storage.StorageChange): boo
 
 // Swap the Status row's inner content without rebuilding the rest of
 // the details panel — the row sits inside a <dl> we don't want to
-// thrash on every log append. Find the existing meta-status anchor
-// (or any node carrying the class) and replace it with a freshly
-// computed one.
+// thrash on every log append. Find the existing `.meta-status` node and
+// replace it with a freshly computed one, unless nothing in it changed:
+// a script that logs a lot would otherwise keep dropping the focus or
+// text selection in the row.
 function repaintStatusRow(script: StoredScript): void {
   const prior = summaryEl.querySelector('.meta-status');
   if (!prior) return;
-  prior.replaceWith(buildStatusCell(script));
+  const next = buildStatusCell(script);
+  if (!next.isEqualNode(prior)) prior.replaceWith(next);
 }
 
 // The viewer's not-found line: this id names no stored row. One copy,
@@ -612,9 +615,12 @@ let currentScript: StoredScript | null = null;
 // load and from the storage.session.onChanged listener so the Status
 // row tracks the Log pane without a full re-render.
 let currentLogLevel: LogLevel | undefined;
+// This script's Log, for the message the Status row shows after
+// WARNING / ERROR. Kept fresh by the same listener.
+let currentLogEntries: LogEntry[] = [];
 // Chrome's reason for refusing to register THIS script, while it is
 // refusing — the script loaded fine but never runs. Drives the REJECTED
-// status and the message bar. Undefined in the normal case; kept fresh
+// status and its reason. Undefined in the normal case; kept fresh
 // from the same storage.session listener as `currentLogLevel`.
 let currentRejection: string | undefined;
 
@@ -651,8 +657,13 @@ async function loadStored(): Promise<void> {
   // render() so the first paint of the Status row already reflects
   // WARNING / ERROR / REJECTED. Without this the row would briefly
   // show OK and then flip when the storage listener fires.
-  currentLogLevel = await getMaxLogLevel(scriptId);
-  currentRejection = (await readRejections())[scriptId];
+  const [level, entries, rejections] = await Promise.all([
+    getMaxLogLevel(wanted), getScriptLog(wanted), readRejections(),
+  ]);
+  if (scriptId !== wanted) return;
+  currentLogLevel = level;
+  currentLogEntries = entries;
+  currentRejection = rejections[wanted];
 
   render(script);
   // The tab view seeds its own selection from `location.hash` on the
@@ -986,7 +997,7 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
   enableLabelEl.title = enableTitle(false, !collectionEnabled);
 
   // Identity the script's own diagnostics name it by. Set before the
-  // tabs so `appendDiagnostic` below can resolve a location to tab 0.
+  // tabs so `appendLocation` below can resolve a location to tab 0.
   mainDiagFile = script.relativePath;
 
   // Same question the preview asks after a failed fetch, for the same
@@ -1081,10 +1092,13 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
 
   tabsView.setTabs(storedTabs(script));
 
-  // Painted AFTER the tabs, not with the rest of the header fields: a
-  // location can only become a link once there are tabs to resolve it
-  // against, and `setTabs` is what installs them.
-  paintScriptMessage(script);
+  // Painted again AFTER the tabs: a location can only become a link once
+  // there are tabs to resolve it against, and `setTabs` is what installs
+  // them.
+  repaintStatusRow(script);
+  // Whatever the page last reported (`Loading…`, a failed action) is
+  // over once the script is painted.
+  setMessage('');
 }
 
 // Remove one copy: the versions table's trash cans, and the one in the
@@ -1511,6 +1525,7 @@ async function showSelectedScript(): Promise<void> {
   currentScript = null;
   currentLogId = '';
   currentLogLevel = undefined;
+  currentLogEntries = [];
   currentRejection = undefined;
   stackSegments = [];
   stackEntryUrl = '';
@@ -2114,38 +2129,6 @@ function repaintRelatedVersions(args: RelatedVersionsPaint, snapshot?: StoreSnap
   });
 }
 
-// The message bar for an installed script: whichever "here is what's
-// wrong" line applies, in severity order, so opening a flagged script
-// always explains why.
-//
-//   errorMessage   — the load failed; the script can't run at all.
-//   rejection      — the load was fine but Chrome refused the
-//                    registration, so the script never runs either.
-//                    Ranked below `errorMessage` only because the two
-//                    can't co-occur (an INVALID script is never offered
-//                    to Chrome), so the order is a formality.
-//   refreshError   — the softer "running on a cached copy, last update
-//                    failed" case.
-//
-// Split out of `render` so the storage listener can repaint the bar
-// when a rejection appears or clears without re-rendering the page.
-function paintScriptMessage(script: StoredScript): void {
-  if (script.errorMessage) {
-    setDiagnosticMessage(script.errorMessage, script.errorLocation, 'error');
-  } else if (currentRejection) {
-    // No location: Chrome names the offending value in its own words
-    // (`matches[1]: Invalid port`), and we have no mapping from that
-    // back to a line in the file. See docs/diagnostics.md.
-    setMessage(describeRejection(currentRejection), 'error');
-  } else if (script.refreshError) {
-    // No location: `refreshError` means the fetch failed, so there is
-    // no new content to point into, and the running copy is fine.
-    setMessage(`Refresh failed: ${script.refreshError}`, 'refresh-failed');
-  } else {
-    setMessage('');
-  }
-}
-
 // Tab strip for an installed script: main + one per `@require`, then
 // the Log tab (always last so the file order stays stable as
 // `@require`s come and go).
@@ -2261,27 +2244,48 @@ function codeTabProvenance(
   };
 }
 
-// Build the Status row content: an anchor whose href is `#Log` so
-// clicking switches the viewer to the Log tab via the regular
-// hashchange listener. Labeled with the effective status (INVALID /
-// REJECTED / REFRESH FAILED / ERROR / WARNING / OK) computed
-// against the current log level and registration verdict.
+// Build the Status row content: the effective status (INVALID /
+// REJECTED / REFRESH FAILED / ERROR / WARNING / OK) computed against
+// the current log level and registration verdict, and the reason for any
+// status but OK, as `WARNING: <message>`. This row is where the page
+// explains a flagged script.
+//
+// It links to `#Log`, so clicking switches the viewer to the Log tab
+// via the regular hashchange listener. An INVALID script's reason ends
+// with its own link, to the code it is about.
 function buildStatusCell(script: StoredScript): Node {
-  // The same verdict, wording, and hover text the panel's Status
-  // column below shows for every other copy — a row that explained
-  // itself differently from its own neighbours would read as a
-  // different measurement.
-  //
-  // A `title` is plain text, so an error location is flattened in
-  // rather than linked; the clickable form of the same verdict is in
-  // the message bar this row sits above.
-  const view = scriptStatusView(script, currentLogLevel, currentRejection);
+  // The same verdict the panel's Status column below shows for every
+  // other copy. Only this row has a WARNING / ERROR's logged message,
+  // since the page reads the Log of just the copy on screen.
+  const logged = currentLogLevel && entryBehindLevel(currentLogEntries, currentLogLevel);
+  const view = scriptStatusView(script, currentLogLevel, currentRejection, logged);
+  // No location for a rejection: Chrome names the offending value in its
+  // own words (`matches[1]: Invalid port`), and we have no mapping from
+  // that back to a line in the file. See docs/diagnostics.md.
+  const reason = view.status === 'rejected' && view.detail ? describeRejection(view.detail) : view.detail;
+  const cell = document.createElement('span');
+  cell.className = `meta-status status-${view.status}`;
   const link = document.createElement('a');
   link.href = '#Log';
   link.textContent = view.label;
-  link.className = `meta-status status-${view.status}`;
-  if (view.title) link.title = view.title;
-  return link;
+  link.title = 'Click to open the log';
+  cell.append(link);
+  if (reason) {
+    link.append(statusDetailSpan(`: ${reason}`));
+    if (view.detailLocation) {
+      const where = statusDetailSpan('');
+      appendLocation(where, view.detailLocation);
+      cell.append(where);
+    }
+  }
+  return cell;
+}
+
+function statusDetailSpan(text: string): HTMLElement {
+  const span = document.createElement('span');
+  span.className = 'meta-status-detail';
+  span.textContent = text;
+  return span;
 }
 
 // ---------- Preview mode ----------
@@ -3781,7 +3785,7 @@ function renderHeading(
 }
 
 
-function setMessage(text: string, kind: '' | 'error' | 'refresh-failed' = ''): void {
+function setMessage(text: string, kind: '' | 'error' = ''): void {
   messageEl.textContent = text;
   messageEl.className = kind ? `message ${kind}` : 'message';
 }
@@ -3822,13 +3826,19 @@ function appendDiagnostic(
   message: string,
   location: DiagnosticLocation | undefined,
 ): void {
-  const tabIndex = location ? findTabForLocation(location.file) : -1;
+  el.append(message);
+  if (location) appendLocation(el, location);
+}
+
+// The ` (in <where>)` part of the above.
+function appendLocation(el: HTMLElement, location: DiagnosticLocation): void {
+  const tabIndex = findTabForLocation(location.file);
   const tab = tabIndex >= 0 ? tabsView.tabs[tabIndex] : undefined;
-  if (!location || !tab || tab.kind !== 'code') {
-    el.append(describeDiagnostic(message, location));
+  if (!tab || tab.kind !== 'code') {
+    el.append(describeDiagnostic('', location));
     return;
   }
-  el.append(`${message} (in `);
+  el.append(' (in ');
   const a = document.createElement('a');
   a.className = 'diagnostic-link';
   // A real fragment rather than `href="#"`, so the link is copyable and
@@ -3851,16 +3861,6 @@ function appendDiagnostic(
     tabsView.goToTabLine(tabIndex, location.line, location.column);
   });
   el.append(a, ')');
-}
-
-// `setMessage` for a diagnostic that knows where it came from.
-function setDiagnosticMessage(
-  message: string,
-  location: DiagnosticLocation | undefined,
-  kind: 'error' | 'refresh-failed',
-): void {
-  setMessage('', kind);
-  appendDiagnostic(messageEl, message, location);
 }
 
 // ---------- A script removed while on screen ----------

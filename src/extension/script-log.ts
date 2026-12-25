@@ -172,9 +172,9 @@ export interface AppendLogInput {
   // See `LogEntry.transient`.
   transient?: boolean;
   // Fold into the entry already written with this `key`, if it's still
-  // in the Log, rather than adding a row: it keeps its place and first
-  // time, its count goes up, and `message(count)` rewords it. Worker
-  // callers only (a function doesn't cross to the worker).
+  // in the Log and came after the last `resetsLogLevel` entry, rather
+  // than adding a row: it keeps its place and first time, its count goes
+  // up, and `message(count)` rewords it. Worker callers only (a function doesn't cross to the worker).
   collapse?: { key: string; message: (count: number) => string };
   // Optional override for the timestamp (tests use this to keep output
   // deterministic). Production callers omit it and get Date.now().
@@ -258,7 +258,9 @@ async function writeEntry(
   if (input.collapse) {
     const { key, message } = input.collapse;
     let at = prior.length - 1;
-    while (at >= 0 && prior[at]!.collapseKey !== key) at--;
+    // Not past a reset: an entry before it is about the old version, and
+    // the badge this one raises would have no entry behind it.
+    while (at >= 0 && prior[at]!.collapseKey !== key) at = prior[at]!.resetsLogLevel ? -1 : at - 1;
     if (at >= 0) {
       const old = prior[at]!;
       const count = (old.count ?? 1) + 1;
@@ -317,6 +319,20 @@ export async function getScriptLog(scriptId: string): Promise<LogEntry[]> {
   const key = logKey(scriptId);
   const got = await chrome.storage.session.get(key);
   return Array.isArray(got[key]) ? (got[key] as LogEntry[]) : [];
+}
+
+// The newest entry behind a script's WARNING / ERROR badge: the last one
+// at `level` that counted toward the `loglevel:` sentinel (see
+// `writeEntry`) since the badge last reset. Newest by place in the Log:
+// a repeat folded into an earlier entry (`collapse`) doesn't move it.
+// Undefined when rotation has dropped the entry from the Log.
+export function entryBehindLevel(entries: readonly LogEntry[], level: LogLevel): LogEntry | undefined {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]!;
+    if (entry.resetsLogLevel) return undefined;
+    if (entry.level === level && entry.state === undefined && !entry.transient) return entry;
+  }
+  return undefined;
 }
 
 export async function clearScriptLog(scriptId: string): Promise<void> {

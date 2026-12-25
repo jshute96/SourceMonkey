@@ -82,6 +82,7 @@ const {
   LOG_CAP,
   appendScriptLog,
   clearScriptLog,
+  entryBehindLevel,
   getScriptLog,
   getMaxLogLevel,
   getAllMaxLogLevels,
@@ -428,4 +429,32 @@ test('a transient entry keeps its level in the Log but never bumps the max log l
   assert.equal(entry.transient, true);
   await appendScriptLog('s1', { level: 'warning', source: 'x', message: 'w', timestamp: 2 });
   assert.equal(await getMaxLogLevel('s1'), 'warning');
+});
+
+test('entryBehindLevel: newest counted entry at the level, since the last reset', () => {
+  const entry = (level, message, extra = {}) => ({ timestamp: 0, level, source: 's', message, ...extra });
+  const log = [
+    entry('error', 'old version'),
+    entry('info', 'Loaded new content', { state: 'ok', resetsLogLevel: true }),
+    entry('warning', 'counted'),
+    entry('warning', 'refresh failed', { state: 'refresh-failed' }),
+    entry('warning', 'one page', { transient: true }),
+  ];
+  assert.equal(entryBehindLevel(log, 'warning').message, 'counted');
+  assert.equal(entryBehindLevel(log, 'error'), undefined);
+});
+
+test('collapse: a repeat after a reset starts a new entry', async () => {
+  const boom = {
+    level: 'error', source: 'script-wrapper', message: '',
+    collapse: { key: 'k', message: (count) => `boom x${count}` },
+  };
+  await appendScriptLog('s1', boom);
+  await appendScriptLog('s1', boom);
+  await appendScriptLog('s1', { level: 'info', source: 'refresh', message: 'Loaded new content', state: 'ok', resetsLogLevel: true });
+  await appendScriptLog('s1', boom);
+  const log = await getScriptLog('s1');
+  assert.deepEqual(log.map((e) => e.message), ['boom x2', 'Loaded new content', 'boom x1']);
+  assert.equal(await getMaxLogLevel('s1'), 'error');
+  assert.equal(entryBehindLevel(log, 'error').message, 'boom x1');
 });

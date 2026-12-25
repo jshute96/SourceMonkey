@@ -472,9 +472,9 @@ export interface HeaderProblem {
 // validator groups failures by message, so these are the strings it
 // matches against rather than literals maintained in two places.
 //
-// Same phrasing rule too — each has to read correctly alone in the
-// viewer's message bar and after the preview's `This file cannot be
-// installed: ` prefix.
+// Same phrasing rule too — each has to read correctly after the
+// label in the viewer's Status row and after the preview's `This file
+// cannot be installed: ` prefix.
 export const NO_NAME = 'No @name in the metadata block';
 export const NO_MATCH_OR_INCLUDE =
   'No @match or @include in the metadata block, so this script would never run on any page';

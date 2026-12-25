@@ -465,20 +465,29 @@ Both name the script the same way, pivoted for where they're read.
      `REFRESH FAILED` / `WARNING` / `ERROR`
      (see [storage.md → Displayed status](storage.md#displayed-status-ui-level)),
      color-coded.
-     - The row's `title` carries Chrome's refusal reason for a
-       `REJECTED` row, the `refreshError` reason for a `REFRESH FAILED`
-       one, else
-       `errorMessage` when present.
-     - Rendered as an `<a href="#Log">` so clicking switches to the Log
-       tab via the same hashchange listener as a manual tab click.
-     - Label and `title` come from `scriptStatusView`
+     - Any status but `OK` is followed by its reason (`WARNING:
+       Ignoring unsupported @grant GM_cookie`):
+       - `INVALID`: `errorMessage`, then its location as a link into
+         the matching code tab.
+       - `REJECTED`: the `describeRejection` sentence, which ends with
+         Chrome's reason.
+       - `REFRESH FAILED`: `refreshError`.
+       - `WARNING` / `ERROR`: the first line of the newest log entry
+         behind it, cut to a short length.
+     - The rest of the row is an `<a href="#Log">`, so clicking it
+       switches to the Log tab via the same hashchange listener as a
+       manual tab click. Its tooltip tells the reader that.
+     - This is the only place the page shows these reasons. The
+       message bar (`#message`) is for what the page itself reports,
+       such as a failed action.
+     - Label and reason come from `scriptStatusView`
        (`script-display.ts`), shared with the Other-versions panel's
        Status column.
      - The level promotes live as new log entries arrive — the
        `storage.session.onChanged` listener for `loglevel:<scriptId>`
-       repaints just this row, and the same listener repaints it (plus
-       the message bar) when the injector's `injector-rejections` map
-       changes.
+       and `log:<scriptId>` repaints just this row.
+     - The same listener repaints it when the injector's
+       `injector-rejections` map changes.
 6. **Tab strip** (`#tabs`) — one tab per source file, plus the Log tab.
    Owned by `CodeTabsView` in [`src/extension/code-tabs.ts`](../src/extension/code-tabs.ts):
    - Main script first, labeled with the basename of `relativePath`
@@ -549,8 +558,7 @@ Clicking Refresh:
 3. Re-renders from the returned `StoredScript`.
 
 Failures (file gone, permission denied, etc.) flip status to
-`INVALID` with the message exposed
-in the message line and the status cell's tooltip. The Log tab also
+`INVALID`, with the message after it in the Status row. The Log tab also
 gains an error-level entry carrying the same message (see
 [script-log.md](script-log.md#status-column-promotion)). The prior
 content stays visible so the user can still read the last successful

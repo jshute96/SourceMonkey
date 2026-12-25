@@ -83,9 +83,9 @@ function stripLeadingBom(source: string): string {
 // corpus validator, which groups failures by message. A reworded
 // literal would silently stop matching.
 //
-// Phrased to read correctly in all three places they appear: alone in
-// the viewer's message bar, alone in the Log tab, and after the
-// preview's `This file cannot be installed: ` prefix. Capitalized and
+// Phrased to read correctly in all three places they appear: after
+// the label in the viewer's Status row, alone in the Log tab, and after
+// the preview's `This file cannot be installed: ` prefix. Capitalized and
 // unpunctuated per docs/diagnostics.md#wording; that still rules out a
 // bare fragment like `No metadata block`, which needs a subject.
 export const NO_METADATA_BLOCK =

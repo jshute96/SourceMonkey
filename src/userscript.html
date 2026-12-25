@@ -94,10 +94,8 @@
       .status-invalid, .status-rejected, .status-error { color: #b00; }
       .status-warning { color: #b67200; }
       .status-refresh-failed { color: #c2410c; }
-      /* Status row is a link to the Log tab — keep it looking like
-         status text (not a default blue underline). */
-      .meta-status[href] { text-decoration: none; color: inherit; cursor: pointer; }
-      .meta-status[href]:hover { text-decoration: underline; }
+      /* The reason after a status other than OK. */
+      .meta-status-detail { font-weight: normal; overflow-wrap: anywhere; }
       /* Horizontal padding only: an `.icon-btn` brings its own, and
          this rule outranks it on specificity — without the `:not()`
          the row's Refresh comes out wider than the trash can beside
@@ -173,7 +171,6 @@
       .meta-row .toggle.collection-off { opacity: 0.5; }
       .message { margin: 0 0 0.5em; }
       .message.error { color: #b00; }
-      .message.refresh-failed { color: #c2410c; }
       .message:empty { display: none; }
       /* Preview-mode install callout, banner, and action row. With
          nothing installed, the callout IS the page's question — "Install
@@ -435,6 +432,9 @@
          survives — its hover affordance is the opacity dip below. */
       #header-summary dd a:not(.collection-type-bubble) { color: inherit; text-decoration: none; }
       #header-summary dd a:not(.collection-type-bubble):hover { text-decoration: underline; }
+      /* The Status row's code location stays underlined, to set it apart
+         from the link to the Log that makes up the rest of the row. */
+      #header-summary dd a.diagnostic-link:not(.collection-type-bubble) { text-decoration: underline; }
       /* Anchors inside the highlighted code block. Inherit Prism's
          token color (comment-grey, string-green, etc.) so the code
          box keeps reading as code; only the hover underline signals
@@ -1006,10 +1006,10 @@
       /* The `(in <file>, line N, column M)` part of a diagnostic we
          derived ourselves — a header problem, a bad `@require`, a
          syntax error. Appears in three places with three different
-         surrounding colours (the red `.message` bar, an amber banner,
+         surrounding colours (the red Status row, an amber banner,
          a Log row), so it inherits the surrounding weight and marks
          itself only with an underline and the monospace face the file
-         name deserves. `color: inherit` keeps the red error bar red
+         name deserves. `color: inherit` keeps the red reason red
          rather than half red and half blue. */
       .diagnostic-link {
         color: inherit;

@@ -144,10 +144,9 @@ export interface RelatedVersionsModel extends RelatedVersions {
   canDeleteFile?: (script: ScriptMeta, collection: StoredCollection | null) => boolean;
   // A failure from one of the panel's own actions, shown inside the
   // panel. It cannot use the page's `#message` bar: that bar is
-  // rewritten from the current script's stored state on every
-  // `storage.onChanged` repaint, and a refresh is exactly what
-  // triggers one — so a message about ANOTHER copy would be painted
-  // and wiped in the same breath. Passed in on every render so a
+  // cleared on every `storage.onChanged` repaint, and a refresh is
+  // exactly what triggers one — so a message about ANOTHER copy would
+  // be painted and wiped in the same breath. Passed in on every render so a
   // repaint carries it rather than clearing it.
   message?: string;
 }
@@ -920,15 +919,13 @@ function statusCell(scriptId: string, status: ScriptStatusView | undefined): HTM
     return td;
   }
   const a = document.createElement('a');
-  // The `status-*` colour classes only — NOT the controls row's
-  // `.meta-status`, which forces `color: inherit`.
+  // The `status-*` colour classes only — NOT the details panel's
+  // `.meta-status`, which the page finds to repaint its own Status row.
   a.className = `status-${status.status}`;
   a.href = viewerUrl(scriptId, 'log');
   a.textContent = status.label;
-  // Titled only when the verdict has something to add, exactly as the
-  // details panel's own Status row does with the same view — a cell
-  // that carried a tooltip the identical verdict lacks would read as a
-  // different measurement.
+  // Titled only when the verdict has something to add. The details
+  // panel's own Status row shows the same reason after its label.
   if (status.title) a.title = status.title;
   td.appendChild(a);
   return td;

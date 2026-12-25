@@ -11,7 +11,7 @@
 import type { PendingUpdate, StoredScript } from './script-build.js';
 import { getValue, joinFullSource, type ParsedHeader } from './userscript-header.js';
 import { outdatedProbe, type VersionProbe } from './version-probe.js';
-import { describeDiagnostic } from './diagnostic-location.js';
+import { describeDiagnostic, type DiagnosticLocation } from './diagnostic-location.js';
 import { isFileUrl, locationFsPath } from './file-locations.js';
 
 // ---------- Names and paths ----------
@@ -421,12 +421,32 @@ export interface ScriptStatusView {
   // Absent when there is nothing to add — an OK script with no logs
   // has no explanation to give.
   title?: string;
+  // The reason for any status but OK, for showing after the label. A
+  // WARNING / ERROR's logged message is cut to one short line, since
+  // the Log has the rest; the other reasons are whole.
+  detail?: string;
+  // Where in the script's files an INVALID one's `detail` is about.
+  // `title` has it as text; here it's for the caller to link.
+  detailLocation?: DiagnosticLocation;
+}
+
+const STATUS_DETAIL_MAX = 200;
+
+// The first line of a logged message, since an error's stack trace
+// follows it on later lines.
+function loggedDetail(message: string): string | undefined {
+  const line = message.trim().split(/\r?\n/, 1)[0]!.trim();
+  if (line.length <= STATUS_DETAIL_MAX) return line || undefined;
+  return `${line.slice(0, STATUS_DETAIL_MAX).trimEnd()}…`;
 }
 
 // What a script's Status cell should say. The label follows
 // `effectiveScriptStatus`; the hover text follows whatever the cell is
 // actually showing — Chrome's rejection reason, the refresh-failure
 // reason, or the load error.
+//
+// `logged` is the Log entry behind a WARNING / ERROR
+// (`entryBehindLevel`), from callers that have read the Log.
 //
 // Shared by the viewer's own Status row and the "Other versions"
 // panel's Status column, which would otherwise explain the same
@@ -440,9 +460,27 @@ export function scriptStatusView(
   >,
   maxLogLevel: LogLevelForStatus | undefined,
   rejection: string | undefined,
+  logged?: { message: string },
 ): ScriptStatusView {
   const status = effectiveScriptStatus(script, maxLogLevel, rejection !== undefined);
-  return { status, label: formatScriptStatusLabel(status), title: statusTitle() };
+  return {
+    status,
+    label: formatScriptStatusLabel(status),
+    title: statusTitle(),
+    detail: detail(),
+    detailLocation: status === 'invalid' ? script.errorLocation : undefined,
+  };
+
+  function detail(): string | undefined {
+    switch (status) {
+      case 'ok': return undefined;
+      case 'invalid': return script.errorMessage;
+      case 'rejected': return rejection;
+      case 'refresh-failed': return script.refreshError;
+      case 'warning':
+      case 'error': return logged && loggedDetail(logged.message);
+    }
+  }
 
   function statusTitle(): string | undefined {
     if (status === 'rejected' && rejection) return rejection;

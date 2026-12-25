@@ -14,6 +14,7 @@ import {
   formatStorageUsage,
   formatScriptSize,
   formatScriptStatusLabel,
+  scriptStatusView,
   leafName,
   logIdScriptNumber,
   logIdSuffix,
@@ -396,4 +397,31 @@ test('requireBasename: a file URL gives its leaf, a data: URL its MIME type', ()
     'data:application/javascript',
   );
   assert.equal(requireBasename('data:,alert(1)', 'x'), 'data:');
+});
+
+test('scriptStatusView: WARNING and ERROR carry the logged message', () => {
+  const ok = { status: 'ok' };
+  const logged = { message: 'TypeError: boom\n    at f (app.user.js:3:1)' };
+  const view = scriptStatusView(ok, 'error', undefined, logged);
+  assert.equal(view.label, 'ERROR');
+  assert.equal(view.detail, 'TypeError: boom');
+  assert.equal(view.title, undefined);
+
+  const long = scriptStatusView(ok, 'warning', undefined, { message: 'x'.repeat(1000) });
+  assert.equal(long.detail, `${'x'.repeat(200)}…`);
+  assert.equal(scriptStatusView(ok, 'warning', undefined).detail, undefined);
+});
+
+test('scriptStatusView: a failure that outranks the log keeps its own reason', () => {
+  const view = scriptStatusView({ status: 'ok' }, 'error', 'Invalid port', { message: 'boom' });
+  assert.equal(view.label, 'REJECTED');
+  assert.equal(view.title, 'Invalid port');
+  assert.equal(view.detail, 'Invalid port');
+  const invalid = scriptStatusView(
+    { status: 'invalid', errorMessage: 'Bad header', errorLocation: { file: 'a.user.js', line: 2 } }, 'error', undefined, { message: 'boom' });
+  assert.equal(invalid.detail, 'Bad header');
+  assert.deepEqual(invalid.detailLocation, { file: 'a.user.js', line: 2 });
+  assert.equal(invalid.title, 'Bad header (in a.user.js, line 2)');
+  assert.equal(scriptStatusView({ status: 'ok', refreshError: 'HTTP 404' }, undefined, undefined).detail, 'HTTP 404');
+  assert.equal(scriptStatusView({ status: 'ok' }, 'info', undefined, { message: 'started' }).detail, undefined);
 });

@@ -61,6 +61,8 @@ interface LogEntry {
 
 - An append with `collapse: { key, message(count) }` folds into the
   entry already written with that key, while it's still in the Log.
+  - It doesn't fold into an entry from before the last
+    `resetsLogLevel` entry, which is about the old version.
   - That entry keeps its place and first time. Its count goes up, and
     `message(count)` rewords it.
   - It isn't a new entry, so sm-dev's entry listener isn't told.
@@ -209,6 +211,8 @@ Two naming notes worth keeping:
 - `logScriptEvent(scriptId, input)` — fire-and-forget convenience.
   Swallows errors because the log isn't load-bearing.
 - `getScriptLog(scriptId)` — async read.
+- `entryBehindLevel(entries, level)` — the newest entry that put the
+  WARNING / ERROR badge there, which the viewer's Status row shows.
 - `clearScriptLog(scriptId)` — async wipe. Removes the log AND the
   `loglevel:` sentinel.
 - `getMaxLogLevel(scriptId)` — async read of the persisted max
