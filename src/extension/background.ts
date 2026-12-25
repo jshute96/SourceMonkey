@@ -37,6 +37,7 @@ import {
   writeScriptsOn,
   type MatchedScript,
 } from './match-index.js';
+import { pauseOnInstall, type PauseReason } from './install-pause.js';
 import { readScriptsOn } from './scripts-switch.js';
 import { BRIDGE_DENIED, STORAGE_SUBSYSTEMS, type ApiSubsystem } from '../gm-api-catalog.js';
 import {
@@ -568,6 +569,12 @@ interface SourceMonkeyApi {
   // The extension-update backfill of `usesUnsafeWindow`; how many rows
   // it changed.
   backfillUsesUnsafeWindow: () => Promise<number>;
+  // The pause an install or update event brings, as if the copy had this
+  // `installType`, or its real one (`development` in tests, which never
+  // pauses) when not given.
+  pauseOnInstall: (
+    details: { reason: string; previousVersion?: string }, installType?: string,
+  ) => Promise<PauseReason | null>;
   // An enable click: turning a copy on turns its other active copies off.
   setScriptEnabledExclusive: (id: string, enabled: boolean) => Promise<void>;
   // Drop this worker's record of the registration set, as a fresh
@@ -1051,6 +1058,7 @@ const api: SourceMonkeyApi = {
     // already loaded.
     forgetLoadedValues();
   },
+  pauseOnInstall,
   backfillUsesUnsafeWindow,
   setScriptEnabledExclusive: async (id, enabled) => { await setScriptEnabledExclusive(id, enabled); },
   resetAllState: async () => {
@@ -1302,6 +1310,10 @@ async function openCollectionsPage(windowId: number | null): Promise<void> {
 // without the flag check every dev reload would reopen the tab.
 chrome.runtime.onInstalled.addListener((details) => {
   console.log(`[SourceMonkey] onInstalled (reason=${details.reason})`);
+  // First, so scripts stop as early as they can.
+  const paused = pauseOnInstall(details).catch((err: unknown) => {
+    console.info('[SourceMonkey] could not turn script injection off:', describeError(err));
+  });
   // Fill in a derived field older rows don't carry. Runs on update as
   // well as install (and before the first-run check below, which returns
   // early for every existing profile) because a stored row is only
@@ -1342,6 +1354,8 @@ chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install' || details.reason === 'update') void markTabsLoadedBefore();
   if (details.reason !== 'install') return;
   void (async () => {
+    // The pause reads the first-run flag, which is set below.
+    await paused;
     if (await isFirstRunComplete()) {
       console.log(
         '[SourceMonkey] first run already complete (firstRunComplete=true); ' +

@@ -180,6 +180,33 @@ the collections page's (`src/extension/scripts-switch.ts`).
   (`.switch` in `styles.css`): a checkbox with `role="switch"`. Script
   rows keep checkboxes.
 
+## Pauses on install and update
+
+Some installs and updates turn the global switch off, until the user turns
+it back on (`src/extension/install-pause.ts`).
+
+| Reason | When | Turns off |
+|--------|------|-----------|
+| `preloaded` | A new install with data already in storage | The switch, and each collection |
+| `admin`, `sideload` | Each install and update of a copy that Chrome reports as installed by a policy or by other software | The switch |
+| `update` | An update from a version before `PAUSE_UPDATES_FROM_BEFORE` | The switch |
+
+- The first row that applies is the one used.
+- **The trigger** is `chrome.runtime.onInstalled`, whose event has the
+  reason and the previous version. The install type comes from
+  `chrome.management.getSelf()`, which needs no permission.
+- **Unpacked copies never pause** (`development`): reloading one sends
+  `install` again. sm-dev and the tests use unpacked copies.
+- **No stored value prevents a pause.** So a policy install pauses again on
+  each update, even after the user turned scripts back on.
+- **Data in storage** means the `firstRunComplete` flag, a collection or a
+  script. It's checked before the first-run code sets the flag.
+- **`preloaded` turns collections off** with the plain flag write
+  (`setCollectionEnabled`), which doesn't bring back other copies of their
+  scripts.
+- A script can still run in a page that loads just after an update, before
+  the switch goes off.
+
 ## Active times
 
 Each copy records when it last became active and last went inactive:
