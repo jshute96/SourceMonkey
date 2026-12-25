@@ -50,7 +50,7 @@ test('splitTextByUrls finds multiple URLs in one chunk', () => {
   ]);
 });
 
-test('splitTextByUrls recognises file:// URLs', () => {
+test('splitTextByUrls recognizes file:// URLs', () => {
   const runs = splitTextByUrls('see file:///etc/hosts');
   assert.deepEqual(runs, [
     { kind: 'text', value: 'see ' },
@@ -166,7 +166,7 @@ test('parseTagLine captures trailing whitespace separately', () => {
   });
 });
 
-test('parseTagLine handles a localised tag', () => {
+test('parseTagLine handles a localized tag', () => {
   const got = parseTagLine('// @name:de Hallo');
   assert.deepEqual(got, {
     before: '// @name:de ',

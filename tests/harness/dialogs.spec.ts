@@ -48,7 +48,7 @@ const PAGE = `
       input.addEventListener('change', async () => {
         for (const f of input.files) window.chosen.push(f.name + '=' + await f.text());
       });
-      input.addEventListener('cancel', () => window.chosen.push('cancelled'));
+      input.addEventListener('cancel', () => window.chosen.push('canceled'));
       input.click();
     };
     document.querySelector('#one').onclick = () => choose(false);
@@ -117,7 +117,7 @@ test('a file chooser is caught, shown as a dialog, and answered with files', asy
   await run('click #one');
   await expect.poll(() => dialogs.waiting.length).toBe(1);
   expect(await run('dialog cancel')).toEqual(['[sm-dev] Clicked Cancel on File chooser dialog T1.3']);
-  await expect.poll(chosen).toContain('cancelled');
+  await expect.poll(chosen).toContain('canceled');
 
   // A chooser left waiting goes away with its page.
   await run('click #one');
@@ -289,13 +289,13 @@ test('the dialogs example: its dialogs answered with `dialog`, and its pickers r
   await expect(result('file')).toContainText('a.json (7 bytes)');
   await run('click #btn-files');
   await run('dialog cancel');
-  await expect(result('files')).toHaveAttribute('data-result', 'cancelled');
+  await expect(result('files')).toHaveAttribute('data-result', 'canceled');
 
   // Chrome refuses a picker while file choosers are caught, so nothing
   // is left waiting, and the run says why.
   for (const kind of ['open', 'save', 'directory']) {
     await run(`click #btn-${kind}-picker`);
-    await expect(result(`${kind}-picker`)).toHaveAttribute('data-result', 'cancelled');
+    await expect(result(`${kind}-picker`)).toHaveAttribute('data-result', 'canceled');
     await expect.poll(() => lines).toContain(plainLine(`[sm-dev] Warning: ${PICKER_REFUSED}`));
   }
   expect(dialogs.waiting).toEqual([]);

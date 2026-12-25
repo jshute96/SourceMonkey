@@ -568,7 +568,7 @@ export function renderRemovedDetails(container: HTMLElement, model: RemovedDetai
 
 // The publishing site's page for the script, derived from the Location
 // URL — the location is a raw-code URL, this is the page a person can
-// read. `sitePageRow` owns which sites are recognised and when the row
+// read. `sitePageRow` owns which sites are recognized and when the row
 // would only repeat something already on screen; see
 // `script-sites.ts`.
 //

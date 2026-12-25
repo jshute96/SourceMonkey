@@ -513,7 +513,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
     } else if (isRunning(s.id)) {
       status = 'STILL_RUNNING';
     } else if (isOn(s) && state) {
-      // Kept out by the global switch: counted on a grey badge, as a
+      // Kept out by the global switch: counted on a gray badge, as a
       // reload with no userscripts is.
       status = 'NOT_LOADED';
     }

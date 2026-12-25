@@ -571,7 +571,7 @@ The next items came from re-testing newer script versions, checked with
   Worth pinning down before we claim anything about VM and local
   files. See
   [docs/cross-manager-test-results.md](docs/cross-manager-test-results.md).
-- The known divergences to expect across managers are catalogued in
+- The known divergences to expect across managers are cataloged in
   [docs/user-guide/supported-GM-APIs.md](docs/user-guide/supported-GM-APIs.md) and
   [docs/user-guide/supported-headers.md](docs/user-guide/supported-headers.md).
 
@@ -722,7 +722,7 @@ Adding any of these is a catalog entry + a body — nothing structural.
   would make the rationale load-bearing. `resource.init` sits in `js`
   for the same reason and now has that e2e
   (`reload-fast-path.spec.ts`), so these are the eager calls whose
-  swap behaviour is unasserted.
+  swap behavior is unasserted.
 - **Send the remaining GM pushes to the requesting frame.** Scripts run
   in frames now, but `sm:gm-tab-closed` and `sm:gm-notification-event`
   still go to the whole tab (`chrome.tabs.sendMessage` with no frame;
@@ -1243,7 +1243,7 @@ Might do later:
 ## Global switch: one script while script injection is off
 
 - With the global switch off ([docs/script-enablement.md](docs/script-enablement.md#the-global-switch)),
-  "Reload page with only this script" is greyed: the script isn't
+  "Reload page with only this script" is grayed: the script isn't
   registered, so the reload has nothing to let run.
 - Making it work would take a temporary registration for that one
   script whose wrapper always asks the worker (as an sm-dev scratch
@@ -1309,8 +1309,8 @@ during cumulative review of the GM_* phases:
   collapses into one pass, and that `await repaintPage()` observes the
   caller's own write. The add / remove / refresh tests depend on it but
   only cover it incidentally.
-- **`chrome.userScripts.update` behaviours with no live probe.** Two
-  facts the registration path is built on are modelled by the fake in
+- **`chrome.userScripts.update` behaviors with no live probe.** Two
+  facts the registration path is built on are modeled by the fake in
   `tests/unit/injector.test.mjs` but never re-measured against Chrome:
   that `matches: []` is refused (so `matches` can be changed but not
   cleared), and that an updated registration moves to the END of
@@ -1323,7 +1323,7 @@ during cumulative review of the GM_* phases:
 
 The write mutex in `script-store.ts` covers every write of a script row
 (`checkScriptRowWrite`); only the service worker writes at all. What it
-still leaves open is catalogued in
+still leaves open is cataloged in
 [docs/storage.md](docs/storage.md#one-lock-in-the-worker) rather than
 here: those are decisions, not proposals.
 
@@ -1385,11 +1385,11 @@ the items with a trade-off worth recording:
   `file://`. Costs the user one navigate-to-the-folder pick per
   collection, and whether a stored handle's grant survives a restart on
   an extension origin is unverified.
-- **The "Ask where to save each file" preference.** Chrome honours it
+- **The "Ask where to save each file" preference.** Chrome honors it
   regardless of `saveAs: false` (verified), so those users get a Save As
   box per file. A copy with dependencies then means N boxes; the
   dialog could warn when the setting is on, but nothing exposes it —
-  the first cancelled download is the only signal.
+  the first canceled download is the only signal.
 - **`@icon` beside the copy.** The cached icon is on hand; the layout
   rule is the same. Left out until someone edits an icon.
 - **Provenance** (`copiedFrom`) needs an explicit carry through
@@ -1452,7 +1452,7 @@ See [docs/file-changes.md](docs/file-changes.md).
   - Intra-line highlighting: mark the changed span within a replaced
     line pair, the way GitHub does. A common prefix / suffix per pair
     is most of it.
-  - Syntax colouring in the diff, with the viewer's Prism setup.
+  - Syntax coloring in the diff, with the viewer's Prism setup.
   - Function names in the `@@` seams, git-style: the nearest preceding
     line that looks like a declaration.
   - Follow the store: repaint when either copy is refreshed.
@@ -1467,7 +1467,7 @@ See [docs/file-changes.md](docs/file-changes.md).
   `local` marker (docs/local-file-overrides.md): a 16×16 slot has no
   room, and a wrong icon is cosmetic.
 - **The collections page only re-probes for changed files on a
-  repaint.** Listings are memoised for a few seconds, so a burst of
+  repaint.** Listings are memoized for a few seconds, so a burst of
   storage writes costs one listing per folder — but a file deleted
   while the page just sits there isn't noticed until something writes
   to storage or the page is reloaded. A `visibilitychange` / `focus`
@@ -1560,7 +1560,7 @@ with a trade-off worth recording:
 ## HTTP collections — follow-ups
 
 - GitHub directory collections are scanned via the unauthenticated Contents
-  API (60 req/hour/IP). Worth optimising: stash the listing's ETag and
+  API (60 req/hour/IP). Worth optimizing: stash the listing's ETag and
   send `If-None-Match` on refresh so unchanged dirs don't burn budget.
 - GitHub Contents API pagination. `scanGithubDir` reads only the first
   page; trees with >1000 entries silently truncate. Add `?per_page=100`

@@ -27,7 +27,7 @@ import type { StoredScript } from '../script-build.js';
 // tab titles use (architecture.md, "Page names").
 export const HEADING_SEPARATOR = ' | ';
 // The product run, which every heading opens with and which the header
-// bar paints in the brand colour.
+// bar paints in the brand color.
 const BRAND_PREFIX = `SourceMonkey${HEADING_SEPARATOR}`;
 export const INSTALLED_HEADING = BRAND_PREFIX;
 // The verb is a page name beside the product's, not a word governing
@@ -55,7 +55,7 @@ const SCRIPT_PREFIX = 'script:';
 // and the ordering must not be written twice and drift.
 //
 // The product name and every separator wear `.brand` and take the
-// header bar's colour (src/styles.css); the page names between them
+// header bar's color (src/styles.css); the page names between them
 // read in the heading's own. So the preview's heading is a brown
 // "SourceMonkey | … | " skeleton with a dark "Install" set into it,
 // which is the same shape the other pages' headings have — theirs just
@@ -82,7 +82,7 @@ export function headingPrefixEl(prefix: string): DocumentFragment {
 // (`installHomeLinkHandler`, src/extension/page-links.ts), which is what makes it
 // open the NAMED collections tab. Importing that here would put this
 // module's first line behind another fetch and undo the early paint, so
-// the href + `target` are also the behaviour before it runs.
+// the href + `target` are also the behavior before it runs.
 function brandHomeLink(text: string): HTMLAnchorElement {
   const el = document.createElement('a');
   el.className = 'heading-prefix brand page-home';

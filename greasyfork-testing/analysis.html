@@ -723,7 +723,7 @@ code { font-size:.85em; background:var(--head); padding:.1rem .3rem; border-radi
 <section>
 <h2 id="pattern-shapes">Pattern shapes</h2>
 <p class="note">Judged on the host and path only. Absolute patterns contain no wildcard; a prefix has one trailing <code>*</code>; an inner glob has a <code>*</code> before the end, so it can match in the middle of a URL.</p>
-<p class="note">A <code>*://</code> scheme is excluded from this judgement — it is just the normal way to write &quot;http or https&quot; and would otherwise push every <code>*://site.com/*</code> into the inner-glob bucket. Scheme wildcards are counted separately below.</p>
+<p class="note">A <code>*://</code> scheme is excluded from this judgment — it is just the normal way to write &quot;http or https&quot; and would otherwise push every <code>*://site.com/*</code> into the inner-glob bucket. Scheme wildcards are counted separately below.</p>
 <div class="scroll"><table><thead><tr><th>shape</th><th class="num">match_lines</th><th class="num">include_lines</th><th class="num">total_lines</th><th class="num">scripts</th></tr></thead><tbody>
 <tr><td class="text">prefix-glob</td><td class="num">4,926</td><td class="num">1,375</td><td class="num">6,301</td><td class="num">1,272</td></tr>
 <tr><td class="text">inner-glob</td><td class="num">3,649</td><td class="num">851</td><td class="num">4,500</td><td class="num">729</td></tr>

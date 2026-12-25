@@ -570,7 +570,7 @@ there's no size cap and the worker never holds much of it.
       script hasn't read. Nothing slows the worker for an unread one.
     - `load` closes it. A failure errors it, as a fetch body's would:
       with the error's message, or an `AbortError` / `TimeoutError`.
-    - Cancelling it gives up on the request: the worker stops, and the
+    - Canceling it gives up on the request: the worker stops, and the
       request ends as aborted.
   - Callbacks, in XMLHttpRequest's order: `onloadstart` when the SW
     acks the start; `onreadystatechange` at 2 (headers) and 3 (first
@@ -597,7 +597,7 @@ A refused request fires `onerror` with one of these, all from
 re-check say the same thing:
 
 - `connectDeniedMessage`: the user denied the host.
-- `connectCancelledMessage`: the user cancelled (or closed) the prompt.
+- `connectCanceledMessage`: the user canceled (or closed) the prompt.
 - `connectUnansweredMessage`: the prompt had no answer in time.
 - `connectPromptFailedMessage`: the prompt couldn't be opened.
 - `connectBlockedMessage`: the header can't cover it, only for a URL
@@ -606,7 +606,7 @@ re-check say the same thing:
 - `localFileRefusedMessage`: a `file:` URL. It doesn't mention the
   rules, since none would allow it.
 
-Two near neighbours deliberately name no rule, because the script's
+Two near neighbors deliberately name no rule, because the script's
 header isn't what refused the call:
 
 - A URL that won't parse. The request fails for a script with

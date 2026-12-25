@@ -69,8 +69,8 @@ test.describe('badge', () => {
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     const tabId = await activeTabId(getServiceWorker);
 
-    // Wait on the rows as well as the colour: they are read from
-    // the same record but the colour can land first, and asserting on
+    // Wait on the rows as well as the color: they are read from
+    // the same record but the color can land first, and asserting on
     // rows the wait never checked is a race (see the PURPLE case below,
     // which already does this).
     const snap = await waitForTabState(
@@ -106,10 +106,10 @@ test.describe('badge', () => {
     scriptsDir.rewriteBody('live.user.js', `document.title = 'v2';`);
     await sm.updateCollection(added!.id, 'manual');
 
-    // Wait on the colour AND the title together. `renderBadge` awaits
+    // Wait on the color AND the title together. `renderBadge` awaits
     // `setBadgeBackgroundColor` before `setTitle`, so a state sampled
-    // between the two carries the new colour with the old title —
-    // waiting on colour alone and then asserting the title is a race.
+    // between the two carries the new color with the old title —
+    // waiting on color alone and then asserting the title is a race.
     const snap = await waitForTabState(
       sm,
       tabId,

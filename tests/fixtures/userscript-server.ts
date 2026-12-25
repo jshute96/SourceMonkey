@@ -1,7 +1,7 @@
 // Tiny in-process HTTP server for e2e tests of the change-detection
 // pipeline. Each test can register mutable routes — a userscript body,
 // a manifest JSON — and toggle whether the server returns
-// ETag / Last-Modified validators. Conditional GETs are honoured when
+// ETag / Last-Modified validators. Conditional GETs are honored when
 // validators are set, so the test can exercise the HTTP 304 path AND
 // the no-validator fallback against the same server.
 //
@@ -120,7 +120,7 @@ export class UserscriptServer {
   }
 
   // Helper for posting a JSON manifest — sets Content-Type to JSON and
-  // serialises `entries` as the bare-array shape parseManifest accepts.
+  // serializes `entries` as the bare-array shape parseManifest accepts.
   setManifest(path: string, entries: string[]): void {
     this.setRoute(path, JSON.stringify(entries), {
       contentType: 'application/json; charset=utf-8',

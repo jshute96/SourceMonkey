@@ -65,7 +65,7 @@ export interface TabMatchState {
   // True when this document was loaded via the popup's "Reload
   // page with no userscripts": the SW answered every wrapper's
   // check-pending with `skip`, so no `actual` report is coming. The
-  // badge shows the expected scripts as NOT_LOADED (grey) instead of
+  // badge shows the expected scripts as NOT_LOADED (gray) instead of
   // MISSING (orange) — nothing is wrong, the user asked for this.
   // Dies with the document like everything else on this state.
   scriptsSkipped?: boolean;
@@ -175,10 +175,10 @@ export const BADGE_RED = '#d32f2f';
 // (≈ Material purple-A400) so the badge reads as a vivid "something
 // changed" signal, not a muted/inactive color.
 export const BADGE_PURPLE = '#d500f9';
-// Grey = the user reloaded this page with no userscripts, so nothing
+// Gray = the user reloaded this page with no userscripts, so nothing
 // ran on purpose. Loses to every other color: an UNEXPECTED report on a
 // skipped document is still a disagreement worth orange.
-export const BADGE_GREY = '#757575';
+export const BADGE_GRAY = '#757575';
 // Which color wins is decided in src/extension/toolbar-summary.ts.
 // The note a tab an sm-dev run controls carries, in the badge tooltip
 // and as the popup's banner.
@@ -361,7 +361,7 @@ export function isSettling(state: TabMatchState, now: number): boolean {
 // ---------- Per-tab document history ----------
 //
 // chrome.userScripts injects once per document. bfcache restores
-// reuse the original `documentId`, so to recognise "this is the same
+// reuse the original `documentId`, so to recognize "this is the same
 // page you had loaded a moment ago" we have to remember each tab's
 // recent documents — not just the current one. Otherwise navigating
 // A → B → back to A throws away A's expected/actual state, then

@@ -114,7 +114,7 @@ Sections, each its own `<table>` under a bold heading:
 
 The panel sits at the top of the page, under the title and above the
 controls row — which copy you are looking at comes before anything that
-acts on it. Green card rather than the grey of the details panel
+acts on it. Green card rather than the gray of the details panel
 further down: this is the one carrying live controls, so it has to read
 as a different kind of thing at a glance. On a preview whose script is
 already installed, the panel and the "already installed" banner are
@@ -292,7 +292,7 @@ the *other* rows.
   `sameIdentity` row refreshes as well as a `sameLocation` one, and a
   row the page marks `refresh pending` always has the button that acts on
   it. Duplicating the control at the top of the page is fine: a table
-  where one row lacks the control its neighbours have reads as though
+  where one row lacks the control its neighbors have reads as though
   that row could not be refreshed.
   - **A preview offers Update on `sameLocation` rows only.** Each
     button is the same per-row refetch, but a preview is about the URL
@@ -485,7 +485,7 @@ browser and dies with the element.
   `aria-label` naming the copy — five rows of "Enable this script"
   would be indistinguishable. See the tooltip note above for the split
   between what the tooltip says and what the accessible name adds.
-- A row whose **collection** is disabled greys out and says so, matching
+- A row whose **collection** is disabled grays out and says so, matching
   the viewer's own toggle. The box still shows the script's own stored
   flag; the collection override is carried by the disabled state and label.
 - The current row gets `aria-current`, because the `(this page)` marker
@@ -529,8 +529,8 @@ hides it.
   - **No `target="_blank"`**, unlike the collections page's status
     cell. That page is a list you come back to; this panel is already
     inside the viewer, a tab away from the Log.
-  - **Coloured**, like the details panel's Status row. Down a column
-    the colour is what finds the broken copy among five.
+  - **Colored**, like the details panel's Status row. Down a column
+    the color is what finds the broken copy among five.
   - **Live for every row it draws**, on the preview as well as the
     viewer — that listener branch runs before the installed-script
     gate. A sibling that starts erroring while you sit here says so.
@@ -547,7 +547,7 @@ hides it.
 - **Compare** says whether a row holds the same loaded code as the copy
   the panel is about: `SAME` (green, Status's OK) or a `DIFF` button
   (blue — not the `refresh pending` chip's teal, which is a near twin of green
-  on this card). A button rather than a coloured word, because a word
+  on this card). A button rather than a colored word, because a word
   in a column of verdicts did not read as clickable: it opens the
   compare page for that row against the base, in a new tab
   (`compareUrl`; see [compare.md](compare.md)). A row that differs but
@@ -563,7 +563,7 @@ hides it.
   - **Loaded, not on disk.** A local file edited since it was read still
     says Same until it is refreshed; the Location cell's `refresh pending` chip
     is what reports the disk.
-  - **`BASE`**, uncoloured, on the row being compared against — the
+  - **`BASE`**, uncolored, on the row being compared against — the
     current row; on a preview the offer row is the reference and reads
     **`NEW`**, since it is the download the installed copies would be
     replaced by. A copy is neither the same as nor different from
@@ -595,7 +595,7 @@ hides it.
     column's breadth from the button beside it.
   - Measured by switching the tables to `auto` layout at `max-content`
     width, with the `<col>` widths taken off (under `auto` they are
-    still honoured, so leaving them on measures the guess). Restored in
+    still honored, so leaving them on measures the guess). Restored in
     the same task, so no frame paints mid-measurement.
   - Custom properties rather than inline `<col>` widths, which would
     beat the narrow-window rule that zeroes Version.
@@ -611,7 +611,7 @@ hides it.
 - **Location does not shed**, though it used to below 460px. It is what
   tells two copies apart, and on a preview it carries the only link to
   another copy's page — that preview having dropped its header Open
-  button in favour of this table when there are several targets.
+  button in favor of this table when there are several targets.
   Wrapping a long path is the lesser cost.
 
 ### The install offer section
@@ -630,7 +630,7 @@ copy of the script you are looking at. Its one row is the offer.
 - **Its heading row is there but off screen.** The section above has
   already shown the reader those labels — but a screen reader has no
   link between two tables, and cells with no `<th>` of their own
-  announce as unlabelled values. Off screen, not `display: none`, which
+  announce as unlabeled values. Off screen, not `display: none`, which
   would drop it from the accessibility tree too.
 - **The columns left of Location become one cell** holding the same
   question the callout asks when nothing is installed anywhere, in the
@@ -666,7 +666,7 @@ copy of the script you are looking at. Its one row is the offer.
 - **Why Install is off** — the pre-selected entry already holds this
   script — is said in words *beside* the button, which is what the
   sentence is about (`CHOOSE_ANOTHER_COLLECTION`).
-- **The disabled button is greyed by explicit colours**, not by
+- **The disabled button is grayed by explicit colors**, not by
   `opacity`: translucent on this panel's green ground it takes the
   green on and stops reading as a disabled control.
 - **Suppressed entirely** when nothing is installed anywhere: the page's
@@ -777,7 +777,7 @@ takes over. Built by
      can take an individually installed script), titled *Create new
      collection and install script* with a **Create and install**
      button — so the dialog's confirm doesn't quietly install too.
-     Cancelling it installs nothing and leaves the page as it was.
+     Canceling it installs nothing and leaves the page as it was.
      - Why not on selection: Chrome fires `change` on every arrow key
        over a *closed* select, so a keyboard user cursoring past the
        entry would get a modal without asking for one.
@@ -801,7 +801,7 @@ takes over. Built by
   install that targets it.
 - Directory / manifest collections never appear: a script can't be put
   into one.
-- **A long collection name is ellipsised, not clipped, and never
+- **A long collection name is ellipsized, not clipped, and never
   widens the row.** The control gives way to the Install button beside
   it; Chrome sizes the *open* list to its widest option, so the whole
   name is readable there.
@@ -822,13 +822,13 @@ list on the mouse *release* instead of the press.
 - **Why the page has to handle it**: the popup is a browser widget, not
   DOM. Nothing tells us it opened, we can't place it, and the gesture
   has no opt-out.
-- **The rule**: `mousedown` is cancelled — which is what stops Chrome
+- **The rule**: `mousedown` is canceled — which is what stops Chrome
   opening the popup, and takes the focus it would have given, so focus
   is set by hand — and the `click` that press produces calls
   `showPicker()`. Same list, opened with the mouse already up, so
   nothing is committed until the user presses on an entry deliberately.
 - **Only that click opens it**, tracked by a flag rather than judged
-  from the click itself. Clicks arrive with no cancelled press behind
+  from the click itself. Clicks arrive with no canceled press behind
   them — Enter or Space on a focused select, the install page's `for=`
   label, a programmatic `click()` — and each would otherwise open a
   list nobody asked for, or fight one Chrome had opened already.
@@ -844,7 +844,7 @@ list on the mouse *release* instead of the press.
   or ever refuses, the takeover switches itself off and the browser's
   press-to-open stands — bug and all, but a control that opens beats
   one that can't. A refusal costs the click that discovered it, whose
-  press was already cancelled; the next one opens natively.
+  press was already canceled; the next one opens natively.
 
 ### The same dropdown, for a move
 
@@ -857,7 +857,7 @@ builds the same list through `installOptionsFor`, with one addition:
   *(current)*, disabled, and pre-selected. Two things follow: every
   script's list has the same shape and ordering regardless of where it
   lives, and the dialog opens on somewhere the script already is, so
-  nothing moves without a deliberate pick. Move is greyed until one is
+  nothing moves without a deliberate pick. Move is grayed until one is
   made.
 - Entries that already hold this location stay listed and disabled,
   marked *(already installed)*, exactly as for an install.

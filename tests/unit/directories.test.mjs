@@ -138,7 +138,7 @@ test('isSingleFileInput matches *.user.js across all schemes', () => {
   assert.equal(isSingleFileInput('file:///home/me/scripts'), false);
 });
 
-test('container helpers recognise the built-in defaults by their fixed paths', () => {
+test('container helpers recognize the built-in defaults by their fixed paths', () => {
   assert.equal(containerPath('file'), 'container:file');
   assert.equal(containerPath('http'), 'container:http');
   assert.equal(containerPath('github'), 'container:github');
@@ -359,14 +359,14 @@ test('isManifestCollection matches the script_manifest.json basename regardless 
   assert.equal(isManifestCollection('/home/me/scripts'), false);
 });
 
-test('isFileUrl recognises file:// URLs', () => {
+test('isFileUrl recognizes file:// URLs', () => {
   assert.equal(isFileUrl('file:///home/me/script_manifest.json'), true);
   assert.equal(isFileUrl('FILE:///etc/passwd'), true);
   assert.equal(isFileUrl('https://x/foo.json'), false);
   assert.equal(isFileUrl('/local/foo.json'), false);
 });
 
-test('collectionCanonicalUrl normalises raw paths to file:// URLs and passes URLs through', () => {
+test('collectionCanonicalUrl normalizes raw paths to file:// URLs and passes URLs through', () => {
   // Used as the base for new URL(entry, base) when resolving manifest
   // entries, so a local manifest's relative paths resolve correctly.
   assert.equal(
@@ -417,7 +417,7 @@ test('scriptFileUrl resolves manifest entries relative to the manifest URL', () 
 });
 
 test('scriptAbsolutePath returns the resolved URL for HTTP container + manifest collections', () => {
-  // The viewer's Location row reads this for both flavours.
+  // The viewer's Location row reads this for both flavors.
   assert.equal(
     scriptAbsolutePath('container:http', 'https://example.com/foo.user.js'),
     'https://example.com/foo.user.js',
@@ -441,7 +441,7 @@ test('scriptFileUrl resolves entries against a local manifest path', () => {
     scriptFileUrl('/home/me/scripts/script_manifest.json', 'sub/bar.user.js'),
     'file:///home/me/scripts/sub/bar.user.js',
   );
-  // Absolute HTTP entries inside a local manifest are honoured —
+  // Absolute HTTP entries inside a local manifest are honored —
   // useful for "host most scripts locally, pull one off the web".
   assert.equal(
     scriptFileUrl(
@@ -750,7 +750,7 @@ test('fetchHttpText: an HTML response is rejected, by header or by body', async 
     },
   );
 
-  // Mislabelled: only the leading `<` gives this one away.
+  // Mislabeled: only the leading `<` gives this one away.
   const htmlBody = async () => fakeResponse({
     status: 200,
     headers: { 'Content-Type': 'text/javascript' },

@@ -304,7 +304,7 @@ function applyStorageChanges(changes: { [key: string]: chrome.storage.StorageCha
 // `notifyChange` also drives re-registration, which reads the whole row
 // — body, `@require` bodies, grants, world, run-at. Comparing entries
 // would call a body-only edit "no change" and leave the old code
-// registered, which is a correctness bug, not a missed optimisation.
+// registered, which is a correctness bug, not a missed optimization.
 // So the rule is inverted: assume a change matters unless it is exactly
 // the fields proven not to.
 //

@@ -174,7 +174,7 @@ between them is a bug, not a nuance:
   tab, or a script navigating one, doesn't pull the preview forward.
 - If Chrome refuses the new tab (an app or popup window), the preview
   replaces the original tab instead.
-- The original navigation is **not** cancelled, so other script
+- The original navigation is **not** canceled, so other script
   managers can still catch it (see
   [When other script managers are installed](#when-other-script-managers-are-installed)).
 - The cleanup depends on how that navigation ends (see
@@ -201,7 +201,7 @@ between them is a bug, not a nuance:
     `<`): the tab stays there, and the preview closes itself (see
     [When the URL turns out to be a web page](#when-the-url-turns-out-to-be-a-web-page)).
   - **Becomes a download** (`Content-Disposition: attachment`): the
-    download is cancelled, and the tab stays on its page.
+    download is canceled, and the tab stays on its page.
   - **Fails** (a missing file, a server that's down): the tab stays on
     Chrome's error page, which says what went wrong, beside the
     preview's own report of its fetch.
@@ -226,14 +226,14 @@ ends.
   opens if the capture was still opening it. A navigation that becomes
   a download fails too, and the second leaves time for its download to
   be reported.
-- **A download is cancelled only once the navigation is known to be
+- **A download is canceled only once the navigation is known to be
   captured.** A navigation behind a bypass, such as View raw source,
   is the person's own, and its download stays.
   - A small file can finish before the cancel lands, so a complete file
     is removed from disk before its entry is erased.
 - **It ends** at the tab's next commit (or a second after the script
   commits), a second after the navigation fails, when its download is
-  cancelled, or when the tab closes.
+  canceled, or when the tab closes.
 - **A second captured navigation in the same tab** (a second click
   while the first is still loading) replaces the watch. Chrome starts
   only one navigation for a double-click on a link, so this takes
@@ -444,7 +444,7 @@ off local disk, so the tab shows the actual file at its actual address.
 - **Nothing local is being rendered**, so the button never waits on the
   fetch. Only a location `normalizeCollectionInput` refused outright
   has no address to offer, and that reports instead of navigating.
-- **The `file://` tab is labelled with the path**, not the filename.
+- **The `file://` tab is labeled with the path**, not the filename.
   A bespoke extension page rendering the fetched copy used to buy a
   `<basename> | SourceMonkey` tab title; one behavior on both schemes
   is worth more than the nicer label.

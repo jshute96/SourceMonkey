@@ -360,9 +360,9 @@ test.describe('move a script between collections', () => {
     await page.close();
   });
 
-  // Cancelling the stacked create dialog drops back to the move
+  // Canceling the stacked create dialog drops back to the move
   // dialog with the choice intact, rather than abandoning the move.
-  test('cancelling the create dialog returns to the move dialog', async ({
+  test('canceling the create dialog returns to the move dialog', async ({
     extensionContext, extensionId, sm,
   }) => {
     const def = await sm.addCollection(scriptUrl);

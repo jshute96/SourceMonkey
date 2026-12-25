@@ -162,7 +162,7 @@ test.describe('reload fast-path: deferred parse check', () => {
     // matching any error-level row would pass even if the verdict
     // stopped writing one. The startup-log replay shares that source,
     // but this script declares no header diagnostics, so nothing else
-    // here can produce a parse-flavoured `parser` row.
+    // here can produce a parse-flavored `parser` row.
     const log = await waitFor(
       () => sm.getScriptLog(row.id),
       (entries) => entries.some(

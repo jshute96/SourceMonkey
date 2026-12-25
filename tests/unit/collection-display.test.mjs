@@ -189,9 +189,9 @@ test('effectiveDisplayName: prefers stored displayName when non-empty', () => {
   const collection = {
     id: 'x', path: 'https://example.com/foo.user.js',
     lastRefreshedAt: 0, scriptIds: [], enabled: true,
-    displayName: 'My Favourite Script',
+    displayName: 'My Favorite Script',
   };
-  assert.equal(effectiveDisplayName(collection), 'My Favourite Script');
+  assert.equal(effectiveDisplayName(collection), 'My Favorite Script');
 });
 
 test('effectiveDisplayName: falls back to inferred name when stored is empty', () => {

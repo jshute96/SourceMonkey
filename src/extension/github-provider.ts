@@ -12,7 +12,7 @@
 //    file, not the raw bytes. `normalizeGithubInput` rewrites those to
 //    their `raw.githubusercontent.com` counterpart at add-collection time
 //    so the rest of the pipeline treats them as ordinary HTTP single-
-//    file / manifest collections. Recognised file shapes are `.user.js`
+//    file / manifest collections. Recognized file shapes are `.user.js`
 //    files and the fixed `script_manifest.json` manifest filename.
 // 2. GitHub directory URLs (`/tree/<ref>/<path>` and, by extension, a
 //    misused `/blob/<ref>/<dir>` form) have no direct "give me all the
@@ -36,7 +36,7 @@ import { mapWithConcurrency, SCAN_GITHUB_DIRS_CONCURRENCY } from './concurrency.
 const GITHUB_URL_RE = /^https?:\/\/github\.com\/([^\/?#]+)\/([^\/?#]+)\/(blob|tree)\/([^\/?#]+)(?:\/([^?#]*))?(?:\?[^#]*)?(?:#.*)?$/i;
 
 // Matches a bare `https://github.com/<owner>/<repo>` URL — no
-// `/blob|tree/...` segment, no path. Used to recognise repo-root
+// `/blob|tree/...` segment, no path. Used to recognize repo-root
 // inputs at add time so we can resolve the default branch and store
 // a canonical `/tree/<branch>` URL.
 const GITHUB_REPO_ROOT_RE = /^https?:\/\/github\.com\/([^\/?#]+)\/([^\/?#]+?)(?:\.git)?\/?(?:\?[^#]*)?(?:#.*)?$/i;
@@ -67,7 +67,7 @@ export function parseGithubUrl(input: string): ParsedGithubUrl | null {
 // True for a github.com URL pointing at a directory. `/tree/...` is the
 // canonical form, but we also accept `/blob/<ref>/<dir>` (the form a
 // user might end up with by editing a blob URL by hand) as long as the
-// path doesn't look like a recognised file: `.user.js` (single script)
+// path doesn't look like a recognized file: `.user.js` (single script)
 // or basename `script_manifest.json` (manifest).
 export function isGithubDirCollection(input: string): boolean {
   const p = parseGithubUrl(input);
@@ -76,7 +76,7 @@ export function isGithubDirCollection(input: string): boolean {
 }
 
 // True when the parsed GitHub path points at one of the file shapes we
-// recognise (a userscript or a manifest under its fixed filename).
+// recognize (a userscript or a manifest under its fixed filename).
 function isGithubFilePath(p: string): boolean {
   if (p.endsWith('.user.js')) return true;
   if (p === MANIFEST_FILENAME) return true;
@@ -85,7 +85,7 @@ function isGithubFilePath(p: string): boolean {
 }
 
 // Build the raw.githubusercontent.com URL for a parsed file URL. Caller
-// must have already verified the URL's path is a recognised file shape
+// must have already verified the URL's path is a recognized file shape
 // (see `isGithubFilePath` / `normalizeGithubInput`'s inline check).
 function githubFileUrlToRaw(p: ParsedGithubUrl): string {
   return `https://raw.githubusercontent.com/${p.owner}/${p.repo}/${p.ref}/${p.path}`;
@@ -126,7 +126,7 @@ function parseGithubRepoRoot(input: string): { owner: string; repo: string } | n
 // naming a file: a `/tree/...` (or file-less `/blob/...`) directory URL,
 // or a bare repo root. The repo root needs one API call to resolve its
 // default branch before it can be stored (`normalizeGithubInput`), but
-// recognising it takes none — which is what lets the collection
+// recognizing it takes none — which is what lets the collection
 // dialog classify a location on every keystroke.
 export function isGithubDirInput(input: string): boolean {
   return isGithubDirCollection(input) || parseGithubRepoRoot(input) !== null;

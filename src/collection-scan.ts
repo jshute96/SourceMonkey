@@ -26,7 +26,7 @@ export interface FoundScript {
 // bounded).
 export const MAX_SCAN_DEPTH = 2;
 
-// The one and only filename SourceMonkey recognises as a userscript
+// The one and only filename SourceMonkey recognizes as a userscript
 // manifest. Lives here (not in `directories.ts`) so `github-provider.ts`
 // can import it without forming a runtime cycle with `directories.ts`.
 export const MANIFEST_FILENAME = 'script_manifest.json';

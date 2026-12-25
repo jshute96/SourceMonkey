@@ -430,7 +430,7 @@ export async function checkExistingFiles(
 
 // ---------- Writing ----------
 
-export const COPY_CANCELLED = 'Saving the copy was cancelled';
+export const COPY_CANCELED = 'Saving the copy was canceled';
 
 // How long to wait for one download to finish. A blob of a few hundred
 // KB completes in milliseconds; the budget only matters when Chrome is
@@ -441,7 +441,7 @@ const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 // download each, and return the absolute paths Chrome saved them at.
 //
 // Silent unless Chrome's "Ask where to save each file" setting is on
-// — that preference is honoured regardless of `saveAs: false`, so the
+// — that preference is honored regardless of `saveAs: false`, so the
 // user then sees a Save As box already pointed at our path. Wherever
 // they send it is what comes back here; the caller checks.
 //
@@ -516,7 +516,7 @@ async function downloadOne(relativePath: string, body: Blob, overwrite: boolean)
       if (item) {
         if (item.state === 'complete') return { id, path: locationFsPath(item.filename) };
         if (item.state === 'interrupted') {
-          if (item.error === 'USER_CANCELED') throw new Error(COPY_CANCELLED);
+          if (item.error === 'USER_CANCELED') throw new Error(COPY_CANCELED);
           throw new Error(`Saving ${relativePath} failed: ${item.error ?? 'download interrupted'}`);
         }
         // A file type Chrome wants confirmed before it lands. Not

@@ -1008,7 +1008,7 @@ async function loadRequire(args: LoadRequireArgs): Promise<LoadResult<StoredRequ
   // The server answered 304 against OUR validator, so the copy we hold
   // IS the current one — reuse it whole.
   //
-  // Not merely an optimisation (though it does drop a SHA-256 per
+  // Not merely an optimization (though it does drop a SHA-256 per
   // dependency per manual refresh). Rebuilding from the reconstructed
   // bytes would be wrong: `source` was decoded with a BOM-stripping
   // decoder, so re-encoding it does not reproduce the original bytes

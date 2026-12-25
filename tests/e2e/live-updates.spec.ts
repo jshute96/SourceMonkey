@@ -140,7 +140,7 @@ test.describe('collections page live updates', () => {
     await page.close();
   });
 
-  test('enabled toggles flipped elsewhere grey the row and section', async ({
+  test('enabled toggles flipped elsewhere gray the row and section', async ({
     extensionContext, extensionId, sm,
   }) => {
     scriptsDir.write({
@@ -160,16 +160,16 @@ test.describe('collections page live updates', () => {
     await expect(checkbox).toBeChecked();
     await expect(row).not.toHaveClass(/disabled/);
 
-    // Per-script disable from the SW greys just this row.
+    // Per-script disable from the SW grays just this row.
     await sm.setScriptEnabled(script.id, false);
     await expect(checkbox).not.toBeChecked();
     await expect(row).toHaveClass(/disabled/);
 
-    // Collection-level disable greys the whole section and dims the
+    // Collection-level disable grays the whole section and dims the
     // per-script checkbox, which still works (its value is preserved).
     // The collection's OWN toggle has to follow too — it lives in the
     // section header, and nothing on this page clicked it, so a
-    // greyed-out section under a checked "on" toggle is the state to
+    // grayed-out section under a checked "on" toggle is the state to
     // avoid.
     await sm.setCollectionEnabled(collection!.id, false);
     await expect(section).toHaveClass(/disabled/);
@@ -177,7 +177,7 @@ test.describe('collections page live updates', () => {
     await expect(checkbox).toBeEnabled();
     await expect(sourceCheckbox).not.toBeChecked();
 
-    // And back: re-enabling elsewhere re-checks it and ungreys the row.
+    // And back: re-enabling elsewhere re-checks it and ungrays the row.
     await sm.setCollectionEnabled(collection!.id, true);
     await expect(section).not.toHaveClass(/disabled/);
     await expect(sourceCheckbox).toBeChecked();
@@ -193,7 +193,7 @@ test.describe('collections page live updates', () => {
     // until the next one. A script appearing elsewhere repaints this
     // section; the highlight survives because the repaint reuses the
     // `<tr>` rather than rebuilding it. If rows were ever recreated on
-    // a repaint, the user's what-changed colour would vanish for a
+    // a repaint, the user's what-changed color would vanish for a
     // completely unrelated reason.
     scriptsDir.write({
       relativePath: 'a.user.js',
@@ -235,7 +235,7 @@ test.describe('collections page live updates', () => {
     // Rows survive a refresh now (updated in place, not rebuilt), so the
     // highlights have to be cleared explicitly — a section rebuild used
     // to do it implicitly by throwing the old rows away. Without that,
-    // a row that changed once stays coloured through every later
+    // a row that changed once stays colored through every later
     // refresh and the "what changed" signal stops meaning anything.
     scriptsDir.write({
       relativePath: 'a.user.js',
@@ -265,7 +265,7 @@ test.describe('collections page live updates', () => {
     await expect(rowA).toHaveClass(/row-updated/);
     await expect(rowB).not.toHaveClass(/row-updated/);
 
-    // Now only b changes. a's colour is from the previous refresh and
+    // Now only b changes. a's color is from the previous refresh and
     // has to go.
     scriptsDir.rewriteBody('b.user.js', '/* v2 */\n');
     await refresh.click();
@@ -624,7 +624,7 @@ test.describe('viewer live updates', () => {
     await page.close();
   });
 
-  test('disabling the parent collection elsewhere greys the viewer toggle', async ({
+  test('disabling the parent collection elsewhere grays the viewer toggle', async ({
     extensionContext, extensionId, sm,
   }) => {
     scriptsDir.write({

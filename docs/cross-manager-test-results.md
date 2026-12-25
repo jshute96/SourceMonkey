@@ -114,7 +114,7 @@ stays enforced in an SM-only spec.
   implement `@inject-into` at all. It's a Violentmonkey /
   SourceMonkey header; TM's nearest equivalent is `@sandbox`. VM does
   implement it, so it is held to the same assertions SM is.
-  - TM therefore ignores `@inject-into content` and honours the
+  - TM therefore ignores `@inject-into content` and honors the
     variant's `@grant none`, which by TM's own rules means "run in
     page context". The script then legitimately sees the page's
     globals — a difference in what the header *means*, not a
@@ -139,7 +139,7 @@ stays enforced in an SM-only spec.
       TM and VM; what it says there is a report.
   - **The isolated variant under TM.** Same cause as
     `headers-inject-into/` below: TM has no `@inject-into`, so it
-    honours the `@grant unsafeWindow` and runs `isolated.user.js` in the
+    honors the `@grant unsafeWindow` and runs `isolated.user.js` in the
     page, where the page's globals are visible. VM implements the header
     and is held to the assertion. The example script derives its
     explanation from what it observed, so its log stays true under all

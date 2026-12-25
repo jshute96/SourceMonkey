@@ -374,7 +374,7 @@ export function pickBestIconCandidate(
 function scoreIcon(c: IconCandidate): number {
   let s = 0;
   // Apple touch icons are usually 180px and padded with background
-  // colour — usable but a worse fit at 16x16 than a plain "icon".
+  // color — usable but a worse fit at 16x16 than a plain "icon".
   s += c.rel.includes('apple-touch') ? 20 : 60;
 
   const t = (c.type ?? '').toLowerCase();
@@ -1070,7 +1070,7 @@ export function renderPatternIconInto(
 }
 
 // Tooltip for a script with no site to link to: the inert globe here,
-// and the viewer's greyed-out Open button.
+// and the viewer's grayed-out Open button.
 export const NO_TARGET_LINK_TITLE = 'Unable to extract link to target site';
 
 // One icon's wrapper: a link when there is a URL to open, an inert

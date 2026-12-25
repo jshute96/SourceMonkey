@@ -102,7 +102,7 @@ export function compareVersions(a: string, b: string): -1 | 0 | 1 {
 
 // The prerelease tag a local copy's `@version` carries: `13.2` copied
 // for editing becomes `13.2-local`. Lives here, next to the comparison
-// that has to recognise it — see `versionRelation`.
+// that has to recognize it — see `versionRelation`.
 export const LOCAL_EDIT_TAG = 'local';
 
 // The `@version` a local copy is given: the original with `-local`

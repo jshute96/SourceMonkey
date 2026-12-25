@@ -264,7 +264,7 @@ test.describe('backup import', () => {
     expect((await newRows(page)).map((r) => r.name)).toEqual(['Loose', 'Mine1']);
     expect(await newCollections(page)).toEqual([{ name: `${builtinName} (New)`, off: false }, { name: 'Mine', off: false }]);
     await expect(page.locator(`${IMPORT_DIALOG} #import-new-by-collection`)).toBeChecked();
-    // Picking a collection instead greys the column; picking theirs again.
+    // Picking a collection instead grays the column; picking theirs again.
     await page.locator(`${IMPORT_DIALOG} #import-new-pick`).check();
     expect((await newCollections(page)).map((c) => c.off)).toEqual([true, true]);
     await page.locator(`${IMPORT_DIALOG} #import-new-by-collection`).check();
@@ -319,7 +319,7 @@ test.describe('backup import', () => {
     await expect(page.locator(`${IMPORT_DIALOG} #import-confirm-btn`)).toBeDisabled();
     await expect(page.locator(`${IMPORT_DIALOG} #import-confirm-btn`)).toHaveAttribute('title', 'This import would update zero scripts');
     // Only an existing script, and nothing newer: replacing newer ones
-    // is greyed out, and leaving them is the choice.
+    // is grayed out, and leaving them is the choice.
     await expect(page.locator(`${IMPORT_DIALOG} #import-new`)).toBeHidden();
     await expect(page.locator(`${IMPORT_DIALOG} #import-existing .import-heading`)).toHaveText('Existing scripts with changes (1)');
     await expect(page.locator(`${IMPORT_DIALOG} #import-existing-newer`)).toBeDisabled();
@@ -342,7 +342,7 @@ test.describe('backup import', () => {
     await expect(cell('values')).toHaveClass(/import-off/);
     await chooseImport(page, { existingValues: true });
     expect((await existingRows(page))[0].affected).toBe(true);
-    // Values will change: no longer greyed, and highlighted. Enabled
+    // Values will change: no longer grayed, and highlighted. Enabled
     // differs too, but its option is off.
     await expect(cell('values')).toHaveClass(/import-change/);
     await expect(cell('values')).not.toHaveClass(/import-off/);

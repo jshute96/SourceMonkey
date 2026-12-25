@@ -55,7 +55,7 @@
       table.fields thead tr.side-collection td { font-weight: 600; }
       table.fields thead tr.side-location td { font-size: 12.5px; color: #555; }
       /* When the two differ these rows take only the background tint:
-         the collection name and the path stay in their own colours,
+         the collection name and the path stay in their own colors,
          readable beside the bubble, which keeps its own too. */
       table.fields thead tr.side-collection.differs td.value { color: #222; }
       table.fields thead tr.side-location.differs td.value { color: #555; }
@@ -69,7 +69,7 @@
          narrow as its button. */
       table.fields td.value { width: 45%; overflow-wrap: anywhere; word-break: normal; }
       table.fields .swap-col { width: 1px; padding: 0 0.5em; text-align: center; vertical-align: middle; }
-      /* A row whose two values differ wears the diff's own colours, so
+      /* A row whose two values differ wears the diff's own colors, so
          the table reads as the diff of the header. */
       tr.differs td.value.left { background: var(--diff-del-bg); color: var(--diff-del-fg); }
       tr.differs td.value.right { background: var(--diff-add-bg); color: var(--diff-add-fg); }
@@ -92,7 +92,7 @@
          row draws them (`collectionCell`, script-details.ts). */
       .collection-cell { display: inline-flex; align-items: baseline; gap: 0.5em; min-width: 0; }
       /* Not the type bubble: it is a link too, and keeps its own white
-         text on its own colour, tinted row or not. */
+         text on its own color, tinted row or not. */
       .collection-cell a:not(.collection-type-bubble),
       tr.side-location a { color: inherit; text-decoration: none; }
       .collection-cell a:not(.collection-type-bubble):hover,
@@ -148,7 +148,7 @@
         vertical-align: 1px;
       }
       /* The versions panel's SAME green and DIFFERENT blue; amber for a
-         file only one side has, the colour of "not the same thing"
+         file only one side has, the color of "not the same thing"
          elsewhere on these pages. */
       .chip-same { background: #166534; }
       .chip-different { background: var(--chip-different); }
@@ -248,7 +248,7 @@
          DIFFERENT chip's blue, with a bar down the gutter's edge, on
          each of its rows (the blanks across from it too, side by
          side). In the gutter and not on the lines, so the change's
-         own colours are what the block shows. An inset shadow rather
+         own colors are what the block shows. An inset shadow rather
          than a border: nothing moves. Same specificity as the del/add
          gutter rule above, so this one has to come after it. */
       table.diff tr.current td.num {

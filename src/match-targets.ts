@@ -17,7 +17,7 @@
 
 import { canonicalMatchPatterns } from './url-match.js';
 // Pure regex rewrite, no fetching — imported so the same-directory
-// fallback below points a github-hosted script's neighbour at the
+// fallback below points a github-hosted script's neighbor at the
 // github.com page instead of its raw bytes.
 import { githubRawToBlobUrl } from './github-urls.js';
 
@@ -214,7 +214,7 @@ export function sameDirLinkUrl(pattern: string, scriptUrl: string | undefined): 
 
   const segments = path.split('/').slice(1);
   const filename = segments.pop() ?? '';
-  // A query or fragment means the page is parametrised, not a plain
+  // A query or fragment means the page is parametrized, not a plain
   // file next door — and `?` is legal in a `@match` path glob
   // (`ol.php?type=precip*`), so it has to be rejected explicitly
   // rather than left to the extension check.
@@ -260,7 +260,7 @@ export function sameDirLinkUrl(pattern: string, scriptUrl: string | undefined): 
   }
   // Same reasoning as `collectionClickUrl`: a github collection fetches
   // `raw.githubusercontent.com`, which serves HTML as `text/plain`, so
-  // the raw neighbour of a script is a plaintext dump. Humans clicking
+  // the raw neighbor of a script is a plaintext dump. Humans clicking
   // want the github.com page — the same URL the Location row shows.
   return githubRawToBlobUrl(href) ?? href;
 }
@@ -293,7 +293,7 @@ function decodeSegment(seg: string): string {
 //
 //   - Last segment, `*` at the end with a non-empty literal prefix
 //     (`foo*`, `ol.php?type=precip*`): keep the literal prefix
-//     verbatim. The user is targeting one specific page parametrised
+//     verbatim. The user is targeting one specific page parametrized
 //     on the tail, so the prefix typically is the real URL minus a
 //     fragment and navigating to it works.
 //   - Otherwise (whole-segment wildcard, mid-segment wildcard, or

@@ -59,10 +59,10 @@ interface Pending {
 
 // `unanswered`: the prompt got no answer in time. `failed`: it couldn't
 // be shown, with Chrome's reason.
-// `cancelled`: the user cancelled the prompt (or closed it).
+// `canceled`: the user canceled the prompt (or closed it).
 // `aborted`: the request was aborted while it waited.
 // `too-many`: the script already has `MAX_PROMPTS_PER_SCRIPT` open.
-export type ConnectOutcome = 'allow' | 'deny' | 'cancelled' | 'unanswered' | 'aborted' | 'too-many' | { failed: string };
+export type ConnectOutcome = 'allow' | 'deny' | 'canceled' | 'unanswered' | 'aborted' | 'too-many' | { failed: string };
 
 export const MAX_PROMPTS_PER_SCRIPT = 3;
 
@@ -247,7 +247,7 @@ export async function answerConnect(
     : [];
   for (const settled of entry ? [entry, ...others] : others) {
     pending.delete(pendingKey(settled.scriptId, settled.host));
-    const outcome: ConnectOutcome = choice === 'deny' ? 'deny' : choice === 'cancel' ? 'cancelled' : 'allow';
+    const outcome: ConnectOutcome = choice === 'deny' ? 'deny' : choice === 'cancel' ? 'canceled' : 'allow';
     // "All sites" settles this script's other prompts too; "once" only this one.
     for (const waiter of [...settled.waiters]) waiter(outcome);
     if (how !== 'closed' && settled.windowId !== null) {
@@ -264,7 +264,7 @@ export async function answerConnect(
       : choice === 'once' ? `Allowed this script to connect to ${host} once${where}. The requests waiting on the permission prompt were sent, and the next one asks again.`
         : choice === 'deny' ? `Denied this script connecting to ${host}${where}. Manage permissions on the script's page.`
           : how === 'closed' ? `The permission prompt about connecting to ${host} was closed, which cancels it. The requests waiting on it were blocked, and the next one asks again.`
-            : `Cancelled the permission prompt about connecting to ${host}${where}. The requests waiting on it were blocked, and the next one asks again.`;
+            : `Canceled the permission prompt about connecting to ${host}${where}. The requests waiting on it were blocked, and the next one asks again.`;
   await appendScriptLog(scriptId, {
     level: choice === 'deny' || choice === 'cancel' ? 'warning' : 'info',
     source: 'gm-xhr',

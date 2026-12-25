@@ -637,7 +637,7 @@ individually installed scripts. Two kinds of row, told apart by path:
 
 - **Built-in defaults** — `container:file` ("Scripts from local disk"),
   `container:http` ("Scripts from web"), `container:github` ("Scripts
-  from GitHub"). One per scheme, recognised by this fixed path — never
+  from GitHub"). One per scheme, recognized by this fixed path — never
   by name, so a rename doesn't stop it being the default.
 - **User-created** — `container:<uuid>`, made by the collection dialog
   with a name of the user's choosing.
@@ -900,7 +900,7 @@ Steps 2–4 run concurrently across entries, but with a cap
   serialized, the scan cost a round trip per directory regardless of how
   shallow the tree was. The GitHub half is bounded tighter: those round
   trips are `api.github.com` requests, which are throttled in bursts on
-  top of an hourly quota. Parallelising changes the concurrency, never
+  top of an hourly quota. Parallelizing changes the concurrency, never
   the request count, which is what the quota meters.
 - **Same helper elsewhere**: the update probes (`probeVersions`,
   `runVersionProbes`) use it too, under their own pair — a separate pair
@@ -1609,7 +1609,7 @@ collections page (Add, Edit) and the install page ("New collection…").
 - **Fields**:
   - Name: its placeholder says whether it is required (no location) or
     optional, meaning "the name inferred from the location".
-  - The location, labelled *Directory or manifest* in Add and
+  - The location, labeled *Directory or manifest* in Add and
     *Directory* or *Manifest*, whichever it is, in Edit, where it's
     read-only. Absent where none can be given.
     - A copy button beside it copies it: a local one as a plain path
@@ -1621,7 +1621,7 @@ collections page (Add, Edit) and the install page ("New collection…").
   - **Allow local file overrides** (see
     [local-file-overrides.md](local-file-overrides.md#per-collection-opt-out)).
 - **The Type row** shows the collection bubble the form would produce,
-  in the same colours (and with a tooltip each) the collections page
+  in the same colors (and with a tooltip each) the collections page
   uses:
   - a name and no location → `scripts`;
   - a location we could classify → `file-dir`, `github-manifest`, …;
@@ -1777,7 +1777,7 @@ google-chrome 'chrome-extension://<extension-id>/collections.html?refresh_file=/
   [script-viewer.md](script-viewer.md#preview-mode). Every other value
   opens the collection dialog prefilled, so a directory added this way
   gets a name and a readability check before it exists.
-- Scrubs the param from the URL once it was consumed; a cancelled
+- Scrubs the param from the URL once it was consumed; a canceled
   dialog leaves it in place so the user can edit and retry.
 - `?refresh` / `?refresh_local` are also scrubbed once consumed, so a
   reload after the bootstrap actions doesn't re-fire them.
@@ -1839,7 +1839,7 @@ A [vanished entry](#vanished-entries) is deleted outright — row,
 storage key, Log, `gmval:` values — and the deletion can't be undone.
 Nothing else on the page would say so, so the refresh leaves a
 **tombstone** where the script used to be: the name, size and last
-enabled state, struck through and greyed, with a `Removed` chip where
+enabled state, struck through and grayed, with a `Removed` chip where
 the status would be — the same chip the New / Updated rows wear, since
 a dropped row has no status of its own any more. Its favicon is painted
 too, from the snapshot, so the row is still recognizable at a glance.

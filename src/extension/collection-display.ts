@@ -66,7 +66,7 @@ export function inferCollectionType(path: string): CollectionTypeKey {
 // Fixed human-readable titles for the three built-in default
 // containers. A default is created with this name, and the install
 // page shows it for one that doesn't exist yet. The user can rename the
-// row afterwards; the default is recognised by its path
+// row afterwards; the default is recognized by its path
 // (`containerKind`), not by this text.
 export const CONTAINER_DISPLAY_NAMES: Record<ContainerKind, string> = {
   file: 'Scripts from local disk',
@@ -235,7 +235,7 @@ export function inferDisplayName(path: string): string {
 
   // Strip the protocol prefix uniformly. Raw fs paths have none and
   // pass through; file:// URLs become bare absolute paths, which is
-  // what users typically recognise.
+  // what users typically recognize.
   s = s.replace(/^https?:\/\//i, '').replace(/^file:\/\//i, '');
 
   // Drop a trailing manifest filename so `…/foo/script_manifest.json`

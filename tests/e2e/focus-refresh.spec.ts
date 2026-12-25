@@ -72,9 +72,9 @@ test.describe('focus-triggered refresh', () => {
     await sm.clearUpdateRateLimit();
     await page.bringToFront();
 
-    // Wait on colour AND title together: renderBadge awaits
+    // Wait on color AND title together: renderBadge awaits
     // setBadgeBackgroundColor before setTitle, so a state sampled
-    // between the two carries the new colour with the old title.
+    // between the two carries the new color with the old title.
     await waitForTabState(
       sm,
       tabId,

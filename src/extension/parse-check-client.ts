@@ -19,7 +19,7 @@
 //
 // Fails open like every other leg of this feature (see
 // [docs/parse-check.md]): a sandbox that won't load, a timeout, a
-// verdict in an unrecognised shape, or a throw anywhere in between all
+// verdict in an unrecognized shape, or a throw anywhere in between all
 // resolve to `null` = "couldn't check", never to "didn't parse".
 
 import { buildParseCheckSource } from '../composed-source.js';

@@ -21,7 +21,7 @@ depend on the choice of mode, see [injection.md](injection.md).
   Pristine line numbers and a real devtools file per require — but
   separate entries are separate V8 scripts with separate top-level
   scopes, so `const`/`let`/`class` didn't cross, and recovering them
-  meant statically analysing library collection. See
+  meant statically analyzing library collection. See
   [Why Mode B was replaced](#why-mode-b-was-replaced).
 - **Mode C — eval-per-require (not implemented).** One `{code}` entry,
   but inside it the wrapper `eval`s each require and the main body

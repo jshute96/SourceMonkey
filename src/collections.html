@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="styles.css" />
     <style>
       /* Full-bleed body; the header bar and `.page-body` (styles.css)
-         each centre their own contents on the shared `--page-width`
+         each center their own contents on the shared `--page-width`
          column. */
       body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: 840px; }
       /* Grid layout so a long display name that needs to wrap stays
@@ -259,7 +259,7 @@
       .script-table tr.row-updated td:first-child { box-shadow: inset 3px 0 0 #2b6cb0; }
       .script-table tr.row-failed  td:first-child { box-shadow: inset 3px 0 0 #b00; }
       .script-table tr.row-removed td:first-child { box-shadow: inset 3px 0 0 #9ca3af; }
-      /* What a refresh did to the row, said in words as well as colour.
+      /* What a refresh did to the row, said in words as well as color.
          New / Updated are pseudo-elements rather than real nodes: their
          Status cell is rebuilt from stored state on every repaint, which
          would discard a chip element, while the class lives on the `<tr>`
@@ -288,7 +288,7 @@
          alone in the cell rather than beside a status word. */
       .script-table .chip-removed { background: #9ca3af; margin-left: 0; }
       /* Tombstone: the ghost of a script this refresh dropped. Struck
-         through and greyed, with nothing on it to click — the checkbox
+         through and grayed, with nothing on it to click — the checkbox
          is disabled and the favicon is de-linked in `renderTombstoneRow`.
          Lives in the DOM only: the next refresh clears it and a reload
          never rebuilds it. */
@@ -309,7 +309,7 @@
          census counts — see `renderTombstoneRow`. Same box AND the same
          zeroed checkbox margin: the UA's default margin on an
          `<input type="checkbox">` is what `.toggle` above cancels, and
-         without cancelling it here too the ghost's box sits a few pixels
+         without canceling it here too the ghost's box sits a few pixels
          down and right of every other row's. */
       .toggle-ghost { display: inline-flex; align-items: center; vertical-align: round(calc((1cap - 13px) / 2), 1px); }
       .toggle-ghost input[type="checkbox"] { margin: 0; }

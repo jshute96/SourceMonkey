@@ -331,7 +331,7 @@ and the TM and VM test runs start from an empty manager, but a
 person's own TM or VM does.
 
 Pick the smallest bump that conveys the change (patch for tweaks,
-minor for new behaviour). The values are not user-facing — they only
+minor for new behavior). The values are not user-facing — they only
 exist to gate updates.
 
 ## Testing

@@ -46,7 +46,7 @@ export function isFileUrl(input: string): boolean {
 //   - `container:file` / `container:http` / `container:github` — the
 //     built-in default for each scheme ("Scripts from local disk" /
 //     "…from web" / "…from GitHub"). Created on demand by an install
-//     that targets it; recognised by this fixed path, never by name,
+//     that targets it; recognized by this fixed path, never by name,
 //     so a rename doesn't stop it being the default.
 //   - `container:<uuid>` — a collection the user created.
 export type ContainerKind = 'file' | 'http' | 'github';
@@ -353,7 +353,7 @@ function fetchFileUrlTextXhr(url: string): Promise<string> {
 
 // Service-worker path: fetch() works for file:// URLs when the SW has
 // the matching host permission. `response.ok` is true for file://
-// fetches that succeed (Chrome synthesises status 200); a 404-style
+// fetches that succeed (Chrome synthesizes status 200); a 404-style
 // missing file shows up as a fetch rejection or response.ok === false,
 // not a thrown exception with a specific status code, so we have to
 // inspect both.

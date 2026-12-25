@@ -283,7 +283,7 @@ import type { GmXhrEvent, GmXhrRequestPayload, GmXhrStreamEvent } from '../gm-xh
 import { clearStaleHeaderRules, installOriginRule } from './gm-xhr-headers.js';
 import {
   connectBlockedMessage,
-  connectCancelledMessage,
+  connectCanceledMessage,
   connectDeniedMessage,
   connectPromptFailedMessage,
   connectTooManyPromptsMessage,
@@ -521,7 +521,7 @@ interface SourceMonkeyApi {
   // `probe` mirrors the production signature: `'force'` is what a real
   // Refresh click passes, and several behaviors key off it (upstream
   // version probes, and retrying a refused registration immediately
-  // rather than under the rate limit). Tests modelling a click have to
+  // rather than under the rate limit). Tests modeling a click have to
   // be able to say so.
   updateScript: (
     id: string,
@@ -1436,7 +1436,7 @@ async function markLoadedBefore(tabId: number): Promise<void> {
 //
 // Mechanism: every wrapper already asks the SW `sm:check-pending`
 // before running its body (see the reload fast path), and `skip` is
-// an answer the wrapper already honours. So a skip reload is just a
+// an answer the wrapper already honors. So a skip reload is just a
 // per-tab marker the check-pending handler consults first.
 //
 // Lifecycle, keyed on main-frame commits:
@@ -1492,7 +1492,7 @@ function noDecisionMessage(detail: string | undefined): string {
 }
 
 // How long an armed tab waits for its reload to commit. Well past a
-// live page's commit time, short enough that a cancelled reload can't
+// live page's commit time, short enough that a canceled reload can't
 // poison a Ctrl-R the user makes later.
 const SKIP_SCRIPTS_ARM_TTL_MS = 10_000;
 
@@ -2049,8 +2049,8 @@ const pendingActionClicks = new Map<number, PendingActionClick>();
 // Tabs whose popup a double click took back before it connected, by
 // when. A popup still opening then connects late, and is told to close
 // on arrival.
-const cancelledPopups = new Map<number, number>();
-const CANCELLED_POPUP_TTL_MS = 2000;
+const canceledPopups = new Map<number, number>();
+const CANCELED_POPUP_TTL_MS = 2000;
 
 // Tabs whose popup closed without counting as a second click, by when.
 // Chrome takes a click on the icon while the popup shows, closing it and
@@ -2084,7 +2084,7 @@ function handleActionClick(tab: Pick<chrome.tabs.Tab, 'id' | 'windowId'> | undef
     return;
   }
   // A new popup, which an older double click must not close.
-  if (tabId !== undefined) cancelledPopups.delete(tabId);
+  if (tabId !== undefined) canceledPopups.delete(tabId);
   pendingActionClicks.set(windowId, {
     tabId,
     at: Date.now(),
@@ -2109,7 +2109,7 @@ function actionDoubleClick(windowId: number, pending: PendingActionClick, how: s
 function closeActionPopup(tabId: number): void {
   const ports = popupPorts.get(tabId);
   if (!ports?.size) {
-    cancelledPopups.set(tabId, Date.now());
+    canceledPopups.set(tabId, Date.now());
     return;
   }
   for (const port of ports) postPopupClose(port);
@@ -2498,10 +2498,10 @@ chrome.runtime.onConnect.addListener((port) => {
     popupClosingOnPurpose(tabId);
   });
   // A double click took this popup back while it was still opening.
-  const cancelledAt = cancelledPopups.get(tabId);
-  if (cancelledAt !== undefined) {
-    cancelledPopups.delete(tabId);
-    if (Date.now() - cancelledAt < CANCELLED_POPUP_TTL_MS) postPopupClose(port);
+  const canceledAt = canceledPopups.get(tabId);
+  if (canceledAt !== undefined) {
+    canceledPopups.delete(tabId);
+    if (Date.now() - canceledAt < CANCELED_POPUP_TTL_MS) postPopupClose(port);
   }
   port.onDisconnect.addListener(() => {
     ports.delete(port);
@@ -4084,7 +4084,7 @@ async function handleCheckPending(
     // prefix before the id table has loaded, and a cold SW is woken BY
     // this very navigation — so an un-awaited read would stash the
     // swapped sources under a stray `SourceMonkey/<uuid8>/` folder.
-    // The table is loaded once and memoised, so this resolves
+    // The table is loaded once and memoized, so this resolves
     // immediately on every call but the first.
     await scriptLogLabel(refreshed.id),
   );
@@ -4531,7 +4531,7 @@ async function loadConnectPolicy(
           });
           if (outcome === 'allow') return null;
           if (outcome === 'deny') return connectDeniedMessage(decision.host);
-          if (outcome === 'cancelled') return connectCancelledMessage(decision.host);
+          if (outcome === 'canceled') return connectCanceledMessage(decision.host);
           if (outcome === 'unanswered') return connectUnansweredMessage(decision.host, CONNECT_PROMPT_WAIT_MS);
           // The caller sees the abort for itself and says nothing.
           if (outcome === 'aborted') return gmXhrError('The request was aborted');
@@ -5564,7 +5564,7 @@ function installScriptMessageListener(): void {
         },
         (err) => {
           // Not run: the decision is what keeps it out of an sm-dev
-          // run's tabs and honours a skip; see SKIP_REASON_NO_DECISION.
+          // run's tabs and honors a skip; see SKIP_REASON_NO_DECISION.
           console.info('[SourceMonkey] check-pending handler threw:', err);
           const detail = 'Internal error: SourceMonkey failed while deciding whether to run it. The details are in its service worker console';
           answer({ action: 'skip', reason: SKIP_REASON_NO_DECISION, detail });
@@ -5613,7 +5613,7 @@ function installScriptMessageListener(): void {
       // Deliberately ungated: the payload names a request id, not a
       // script, and those ids are per-call random strings the SW never
       // publishes. A page would have to guess one to cancel a request,
-      // and cancelling a request it can already observe (it shares the
+      // and canceling a request it can already observe (it shares the
       // realm with the script that made it) gains it nothing.
       // `sm:gm-tab-close` is ungated for the same reason.
       const payload = msg as { id?: string };
@@ -6260,7 +6260,7 @@ async function recordScriptReport(
   if (!state) {
     // Bootstrap: sm:start arrived before webNavigation.onCommitted
     // landed (SW cold start, or simple ordering race), or the
-    // wrapper's document was evicted from the per-tab LRU. Synthesise
+    // wrapper's document was evicted from the per-tab LRU. Synthesize
     // a state from the sender; if onCommitted later fires for this
     // same documentId, it'll see the entry via getDocState and merge
     // matches / preserve actual.

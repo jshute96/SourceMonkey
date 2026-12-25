@@ -1,4 +1,4 @@
-// `@exclude`, and the Chrome behaviour the registration path has to
+// `@exclude`, and the Chrome behavior the registration path has to
 // work around: `chrome.userScripts.update` ignores `includeGlobs` /
 // `excludeGlobs` entirely. Only Chrome can say that, so this is e2e.
 
@@ -80,7 +80,7 @@ test.describe('@exclude', () => {
   // Ask Chrome directly, with no SourceMonkey code in the way. If any
   // of this ever changes, `PlacedPatterns` in src/extension/injector.ts can stop
   // re-registering scripts whose globs changed.
-  test('Chrome honours excludeGlobs at register, and ignores them on update', async ({
+  test('Chrome honors excludeGlobs at register, and ignores them on update', async ({
     extensionContext, fixtureServer, getServiceWorker,
   }) => {
     const sw = await getServiceWorker();

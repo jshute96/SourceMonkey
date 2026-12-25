@@ -678,7 +678,7 @@ const TEARDOWN_WAIT_MS = 40_000;
  * kills one stuck ending. One that SIGTERM doesn't end is killed. A
  * browser the run launched is killed too, if it's still running, so
  * a run that died leaves none behind. A run found to have ended
- * already is never signalled, since its pid may be another process's
+ * already is never signaled, since its pid may be another process's
  * by now. Resolves to whether the run has gone. `markup`: as for
  * sendLine.
  */

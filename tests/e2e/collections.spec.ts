@@ -1,7 +1,7 @@
 // Collection lifecycle: add (real file:// scan), refresh (with file
 // rewrite on disk), remove (rows vanish from storage and the page
 // stops being marked). Exercises the directories.ts pipeline end to
-// end, including the unchanged-skip optimisation.
+// end, including the unchanged-skip optimization.
 
 import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';

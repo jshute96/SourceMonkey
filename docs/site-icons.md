@@ -367,7 +367,7 @@ the first one discovered for the host.
 `pickBestIconCandidate` rewards:
 
 - `rel="icon"` / `shortcut icon` over `apple-touch-icon` (Apple
-  touch icons are commonly 180px and padded with background colour);
+  touch icons are commonly 180px and padded with background color);
 - `mask-icon` is dropped entirely — it's a monochrome Safari
   pinned-tab SVG mask and renders as a black silhouette in `<img>`;
 - an empty `data:` href is dropped too, before scoring — it is the

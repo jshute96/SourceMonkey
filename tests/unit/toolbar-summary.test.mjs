@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildPopupView } from '../../dist/extension/popup-view.js';
-import { computeBadge, BADGE_GREEN, BADGE_GREY, BADGE_ORANGE, BADGE_PURPLE, BADGE_RED } from '../../dist/extension/tab-status.js';
+import { computeBadge, BADGE_GREEN, BADGE_GRAY, BADGE_ORANGE, BADGE_PURPLE, BADGE_RED } from '../../dist/extension/tab-status.js';
 import { summarizeToolbar } from '../../dist/extension/toolbar-summary.js';
 
 const URL_ = 'https://example.com/';
@@ -206,13 +206,13 @@ test('a tab that can\'t message SourceMonkey: red, saying so in place of the scr
   assert.equal(s.count, 2);
 });
 
-test('with all scripts off: grey, counting the scripts that would run, and says why', () => {
+test('with all scripts off: gray, counting the scripts that would run, and says why', () => {
   const s = summary({
     st: { documentId: 'd', url: URL_, matches: [], actual: {}, loadMatchIds: [] },
     scripts: [script('a'), script('b'), script('off', { enabled: false })],
     scriptsOff: true,
   });
   assert.deepEqual(lines(s), ['Script injection is off.', '2 scripts skipped on this load.']);
-  assert.equal(s.color, BADGE_GREY);
+  assert.equal(s.color, BADGE_GRAY);
   assert.equal(s.count, 2);
 });

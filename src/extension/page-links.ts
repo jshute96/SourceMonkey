@@ -9,7 +9,7 @@
 // The rules this module exists to keep in one place:
 //   - A link to a named page opens in a NEW tab, never in the tab the
 //     user is reading. Leaving the viewer to look at a collection and
-//     losing the viewer is the behaviour this replaces.
+//     losing the viewer is the behavior this replaces.
 //   - "New tab" means the named one where there already is one: focus
 //     it and tell it where to scroll, instead of opening a second.
 //   - A modified click (Ctrl/Cmd/Shift/middle) is the user overriding

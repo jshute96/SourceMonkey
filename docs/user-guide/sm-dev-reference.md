@@ -877,7 +877,7 @@ Keys:
 - On an empty line, Ctrl-C or Ctrl-D exits, as `exit` does: a run this
   sm-dev started without `--detach` stops, and one it only attached to
   goes on.
-- A running command can't be cancelled. Ctrl-C while one runs prints
+- A running command can't be canceled. Ctrl-C while one runs prints
   a note about that, and a second Ctrl-C exits.
 - Ctrl-Z suspends sm-dev and `fg` resumes it, as in a shell. The run is
   a process of its own, so it keeps going meanwhile.

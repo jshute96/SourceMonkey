@@ -1526,7 +1526,7 @@ function scrollToHashCollectionIfPresent(): void {
 // as the manual Add button — a `.user.js` opens the install page in a
 // new tab, clearing the field again as it goes; anything else opens the
 // create dialog prefilled. The URL is scrubbed
-// once the value was consumed; a cancelled dialog leaves it in place,
+// once the value was consumed; a canceled dialog leaves it in place,
 // so the user can copy/share/edit it.
 async function handleAddParam(raw: string): Promise<void> {
   addInput.value = raw;
@@ -2326,7 +2326,7 @@ function isDeletableCopy(script: ScriptMeta, collectionPath: string | undefined)
 }
 
 // The trash can on a local copy's row. Unlike the other two, this one
-// deletes the file — hence the badged glyph and the red resting colour
+// deletes the file — hence the badged glyph and the red resting color
 // (src/extension/delete-icon.ts). The dialog says so too, names the path, and
 // offers the dependency files that came with it (src/extension/delete-dialog.ts).
 function makeDeleteCopyButton(script: ScriptMeta): HTMLButtonElement {
@@ -2451,7 +2451,7 @@ async function addSuggestedCollection(rawPath: string, name: string): Promise<vo
 //     a new scripts collection.
 // The dialog does its own validation and probing, and only resolves
 // with a collection that now exists. Returns whether the input was
-// consumed — a cancelled dialog leaves the field (and a `?add=` param)
+// consumed — a canceled dialog leaves the field (and a `?add=` param)
 // as it was.
 async function onAddViaDialog(rawPath: string, jump: boolean): Promise<boolean> {
   const text = rawPath.trim();
@@ -2541,7 +2541,7 @@ function jumpToCollection(collectionId: string): void {
 
 // Build an Up or Down arrow button for a collection row. Centralizes
 // the arrow glyph, the visible/announced label, and the click wiring so
-// both buttons stay in lockstep when copy or behaviour changes.
+// both buttons stay in lockstep when copy or behavior changes.
 function makeMoveButton(direction: 'up' | 'down', collectionId: string): HTMLButtonElement {
   const arrow = direction === 'up' ? '↑' : '↓';
   const label = `Move collection ${direction}`;
@@ -3048,7 +3048,7 @@ function classifyChange(
 // there the next time the user looked.
 //
 // So a refresh that drops a script leaves a ghost of it in the row's
-// old place: struck through, greyed, and inert. It lives in the DOM
+// old place: struck through, grayed, and inert. It lives in the DOM
 // only, alongside the other refresh tags: the next refresh clears it,
 // and a reload never rebuilds it.
 //
@@ -3404,7 +3404,7 @@ function applyCollectionEnabledToDom(section: HTMLElement, enabled: boolean): vo
   // The collection's own toggle lives in the section header, outside
   // tbody. `onToggleCollection` arrives with it already flipped by the
   // click, but the watcher does not — without this a collection
-  // disabled from another tab greys the whole section while its toggle
+  // disabled from another tab grays the whole section while its toggle
   // still reads "on".
   const collectionLabel = section.querySelector<HTMLLabelElement>('.collection-toggle');
   const collectionCb = collectionLabel?.querySelector<HTMLInputElement>('input[type="checkbox"]');

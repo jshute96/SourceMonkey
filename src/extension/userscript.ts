@@ -533,7 +533,7 @@ async function rehydrateAfterStorageChange(): Promise<void> {
     );
     return;
   }
-  // Re-read the parent collection too: its enabled state greys the
+  // Re-read the parent collection too: its enabled state grays the
   // Enable toggle and its display name shows in the Collection row, and
   // either can change from the collections page or another tab while
   // this viewer is open. render() reads these from the cached values.
@@ -559,7 +559,7 @@ async function rehydrateAfterStorageChange(): Promise<void> {
   tabsView.applyHash(false);
 }
 
-// Collection-enabled state is needed for greying the toggle. We cache
+// Collection-enabled state is needed for graying the toggle. We cache
 // it so onToggle doesn't have to re-read storage. collectionPath is
 // cached for the same reason — render() builds the absolute filename
 // from it. collectionRow holds the whole StoredCollection (when found)
@@ -1103,7 +1103,7 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
 
 // Remove one copy: the versions table's trash cans, and the one in the
 // controls row for the copy on screen. A local copy's FILE goes too,
-// through the delete dialog; cancelling there leaves it alone.
+// through the delete dialog; canceling there leaves it alone.
 //
 // `rows` are the table's rows, in order, which pick the copy to show
 // next when the one on screen goes; none means there is no next copy.
@@ -1242,7 +1242,7 @@ async function removeCopy(
 // of the page; navigating only moves the `is-current` highlight.
 //
 // A full page load on the new copy anchors on that copy instead —
-// which is the pre-navigation behaviour, and still what a
+// which is the pre-navigation behavior, and still what a
 // middle-click or a link from elsewhere gives.
 // The anchor is an ID, not a frozen copy of the row: the location and
 // identity behind it are re-read from the store on every paint, so a
@@ -1338,7 +1338,7 @@ versionsEl.addEventListener('keydown', (ev: KeyboardEvent) => {
   if (!id) return;
   // Swallowed on the CURRENT row too, where selecting is a no-op:
   // Space on a focused row scrolls the page, and a tab stop that
-  // scrolls when you press the key that activates its neighbours is
+  // scrolls when you press the key that activates its neighbors is
   // a worse answer than one that does nothing.
   ev.preventDefault();
   if (id === scriptId) return;
@@ -1596,7 +1596,7 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
   // Move picker's targets and the enable toggle's sweep — and after an
   // in-page switch to a different-URL copy that is not the anchor. Both
   // read this second lookup, so neither can end up describing the wrong
-  // script's neighbours.
+  // script's neighbors.
   //
   // The extra `findRelatedVersions` is a scan of a snapshot already in
   // hand, not a second store read, and it is skipped in the ordinary
@@ -1624,7 +1624,7 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
       // rest of the batch — the other rows and the page's own toggle —
       // before the write, so the whole set moves at once.
       paintEnabledOptimistically(changes);
-      // The checkbox stays grey until the repaint below, so the line
+      // The checkbox stays gray until the repaint below, so the line
       // covers both.
       const timer = startPhaseTimer('versions table enable');
       let failure: unknown;
@@ -1851,7 +1851,7 @@ function focusedPanelRowId(): string | undefined {
 
 // Put focus back on the row for `id` after a rebuild. Silently does
 // nothing when that row is gone — the copy was removed — because there
-// is nowhere equivalent to send focus and stealing it to a neighbour
+// is nowhere equivalent to send focus and stealing it to a neighbor
 // would be worse than letting it fall back.
 function restoreRowFocus(id: string | undefined): boolean {
   if (!id) return false;
@@ -1886,7 +1886,7 @@ function claimPendingRowFocus(): void {
 //
 // Deliberately NOT reusing this page's own `currentLogLevel` /
 // `currentRejection` for the current row: those track one script, and
-// a cell that agreed with the page for one row while every neighbour
+// a cell that agreed with the page for one row while every neighbor
 // came from a different read would be the drift this shares a helper
 // to avoid.
 async function relatedStatuses(
@@ -2035,7 +2035,7 @@ let relatedVersionsMessage = '';
 // A repaint the panel owes to a storage echo, held back while the user
 // is working a control that a rebuild would destroy.
 //
-// The install-offer section's collection dropdown — labelled *Into*,
+// The install-offer section's collection dropdown — labeled *Into*,
 // the panel's copy of the callout's "Install into" — is a native
 // `<select>`: its
 // popup is drawn by the browser and dies with the element. A rebuild
@@ -2097,7 +2097,7 @@ versionsEl.addEventListener('change', () => flushDeferredPanelPaint());
 
 // `focusout` fires BEFORE focus lands on the next element, so the check
 // is deferred a task — reading `activeElement` synchronously here would
-// see `body` and repaint out from under a click still travelling to a
+// see `body` and repaint out from under a click still traveling to a
 // sibling control.
 versionsEl.addEventListener('focusout', () => {
   setTimeout(() => {
@@ -2148,7 +2148,7 @@ function storedTabs(script: StoredScript): CodeTab[] {
   // start line, so the segments are the ones the registered entry's
   // source map was built from.
   //
-  // Memoised: this concatenates every `@require` body with the script
+  // Memoized: this concatenates every `@require` body with the script
   // to find the offsets, then discards the text. Renders fire on any
   // `script:*` storage mutation, and a script with a couple of MB of
   // libraries would redo that work behind unrelated events. The
@@ -2657,7 +2657,7 @@ function syntaxErrorOutcome(): string {
   // `previewInstalledStatus` is the question `wireInstallButtons`
   // already answered — is there a row at this location? — rather than
   // which button it put on screen. Those came apart once the header
-  // buttons started standing down in favour of the table: a copy can
+  // buttons started standing down in favor of the table: a copy can
   // exist here while Update is deliberately hidden, and calling that
   // an install would be wrong. It degrades the same way the old proxy
   // did: null until the wiring runs, so an unwired preview describes
@@ -3170,7 +3170,7 @@ async function doInstall(
 // The controls row's Open link: the script's first `@match` site, the
 // same page the collections page's site icon opens. A pattern that
 // names no site falls back to the page beside the script, as the Match
-// rows do (`sameDirLinkUrl`). With neither, it is greyed out.
+// rows do (`sameDirLinkUrl`). With neither, it is grayed out.
 function paintOpenTarget(script: StoredScript): void {
   const url = representativeMatch(script.matching)?.linkUrl
     ?? firstNonNull(script.matching.matches, (m) => sameDirLinkUrl(m, script.fileUrl));
@@ -4446,7 +4446,7 @@ function downloadLogFile(csv: string, filename: string): void {
 
 // ---------- Toolbar action feedback ----------
 //
-// Save and Copy each report their outcome by briefly relabelling their
+// Save and Copy each report their outcome by briefly relabeling their
 // own button. Both are held in module state rather than on the element
 // because the pane repaints whenever a log entry arrives — an entry
 // landing in the second after a click would otherwise replace the
@@ -4532,7 +4532,7 @@ async function onClearLog(): Promise<void> {
   await clearScriptLog(scriptId);
   // Drop any outcome Save/Copy are still reporting: it is about a log
   // that no longer exists, and the repaint below disables those
-  // buttons — a greyed-out "Copied" reads as a broken control.
+  // buttons — a grayed-out "Copied" reads as a broken control.
   reportLogAction('save', null);
   reportLogAction('copy', null);
   // Paint the empty state ourselves rather than waiting for the

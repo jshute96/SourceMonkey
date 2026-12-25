@@ -72,7 +72,7 @@ test('computeLogIds: assignment is stable across calls with same input', () => {
 test('computeLogIds: a URL relativePath contributes its decoded filename', () => {
   // Scripts installed from the web store the full URL. The log ID is
   // what the user reads in the viewer and in SW console lines, so it
-  // gets the filename a human would recognise — no `%20`, no query.
+  // gets the filename a human would recognize — no `%20`, no query.
   const m = computeLogIds([
     { id: 'a', relativePath: 'https://update.greasyfork.org/scripts/1/My%20Script.user.js?v=2' },
   ]);

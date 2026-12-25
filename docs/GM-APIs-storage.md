@@ -603,7 +603,7 @@ throwing.
   That is the case where copying-twice actually breaks the value
   rather than just duplicating it. They were previously lost
   silently in the async flush.
-- **`toJSON` is still honoured** for anything without a tag, in the
+- **`toJSON` is still honored** for anything without a tag, in the
   same position `JSON.stringify` would call it.
 - **Encoding happens at `set` time**, so an unstorable value throws
   at the `GM_setValue` call site instead of vanishing in the async

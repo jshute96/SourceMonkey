@@ -42,7 +42,7 @@
                       two arrows, one each way, the same width so their
                       ends line up.
 
-     Colour comes from `currentColor`, so a button's own `color` (and
+     Color comes from `currentColor`, so a button's own `color` (and
      its hover) drives the glyph.
 
      OPTICAL SIZING — read before editing a path or a stroke width.
@@ -57,7 +57,7 @@
        (1.9/... , 1.95/.9, 1.667*1.05, 1.825*.959). Change a stroke
        width and you break that unless you change k with it.
      - #sm-refresh translates by -13, not -12: Feather's rotate-cw is
-       drawn a unit right of centre, and this puts it back. It is not
+       drawn a unit right of center, and this puts it back. It is not
        a typo.
      - #sm-copy and #sm-check are deliberately outside this: they
        stroke at 2.0 in the 14px copy button. That button sits beside

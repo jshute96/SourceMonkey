@@ -171,7 +171,7 @@ jobs:
         run: node scripts/ci-flaky-summary.mjs reports
 
       # Traces of the tests that were retried. `always()` uploads them even
-      # when the job ran out of time, which counts as cancelled.
+      # when the job ran out of time, which GitHub counts as `cancelled`.
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:

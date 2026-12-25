@@ -153,7 +153,7 @@ function runDialog(
 
   // The dialog opens on the collection the script is already in, so
   // Move starts with nothing to do and a move takes a deliberate pick.
-  // No message with it: the entry says *(current)* and the greyed
+  // No message with it: the entry says *(current)* and the grayed
   // button says the rest, where red text on open would read as a
   // failure. Same predicate as the install page's offer section.
   //
@@ -191,7 +191,7 @@ function runDialog(
       const choice = selectedInstallChoice(select, options);
       let target: InstallTarget;
       if ('newCollection' in choice) {
-        // Stacked on top of this one, deliberately: cancelling the
+        // Stacked on top of this one, deliberately: canceling the
         // create returns the user to the choice they were making,
         // rather than dropping the whole move.
         const outcome = await openCollectionDialog({

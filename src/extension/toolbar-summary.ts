@@ -14,7 +14,7 @@ import {
 import { TAB_NO_MESSAGING_HEADING } from './tab-messaging.js';
 import {
   BADGE_GREEN,
-  BADGE_GREY,
+  BADGE_GRAY,
   BADGE_ORANGE,
   BADGE_PURPLE,
   BADGE_RED,
@@ -74,7 +74,7 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
   const anyBadged = rows.some((r) => r.status !== null && r.status !== 'NOT_RUN');
 
   const lines: string[] = [];
-  // First on every page: it's why the badge is grey wherever scripts
+  // First on every page: it's why the badge is gray wherever scripts
   // would have run.
   if (view.scriptsOff) lines.push(SCRIPTS_OFF_HEADING);
   if (!view.injectable) lines.push(POPUP_NOT_INJECTABLE);
@@ -104,7 +104,7 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
     if (skipped > 0) lines.push(`${scripts(skipped)} skipped on this load.`);
   }
 
-  // Red, purple, orange or grey, the first that applies, else green.
+  // Red, purple, orange or gray, the first that applies, else green.
   // Warnings have none: a header warning would otherwise keep the badge
   // off green for good.
   let color: string | null = null;
@@ -112,9 +112,9 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
     if (errors + rejected + invalid > 0 || view.userScriptsDisabled || view.noMessaging) color = BADGE_RED;
     else if (updated + added + removed + untracked > 0) color = BADGE_PURPLE;
     else if (missing + unexpected > 0) color = BADGE_ORANGE;
-    // Grey says nothing ran: not for a tab where some scripts were kept
+    // Gray says nothing ran: not for a tab where some scripts were kept
     // out (an sm-dev claim) and the rest ran.
-    else if (skipped > 0 && running === 0) color = BADGE_GREY;
+    else if (skipped > 0 && running === 0) color = BADGE_GRAY;
     else color = BADGE_GREEN;
   }
 

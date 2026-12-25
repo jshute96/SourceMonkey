@@ -315,7 +315,7 @@ Added by the popup's view (details in
   - Ones disabled or removed since that never started don't.
   - In a tab an sm-dev run controls, the scripts its claim kept out
     don't (`countsOnBadge`).
-- **Color** — red, purple, orange or grey, the first whose line
+- **Color** — red, purple, orange or gray, the first whose line
   applies, else green.
 - **No badge** — when no script has a status here, or on a page
   scripts can't run on (any scheme besides `http`, `https`, `file`,
@@ -351,7 +351,7 @@ Click for details. Double-click for collections.
 | `N expected scripts are not running.` | `MISSING` | orange `#f57c00` |
 | `N unexpected scripts are running.` | `UNEXPECTED` | orange |
 | `N scripts have warnings.` | Running with a warning (see [status-popup.md](status-popup.md#warnings)) | none |
-| `N scripts skipped on this load.` | `NOT_LOADED`, including scripts the global switch keeps out | grey `#757575`, if no script is running |
+| `N scripts skipped on this load.` | `NOT_LOADED`, including scripts the global switch keeps out | gray `#757575`, if no script is running |
 | `User scripts are not allowed.` (alone, or after `Script injection is off.`) | A page loaded while user scripts were disabled, while they still are | red |
 | `SourceMonkey can't reach this tab's scripts.` (alone, or after `Script injection is off.`) | The tab's isolated world can't message SourceMonkey (`noMessaging`; see "A tab with no messaging" in [injection.md](injection.md#no-decision)) | red |
 
@@ -361,7 +361,7 @@ Click for details. Double-click for collections.
 - A manual script ([manual-scripts.md](manual-scripts.md)) counts once
   it has run, like any other. Before that it has no line: not run is
   its normal state, and a page can match many.
-- Grey says nothing ran on purpose. In a tab an sm-dev run controls,
+- Gray says nothing ran on purpose. In a tab an sm-dev run controls,
   where its claim kept some scripts out and the rest ran, it stays
   green.
 - Purple also flashes briefly while an update lands (see
@@ -435,7 +435,7 @@ Its per-script menus have two narrower forms:
 
 - **Mechanism** — on a reload, every wrapper asks the SW
   `sm:check-pending` before running its body, and `skip` is an answer
-  it already honours (see
+  it already honors (see
   [injection.md](injection.md#smcheck-pending-handler)). A skip
   reload is a per-tab marker that handler consults first, ahead of
   the reload fast path (which isn't set up for a skip reload).
@@ -460,7 +460,7 @@ Its per-script menus have two narrower forms:
 - **Badge:** `updateTabMatches` stamps `scriptsSkipped` (or
   `skipOnly` / `skipWithout`) on the fresh document's `TabMatchState` (persisted, so the badge survives a SW
   restart); a bfcache return keeps it while the document is still in
-  the per-tab LRU. Its scripts are `NOT_LOADED`, in grey.
+  the per-tab LRU. Its scripts are `NOT_LOADED`, in gray.
 - **Log:** each wrapper's `sm:abandoned` lands on its script's Log
   as `info` (not `warning`, the level for any other skip) with the
   reason `reload with no userscripts`, `reload with only another
@@ -545,7 +545,7 @@ key state by `documentId`:
   and start a fresh expected set from this URL's matches.
 - **Bootstrap race** — if a `sm:*` arrives before
   `webNavigation.onCommitted` has set the tab state (cold SW start or
-  pure ordering race), the SW synthesises state from `sender.url` and
+  pure ordering race), the SW synthesizes state from `sender.url` and
   `sender.documentId`. A follow-up `onCommitted` for the same
   documentId will hit the same record and preserve `actual`.
 - **Errors are sticky** for the same script ID on the same document —

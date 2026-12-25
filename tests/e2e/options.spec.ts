@@ -181,7 +181,7 @@ test.describe('collections page', () => {
     expect(await sm.getCollections()).toHaveLength(0);
     await expect(page.locator('section.collection')).toHaveCount(0);
 
-    // A cancelled dialog leaves `add` in the URL so the user can
+    // A canceled dialog leaves `add` in the URL so the user can
     // edit/retry/reload.
     await expect.poll(() => page.evaluate(() => location.search))
       .toContain('add');

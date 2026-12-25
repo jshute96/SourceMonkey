@@ -16,7 +16,7 @@ import {
   isGithubAuthUrl,
 } from '../../dist/github-auth.js';
 
-test('isGithubAuthUrl recognises the two GitHub hosts the extension fetches from', () => {
+test('isGithubAuthUrl recognizes the two GitHub hosts the extension fetches from', () => {
   // api.github.com — repo metadata + Contents API.
   assert.equal(isGithubAuthUrl('https://api.github.com/repos/foo/bar'), true);
   // raw.githubusercontent.com — what blob URLs are rewritten to.
@@ -93,13 +93,13 @@ test('githubTokenLogSuffix annotates GitHub collection URLs only when a token is
   }
 });
 
-test('isGithubAuthInUseForCollection recognises github.com collection paths even when the fetch goes via api/raw', () => {
+test('isGithubAuthInUseForCollection recognizes github.com collection paths even when the fetch goes via api/raw', () => {
   _setGithubAuthTokenForTests('ghp_x');
   try {
     // The github-dir collection's stored URL is a github.com page URL —
     // not authed for direct fetch (we don't fetch HTML pages), but the
     // refresh underneath uses authed api.github.com + raw calls. The
-    // for-collection predicate has to recognise the page URL too.
+    // for-collection predicate has to recognize the page URL too.
     assert.equal(
       isGithubAuthInUseForCollection('https://github.com/foo/bar/tree/main/dir'),
       true,

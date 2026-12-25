@@ -250,7 +250,7 @@
      Appended from this world, the element is checked against this
      world's CSP instead of the page's, so a strict page CSP doesn't
      drop the style, as in TM. The event's target is the parent and its
-     `relatedTarget` the new element; cancelling it tells the runtime
+     `relatedTarget` the new element; canceling it tells the runtime
      we did the insert. This world's `appendChild` is out of the page's
      reach, and the event's name carries the channel key, so the page
      can't send it to get the same exemption for an element of its own.
@@ -340,7 +340,7 @@
 
   document.addEventListener(SYNC_EVENT, function (ev) {
     try {
-      /* The receipt: the sender holds and resends what nobody cancelled
+      /* The receipt: the sender holds and resends what nobody canceled
          (see Timing, above). Every event, whatever its type, so the
          receipt says only that the bridge is in, which READY_MARKER
          says anyway. */

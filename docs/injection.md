@@ -364,10 +364,10 @@ and testing against real Chrome adds the part the contract doesn't say.
 - **An updated registration moves to the END** of Chrome's set, in
   batch order. See [Ordering](#ordering).
 
-Only the glob behaviour has a live probe
+Only the glob behavior has a live probe
 (`tests/e2e/exclude-globs.spec.ts`). The `matches` and ordering
-behaviours were measured against Chrome when they were first relied on,
-and today are only *modelled* by the fake in
+behaviors were measured against Chrome when they were first relied on,
+and today are only *modeled* by the fake in
 `tests/unit/injector.test.mjs` — a fake encodes the assumption, it does
 not re-establish it. Probes for those two are filed in
 [TODO.md](../TODO.md).
@@ -1195,7 +1195,7 @@ gets the install's key: see
   and cannot drive a MAIN-world script scoped to some other site.
 - `sm:gm-xhr-abort`, `sm:gm-tab-close` and `sm:gm-download-abort` are
   deliberately ungated: they name a per-call random request id, not a
-  script, and cancelling a request the page can already observe gains
+  script, and canceling a request the page can already observe gains
   it nothing.
 - Everything script-scoped goes through the gate, including the
   handlers that used to refuse a bridge-relayed request outright —
@@ -1284,7 +1284,7 @@ world in that case, and so do we:
   - The page can send the announcement too. That only keeps the
     fallback off, and a page that can send it isn't one that needs it.
 - **Running them.** `runBlockedMainScripts` in `background.ts` finds the
-  MAIN-world scripts that match the document (honouring `@noframes`,
+  MAIN-world scripts that match the document (honoring `@noframes`,
   sm-dev claims, and leaving out any Chrome refused to register) and
   injects each into it with
   `chrome.userScripts.execute`, built as a registration of the same
@@ -2327,7 +2327,7 @@ verdict outstanding a body with a syntax error reads as `ok`. So the
 new body IS handed over, and it throws in the page instead of the
 previous version quietly continuing to run.
 
-- **That is the intended behaviour.** The check has always been allowed
+- **That is the intended behavior.** The check has always been allowed
   to fail open (no offscreen document, sandbox unavailable → the row
   stays `ok`), and this is the same state for a shorter time.
 - **It is reported, but not by the seal entry.** The seal rides on the
@@ -2429,7 +2429,7 @@ listeners, then arms **both** gates at once — see
 When the wrapper can't get a decision, the script does **not** run.
 
 - The decision is what keeps scripts out of an sm-dev run's tabs (and
-  a run's own scripts out of every other tab), honours "Reload page
+  a run's own scripts out of every other tab), honors "Reload page
   with no userscripts", and checks a `.tld` rule exactly. Running
   without it would undo each of those.
 - "No decision" covers:

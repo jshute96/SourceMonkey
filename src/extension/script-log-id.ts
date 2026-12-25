@@ -7,7 +7,7 @@
 // basename apart, and never shifts when other scripts come and go.
 //
 // A script with no number yet (one just added, before the service
-// worker numbers it, or one in an sm-dev test collection) is labelled
+// worker numbers it, or one in an sm-dev test collection) is labeled
 // by its basename alone, or `#1`, `#2`, ... among other unnumbered
 // scripts sharing it.
 //

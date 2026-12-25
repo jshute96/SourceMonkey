@@ -171,7 +171,7 @@ test.describe('toolbar popup', () => {
     await expect(popup.locator('.row', { hasText: 'Alpha' }).locator('.pill')).toHaveText('Running');
     await expect(popup.locator('.row', { hasText: 'Alpha' }).locator('.pill')).toHaveAttribute('title', /Running on this page\nClick to open the script log\./);
     await expect(popup.locator('.row', { hasText: 'Beta' }).locator('.pill')).toHaveCount(0);
-    // A disabled script's per-script reloads are greyed; an active one's aren't.
+    // A disabled script's per-script reloads are grayed; an active one's aren't.
     await popup.locator('.row', { hasText: 'Beta' }).locator('button.more-menu').click();
     await expect(popup.getByRole('menuitem', { name: 'Reload page with only this script' })).toBeDisabled();
     await expect(popup.getByRole('menuitem', { name: 'Reload page without this script' })).toBeDisabled();
@@ -228,7 +228,7 @@ test.describe('toolbar popup', () => {
     const order = () => popup.locator('.row .script-name').allTextContents();
     const before = await order();
     // Disable Alpha: it stays where it is (the layout holds while the
-    // popup is open), greyed, still running until a reload.
+    // popup is open), grayed, still running until a reload.
     const alphaBox = popup.locator('.row', { hasText: 'Alpha' }).locator('input[type="checkbox"]');
     const boxTop = async () => (await alphaBox.boundingBox())?.y;
     const topBefore = await boxTop();
@@ -478,7 +478,7 @@ test.describe('toolbar popup', () => {
     await page.close();
   });
 
-  test('a disabled collection\'s group comes last, its scripts greyed', async ({
+  test('a disabled collection\'s group comes last, its scripts grayed', async ({
     extensionContext, fixtureServer, sm, getServiceWorker, extensionId,
   }) => {
     const { b } = await twoCollections(sm, fixtureServer.baseUrl);

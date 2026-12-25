@@ -60,7 +60,7 @@ function record(overrides = {}) {
   return { id: `D${fakeIds++}`, ...fields(), ...overrides };
 }
 
-// A process that stays up until signalled, standing in for a run.
+// A process that stays up until signaled, standing in for a run.
 async function sleeper() {
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
   await new Promise((r) => child.on('spawn', r));
@@ -182,7 +182,7 @@ test('a record whose process has gone is dropped', async () => {
   assert.ok(!(await readdir(RUNS_DIR)).includes(`${stale.id}.json`));
 });
 
-test('a record whose socket nothing listens on is gone, and its pid is never signalled', async () => {
+test('a record whose socket nothing listens on is gone, and its pid is never signaled', async () => {
   // A live process holding the dead run's pid, as after pid reuse.
   const child = await sleeper();
   try {

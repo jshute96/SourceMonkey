@@ -108,10 +108,10 @@ test.describe('log export', () => {
     await page.close();
   });
 
-  test('Cancelling the save dialog writes nothing', async ({
+  test('Canceling the save dialog writes nothing', async ({
     extensionContext, extensionId, sm,
   }) => {
-    // The branch that matters most: a cancelled dialog must not fall
+    // The branch that matters most: a canceled dialog must not fall
     // through to the download path, which would drop the file the user
     // just declined into their downloads folder.
     const scriptId = await installWithLog(sm);

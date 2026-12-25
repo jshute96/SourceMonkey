@@ -507,7 +507,7 @@ async function fetchFileBytesFetch(
   }
   // `status === 0` is normal for a successful file:// read. A non-ok
   // status is NOT reported as an HTTP error: a `file:` URL has no HTTP
-  // layer, and whatever status this leg's `fetch` synthesises means the
+  // layer, and whatever status this leg's `fetch` synthesizes means the
   // same thing the XHR leg's `onerror` does — the file wouldn't read.
   // Reporting it as `HTTP <n>` would make the two legs describe one
   // situation differently, which is what the corpus validator's fetch

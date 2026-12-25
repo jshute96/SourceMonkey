@@ -172,7 +172,7 @@ export interface OriginalPosition {
 // line 1 (the wrap head), each `// @require` marker line, each `;` ASI
 // guard between requires, and the closing `});`. They are ours, not
 // the user's, so leaving them unmapped is correct — the caller drops
-// the link rather than pointing at a neighbouring line.
+// the link rather than pointing at a neighboring line.
 export function lookupGeneratedLine(
   segments: readonly MappedSegment[],
   generatedLine: number,

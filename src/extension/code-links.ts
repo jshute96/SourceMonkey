@@ -46,7 +46,7 @@ export function openInNewTabAnchor(
 // Post-Prism walk over the highlighted code: replace eligible text
 // runs with anchors. Two passes:
 //
-//   1. Metadata blocks are recognised as `.token.userscript-header`
+//   1. Metadata blocks are recognized as `.token.userscript-header`
 //      spans by the Prism grammar extension in `userscript.ts`; inside
 //      each, the `@tag` is a `.header-tag-name` span and its value is a
 //      `.header-tag-value` span. For tags we know how to linkify
@@ -60,7 +60,7 @@ export function openInNewTabAnchor(
 //
 // Driving the header detection off the Prism token class (rather
 // than line-shape matching) means a single-line string literal like
-// `"// ==UserScript=="` can't trick the linkifier — Prism tokenises
+// `"// ==UserScript=="` can't trick the linkifier — Prism tokenizes
 // it as a string, not as our header block. A multi-line template
 // literal that contains BOTH markers can still be picked up because
 // our pattern is inserted before `string`/template tokens; in

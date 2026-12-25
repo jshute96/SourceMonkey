@@ -97,7 +97,7 @@ export interface CollectionDialogOutcome {
 // The hint under the local-overrides option, by why it does or doesn't
 // apply. The option is shown for every collection so the dialog's
 // shape doesn't shift with the type; where it can't act, the hint says
-// why instead of leaving a greyed box to wonder about.
+// why instead of leaving a grayed box to wonder about.
 const LOCAL_FILES_HINT =
   'Load local versions of @require and @resource files found in the ' +
   'script or collection directories, or in the global search path';
@@ -113,7 +113,7 @@ const EMPTY_LOCATION_WARNING =
   'No .user.js files found. Click Create to add this collection anyway.';
 
 // Bubble keys that are states of the form rather than collection kinds.
-// Both get their own colour in styles.css.
+// Both get their own color in styles.css.
 const INVALID_BUBBLE_KEY = 'invalid';
 const CHECKING_BUBBLE_KEY = 'checking';
 

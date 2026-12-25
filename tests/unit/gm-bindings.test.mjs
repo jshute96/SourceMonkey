@@ -145,7 +145,7 @@ test('emitGmBindings: GM_getResourceURL routes to reg.gm.resource.getUrl', () =>
 
 test('emitGmBindings: resource.init emitted in js when resources are declared', () => {
   // In `js`, not `prelude`: `js` is what buildSwapEvalBody prepends,
-  // so a hot-swapped script gets its resource box initialised too.
+  // so a hot-swapped script gets its resource box initialized too.
   const out = emitGmBindings(['GM_getResourceText'], makeInfo({
     grants: ['GM_getResourceText'],
     resources: { myCss: { b64: 'YQ==', ct: 'text/css' } },

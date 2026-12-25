@@ -87,7 +87,7 @@ test('versionRelation: a missing @version on either side is unknown', () => {
   assert.equal(versionRelation('1.0', '  '), 'unknown');
 });
 
-test('localEditVersion: a plain -local append, recognised afterwards', () => {
+test('localEditVersion: a plain -local append, recognized afterwards', () => {
   assert.equal(localEditVersion('13.2'), '13.2-local');
   assert.equal(localEditVersion(' 1.0-beta '), '1.0-beta-local');
   assert.ok(isLocalEditVersion('13.2-local'));

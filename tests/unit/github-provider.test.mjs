@@ -71,7 +71,7 @@ test('parseGithubUrl returns null for non-github URLs and bare repo URLs', () =>
 
 // ---------- isGithubDirCollection ----------
 
-test('isGithubDirCollection recognises directory URLs and rejects file URLs', () => {
+test('isGithubDirCollection recognizes directory URLs and rejects file URLs', () => {
   // Canonical: /tree/<ref>/<dir>
   assert.equal(isGithubDirCollection('https://github.com/foo/bar/tree/main/dir'), true);
   // Repo-root-at-ref.
@@ -82,7 +82,7 @@ test('isGithubDirCollection recognises directory URLs and rejects file URLs', ()
   // these to raw before they reach the collection-kind dispatch.
   assert.equal(isGithubDirCollection('https://github.com/foo/bar/blob/main/a.user.js'), false);
   assert.equal(isGithubDirCollection('https://github.com/foo/bar/blob/main/script_manifest.json'), false);
-  // An arbitrary `.json` file is NOT a recognised manifest filename, so
+  // An arbitrary `.json` file is NOT a recognized manifest filename, so
   // it's treated as a directory (a later scan attempt will surface the
   // mismatch). The fixed manifest filename is the only one we honor.
   assert.equal(isGithubDirCollection('https://github.com/foo/bar/blob/main/other.json'), true);
@@ -100,7 +100,7 @@ test('normalizeGithubInput rewrites github blob URLs of .user.js / script_manife
   );
   // Manifest files get the same treatment — the user shouldn't have to
   // hand-edit the URL to point at raw.githubusercontent.com. Only the
-  // fixed `script_manifest.json` basename is recognised; arbitrary
+  // fixed `script_manifest.json` basename is recognized; arbitrary
   // .json files are left alone.
   assert.equal(
     await normalizeGithubInput('https://github.com/foo/bar/blob/main/script_manifest.json'),
@@ -116,7 +116,7 @@ test('normalizeGithubInput rewrites github blob URLs of .user.js / script_manife
     'https://raw.githubusercontent.com/foo/bar/main/a.user.js',
   );
   // A blob URL of an arbitrary .json file is NOT rewritten — it's not
-  // a recognised file shape, so it falls through and downstream
+  // a recognized file shape, so it falls through and downstream
   // classification treats it as a github directory collection.
   assert.equal(
     await normalizeGithubInput('https://github.com/foo/bar/blob/main/other.json'),

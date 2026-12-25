@@ -9,7 +9,7 @@ import { ScriptsDir, renderUserscript } from '../fixtures/scripts-dir';
 import { bridgeSend } from '../fixtures/bridge-forge';
 import { activeTabId, allScripts, hasBadgeColor, waitForTabState, type SmApi } from '../fixtures/sw-api';
 
-const GREY = '#757575';
+const GRAY = '#757575';
 const GREEN = '#2e7d32';
 
 test.describe('sm-dev tab claims', () => {
@@ -134,7 +134,7 @@ test.describe('sm-dev tab claims', () => {
     await sm.claimTab(tabId, 'R1', 60_000);
     await sm.setTabScriptsOff(tabId, true);
     await page.reload();
-    await waitForTabState(sm, tabId, (s) => s.rows.includes('Allowed | NOT_LOADED') && hasBadgeColor(s, GREY), 'all not loaded');
+    await waitForTabState(sm, tabId, (s) => s.rows.includes('Allowed | NOT_LOADED') && hasBadgeColor(s, GRAY), 'all not loaded');
     expect(await ran(page, 'allowed')).toBeNull();
   });
 
@@ -148,7 +148,7 @@ test.describe('sm-dev tab claims', () => {
     await sm.releaseRun('R1');
     expect(await sm.renewRun('R1', 60_000, [{ tabId }, { tabId: 999_999 }])).toBe(1);
     await page.reload();
-    await waitForTabState(sm, tabId, (s) => hasBadgeColor(s, GREY), 'grey again');
+    await waitForTabState(sm, tabId, (s) => hasBadgeColor(s, GRAY), 'gray again');
     expect(await ran(page, 'kept')).toBeNull();
   });
 

@@ -136,12 +136,12 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     await choose(await prompted, 'cancel');
-    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /permission prompt for connecting to 127\.0\.0\.1 was cancelled/);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /permission prompt for connecting to 127\.0\.0\.1 was canceled/);
 
     prompted = promptWindow(extensionContext);
     await page.reload();
     await (await prompted).close();
-    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /was cancelled/);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /was canceled/);
 
     // Nothing was kept: the next load asks again. Allow once lets that
     // request go, and keeps nothing either.
@@ -157,7 +157,7 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     const messages = (await sm.getScriptLog(scriptId)).filter((e) => e.source === 'gm-xhr').map((e) => `${e.level}: ${e.message}`);
     expect(messages).toEqual([
       `info: Opened permission request window for connection to 127.0.0.1 (GET ${dataServer.baseUrl}/x)`,
-      'warning: Cancelled the permission prompt about connecting to 127.0.0.1. The requests waiting on it were blocked, and the next one asks again.',
+      'warning: Canceled the permission prompt about connecting to 127.0.0.1. The requests waiting on it were blocked, and the next one asks again.',
       `info: Opened permission request window for connection to 127.0.0.1 (GET ${dataServer.baseUrl}/x)`,
       'warning: The permission prompt about connecting to 127.0.0.1 was closed, which cancels it. The requests waiting on it were blocked, and the next one asks again.',
       `info: Opened permission request window for connection to 127.0.0.1 (GET ${dataServer.baseUrl}/x)`,

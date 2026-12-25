@@ -189,13 +189,13 @@ async function chooserSpec(cdp: CDPSession, event: ChooserEvent & { backendNodeI
     buttons: [{ label: 'Open', role: 'accept' }, { label: 'Cancel', role: 'cancel' }],
     stopsPage: false, hidden: true, needsPage: true,
     press: async (button, values) => {
-      const cancelling = button === 'close' || button.role === 'cancel';
+      const canceling = button === 'close' || button.role === 'cancel';
       const files = values[field.name];
-      if (!cancelling && (!files || files.length === 0)) {
+      if (!canceling && (!files || files.length === 0)) {
         throw new Error(`Choose a file first: ${quoted(`dialog set ${field.name} <file>`)}, or give it to ${quoted('dialog accept')}`);
       }
       try {
-        if (cancelling) return await cancel();
+        if (canceling) return await cancel();
         await cdp.send('DOM.setFileInputFiles', { files: files!, backendNodeId: event.backendNodeId });
         return true;
       } catch {
@@ -537,7 +537,7 @@ export class DialogTracker {
     this.listeningNow = listening;
     void this.syncIntercept();
     // Nothing will answer a chooser now, and Chrome won't show it again,
-    // so the page hears it was cancelled.
+    // so the page hears it was canceled.
     if (!listening) {
       for (const key of [...this.choosers.keys()]) {
         const entry = this.keys.get(key);

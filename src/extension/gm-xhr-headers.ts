@@ -37,7 +37,7 @@
 //     otherwise have one picking up the other's `Cookie` — differ in
 //     their tag and so in their rule.
 //   - `tabIds: [-1]` ("no tab", true of every extension request and no
-//     page load) and `initiatorDomains: [<our id>]` stay on as defence
+//     page load) and `initiatorDomains: [<our id>]` stay on as defense
 //     in depth. Violentmonkey's MV3 path uses the same fragment trick
 //     with `tabIds` alone.
 //

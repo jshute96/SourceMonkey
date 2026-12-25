@@ -74,7 +74,7 @@ const SCRIPT_ALL_OFF_HINT = 'Script will not run because script injection is off
 const COLLECTION_SWITCH_TITLE = 'Enable scripts under this collection';
 const COLLECTION_ALL_OFF_HINT = 'This collection\'s scripts will not run because script injection is off';
 
-// Why a disabled script's per-script reloads are greyed.
+// Why a disabled script's per-script reloads are grayed.
 const INACTIVE_RELOAD_TITLE = 'This script is disabled, so it isn\'t running on this page';
 const ALL_OFF_RELOAD_TITLE = 'Script injection is off, so this script isn\'t running on this page';
 
@@ -701,7 +701,7 @@ function scriptRow(row: PopupRow, group: PopupGroup): HTMLElement {
     scriptPageItem('Script details', row.id),
     scriptPageItem('Script log', row.id, 'log'),
     { separator: true, hidden: !perScriptReload },
-    // Greyed for a script that won't run (its box, its collection or
+    // Grayed for a script that won't run (its box, its collection or
     // script injection is off): running it alone or keeping it out would
     // do nothing.
     {

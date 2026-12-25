@@ -277,7 +277,7 @@ recommendation itself still stands.
 
 Both TM and VM build a **vault** — a frozen snapshot of native
 prototype methods captured before any userscript runs. TM's is
-centralised (a single `i({…})` factory near the top of `page.js`);
+centralized (a single `i({…})` factory near the top of `page.js`);
 VM's is distributed across `safe-globals*.js` plus the `obj::method`
 → `safeCall` Babel transform. Either way, every GM_* implementation
 calls primitives via the captured reference, not the live prototype,

@@ -112,7 +112,7 @@ test.describe('.user.js link capture', () => {
     await page.close();
   });
 
-  test('a script with no target site greys out its Open button', async ({
+  test('a script with no target site grays out its Open button', async ({
     extensionContext, extensionId, sm,
   }) => {
     server.setRoute('/nosite.user.js', userscriptText('No Site').replace('https://example.com/*', '<all_urls>'));
@@ -266,14 +266,14 @@ test.describe('.user.js link capture', () => {
     await page.close();
   });
 
-  test('a mislabelled web page is recognized by its body, not its Content-Type', async ({
+  test('a mislabeled web page is recognized by its body, not its Content-Type', async ({
     extensionContext, sm,
   }) => {
     // Same escape, proved through the other half of the gate: the
     // server claims JavaScript, so only the leading `<` gives it away.
     server.setRoute(
       '/liar.user.js',
-      '<!doctype html><title>Blob view</title><p id="page">a mislabelled page</p>',
+      '<!doctype html><title>Blob view</title><p id="page">a mislabeled page</p>',
       { contentType: 'text/javascript; charset=utf-8' },
     );
     const pageUrl = `${server.baseUrl}/liar.user.js`;
@@ -473,7 +473,7 @@ test.describe('.user.js link capture', () => {
     await expect(preview.locator('#header-summary')).toContainText('Attached Script');
 
     // The listing never left, and the download its navigation became
-    // was cancelled and erased.
+    // was canceled and erased.
     expect(page.url()).toBe(listingUrl);
     await expect.poll(() => sw.evaluate(() => (self as unknown as Counter).smErased)).toBe(1);
     expect(await sw.evaluate(

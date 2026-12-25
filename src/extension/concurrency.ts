@@ -61,7 +61,7 @@ export const FETCH_COLLECTIONS_CONCURRENCY = 2;
 //
 // The larger of the pair: a local listing is a cheap read with no
 // per-host connection limit to respect, and deep trees are the common
-// shape (a userscripts folder organised by site).
+// shape (a userscripts folder organized by site).
 export const SCAN_DIRS_CONCURRENCY = 12;
 
 // Sibling GitHub directories listed at once.
@@ -135,7 +135,7 @@ export const PARSE_RECHECK_CONCURRENCY = 4;
 //
 //   - The first rejection rejects the whole call immediately. The caller
 //     does not wait out the rest of the list to hear about a failure.
-//   - Every item still RUNS. No work is cancelled (there is nothing to
+//   - Every item still RUNS. No work is canceled (there is nothing to
 //     cancel it with); the pool keeps draining in the background after
 //     the caller has been rejected, and those results are discarded.
 //

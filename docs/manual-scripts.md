@@ -143,7 +143,7 @@ partway becomes an `Internal error:` result.
   - Its run link marks it when it can be run here. Otherwise nothing
     on the row marks it as manual.
 - Row status:
-  - `Not run` (grey outline) before its first run here, with the
+  - `Not run` (gray outline) before its first run here, with the
     tooltip `This script runs only when you choose Run now`.
   - Then `Running` or `Error`. Running's tooltip says how many runs:
     `Ran 2 times on this page`.

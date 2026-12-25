@@ -1454,7 +1454,7 @@ test('buildRegistrationSpec: shapes that used to break the name bridge now just 
   // bridge — comma declarator lists hid a declarator, destructuring
   // patterns had no single name to read, a named class EXPRESSION
   // looked like a top-level declaration. None of them are special
-  // cases any more, because nothing analyses the source at all.
+  // cases any more, because nothing analyzes the source at all.
   const cases = [
     ['comma list',   'const helper = 3;', 'const a = 9, other = 1;\nreturn helper + a + other;', 13],
     ['destructure',  'const helper = 7;', 'const {x} = {x: 1};\nreturn helper + x;', 8],
@@ -1922,7 +1922,7 @@ test('wrapper-bridge: forwards a well-formed sm:start event, stamped', () => {
   assert.equal(sent[0].__viaBridge, true);
 });
 
-test('wrapper-bridge: a page-supplied __viaBridge is overwritten, not honoured', () => {
+test('wrapper-bridge: a page-supplied __viaBridge is overwritten, not honored', () => {
   const { sent, dispatch } = setupBridgeHarness();
   dispatch({ type: 'sm:error', id: 'x', message: 'boom', __viaBridge: false });
   assert.equal(sent.length, 1);
@@ -2676,11 +2676,11 @@ test('syncRegistrations: a batch unregister that fails drops the ids one at a ti
 // a test can assert on the ORDER of operations — which is where the
 // unregistered window lived.
 //
-// Faithful to the behaviours of the real API that the sync design turns
+// Faithful to the behaviors of the real API that the sync design turns
 // on, each verified against Chrome:
 //
 //   - **`update` MERGES.** A pattern field the new spec omits keeps its
-//     previous value, and an explicit `[]` counts as omitted. Modelling
+//     previous value, and an explicit `[]` counts as omitted. Modeling
 //     `update` as "replace" would make the fake agree with the
 //     assumption the production code must NOT make.
 //   - **`update` ignores `includeGlobs` / `excludeGlobs` entirely.** It

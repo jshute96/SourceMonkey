@@ -50,7 +50,7 @@ real-browser end-to-end suite for everything that touches the
   [install-capture.md](install-capture.md#when-other-script-managers-are-installed).
 - `greasyfork-testing/` — not a test suite: tooling that builds a
   corpus of real-world Greasy Fork scripts (the top 2000 and more),
-  analyses it, and records per-script validation and test results in
+  analyzes it, and records per-script validation and test results in
   `corpus.json` (see its own `README.md`).
 
 `sm-dev validate` runs the install-time pipeline over files on disk
@@ -241,7 +241,7 @@ trace, not to make a run green.
   the exit code needs `--fail-on-flaky-tests`. The GitHub Actions runs
   don't pass it, and list flaky tests on the run's summary page instead.
 - A test that only passes on retry is usually waiting on a proxy for
-  what it asserts — the badge colour rather than the tooltip, a fixed
+  what it asserts — the badge color rather than the tooltip, a fixed
   pause rather than the log entry. Wait on the thing being asserted.
 - If the worker itself dies (`worker process exited unexpectedly`), the
   retry's trace is of the *passing* run and won't show you anything.
@@ -389,7 +389,7 @@ layout, described at the top of the fixture file.
 - Below that Chrome refuses to load the extension at all, so every e2e
   test fails at once rather than one feature failing.
 - Playwright ≥ 1.63 ships Chrome for Testing 153.
-- Symptom to recognise: the whole suite goes red right after a
+- Symptom to recognize: the whole suite goes red right after a
   dependency change. Check the browser version first.
 
 Two Chrome capabilities the e2e harness needs:
@@ -428,7 +428,7 @@ tests:
   `updateAllCollections(mode)`. `mode` is `'manual'` or `'opportunistic'`.
   `probe` is `'force'` for a genuine Refresh **click** — `mode:
   'manual'` only means "not rate-limited" and the reload fast-path uses
-  it too, so behaviours that key off a real click (upstream version
+  it too, so behaviors that key off a real click (upstream version
   probes, retrying a refused registration immediately) need `'force'`.
 - Inspection: `getTabState(tabId)` returns the current badge text,
   background color, tooltip, the popup's rows with a status
@@ -494,7 +494,7 @@ can paint over the test's expected state.
 
 `syncNow()` forces the registration step. That is exactly what you want
 before a navigation — and exactly what you must **not** do when the
-behaviour under test *is* whether production reaches that step on its
+behavior under test *is* whether production reaches that step on its
 own.
 
 - A test asserting "a Refresh re-offers the script to Chrome" that

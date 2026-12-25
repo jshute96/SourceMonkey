@@ -8,7 +8,7 @@
 
 export interface ConfirmRequest {
   title: string;
-  // Labelled rows under the title, saying what is going. The first is
+  // Labeled rows under the title, saying what is going. The first is
   // the thing itself, and shows in bold.
   details?: { label: string; value: string }[];
   // A sentence under the title, in place of `details`.

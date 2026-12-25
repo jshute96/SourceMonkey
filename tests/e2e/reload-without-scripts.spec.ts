@@ -10,7 +10,7 @@ import { ScriptsDir } from '../fixtures/scripts-dir';
 import { allScripts, waitFor, waitForTabState, activeTabId, hasBadgeColor } from '../fixtures/sw-api';
 
 const GREEN = '#2e7d32';
-const GREY = '#757575';
+const GRAY = '#757575';
 
 test.describe('reload with no userscripts', () => {
   let scriptsDir: ScriptsDir;
@@ -53,13 +53,13 @@ test.describe('reload with no userscripts', () => {
     // Neither body ran on the reloaded document…
     await expect(page).toHaveTitle('target');
     expect(await page.evaluate(() => document.documentElement.dataset.early ?? null)).toBeNull();
-    // …and the badge says so in grey, with the count intact, rather
+    // …and the badge says so in gray, with the count intact, rather
     // than painting the scripts as MISSING.
     const snap = await waitForTabState(
       sm, tabId,
-      (s) => hasBadgeColor(s, GREY)
+      (s) => hasBadgeColor(s, GRAY)
         && s.rows.includes('Early | NOT_LOADED') && s.rows.includes('Late | NOT_LOADED'),
-      'grey + NOT_LOADED after the skip reload',
+      'gray + NOT_LOADED after the skip reload',
     );
     expect(snap.badgeText).toBe('2');
 

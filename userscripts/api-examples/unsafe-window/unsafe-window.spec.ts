@@ -78,7 +78,7 @@ test.describe('examples / unsafe-window', () => {
     //
     // Not asserted under TM, which doesn't implement `@inject-into` at
     // all (it's a Violentmonkey/SourceMonkey header; TM's equivalent is
-    // `@sandbox`). TM ignores the header and honours the
+    // `@sandbox`). TM ignores the header and honors the
     // `@grant unsafeWindow`, so the script legitimately reaches the
     // page there and this variant stops being the isolated case. A
     // difference in what the header means, not an isolation bug. VM does

@@ -260,7 +260,7 @@ test.describe('collection dialog', () => {
     await page.close();
   });
 
-  test('a manifest URL reads as a manifest and greys the local-overrides option', async ({
+  test('a manifest URL reads as a manifest and grays the local-overrides option', async ({
     extensionContext, extensionId, sm,
   }) => {
     void sm;

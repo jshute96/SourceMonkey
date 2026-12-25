@@ -10,7 +10,7 @@
 // @run-at variant a distinct lifecycle window. A static-file server
 // doesn't know about that route and just 404s, collapsing the demo.
 //
-// Behaviour: serve userscripts/api-examples/ as the document root, plus the
+// Behavior: serve userscripts/api-examples/ as the document root, plus the
 // special `/__slow/<filename>?ms=N` route. The server itself comes
 // from tests/fixtures/slow-route.mjs, shared with the Playwright
 // fixture server and the cross-manager sync CLI so all three stay in

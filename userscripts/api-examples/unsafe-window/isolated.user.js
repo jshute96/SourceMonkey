@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        SourceMonkey example: unsafe-window: unsafeWindow outside the page
 // @namespace   https://github.com/jshute96/SourceMonkey
-// @version     1.1.7
+// @version     1.1.8
 // @description The other corner: @inject-into content keeps the script out of the page, so unsafeWindow is not the page's window.
 // @icon        https://jshute96.github.io/SourceMonkey/src/icons/icon-48.png
 // @match       https://jshute96.github.io/SourceMonkey/userscripts/api-examples/unsafe-window/unsafe-window.html
@@ -61,7 +61,7 @@
   // The `means` lines below are derived from what actually came back,
   // not written for the expected answer. Managers disagree about this
   // script: Tampermonkey has no `@inject-into` (its equivalent is
-  // `@sandbox`), so it honours the grant and runs this in the page,
+  // `@sandbox`), so it honors the grant and runs this in the page,
   // where the reads succeed. A hard-coded "reads as undefined" would
   // then be a log that contradicts the line above it.
   const pageApp = unsafeWindow.__PAGE_APP__;
@@ -72,7 +72,7 @@
     `unsafeWindow.__PAGE_APP__ = ${JSON.stringify(pageApp && { name: pageApp.name, version: pageApp.version })}`,
     pageApp
       ? 'this manager reached the page anyway, so it ignored @inject-into '
-        + 'content and honoured the grant instead'
+        + 'content and honored the grant instead'
       : "an isolated script cannot see main page content, so the page's "
         + 'variables read as undefined. This is the failure the grant exists to avoid',
   );

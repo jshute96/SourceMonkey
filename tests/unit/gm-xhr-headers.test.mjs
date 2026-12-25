@@ -110,7 +110,7 @@ test('buildHeaderRule: targets exactly this URL, and only tab-less requests', ()
   assert.equal(spec.rule.condition.regexFilter, undefined);
   assert.match(spec.target, /^https:\/\/example\.com\/api\?x=1#sm-xhr-\d+$/);
   // -1 is "no tab", which no page load is; the initiator pins it to
-  // requests this extension started. Both are defence in depth behind
+  // requests this extension started. Both are defense in depth behind
   // the URL tag, which already picks out one request.
   assert.deepEqual(spec.rule.condition.tabIds, [-1]);
   assert.deepEqual(spec.rule.condition.initiatorDomains, ['test-extension-id']);

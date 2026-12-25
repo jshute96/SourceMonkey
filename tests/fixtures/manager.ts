@@ -62,7 +62,7 @@ export type ManagerName = 'sourcemonkey' | ExternalManagerName;
  * Resolve which manager this worker is running against.
  *
  * Precedence: project metadata (set by playwright.config.ts) wins; the
- * `SM_MANAGER` env var is honoured as a fallback (and convenience for
+ * `SM_MANAGER` env var is honored as a fallback (and convenience for
  * single-file `pnpm exec playwright test path/to/x.spec.ts` runs that bypass
  * project filtering). If both are set and disagree, throw — that's
  * always a configuration bug.

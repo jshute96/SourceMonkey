@@ -5,7 +5,7 @@
 //
 // Why on disk (and not just seeded into chrome.storage.local):
 //   - exercises directories.ts, file:// XHR/fetch, and the unchanged-
-//     skip optimisation
+//     skip optimization
 //   - exercises the storage.onChanged → stale-tab propagation flow when
 //     a script's bodyText changes on refresh
 //   - matches how a user would actually use the extension
@@ -104,7 +104,7 @@ export class ScriptsDir {
   // Write a userscript file into the dir, creating any intermediate
   // sub-directories. Bumps mtime by an explicit amount to avoid
   // ext4's seconds-resolution timestamps interfering with the
-  // size+mtime skip optimisation in fetchOrSkipInParallel — when a
+  // size+mtime skip optimization in fetchOrSkipInParallel — when a
   // test rewrites a file we want the next refresh to see it.
   write(spec: UserscriptSpec): string {
     const fullPath = this.file(spec.relativePath);

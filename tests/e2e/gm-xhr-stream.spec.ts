@@ -229,7 +229,7 @@ test.describe('GM_xmlhttpRequest streaming', () => {
     await page.close();
   });
 
-  test('cancelling the stream ends the request as aborted; aborting errors the stream', async ({
+  test('canceling the stream ends the request as aborted; aborting errors the stream', async ({
     extensionContext,
     fixtureServer,
     sm,

@@ -98,7 +98,7 @@ function replaceAll(a: readonly string[], b: readonly string[]): DiffOp[] {
 // `v[k]` is the furthest x reached on diagonal k (where x − y = k)
 // with the current number of edits. Diagonals run from −d to d after d
 // edits, so each step's array is sized to just that range (plus the
-// neighbour on either side it reads) rather than to the worst case,
+// neighbor on either side it reads) rather than to the worst case,
 // and the trace kept for the backtrack costs D² rather than D·(N+M).
 // The array for step d is indexed as `v[k + d + 1]`.
 function myers(a: readonly string[], b: readonly string[]): DiffOp[] | null {

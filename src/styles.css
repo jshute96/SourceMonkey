@@ -18,13 +18,13 @@
      (src/extension/move-dialog.ts);
    - the "Install into" dropdown (src/extension/related-versions.ts), in the
      install page's callout and its versions table;
-   - the removal buttons' glyph sizing and destructive colour
+   - the removal buttons' glyph sizing and destructive color
      (src/extension/delete-icon.ts), on every page that has a remove button;
    - the icon-button layout and spin state (src/extension/glyph.ts), shared by
      the Refresh / options buttons on the collections page and the
      viewer. */
 
-/* Warning banner. Pages keep their own margin and colour variants
+/* Warning banner. Pages keep their own margin and color variants
    (`.banner.installed` on the viewer) in their
    <style> block; everything below is common to every banner. */
 .banner {
@@ -104,7 +104,7 @@
 .collection-type-bubble:hover { opacity: 0.85; }
 
 /* Kind + scheme: `-dir` in the scheme's base hue, `-manifest` darker,
-   and a neutral grey for a scripts collection, which has no scheme of
+   and a neutral gray for a scripts collection, which has no scheme of
    its own. `http-dir` is unreachable through the add paths (a plain
    web directory can't be listed) but a legacy or hand-written row
    still renders, and a bubble with no rule would be white on white. */
@@ -120,7 +120,7 @@
 .bubble-sm-dev          { background: #00838f; }
 /* Form states, not collection kinds — only the collection dialog's Type
    row ever wears these: red for a location (or an empty form) that
-   can't become a collection, grey while its verdict is being fetched. */
+   can't become a collection, gray while its verdict is being fetched. */
 .bubble-invalid         { background: #b00; }
 .bubble-checking        { background: #9ca3af; }
 
@@ -205,8 +205,8 @@ dialog.sm-dialog.export-dialog { width: 560px; }
    text sit in the grid's columns and a click on the text still ticks. */
 :is(.export-dialog, .import-dialog) .dlg-option { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; }
 :is(.export-dialog, .import-dialog) .dlg-option .dlg-check { display: contents; }
-/* `display: contents` drops the label's own opacity, so a greyed option
-   greys its text instead. */
+/* `display: contents` drops the label's own opacity, so a grayed option
+   grays its text instead. */
 :is(.export-dialog, .import-dialog) .dlg-option .dlg-check.off > span { opacity: 0.5; }
 :is(.export-dialog, .import-dialog) .dlg-option .dlg-hint { grid-column: 2; }
 :is(.export-dialog, .import-dialog) .dlg-includes { display: flex; flex-direction: column; gap: 8px; padding-top: 5px; }
@@ -280,14 +280,14 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 .sm-dialog .dlg-slot select { width: 100%; font: inherit; padding: 4px 7px; }
 .sm-dialog .dlg-label[hidden] { display: none; }
 /* The location box with its copy and open-in-a-new-tab buttons. It and
-   its label centre on each other: the label can take two lines. */
+   its label center on each other: the label can take two lines. */
 .sm-dialog .dlg-location { display: flex; gap: 6px; align-items: center; min-width: 0; align-self: center; }
 .sm-dialog .dlg-location-label { align-self: center; padding-top: 0; }
 .sm-dialog .dlg-location[hidden] { display: none; }
 .sm-dialog .dlg-location input { flex: 1; min-width: 0; }
 /* Its two buttons are one pair: the open button takes the copy
    button's look (square, white, its border and hover) rather than the
-   page's grey, padded `.icon-btn`. */
+   page's gray, padded `.icon-btn`. */
 .sm-dialog .dlg-location .copy-btn,
 .sm-dialog .dlg-location .dlg-open-location {
   width: var(--icon-btn-size);
@@ -328,7 +328,7 @@ dialog.sm-dialog.import-dialog { width: 920px; }
   border-color: #d1d5db;
 }
 /* `border-style` too: the UA gives text inputs an inset border, and
-   recolouring an inset border shades each side a different tint. */
+   recoloring an inset border shades each side a different tint. */
 .sm-dialog input[type="text"].invalid { border-style: solid; border-color: #b00; outline-color: #b00; }
 /* The Type row: the inferred bubble, plus a hint for the one state
    that has nothing to report in the error slot yet. */
@@ -418,7 +418,7 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 }
 .sm-dialog .dlg-deps-list:empty { display: none; }
 /* A dependency file the copy would overwrite, marked in the list. The
-   warning colour, not the error one: the same fact the line at the
+   warning color, not the error one: the same fact the line at the
    bottom of the dialog reports, and Replace is a choice, not a fault. */
 .sm-dialog .dlg-exists { color: #92400e; }
 /* A second line under a field's label, for what it accepts that its
@@ -456,7 +456,7 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 .sm-dialog .dlg-actions .busy-spinner { order: -1; margin-right: auto; }
 .sm-dialog .dlg-actions button.primary { font-weight: 600; }
 /* The confirm of a dialog that destroys something (src/extension/delete-dialog.ts).
-   Coloured, not just bold: the button is one click from files leaving
+   Colored, not just bold: the button is one click from files leaving
    the disk with nothing to undo it. */
 .sm-dialog .dlg-actions button.danger { color: #b00; }
 @keyframes sm-spin { to { transform: rotate(360deg); } }
@@ -472,7 +472,7 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 }
 
 /* ---- "Install into" dropdown (src/extension/related-versions.ts) ---- */
-/* Ellipsised, not clipped: the control gives way to its neighbours
+/* Ellipsized, not clipped: the control gives way to its neighbors
    where a collection name is longer than the row (see the install
    callout and the panel's offer row), and Chrome sizes the OPEN list
    to its widest option, so the full name is still readable there. */
@@ -584,11 +584,11 @@ select.install-target {
 
 /* What makes it an ICON button, on top of the shared surface above:
    a square minimum so a lone glyph gets a box rather than a slot, and
-   centring for the glyph (plus a label, where it has one). */
+   centering for the glyph (plus a label, where it has one). */
 .icon-btn {
   min-width: var(--icon-btn-size);
   padding: 0 6px;
-  /* Snug around a lone glyph; a labelled one takes the roomier padding
+  /* Snug around a lone glyph; a labeled one takes the roomier padding
      of the text buttons it sits beside (`.icon-btn` is a class and
      would otherwise outrank a page's own `button` rule). */
   display: inline-flex;
@@ -615,8 +615,8 @@ select.install-target {
 }
 
 /* Destructive: the removal cans hover red, and the one that deletes a
-   FILE also rests red. Shape (the disk badge on its glyph) and colour
-   both say it, because colour on its own isn't a cue every user gets. */
+   FILE also rests red. Shape (the disk badge on its glyph) and color
+   both say it, because color on its own isn't a cue every user gets. */
 .icon-btn.remove-script:hover:not(:disabled),
 .icon-btn.versions-remove:hover:not(:disabled) {
   background: var(--btn-bg-danger-hover);
@@ -646,13 +646,13 @@ select.install-target {
    Brown rather than the obvious green: the bar sits directly above the
    viewer's green "Other versions" card and the amber warning banner
    slot, and a green bar would read as the top of that card. Brown is
-   where the monkey icon's own colours live, and it is desaturated
+   where the monkey icon's own colors live, and it is desaturated
    enough not to be mistaken for the amber banner. */
 :root {
   --brand-fg: #6b4423;
   --header-bg: #f2e9dc;
   --header-border: #b59a78;
-  /* The content column every page centres. The bar's contents honour
+  /* The content column every page centers. The bar's contents honor
      it too, so the heading starts at the same x as the page body
      underneath rather than at the window edge. Pages that run
      full-bleed (the viewer) leave it unset. */
@@ -697,9 +697,9 @@ select.install-target {
   color: #222;
 }
 
-/* The product name and the separators after it, in the brand colour —
+/* The product name and the separators after it, in the brand color —
    the same split the icon makes visually. The page name between or after
-   them stays in the heading's own colour.
+   them stays in the heading's own color.
 
    Two shapes wear it, both rendering the same thing:
    - Collections and Options spell it in their markup, as one span
@@ -715,7 +715,7 @@ select.install-target {
    link: it is chrome, and underlining it permanently would read as an
    error. The underline on hover is what says it is clickable.
 
-   Deliberately NO colour here. The product name is `.brand` inside the
+   Deliberately NO color here. The product name is `.brand` inside the
    `<h1>`, so the rule above already paints it, and a `color` on this
    selector would tie with that one on specificity and win on source
    order — leaving a near-black "SourceMonkey" beside a brown `|`. */
@@ -729,7 +729,7 @@ select.install-target {
 /* The icon's wrapper: flex so the anchor is exactly the image's box
    with no inline-layout gap under it, and `flex: 0 0 auto` because the
    anchor is now the row's item, not the image. It sits outside the
-   `<h1>`, so nothing else colours it and the link blue has to be
+   `<h1>`, so nothing else colors it and the link blue has to be
    turned off here. */
 .page-header .page-icon-link {
   flex: 0 0 auto;
@@ -923,7 +923,7 @@ a.filename-text:hover { text-decoration: underline; }
 
 /* One file per tab: the viewer's main script, `@require`s and Log; the
    compare page's per-file diffs. The active tab's bottom border takes
-   the box's own colour so it "opens into" the box below, which sits
+   the box's own color so it "opens into" the box below, which sits
    1px up to meet it (each page's own `margin-top: -1px`). */
 .tabs {
   display: flex;
@@ -996,12 +996,12 @@ a.site-icon-inner:hover { color: #444; }
   min-width: 16px;
   height: 16px;
   margin-right: 0.4em;
-  /* Centred on the heading's CAP band, not on its baseline or its
+  /* Centered on the heading's CAP band, not on its baseline or its
      descender line. `text-bottom` sits the 16px square on the
-     font's descender, which puts its centre ~1.4px below the
-     centre of the letters beside it — visible as a favicon
+     font's descender, which puts its center ~1.4px below the
+     center of the letters beside it — visible as a favicon
      hanging low. The heading is 16.1px with a 12px cap height, so
-     2px of the square below the baseline centres the two. */
+     2px of the square below the baseline centers the two. */
   vertical-align: -2px;
 }
 

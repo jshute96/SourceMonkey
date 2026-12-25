@@ -194,7 +194,7 @@ Two naming notes worth keeping:
 - **`background-refresh`, not `refresh-opportunistic`.** Both refresh
   labels are spelled out per mode rather than composed as
   `refresh-${mode}`: "opportunistic" names our scheduling policy, not
-  anything the user did or would recognise.
+  anything the user did or would recognize.
 - **`version-probe` is not split by mode**, unlike the refresh labels.
   It reports a transition — an upstream copy just moved ahead of us —
   and whether a click or a navigation noticed that tells the user
@@ -471,7 +471,7 @@ tracked in `TODO.md`.
   - `Loaded new content (<size>)` (info) — when the new build has a
     different `loadedAt` from the prior.
   - `Checked for updates and found no change` (info) — only on manual refresh,
-    to mirror the SW console behaviour. Opportunistic background checks
+    to mirror the SW console behavior. Opportunistic background checks
     stay silent to keep the log from filling with poll noise.
   - Load failures (error) — the row's `errorMessage` when it lands
     `invalid`, covering metadata-block parse failures, header
@@ -725,7 +725,7 @@ Behavior:
 - Save opens a real save dialog (`showSaveFilePicker`) so the user
   picks the name and folder, rather than dropping a file into the
   downloads folder behind their back.
-  - Cancelling the dialog writes nothing — a declined save is a
+  - Canceling the dialog writes nothing — a declined save is a
     decision, not a failure to work around.
   - A write that fails after the user picked a destination reports
     `Failed`. It does **not** fall back to a download: they chose
@@ -734,7 +734,7 @@ Behavior:
     download (`Blob` + object URL + `<a download>`) under the same
     name, which the browser announces itself.
 - Nothing leaves the browser on any path.
-- Both buttons report their outcome by relabelling themselves
+- Both buttons report their outcome by relabeling themselves
   (`Saved` or `Copied`, or `Failed`) for ~1.2s.
   - A clipboard write can be refused, and the log is not selectable
     text the user could fall back to copying by hand, so silence would
@@ -809,7 +809,7 @@ Behavior:
 
 - The inputs (require bodies, body text, log label) are already on
   the `StoredScript` row the viewer loaded.
-- Recomputing is memoised on the script's `loadedAt`, so an unrelated
+- Recomputing is memoized on the script's `loadedAt`, so an unrelated
   storage change doesn't re-concatenate megabytes of libraries.
 - Both run paths agree on the layout, so there is one answer to "which
   file is generated line N?" — `wrapCombinedEntry` and
@@ -847,7 +847,7 @@ Behavior:
   `__prelude.js`. They pass through untouched.
 - Generated lines that belong to our wrap rather than to user code:
   the head, the `// @require` marker lines, the `;` ASI guards, the
-  closing `})();});`. Guessing at a neighbouring line would point the
+  closing `})();});`. Guessing at a neighboring line would point the
   user at unrelated code. These render as plain text, not links.
 - Scripts with no `@require`. Nothing was concatenated, so nothing
   moved, and the reported lines are already original.

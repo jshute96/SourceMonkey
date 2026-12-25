@@ -23,7 +23,7 @@ export const VERSION_MENU_TITLE = 'Enable another version';
 const OPEN_SCRIPT_TITLE = 'Open script page';
 const POPUP_MAX_HEIGHT = 590;
 
-// A copy's status pill. `className` picks its colours: the popup's own
+// A copy's status pill. `className` picks its colors: the popup's own
 // pill classes, or `.vm-pill.tone-error` from styles.css.
 export interface VersionPill {
   label: string;

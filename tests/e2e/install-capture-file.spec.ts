@@ -102,7 +102,7 @@ test.describe('.user.js capture for local files', () => {
     await page.close();
   });
 
-  test('a file already added by path is recognised as installed', async ({
+  test('a file already added by path is recognized as installed', async ({
     extensionContext, sm,
   }) => {
     // The collections page stores a bare path; the capture hands over a
@@ -183,7 +183,7 @@ test.describe('.user.js capture for local files', () => {
     await page.close();
   });
 
-  test('a row stored under the file:// spelling is still recognised', async ({
+  test('a row stored under the file:// spelling is still recognized', async ({
     extensionContext, getServiceWorker, sm,
   }) => {
     // Rows added before `addCollection` canonicalized `file://` inputs (and

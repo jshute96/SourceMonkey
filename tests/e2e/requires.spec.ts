@@ -694,7 +694,7 @@ test.describe('@require', () => {
       expect(first.status).toBe('ok');
       expect(first.requires![0].source).toBe(LIB);
       // The validator has to be stored, or the next request can't be
-      // conditional and the whole optimisation silently does nothing.
+      // conditional and the whole optimization silently does nothing.
       expect(first.requires![0].httpEtag).toBe('"lib-v1"');
 
       const before = server.requestLog.filter((e) => e.path === '/lib.js').length;

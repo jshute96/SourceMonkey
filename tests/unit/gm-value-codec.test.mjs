@@ -243,21 +243,21 @@ test('a value carrying the envelope marker is wrapped, not misread', () => {
   assert.deepEqual(out, v);
 });
 
-test('functions and symbols keep their JSON behaviour', () => {
+test('functions and symbols keep their JSON behavior', () => {
   // JSON omits them from objects and nulls them in arrays; the codec
   // reproduces that rather than inventing a representation.
   assert.deepEqual(throughStorage({ a: 1, f() {} }), { a: 1 });
   assert.deepEqual(throughStorage([1, () => {}, 2]), [1, null, 2]);
 });
 
-test('toJSON is honoured, as JSON.stringify would', () => {
+test('toJSON is honored, as JSON.stringify would', () => {
   assert.deepEqual(throughStorage({ toJSON: () => ({ x: 1 }) }), { x: 1 });
 });
 
 // --- Regressions from code review ---
 
 test('a spoofed Symbol.toStringTag falls back to the object walk', () => {
-  // Object.prototype.toString honours Symbol.toStringTag, so any
+  // Object.prototype.toString honors Symbol.toStringTag, so any
   // object can claim to be a Date/Map/Uint8Array. Taking the tagged
   // branch on one of those either throws out of GM_setValue or
   // silently discards its real properties; it has to degrade to what

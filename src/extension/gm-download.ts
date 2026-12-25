@@ -265,7 +265,7 @@ export async function startGmDownload(
         live.emit({ kind: 'timeout' });
         return;
       }
-      // Drop the entry before cancelling so the `interrupted` delta
+      // Drop the entry before canceling so the `interrupted` delta
       // that follows finds nothing — the script sees exactly one
       // terminal event.
       releaseEntry(payload.requestId);

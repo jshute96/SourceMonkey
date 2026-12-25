@@ -312,7 +312,7 @@ menu items) takes the browser's link gestures
   [matching.md](matching.md#reload-with-no-userscripts)).
 - After either, the scripts kept out show `Not loaded`.
 - Not in a tab an sm-dev run controls.
-- Greyed for a script that isn't active (its box, its collection or
+- Grayed for a script that isn't active (its box, its collection or
   the global switch is off): running it alone or keeping it out would
   do nothing.
   - With the global switch off, the script isn't registered, so a
@@ -334,7 +334,7 @@ colored pills, using the badge colors.
 | `RELOAD` | Updated | Purple | The script changed since this page loaded. Reload to run the new version. |
 | `MISSING` | Missing | Orange | Expected on this page, but it hasn't started |
 | `UNEXPECTED` | Unexpected | Orange | Started on this page, but its rules don't match this page |
-| `NOT_LOADED` | Not loaded | Grey | Why it was kept out (below) |
+| `NOT_LOADED` | Not loaded | Gray | Why it was kept out (below) |
 | `UNTRACKED` | Reload | Purple outline | This page loaded before SourceMonkey started, so its status is unknown. Reload to restart. (On a page loaded while user scripts were disabled: This page loaded while user scripts were disabled, so its scripts didn't run. Reload to run them.) |
 | `WARNING` | Warning | Amber outline | Running on this page, with warnings |
 
@@ -366,7 +366,7 @@ of the page it affects:
   - A click reloads the page, as on Reload to run.
 - Each turns the toolbar badge purple, as `Updated` does: a reload
   would change what runs.
-- **Not run** (grey outline): a manual script not run
+- **Not run** (gray outline): a manual script not run
   on this page yet.
   - No reload banner: nothing expects it to run.
   - Not on the toolbar badge or in its tooltip.
@@ -436,7 +436,7 @@ Every pill has a tooltip:
     ([Collection groups](#collection-groups)), so without this,
     turning a collection off or on would move its group.
   - A toggle changes rows in place: a script disabled while running
-    stays, greyed, as `Still running`.
+    stays, grayed, as `Still running`.
   - Reopening the popup sorts afresh, and so does a reload started from
     it (`resetLayout`): the page starts over, so its rows do too. A
     copy switched off with the versions menu then drops out.
@@ -528,9 +528,9 @@ page's does. What it does to registration:
 - While it's off, the yellow banner shows on every page.
 - The rows and groups keep the places the scripts' and collections'
   own switches give them.
-- Scripts that would run otherwise are greyed, with their boxes still
+- Scripts that would run otherwise are grayed, with their boxes still
   ticked, and show `Not loaded` (`Not run: script injection is off`).
-  The badge counts them in grey, as after a reload with no
+  The badge counts them in gray, as after a reload with no
   userscripts.
   - The worker marks each collection the switch holds back
     (`switchedOff` on the view's collections): one whose own switch is
@@ -555,7 +555,7 @@ whatever its scripts' states.
     ([A layout that stays put](#a-layout-that-stays-put)).
 - **Rows** are sorted by name within a group. Toggling a script never
   moves its row.
-- **Status shows on the row**: the checkbox, the pill, greying for a
+- **Status shows on the row**: the checkbox, the pill, graying for a
   collection that's off, and the [row lines](#row-lines).
 - A collection shows only when it has rows: one whose scripts all
   have an active copy elsewhere has none.
@@ -577,12 +577,12 @@ whatever its scripts' states.
     right after its last word.
   - A **⋯ menu**: Collection details, Collection options (the edit
     dialog).
-- A collection that's off has its group's heading greyed.
-  - Its rows are greyed, ticked boxes included: the box shows the
+- A collection that's off has its group's heading grayed.
+  - Its rows are grayed, ticked boxes included: the box shows the
     script's own setting, which is kept but has no effect.
   - The box's tooltip adds a second line: `Script will not run because
     its collection is disabled`.
-- The global switch off greys every collection's rows the same way, but
+- The global switch off grays every collection's rows the same way, but
   leaves the groups in their order (see
   [The global switch](#the-global-switch)).
 

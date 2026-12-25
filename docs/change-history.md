@@ -431,7 +431,7 @@ elsewhere.
 - **The collection** shows its name, then its type bubble in the
   collections page's colors.
 - **The change** is a badge in the Log's badge colors: green for added,
-  blue for updated, grey for removed, orange for failed, and purple
+  blue for updated, gray for removed, orange for failed, and purple
   for moved. Its tooltip shows how the change was made and when, such as
   `Updated by a refresh on page load`.
 - **The script** shows its site icon and name, like a row on the

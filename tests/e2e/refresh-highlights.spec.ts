@@ -4,7 +4,7 @@
 // broken, and a tombstone — an inert struck-through ghost — in the
 // place a dropped script used to hold.
 //
-// The colour-clearing rules live in live-updates.spec.ts, with the rest
+// The color-clearing rules live in live-updates.spec.ts, with the rest
 // of the repaint coverage; the ghosts' own lifetime is covered here.
 
 import { test, expect } from '../fixtures/extension';

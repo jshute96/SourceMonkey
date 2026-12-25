@@ -868,7 +868,7 @@ Other response types:
   `document`.
 - `stream`: `response` is the `ReadableStream` in every callback, and
   `responseText` is empty. The stream closes when the body is done. On
-  a failure, reading it throws the error. Cancelling it aborts the
+  a failure, reading it throws the error. Canceling it aborts the
   request.
 
 Failed requests:
@@ -1188,7 +1188,7 @@ GM.download(details)       // → a Promise, with abort on it
   - `headers`: an object of headers to send (`http:` and `https:`
     URLs only).
   - `saveAs`: `true` asks the user where to save the file.
-  - `timeout`: milliseconds before the download is cancelled.
+  - `timeout`: milliseconds before the download is canceled.
   - `onload`, `onerror`, `onprogress`, `ontimeout` and `onabort`: see
     [Download callbacks](#download-callbacks).
 - `abort()` cancels the download.
@@ -1217,7 +1217,7 @@ that URL, so the download has to start there.
 | `onload` | The download is complete. For `blob:` and `data:` URLs, when the browser has the download. | `{ downloadId, filename, finalUrl, totalBytes }` |
 | `onerror` | The download was refused or interrupted. | `{ error, details }`: see [Download error values](#download-error-values). |
 | `onprogress` | Every half second or so while the file downloads (`http(s)` only). | `{ lengthComputable, loaded, total }` |
-| `ontimeout` | `details.timeout` passed. The download is cancelled. | `{}` |
+| `ontimeout` | `details.timeout` passed. The download is canceled. | `{}` |
 | `onabort` | The script called `abort()`. | `{ error: 'download_canceled', details }` |
 
 #### Download error values

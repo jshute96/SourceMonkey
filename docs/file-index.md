@@ -415,7 +415,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/fixtures/backup-dialogs.ts` | Drives the collections page's export and import dialogs for the export, import and cross-manager specs |
 | `tests/fixtures/userscript-server.ts` | Per-test HTTP server with mutable userscript / manifest routes, conditional-GET handling, and a request-arrival wait |
 | `tests/fixtures/worker-stop.ts` | Stops the extension's service worker from chrome://serviceworker-internals, and wakes a new one |
-| `tests/fixtures/sw-api.ts` | Typed wrapper over the `self.SourceMonkey` SW test surface plus the shared `waitFor` / tab-id / badge-colour / all-scripts helpers |
+| `tests/fixtures/sw-api.ts` | Typed wrapper over the `self.SourceMonkey` SW test surface plus the shared `waitFor` / tab-id / badge-color / all-scripts helpers |
 | `tests/fixtures/capture-nav.ts` | Shared `.user.js` capture helpers: start the navigation, wait for the preview, open one in its tab |
 | `tests/fixtures/pages/blank.html` | Minimal fixture page served by the in-test HTTP server |
 | `tests/fixtures/pages/target.html` | Fixture page with a known `#target` element for injection assertions |
@@ -444,12 +444,12 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/sandbox-csp.spec.ts` | Pages sent with a CSP `sandbox` header or in an `<iframe sandbox>`: MAIN-world scripts run isolated instead |
 | `tests/e2e/resource-failure.spec.ts` | A `@resource` that doesn't load: the script runs, warns at load, gets "" and logs an error when asking, and a refresh recovers |
 | `tests/e2e/worker-restart.spec.ts` | Menu commands, notifications, GM_openInTab handles and skip reloads across a real worker stop |
-| `tests/e2e/reload-without-scripts.spec.ts` | "Reload page with no userscripts" and its per-script forms: one-shot skips, grey NOT_LOADED badge, info Log entries |
+| `tests/e2e/reload-without-scripts.spec.ts` | "Reload page with no userscripts" and its per-script forms: one-shot skips, gray NOT_LOADED badge, info Log entries |
 | `tests/e2e/popup.spec.ts` | The toolbar popup: rows by collection, toggles, removed scripts and the reload banner, exclusive checkbox and shown copy, collection menu, menu commands, single vs double click |
 | `tests/e2e/body-reads.spec.ts` | Which reads load script bodies: enable toggles read none, unchanged refreshes one copy; full syncs skip held code |
 | `tests/e2e/script-blobs.spec.ts` | Storage format 2 end to end: shared bodies and requires stored once, replaced bodies cleaned up |
 | `tests/e2e/script-enablement.spec.ts` | One active copy per script: toggles, collection on / off restores, adding a collection, new copies, Enable all |
-| `tests/e2e/scripts-switch.spec.ts` | The global switch from the popup and the collections page: nothing runs, a grey badge, and back on |
+| `tests/e2e/scripts-switch.spec.ts` | The global switch from the popup and the collections page: nothing runs, a gray badge, and back on |
 | `tests/e2e/install-pause.spec.ts` | Pauses on install and update: the switch, repeat pauses, collections turned off |
 | `tests/e2e/install-events.spec.ts` | Real install and update events: the page each opens, and a forced copy uninstalling itself or staying off |
 | `tests/e2e/focus-refresh.spec.ts` | Focus-triggered refresh: a tab switch or a page's own focus report picks up a local edit; http scripts stay unfetched |

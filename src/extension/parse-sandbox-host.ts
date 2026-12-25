@@ -17,7 +17,7 @@
 //     entirely — no wake, no cross-context clone of the script, and no
 //     dependency on the SW being alive mid-request.
 //
-// Both get the same behaviour from here: readiness, correlation,
+// Both get the same behavior from here: readiness, correlation,
 // timeouts, verdict validation, and the circuit breaker.
 
 import {
@@ -122,7 +122,7 @@ export function createParseSandboxHost(frame: HTMLIFrameElement): ParseSandboxHo
     const resolve = pending.get(data.id);
     if (!resolve) return;
     pending.delete(data.id);
-    // A verdict we don't recognise is not a verdict. `applyParseCheck`
+    // A verdict we don't recognize is not a verdict. `applyParseCheck`
     // treats anything that isn't `ok`/`unknown` as `invalid`, so an
     // unexpected status string would DISABLE the script — exactly what
     // the three-state design exists to prevent.
@@ -179,7 +179,7 @@ export function createParseSandboxHost(frame: HTMLIFrameElement): ParseSandboxHo
 const PARSE_STATUSES: readonly ParseStatus[] = ['ok', 'syntax-error', 'unknown'];
 
 // Exported for the unit test: this predicate is the last thing between
-// an unrecognised status string and `applyParseCheck` disabling the
+// an unrecognized status string and `applyParseCheck` disabling the
 // script it describes, so it is worth testing directly rather than
 // only through a sandbox that would have to be made to misbehave.
 export function isParseVerdict(value: unknown): value is ParseVerdict {

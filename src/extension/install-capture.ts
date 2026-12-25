@@ -209,7 +209,7 @@ export async function consumeInstallBypass(url: string): Promise<boolean> {
 //     different navigation): leave it alone.
 //
 // A watch ends at the tab's next commit (a second later when that's
-// the script, as it goes back), when its download is cancelled, a
+// the script, as it goes back), when its download is canceled, a
 // second after the navigation fails, or when the tab closes. It is set
 // as the navigation starts, before anything is awaited, so a fast
 // response can't get past it. In memory only: the worker is kept awake by the events it waits
@@ -240,7 +240,7 @@ interface Watch {
   // second click's capture can wait on the first's.
   preview?: Promise<number | undefined>;
   // Resolves to whether the navigation was captured. A download is
-  // only cancelled once it is known not to be the person's own, such
+  // only canceled once it is known not to be the person's own, such
   // as View raw source behind a bypass.
   captured: Promise<boolean>;
   decide: (captured: boolean | Promise<boolean>) => void;
@@ -478,7 +478,7 @@ export function installUserJsCapture(): void {
   // download started from, `finalUrl` where redirects took it. A
   // download item names no tab, so this matches by URL alone: a
   // download of the same URL from another tab, while a watch for it is
-  // live, would be cancelled too. Watches end soon after their own
+  // live, would be canceled too. Watches end soon after their own
   // navigation does, which keeps that window small.
   chrome.downloads?.onCreated.addListener((item) => {
     for (const [tabId, w] of watchedTabs) {
@@ -487,7 +487,7 @@ export function installUserJsCapture(): void {
         if (!captured) return;
         if (w.state === 'deciding') w.downloaded = true;
         else endWatch(tabId, w);
-        dlog(`[SourceMonkey] cancelling the download of captured ${item.url}`);
+        dlog(`[SourceMonkey] canceling the download of captured ${item.url}`);
         return discardDownload(item.id);
       }).catch(() => {});
       return;

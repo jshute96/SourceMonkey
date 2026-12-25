@@ -1021,13 +1021,13 @@ test.describe('other-versions panel', () => {
     await expect(page.locator(`${PANEL} tr.is-offer td.col-location`)).toHaveText(path);
     await expect(page.locator(`${PANEL} tbody td.col-location`).first()).toHaveText('hello.user.js');
     // The offer's table keeps a heading row for a screen reader — the
-    // labelling of the section above does not reach across tables —
+    // labeling of the section above does not reach across tables —
     // and takes it off screen, rather than dropping it.
     const offerHead = page.locator(`${PANEL} table`).last().locator('thead');
     await expect(offerHead).toHaveClass(/visually-hidden/);
     await expect(offerHead.locator('th')).toHaveCount(8);
     await expect(offerHead).not.toBeInViewport();
-    // The dropdown is labelled, and the callout's own copy of it is not
+    // The dropdown is labeled, and the callout's own copy of it is not
     // in the document twice over.
     await expect(page.locator('label[for="install-target-offer"]')).toHaveText('into');
     await expect(page.locator('#install-target')).toHaveCount(0);
@@ -1314,7 +1314,7 @@ test.describe('other-versions panel', () => {
   // the script's OWN stored flag — same as the page's controls-row
   // toggle, which also stays checked and dims — and still works; the
   // dimming and the label carry the collection override.
-  test('a row under a disabled collection is greyed out and explains why', async ({
+  test('a row under a disabled collection is grayed out and explains why', async ({
     extensionContext, extensionId, sm,
   }) => {
     const path = write('hello.user.js', 'Shared Script');

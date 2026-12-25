@@ -106,7 +106,7 @@ export async function countStoredValues(scriptId: string): Promise<number> {
 
 // Every stored key starting with `prefix`, or null when the browser has
 // no `getKeys` — in which case the caller falls back to a full scan.
-// A throw is treated the same as absence: this is an optimisation, and
+// A throw is treated the same as absence: this is an optimization, and
 // nothing about it should be able to fail a value read.
 async function listValueKeys(prefix: string): Promise<string[] | null> {
   const area = chrome.storage.local as typeof chrome.storage.local & {

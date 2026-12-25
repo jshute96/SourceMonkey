@@ -1,6 +1,6 @@
 // The global switch that turns script injection off, from the toolbar popup
 // and the collections page (src/extension/scripts-switch.ts). While it
-// is off nothing runs on a page load, the badge is grey with the count
+// is off nothing runs on a page load, the badge is gray with the count
 // of scripts that would run, and each collection and script keeps its
 // own switch's value.
 
@@ -10,7 +10,7 @@ import { ScriptsDir, renderUserscript } from '../fixtures/scripts-dir';
 import { activeTabId, allScripts, hasBadgeColor, waitForTabState } from '../fixtures/sw-api';
 
 const GREEN = '#2e7d32';
-const GREY = '#757575';
+const GRAY = '#757575';
 
 async function openPopup(context: BrowserContext, extensionId: string, tabId: number): Promise<Page> {
   const popup = await context.newPage();
@@ -55,13 +55,13 @@ test.describe('the global switch', () => {
 
     await page.reload();
     await expect(page).toHaveTitle('target');
-    await waitForTabState(sm, tabId, (s) => s.badgeText === '1' && hasBadgeColor(s, GREY), 'grey with the count');
+    await waitForTabState(sm, tabId, (s) => s.badgeText === '1' && hasBadgeColor(s, GRAY), 'gray with the count');
     await popup.reload();
     await expect(allSwitch).not.toBeChecked();
     // Still in Enabled, where its own switches put it.
     const row = popup.locator('.row', { hasText: 'Late' });
     await expect(row.locator('.pill')).toHaveText('Not loaded');
-    // The script's own box is still ticked, greyed.
+    // The script's own box is still ticked, grayed.
     await expect(row.locator('input[type="checkbox"]')).toBeChecked();
     await expect(row).toHaveClass(/muted/);
     // So is its collection's switch.

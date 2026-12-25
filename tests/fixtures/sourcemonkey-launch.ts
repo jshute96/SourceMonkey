@@ -86,7 +86,7 @@ export function makeGetServiceWorker(ctx: BrowserContext): () => Promise<Worker>
     // A worker that answers but never exposes the surface (its module
     // body threw, say) is still the best handle available: returning it
     // fails the test on `SourceMonkey.<method> is not a function`, which
-    // names the real problem. Discarding it in favour of `waitForEvent`
+    // names the real problem. Discarding it in favor of `waitForEvent`
     // would report a spawn timeout instead and hide the cause.
     // Short budget per already-listed candidate: a live worker answers on
     // the first poll, so the only thing a long wait here buys is a delay

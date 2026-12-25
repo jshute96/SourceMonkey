@@ -609,7 +609,7 @@ test.describe('reload fast-path', () => {
     scriptsDir.rewriteBody('resswap.user.js', `document.title = 'v2:' + GM_getResourceText('payload');`);
     await page.reload();
     // 'v2:undefined' would mean the swapped body ran with an
-    // uninitialised resource box.
+    // uninitialized resource box.
     await expect(page).toHaveTitle('v2:RESOURCE-BODY');
     await page.close();
   });

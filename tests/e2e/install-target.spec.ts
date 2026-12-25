@@ -287,13 +287,13 @@ test.describe('install target dropdown', () => {
   // src/extension/select-open-guard.ts: Chrome sometimes draws the list over the
   // control, putting an entry under the pointer that just pressed, and
   // the release of that same click commits it. The press is therefore
-  // cancelled and the list opened from the release instead.
+  // canceled and the list opened from the release instead.
   //
   // The popup is a browser widget with no test surface, so what these
   // check is the half that is observable: the press is refused (no
   // popup can open under a held button) and the selection survives a
   // full click.
-  test('the press on the dropdown is cancelled, and focus set by hand', async ({
+  test('the press on the dropdown is canceled, and focus set by hand', async ({
     extensionContext, extensionId, sm,
   }) => {
     await sm.createCollection({ kind: 'scripts', name: 'Mine' });
@@ -326,12 +326,12 @@ test.describe('install target dropdown', () => {
     await page.close();
   });
 
-  // Only the release of a press the guard itself cancelled opens the
+  // Only the release of a press the guard itself canceled opens the
   // list. A click with no such press behind it — the keyboard's Enter,
   // the `for=` label beside the dropdown, a programmatic `click()` —
   // must not reach `showPicker`, or it would open a list the user
   // didn't ask for (and, where Chrome opened one already, fight it).
-  test('a click with no cancelled press behind it does not open the list', async ({
+  test('a click with no canceled press behind it does not open the list', async ({
     extensionContext, extensionId, sm,
   }) => {
     await sm.createCollection({ kind: 'scripts', name: 'Mine' });
@@ -389,7 +389,7 @@ test.describe('install target dropdown', () => {
     await page.close();
   });
 
-  test('cancelling the create-and-install dialog installs nothing and keeps the page usable', async ({
+  test('canceling the create-and-install dialog installs nothing and keeps the page usable', async ({
     extensionContext, extensionId, sm,
   }) => {
     const page = await extensionContext.newPage();

@@ -32,7 +32,7 @@ shared with the toolbar popup):
 - On success the dialog stays open to say how many scripts went in and
   where the file was saved, with a button that copies the path.
   **Close** dismisses it.
-- Cancelling the Save As returns to the dialog with nothing said.
+- Canceling the Save As returns to the dialog with nothing said.
 - Esc is refused while the file is being saved.
 
 ## Where the data comes from
@@ -71,7 +71,7 @@ Violentmonkey uses too.
   writer.
 - E2E: `tests/e2e/export.spec.ts` drives the menus and dialog and
   reads the saved file.
-  - Headless Chrome can't show a Save As and reports it as cancelled.
+  - Headless Chrome can't show a Save As and reports it as canceled.
     The test sets `smExportSkipSaveAs` on the page, which saves straight
     to the Downloads folder. Nothing in the extension sets it.
 - Cross-manager: `tests/e2e/backup-interop.spec.ts` imports the file

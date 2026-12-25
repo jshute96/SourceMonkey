@@ -308,7 +308,7 @@ for the rows):
   collections page and viewer show it like any other and the Log tab
   works unchanged.
 - A scratch script runs only in the tabs of the run that pushed it (see
-  [sm-dev-design.md](sm-dev-design.md#how-the-extension-honours-a-claim)).
+  [sm-dev-design.md](sm-dev-design.md#how-the-extension-honors-a-claim)).
 - No new message transport into the extension: Playwright's worker
   handle serves both a launched and a CDP-connected browser.
 

@@ -1090,7 +1090,7 @@ function logCollectionEventToScripts(
 // The Log tab's Source label for a refresh pass. Spelled out per mode
 // rather than composed from the mode name: these strings are read by
 // users, and "opportunistic" describes our scheduling policy rather
-// than anything they did or would recognise.
+// than anything they did or would recognize.
 function refreshLogSource(mode: UpdateMode): string {
   return mode === 'manual' ? 'manual-refresh' : 'background-refresh';
 }

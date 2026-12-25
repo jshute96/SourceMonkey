@@ -17,7 +17,7 @@
 // button URL). GitHub serves a 302 to raw.githubusercontent.com on
 // that route, and the Fetch spec strips the `Authorization` header
 // on cross-origin redirects — so the auth header would never reach
-// raw, and the github.com hop itself doesn't honour our PAT for the
+// raw, and the github.com hop itself doesn't honor our PAT for the
 // bytes either. `normalizeGithubInput` rewrites `/blob/` and bare-
 // repo URLs to the raw form at add time; users with a `/raw/` URL
 // in hand can paste either the `/blob/` form (auto-rewritten) or the
@@ -123,13 +123,13 @@ export function isGithubAuthInUse(url: string): boolean {
 // `github.com/<o>/<r>/tree/...` page URL but the actual scan + per-
 // script fetches go to api.github.com + raw.githubusercontent.com.
 // Returns true iff a token is configured AND the collection URL is
-// recognisably GitHub. Used by the collection-refresh log line.
+// recognizably GitHub. Used by the collection-refresh log line.
 export function isGithubAuthInUseForCollection(collectionPath: string): boolean {
   if (!cachedToken) return false;
   if (isGithubAuthUrl(collectionPath)) return true;
   // github.com page URLs (`/blob/`, `/tree/`, bare repo) aren't
   // fetched directly — but a github-dir collection resolves to authed
-  // api.github.com + raw.githubusercontent.com calls. Recognise the
+  // api.github.com + raw.githubusercontent.com calls. Recognize the
   // github.com host so those collections get the suffix too.
   try {
     const host = new URL(collectionPath).hostname.toLowerCase();

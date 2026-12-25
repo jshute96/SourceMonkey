@@ -410,8 +410,8 @@ export interface ExportResult {
   scriptCount: number;
 }
 
-// Message for a Save As the person cancelled. Not an error to show.
-export const EXPORT_CANCELLED = 'The export was cancelled';
+// Message for a Save As the person canceled. Not an error to show.
+export const EXPORT_CANCELED = 'The export was canceled';
 
 // Build the zip and save it through Chrome's Save As. Resolves once
 // the file is written.
@@ -439,7 +439,7 @@ export function saveFailureMessage(reason: string | undefined): string {
 }
 
 // Test seam: headless Chrome can't show a Save As, and reports it as
-// cancelled. An e2e test sets this on the page to save straight to the
+// canceled. An e2e test sets this on the page to save straight to the
 // Downloads folder instead. Nothing in the extension sets it.
 interface ExportTestHooks { smExportSkipSaveAs?: boolean }
 
@@ -450,7 +450,7 @@ function downloadFinished(id: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const settle = (item: chrome.downloads.DownloadItem | undefined): boolean => {
       if (!item) {
-        reject(new Error(EXPORT_CANCELLED));
+        reject(new Error(EXPORT_CANCELED));
         return true;
       }
       if (item.state === 'complete') {
@@ -458,7 +458,7 @@ function downloadFinished(id: number): Promise<string> {
         return true;
       }
       if (item.state === 'interrupted') {
-        reject(new Error(item.error === 'USER_CANCELED' ? EXPORT_CANCELLED : saveFailureMessage(item.error)));
+        reject(new Error(item.error === 'USER_CANCELED' ? EXPORT_CANCELED : saveFailureMessage(item.error)));
         return true;
       }
       return false;
@@ -490,7 +490,7 @@ async function saveFile(blob: Blob, fileName: string): Promise<string> {
       // A Save As closed without choosing a file can reject here, with
       // Chrome's "Download canceled".
       const text = err instanceof Error ? err.message : String(err);
-      if (/cancel/i.test(text)) throw new Error(EXPORT_CANCELLED);
+      if (/cancel/i.test(text)) throw new Error(EXPORT_CANCELED);
       throw new Error(`Chrome refused to save the file (${text})`);
     }
     // No deadline: the Save As waits on the person.

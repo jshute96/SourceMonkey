@@ -19,7 +19,7 @@ Render it again after changing `promo-tile.html`:
 node docs/chrome-web-store/render-promo-tile.mjs
 ```
 
-- The store shows the tile at about 374x237, on a light grey-blue card
+- The store shows the tile at about 374x237, on a light gray-blue card
   (`#f0f4f9`), with its corners rounded by about 13px at that size
   (about 15px at full size).
 - So the dark frame's inner corners are rounded by 8px: about 15px less

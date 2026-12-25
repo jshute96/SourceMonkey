@@ -40,7 +40,7 @@ table, then a diff of each file they run. `src/compare.html` +
 - The **swap** button between the two column headings turns the
   comparison around. Everything that depends on direction repaints —
   the table's columns, the `+`/`−` signs, the ADDED / REMOVED chips.
-- The table's head is two labelled rows, Collection and Location: the
+- The table's head is two labeled rows, Collection and Location: the
   collection's type bubble and name (linked to the collections page),
   and the location linked to that copy's own page — the viewer, or the
   install preview. In place of a collection:
@@ -61,7 +61,7 @@ table, then a diff of each file they run. `src/compare.html` +
   Require, Resource — plus Size.
 - A row appears when either side has something for it; a field only one
   side declares reads `none` on the other.
-- A row whose values differ is tinted in the diff's own colours (red
+- A row whose values differ is tinted in the diff's own colors (red
   left, green right).
   - In a list row, only the items the other side lacks are tinted, so a
     Match row with one new pattern shows which. The items both sides
@@ -80,7 +80,7 @@ table, then a diff of each file they run. `src/compare.html` +
   requires come first, in its declaration order, whichever side it is
   on — so the tabs keep their places across a swap.
 - Each tab wears a chip: `SAME` (green), `DIFFERENT` (blue — the
-  Compare column's colours), or `ADDED` / `REMOVED` (amber) for a
+  Compare column's colors), or `ADDED` / `REMOVED` (amber) for a
   require only one side declares. ADDED means the right side has it,
   as the diff reads.
 - `@resource` files get no tab, as in the Compare column: data, not
@@ -89,7 +89,7 @@ table, then a diff of each file they run. `src/compare.html` +
 ## The diff
 
 - Line-based: a changed character marks its whole line. No intra-line
-  highlighting, no syntax colouring — see the follow-ups in `TODO.md`.
+  highlighting, no syntax coloring — see the follow-ups in `TODO.md`.
 - A final newline is not a line, so two copies that differ only in
   whether the file ends with one are `SAME` — the chip and the diff
   agree, both compare lines.

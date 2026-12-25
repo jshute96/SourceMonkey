@@ -98,7 +98,7 @@ export async function newRows(page: Page): Promise<{ name: string; version: stri
 
 // The New scripts table's Collection column, when the backup gives
 // each one's collection: its name, "(New)" when it isn't here, and
-// whether it's greyed (new scripts go to a picked collection instead).
+// whether it's grayed (new scripts go to a picked collection instead).
 export async function newCollections(page: Page): Promise<{ name: string; off: boolean }[]> {
   await previewShown(page);
   return await page.locator(`${IMPORT_DIALOG} #import-new-table tbody td[data-col="collection"]`).evaluateAll((cells) => cells.map((c) => ({
@@ -124,7 +124,7 @@ export async function collectionRows(page: Page): Promise<{
 
 // The Existing scripts table's rows: Name, Version, Content, Enabled,
 // the installed copy's Type, Values, and whether the current choices
-// change the script (its row isn't greyed).
+// change the script (its row isn't grayed).
 export async function existingRows(page: Page): Promise<{
   name: string; version: string; content: string; enabled: string; type: string; values: string; affected: boolean;
 }[]> {

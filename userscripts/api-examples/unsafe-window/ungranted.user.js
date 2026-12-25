@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        SourceMonkey example: unsafe-window: unsafeWindow with no grant
 // @namespace   https://github.com/jshute96/SourceMonkey
-// @version     1.0.5
+// @version     1.0.6
 // @description Uses unsafeWindow without granting it, the way many real scripts do, and reports what the manager hands over.
 // @icon        https://jshute96.github.io/SourceMonkey/src/icons/icon-48.png
 // @match       https://jshute96.github.io/SourceMonkey/userscripts/api-examples/unsafe-window/unsafe-window.html
@@ -20,7 +20,7 @@
   // scripts use it undeclared: 112 of the GreasyFork top 2000 do.
   //
   // This script asks what each manager actually hands over, which is
-  // also what SourceMonkey's own behaviour is derived from: it scans the
+  // also what SourceMonkey's own behavior is derived from: it scans the
   // body for the reference and treats the script as though it had
   // granted it (MAIN world plus the binding).
   //
@@ -69,7 +69,7 @@
     'unsafeWindow.__PAGE_APP__',
     `unsafeWindow.__PAGE_APP__ = ${JSON.stringify(app && { name: app.name, version: app.version })}`,
     app
-      ? 'the ungranted reference reached the page, so the manager honoured it'
+      ? 'the ungranted reference reached the page, so the manager honored it'
       : "nothing came back: this script is not running in the page's realm",
   );
 

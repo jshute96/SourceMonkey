@@ -76,7 +76,7 @@ type TestFixtures = {
   smDevMarked: void;
 };
 
-// Two flavours of the same fixture set, differing only in who handles
+// Two flavors of the same fixture set, differing only in who handles
 // downloads. Most specs want Playwright's interception (`test`), which
 // is what `page.waitForEvent('download')` needs. Specs that observe
 // downloads through `chrome.downloads` — the local-copy feature reads

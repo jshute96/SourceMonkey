@@ -736,7 +736,7 @@ async function fetchFilesDir() {
   }
 }
 
-// Opened from disk: Chrome won't let a file:// page fetch its neighbours, so
+// Opened from disk: Chrome won't let a file:// page fetch its neighbors, so
 // the user picks the file. With the File System Access API the handle is kept
 // in IndexedDB, so later visits (and Reload) re-read it after one permission
 // click, and the picker's `id` makes Chrome reopen in the same directory.
@@ -831,7 +831,7 @@ async function copyPath(button, file) {
 // The code links open this page in a new tab as a viewer for one downloaded
 // script. The file comes in the URL (its corpus.json `file`), so the viewer
 // needn't load the corpus. Served, it fetches the file from the server; from
-// disk, Chrome won't let the page read a neighbour, so it asks for the files/
+// disk, Chrome won't let the page read a neighbor, so it asks for the files/
 // folder once and keeps the handle, as for corpus.json.
 
 function viewerError(message) {

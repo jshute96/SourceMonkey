@@ -42,7 +42,7 @@ export const MATCH_HEADER_TAGS: ReadonlySet<string> = new Set([
 ]);
 
 // Tokenize a chunk of text into alternating literal and URL runs.
-// Recognises http(s) and file:// URLs. Trailing punctuation commonly
+// Recognizes http(s) and file:// URLs. Trailing punctuation commonly
 // adjacent to URLs in prose (`.,;:!?)]`) is stripped off the URL run
 // and pushed back as a literal so "see https://example.com." doesn't
 // pull the period into the link.
@@ -132,9 +132,9 @@ export interface ParsedTagLine {
 
 // Trailing-whitespace class includes `\r` so a CRLF-encoded line
 // that reaches us with a stray `\r` at the end still matches. The
-// rest of the SourceMonkey pipeline appears LF-normalised but the
+// rest of the SourceMonkey pipeline appears LF-normalized but the
 // regex stays cheap, and the `\r` fallback keeps `parseTagLine`
-// robust against any future input that bypasses normalisation.
+// robust against any future input that bypasses normalization.
 const TAG_LINE_RE = /^([ \t]*\/\/[ \t]*@([A-Za-z][\w-]*)(?::([\w-]+))?[ \t]+)(\S.*?)([ \t\r]*)$/;
 
 export function parseTagLine(line: string): ParsedTagLine | null {
@@ -190,7 +190,7 @@ export function splitResourceValue(value: string): ResourceValueParts | null {
 
 // Build a click-through URL for one `@connect` value. The
 // body-linkifier wraps the verbatim value text in an anchor pointing
-// here; the anchor's `href` is normalised via the URL parser so the
+// here; the anchor's `href` is normalized via the URL parser so the
 // click goes somewhere navigable even when the header value was just
 // a bare host.
 //

@@ -23,7 +23,7 @@ import {
   setCurrentDoc,
   writeDocState,
   BADGE_GREEN,
-  BADGE_GREY,
+  BADGE_GRAY,
   BADGE_ORANGE,
   BADGE_PURPLE,
   BADGE_RED,
@@ -98,9 +98,9 @@ test('computeBadge: expected but no report → MISSING, ORANGE', () => {
   assert.equal(beta.status, 'MISSING');
 });
 
-test('computeBadge: skipped document → NOT_LOADED, GREY', () => {
+test('computeBadge: skipped document → NOT_LOADED, GRAY', () => {
   // "Reload page with no userscripts": nothing reported because nothing
-  // was asked to run. Grey says "on purpose", where MISSING's amber
+  // was asked to run. Gray says "on purpose", where MISSING's amber
   // would say "something's off".
   const view = badge({
     documentId: DOC, url: 'https://x',
@@ -109,14 +109,14 @@ test('computeBadge: skipped document → NOT_LOADED, GREY', () => {
     scriptsSkipped: true,
   });
   assert.equal(view.count, 2);
-  assert.equal(view.color, BADGE_GREY);
+  assert.equal(view.color, BADGE_GRAY);
   assert.deepEqual(view.rows.map((r) => r.status), ['NOT_LOADED', 'NOT_LOADED']);
   assert.match(view.title, /^2 scripts skipped on this load\.$/m);
 });
 
 test('computeBadge: an sm-dev claim keeps the rest out, and stays green when the allowed ones ran', () => {
   // A tab an sm-dev run controls: only `smDevAllow` may run; the rest
-  // were told to skip, so NOT_LOADED, and the tab isn't greyed while
+  // were told to skip, so NOT_LOADED, and the tab isn't grayed while
   // something did run.
   const view = badge({
     documentId: DOC, url: 'https://x',
@@ -128,7 +128,7 @@ test('computeBadge: an sm-dev claim keeps the rest out, and stays green when the
   assert.equal(view.color, BADGE_GREEN);
   // The tooltip says whose tab it is, as the action menu does.
   assert.equal(view.title.split('\n').slice(0, 2).join('\n'), 'SourceMonkey\nPage under sm-dev control');
-  // Nothing allowed: nothing ran, so grey.
+  // Nothing allowed: nothing ran, so gray.
   const none = badge({
     documentId: DOC, url: 'https://x',
     matches: [expected('a', 'Alpha')],
@@ -136,11 +136,11 @@ test('computeBadge: an sm-dev claim keeps the rest out, and stays green when the
     smDevAllow: null,
   });
   assert.equal(none.rows[0].status, 'NOT_LOADED');
-  assert.equal(none.color, BADGE_GREY);
+  assert.equal(none.color, BADGE_GRAY);
   assert.match(none.title, /^Page under sm-dev control$/m);
 });
 
-test('computeBadge: NOT_LOADED beats REJECTED, but any real disagreement beats GREY', () => {
+test('computeBadge: NOT_LOADED beats REJECTED, but any real disagreement beats GRAY', () => {
   // A refused registration didn't get to matter on a document where
   // nothing was going to run; an UNEXPECTED report still did.
   const skipped = badge({
@@ -150,7 +150,7 @@ test('computeBadge: NOT_LOADED beats REJECTED, but any real disagreement beats G
     scriptsSkipped: true,
   }, new Set(['a']));
   assert.equal(skipped.rows[0].status, 'NOT_LOADED');
-  assert.equal(skipped.color, BADGE_GREY);
+  assert.equal(skipped.color, BADGE_GRAY);
 
   const mixed = badge({
     documentId: DOC, url: 'https://x',
@@ -192,7 +192,7 @@ test('computeBadge: rejection only refines the never-reported case', () => {
 });
 
 test('computeBadge: an unrelated rejection leaves the tab alone', () => {
-  // The map is global; a script refused elsewhere must not colour a tab
+  // The map is global; a script refused elsewhere must not color a tab
   // that never expected it.
   const view = badge({
     documentId: DOC, url: 'https://x',

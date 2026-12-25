@@ -251,7 +251,7 @@ export function renderRelatedVersions(
     // the same thing on all of them — including the current script's
     // own row. That duplicates the button at the top of the viewer,
     // which is fine: a table where one row is missing the control its
-    // neighbours have reads as though that row couldn't be refreshed.
+    // neighbors have reads as though that row couldn't be refreshed.
     //
     // The "…all" control sits in this first table's header but is the
     // PANEL's: it covers every row `actionsCell` gives a button to —
@@ -418,7 +418,7 @@ function fitColumns(container: HTMLElement): void {
   if (tables.length === 0) return;
   // The `<col>` widths have to come off for the measurement too: under
   // `auto` layout a colgroup width is still a suggestion the browser
-  // honours, so leaving them on measures the guess we are trying to
+  // honors, so leaving them on measures the guess we are trying to
   // replace.
   const cols = [...container.querySelectorAll<HTMLElement>('.versions-table col')];
   for (const col of cols) col.style.width = 'auto';
@@ -559,10 +559,10 @@ function sectionHeading(text: string, gloss?: string): HTMLElement {
 //
 // `headings: 'hidden'` keeps the heading row but takes it off screen —
 // for a section drawn under one whose labels the reader has already
-// seen. Off screen rather than dropped: the visual labelling carries
+// seen. Off screen rather than dropped: the visual labeling carries
 // over between the tables, but the ACCESSIBILITY tree has no link
 // between them, and a row of cells with no `<th>` in their own table
-// announces as four unlabelled values.
+// announces as four unlabeled values.
 function makeTable(
   opts: { headerAction?: HTMLElement; headings?: 'visible' | 'hidden' } = {},
 ): HTMLTableElement {
@@ -899,7 +899,7 @@ function locationTitle(rel: RelatedScript, shown: string): string {
 }
 
 // Status, linking to that copy's Log tab. Every row links, including
-// OK ones, and the colour rather than the underline is what carries
+// OK ones, and the color rather than the underline is what carries
 // the meaning — see [docs/script-identity.md] for both arguments.
 //
 // The current row's href resolves to this page's own URL plus `#Log`,
@@ -914,12 +914,12 @@ function statusCell(scriptId: string, status: ScriptStatusView | undefined): HTM
   const td = cell('col-status');
   if (!status) {
     // Nothing was passed for this row, so say nothing rather than
-    // guess: an unlabelled cell is honest, a green OK would not be.
+    // guess: an unlabeled cell is honest, a green OK would not be.
     td.textContent = '—';
     return td;
   }
   const a = document.createElement('a');
-  // The `status-*` colour classes only — NOT the details panel's
+  // The `status-*` color classes only — NOT the details panel's
   // `.meta-status`, which the page finds to repaint its own Status row.
   a.className = `status-${status.status}`;
   a.href = viewerUrl(scriptId, 'log');
@@ -947,7 +947,7 @@ function versionCellFor(version: string | undefined, noneTitle: string): HTMLTab
 // `contentFingerprint` — matches the copy the panel compares against:
 // the script on screen, or the download a preview is showing.
 //
-// The reference row itself (`script` undefined) is labelled rather
+// The reference row itself (`script` undefined) is labeled rather
 // than left blank: a copy is neither the same as nor different from
 // itself, and a blank there read as a missing value rather than as the
 // row the others are measured against. `BASE` on the viewer; `NEW` on
@@ -993,7 +993,7 @@ function contentCell(
   // A copy that differs gets a DIFF button, which opens the compare
   // page in a new tab: the panel is where the user is working, and the
   // compare page is a look at one copy from it. A button rather than a
-  // coloured word, because a word in a column of verdicts does not read
+  // colored word, because a word in a column of verdicts does not read
   // as something to click. Without a page to link to, the verdict is
   // the plain word.
   const href = model.compareHref?.(script);
@@ -1259,7 +1259,7 @@ function offerLocationCell(location: string): HTMLTableCellElement {
   return td;
 }
 
-// The offer section's dropdown, which is a labelled control and so
+// The offer section's dropdown, which is a labeled control and so
 // needs an id. Distinct from the callout's `install-target`: the callout is
 // hidden rather than emptied when the row takes over, so a shared id
 // would put two of them in the document.
@@ -1271,7 +1271,7 @@ const NEW_COLLECTION_VALUE = 'new';
 // Why the offer section's Install is off: the pre-selected default is a
 // collection that already holds this script. Only this row says it in
 // words — the move dialog's equivalent state is the *(current)* entry,
-// which is labelled rather than explained.
+// which is labeled rather than explained.
 const CHOOSE_ANOTHER_COLLECTION = 'Already installed there. Choose another collection.';
 
 // Whether the dropdown's current answer is an entry neither Install

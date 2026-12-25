@@ -58,7 +58,7 @@ using SourceMonkey and its developer tools, see the
 | [status-popup.md](status-popup.md) | The toolbar "Active scripts" popup: clicks, layout, rows by collection, statuses, banners, reload modes |
 | [site-icons.md](site-icons.md) | Favicon fetch+cache + the icon slot rendered beside each script name; URL extraction lives in `match-targets.ts` |
 | [install-capture.md](install-capture.md) | How `.user.js` link clicks become installs: what Chrome does on its own, the capture, the prompt, the bypass |
-| [script-identity.md](script-identity.md) | How two rows are recognised as the same script, and the "Other versions" panel built on it |
+| [script-identity.md](script-identity.md) | How two rows are recognized as the same script, and the "Other versions" panel built on it |
 | [script-enablement.md](script-enablement.md) | Keeping one copy of each script active: exclusive toggles, active times, restores, preference order, the global switch, and when installs and updates turn it off or uninstall the extension |
 | [local-copy.md](local-copy.md) | Local copies of a script: the Downloads collection, why `chrome.downloads`, the dialog, header rewriting, dependency layout, what's next |
 | [local-delete.md](local-delete.md) | Deleting a local copy: what can be deleted and why, the dialog, dependency files, order and failure |

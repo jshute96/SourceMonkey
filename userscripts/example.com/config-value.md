@@ -55,7 +55,7 @@ emphasis survives without depending on host CSS.
 ### What we assume stays stable
 
 - `document.body` exists at `@run-at document-idle`.
-- Tampermonkey honours `GM_registerMenuCommand` /
+- Tampermonkey honors `GM_registerMenuCommand` /
   `GM_unregisterMenuCommand` and returns IDs that round-trip through
   unregister — true for the Tampermonkey versions we target.
 - The shared helper's globals (`smExampleAddInstalledScript`) are

@@ -28,7 +28,7 @@ export interface ScriptSitePage {
   key: string;
 }
 
-// One site's rewrite. Each rule recognises BOTH the code URL and the
+// One site's rewrite. Each rule recognizes BOTH the code URL and the
 // page URL, so `key` names the script whichever spelling it was handed
 // — that is what lets the details panel tell "my `@homepage` already
 // points at this page" from "it points somewhere else", across two
@@ -38,7 +38,7 @@ interface SiteRule {
   // Matched against the lowercased host of the URL.
   hosts: readonly string[];
   // Given the parsed URL, return the page URL and identity key, or
-  // null when the path doesn't have a recognised shape (someone's
+  // null when the path doesn't have a recognized shape (someone's
   // arbitrary file hosted on the same domain).
   page: (url: URL) => { url: string; key: string } | null;
 }
@@ -55,7 +55,7 @@ interface SiteRule {
 // The numeric id alone resolves the page and is the whole identity, so
 // the `-<slug>` tail and the locale prefix are display-only and stay
 // out of the key. The locale (`/en/`, `/zh-CN/`, `/es-419/`) is
-// matched loosely on purpose: an unrecognised shape would fail the
+// matched loosely on purpose: an unrecognized shape would fail the
 // whole match and drop the row, rather than fall back to the
 // locale-less page.
 //

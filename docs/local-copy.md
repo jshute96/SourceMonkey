@@ -68,7 +68,7 @@ An extension has a few ways to put bytes on disk, and only one fits.
     that didn't land under `Downloads/SourceMonkey` is left where it is
     and reported: *The copy was saved to …, outside
     Downloads/SourceMonkey, so it was not added as a script*.
-  - Cancelling the box reports *Saving the copy was cancelled*.
+  - Canceling the box reports *Saving the copy was canceled*.
 - **A copy that fails part-way takes back what it wrote.** The files
   already on disk are removed (`chrome.downloads.removeFile`, plus the
   history entry) before the failure is reported.
@@ -138,7 +138,7 @@ between **Enabled** and **Refresh**.
 - Disabled only for an `invalid` row, which has no usable header to edit
   and would land invalid in its turn.
 - A `missing` row keeps its button: the row still holds the last content
-  that loaded, and rescuing that onto disk is a reason to be here. Modelled on the move dialog: it owns the
+  that loaded, and rescuing that onto disk is a reason to be here. Modeled on the move dialog: it owns the
 write, the refusals, and its own error slot; the caller hears only of
 a copy that landed.
 
@@ -168,7 +168,7 @@ Make a local copy of this script
   first copy it reads *(a SourceMonkey directory under Chrome's
   Downloads directory)*; afterwards the collection's current name and
   its actual path.
-- **Filename** — labelled *(with subdir)*, since it takes a path — is
+- **Filename** — labeled *(with subdir)*, since it takes a path — is
   relative to the collection, defaulting to the source's decoded
   basename (made a `.user.js` if it isn't one).
   - Refused, with the reason in the error slot: empty, not `.user.js`,
@@ -217,7 +217,7 @@ Make a local copy of this script
   line.
   - It names no files. A dependency that is there is marked
     *(already exists)* in the list under the checkbox, which already
-    names every file — in the warning colour the bottom line uses, not
+    names every file — in the warning color the bottom line uses, not
     the error one: replacing is a choice, not a fault.
 - The list shows each dependency's collection-relative path, so a file
   name with a subdirectory in it moves them on screen the way it moves
@@ -281,7 +281,7 @@ Make a local copy of this script
   removes the line.
   - The block's line endings are kept, CRLF included, so a diff against
     the original shows only the edit. A file using lone `\r` endings —
-    classic Mac, which nothing writes today — is normalised to `\n`.
+    classic Mac, which nothing writes today — is normalized to `\n`.
   - Only the first line of a given tag is edited. A header with two
     `@version` lines is malformed; the second would survive.
 - Plain `@version` / `@description` only; a localized `@description:de`

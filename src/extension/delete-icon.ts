@@ -12,8 +12,8 @@
 // `title`, so the difference was invisible until you hovered. They now
 // share a trash-can silhouette — same family, same action shape — and the
 // file variant carries a small disk badge in its lower-right corner
-// plus a red resting colour, so the destructive one is marked twice:
-// by shape and by colour, since colour alone isn't a cue everyone gets.
+// plus a red resting color, so the destructive one is marked twice:
+// by shape and by color, since color alone isn't a cue everyone gets.
 //
 // The glyphs live as `<symbol>`s in the shared sprite
 // (src/glyph-sprite.svg, inlined into each page by the build) rather
@@ -50,7 +50,7 @@ const SYMBOL_ID: Record<DeleteIconKind, string> = {
 
 // Replace the button's contents with the glyph for `kind`, and mark
 // the file-deleting variant with `.deletes-file` so the stylesheet can
-// give it its own resting colour. Callers keep owning `title` /
+// give it its own resting color. Callers keep owning `title` /
 // `aria-label`: the icon narrows what the tooltip has to explain, it
 // doesn't replace it.
 export function setDeleteIcon(btn: HTMLElement, kind: DeleteIconKind): void {

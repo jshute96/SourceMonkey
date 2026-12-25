@@ -25,20 +25,20 @@ by the [script store](storage.md). Companion to
 - A **github.com URL** — see the GitHub section below.
 
 The manifest filename is fixed — `script_manifest.json` is the only
-name we recognise.
+name we recognize.
 
 The URL's *pathname* drives the basename test, so query strings and
 fragments don't break detection (`…/foo.user.js?v=2` still classifies
 as a single-file URL; `…/script_manifest.json?token=…` still
 classifies as a manifest).
 
-Other http URLs (no recognised suffix) are rejected with a message
+Other http URLs (no recognized suffix) are rejected with a message
 that points at the supported shapes.
 
 ## GitHub URLs
 
 Paste a `github.com` browser URL straight in — SourceMonkey
-recognises three shapes:
+recognizes three shapes:
 
 - **A single file**: `https://github.com/<o>/<r>/blob/<ref>/<path>`
   whose path ends in `.user.js`, or whose basename is
@@ -191,7 +191,7 @@ HTTP. A typical workflow:
 
 ## Conditional GETs (the `unchanged` path)
 
-The fetch-or-skip optimisation is per *entry URL*, not per collection.
+The fetch-or-skip optimization is per *entry URL*, not per collection.
 That means a manifest can mix schemes and each entry picks the right
 strategy:
 
@@ -349,7 +349,7 @@ Scheme classifiers (used at the rare call sites that genuinely care):
 
 - `isHttpUrl(s)` / `isFileUrl(s)`.
 
-Normalisers (turn whichever input form the user gave into the form
+Normalizers (turn whichever input form the user gave into the form
 needed for I/O — used everywhere instead of branching on scheme):
 
 - `collectionCanonicalUrl(s)` — to URL form (raw paths get wrapped as

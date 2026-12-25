@@ -102,7 +102,7 @@ Machinery failures that resolve to "don't know":
 - the sandbox frame won't load, or (for the service worker) no
   `chrome.offscreen` / the document won't open;
 - the sandbox doesn't answer inside the timeout;
-- a verdict comes back with a status we don't recognise — validated in
+- a verdict comes back with a status we don't recognize — validated in
   `parse-sandbox-host.ts`, because `applyParseCheck` treats anything
   that isn't `ok`/`unknown` as `invalid`;
 - no checker installed for this context (see below);

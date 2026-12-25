@@ -76,9 +76,9 @@ export async function watchDownloads(
           // Chrome doesn't promise the path on all platforms.
           say(download.tab, `Download saved: ${event.filePath || 'in the browser\'s download folder'} (from ${from})`);
         } else {
-          // Chrome reports a download cancelled in its UI and one that
+          // Chrome reports a download canceled in its UI and one that
           // failed the same way.
-          say(download.tab, `Download from ${from} did not finish: It was cancelled or failed`);
+          say(download.tab, `Download from ${from} did not finish: It was canceled or failed`);
         }
       });
     });

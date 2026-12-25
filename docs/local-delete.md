@@ -26,7 +26,7 @@ file beside a script is used at all).
   - On any other script, the viewer's trash can is the plain one,
     removing only the record, and disabled for a script from a directory
     or manifest collection (see [script-viewer.md](script-viewer.md)).
-  - The badge (and a red resting colour) is what separates this button
+  - The badge (and a red resting color) is what separates this button
     from the plain trash can that only drops SourceMonkey's record of a
     script. Both glyphs come from `src/extension/delete-icon.ts`.
   - The panel's button is normally dead for a script that came in with

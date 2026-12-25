@@ -456,7 +456,7 @@ export function resolveSite(hostPattern) {
  * no `*` is absolute, a single trailing `*` is a prefix, and a `*` before the
  * end makes it an inner glob — a wildcard host or a wildcard path segment.
  *
- * The scheme is deliberately left out of that judgement. `*://` is the ordinary
+ * The scheme is deliberately left out of that judgment. `*://` is the ordinary
  * way to write "http or https" and says nothing about how broadly a pattern
  * reaches, but counting it would push every `*://site.com/*` into the inner-glob
  * bucket and swamp the patterns that really do match mid-URL. Scheme wildcards
@@ -473,7 +473,7 @@ export function classifyPattern(raw) {
   // @include regexes are delimited by slashes and aren't glob patterns at all.
   // A few lines in the corpus open with `/` but never close (an unterminated
   // regex); those fall through and get classified as globs with an empty host,
-  // which is as sensible as anything for a line no manager can honour.
+  // which is as sensible as anything for a line no manager can honor.
   if (pattern.length > 1 && pattern.startsWith('/') && pattern.endsWith('/')) {
     return { ...base, shape: 'regex' };
   }

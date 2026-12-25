@@ -402,7 +402,7 @@
 
      The bridge cancels each event it takes, as a receipt. Its listener
      runs inside our dispatch, so `dispatchEvent` returning true (not
-     cancelled) means nobody took it. A request leaves the list when its
+     canceled) means nobody took it. A request leaves the list when its
      caller times out (`dropHeld`), so a late bridge doesn't start an
      XHR or register a menu command nobody is waiting on any more.
      The one fire-and-forget send is the teardown flush, so the list
@@ -1505,7 +1505,7 @@
          a later mutation of it does reach disk, exactly as before.
          Only a tagged value (Date, Map, binary, ...) is snapshotted
          here. Mutating the object you stored was already unsupported
-         — see sameStoredValue — and which of the two behaviours you
+         — see sameStoredValue — and which of the two behaviors you
          get now depends on the value's type. */
       applySet(scriptId, s, key, value, encodeValue(value));
     },
@@ -2321,7 +2321,7 @@
      keeps none of them; the stream's own queue holds what the script
      hasn't read yet (there's no backpressure to the worker).
 
-     Cancelling the stream gives up on the request, as cancelling a
+     Canceling the stream gives up on the request, as canceling a
      fetch body does: the worker stops, and the request ends as aborted. */
   function xhrBodyStream(id, entry) {
     /* No prototype: the stream reads `pull` and `type` off it, and a
@@ -2393,7 +2393,7 @@
     try {
       if (entry.decoder) entry.text += _ReflectApply(_tdDecode, entry.decoder, [bytes, { stream: true }]);
       else if (entry.stream) {
-        /* No controller: the script cancelled, which ended the request. */
+        /* No controller: the script canceled, which ended the request. */
         if (entry.streamController) _ReflectApply(_rsEnqueue, entry.streamController, [bytes]);
       } else setOwn(entry.pieces, entry.pieces.length, bytes);
     } catch (e) {
@@ -2490,7 +2490,7 @@
     settleXhr(entry, event, false);
   }
 
-  /* The script gave up on the request (`abort()`, or cancelling its
+  /* The script gave up on the request (`abort()`, or canceling its
      stream). It's settled now, so nothing more arrives for it, but
      the callbacks run later, as XMLHttpRequest's abort event and TM's
      and VM's `onabort` come after `abort()` returns. Like TM, no

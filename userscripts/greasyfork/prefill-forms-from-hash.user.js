@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Greasy Fork: Fill post/update/import forms from URL parameters
 // @namespace    https://github.com/jshute96/SourceMonkey
-// @version      0.2.12
+// @version      0.2.13
 // @description  Fills Greasy Fork's new script, new version, and import script forms from URL parameters, so scripts can open them pre-filled.
 // @author       Jeff Shute <jshute@gmail.com>
 // @license      MIT
@@ -41,7 +41,7 @@
   ];
 
   // Image types the attachments input accepts, plus the code upload's type.
-  // Used to label the File objects we synthesise; Greasy Fork sniffs content
+  // Used to label the File objects we synthesize; Greasy Fork sniffs content
   // server-side, but a wrong type here makes the input reject the drop.
   const MIME_BY_EXTENSION = {
     png: 'image/png',
@@ -470,7 +470,7 @@
   }
 
   // The locale select's option values are numeric database ids, which nobody
-  // wants to memorise, so also accept the visible label or its parenthesised
+  // wants to memorize, so also accept the visible label or its parenthesized
   // language code ("Spanish", "es").
   function applyLocale(wanted) {
     const select = document.querySelector('select[name="script[locale_id]"]');

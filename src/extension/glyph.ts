@@ -8,7 +8,7 @@
 // sizing, which is how two buttons wearing "the same" icon end up
 // different sizes.
 //
-// Colour and size come from CSS on the button (`.btn-glyph` in
+// Color and size come from CSS on the button (`.btn-glyph` in
 // styles.css), not from attributes here, so a glyph inherits
 // `currentColor` and tracks the surrounding font.
 
@@ -81,7 +81,7 @@ export function setGlyphButton(
 // this: the glyph itself has to survive, because it is what spins.
 //
 // The `aria-label` goes on only where there is no visible label to
-// override — see `setGlyphButton`. A labelled button's accessible name
+// override — see `setGlyphButton`. A labeled button's accessible name
 // is its own text, and its `title` is the longer explanation.
 export function setGlyphButtonLabel(btn: HTMLElement, label: string): void {
   btn.title = label;
@@ -94,7 +94,7 @@ export function setGlyphButtonLabel(btn: HTMLElement, label: string): void {
 // The glyph spins in place rather than the label changing to
 // "Refreshing…". That used to be the only signal, and it can't survive
 // an icon-only button — but it was also the thing that made the button
-// change width mid-click, nudging its neighbours. Spinning the glyph
+// change width mid-click, nudging its neighbors. Spinning the glyph
 // says the same thing and moves nothing.
 //
 // `aria-live` is deliberately not used: the tooltip and the disabled

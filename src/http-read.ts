@@ -34,7 +34,7 @@
 //
 // `as: 'text'` decodes in the worker via `Response.text()` rather than
 // shipping bytes for the page to decode, so a response's charset is
-// honoured exactly as it was before the hop existed.
+// honored exactly as it was before the hop existed.
 
 import { base64ToBytes, bytesToBase64 } from './bytes.js';
 import { isPageContext } from './run-context.js';

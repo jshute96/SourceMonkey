@@ -176,7 +176,7 @@ without poisoning each other.
   Binary is the UTF-8 decode's job, not the type's. An absent
   Content-Type (the `file://` XHR case) is accepted too.
 - `application/json` is *not* rejected, though a JSON error envelope is
-  another soft-failure shape. A mislabelling host serving real JS is at
+  another soft-failure shape. A mislabeling host serving real JS is at
   least as likely, and the per-require `try`/`catch` at eval contains
   the damage either way.
 - Octet-stream used to be rejected as a "give us anything binary" hole
@@ -268,7 +268,7 @@ ONE `{code}` entry in the `js[]` array:
 Requires and the body share one lexical scope, exactly as in TM/VM:
 
 - **`let` / `const` / `class`** at a require's top level are visible
-  to later requires and to the body. Nothing is analysed or
+  to later requires and to the body. Nothing is analyzed or
   forwarded — they're in scope because they're in the same script.
 - **`var` / `function`** are function-scoped locals of the wrap, NOT
   properties of `globalThis`. This matches TM/VM (they wrap in an IIFE

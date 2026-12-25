@@ -173,7 +173,7 @@ collections page's, and a button on the install and update page
     through the switch, so a worker that restarts after a change syncs
     those collections.
 - **Reloads with only or without one script** need that script
-  registered, so they are greyed while the switch is off.
+  registered, so they are grayed while the switch is off.
 - **The toolbar popup**: [status-popup.md](status-popup.md#the-global-switch).
 - **The collections page**: the switch sits in the header bar.
   - While it's off, a yellow banner above the Add field says so, with a

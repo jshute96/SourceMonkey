@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        SourceMonkey example: dialogs: dialog boxes
 // @namespace   https://github.com/jshute96/SourceMonkey
-// @version     1.0.2
+// @version     1.0.3
 // @description Click buttons to open each kind of dialog box: alert, confirm, prompt, Leave site, file choosers, pickers and a connection prompt.
 // @icon        https://jshute96.github.io/SourceMonkey/src/icons/icon-48.png
 // @match       https://jshute96.github.io/SourceMonkey/userscripts/api-examples/dialogs/dialogs.html
@@ -43,7 +43,7 @@
   });
   on('btn-prompt', () => {
     const answer = prompt('Your name?', 'Ann Lee');
-    append('prompt', answer === null ? 'cancelled' : answer, answer === null ? 'cancelled' : JSON.stringify(answer));
+    append('prompt', answer === null ? 'canceled' : answer, answer === null ? 'canceled' : JSON.stringify(answer));
   });
   on('btn-two-confirms', () => {
     const first = confirm('First of two: go on?');
@@ -71,7 +71,7 @@
       const names = [...input.files].map((f) => `${f.name} (${f.size} bytes)`);
       append(kind, String(input.files.length), names.join(', '));
     });
-    input.addEventListener('cancel', () => append(kind, 'cancelled'));
+    input.addEventListener('cancel', () => append(kind, 'canceled'));
     input.click();
   }
   on('btn-file', () => choose('file', false, '.json'));
@@ -109,7 +109,7 @@
         const [result, text] = await call();
         append(kind, result, text);
       } catch (err) {
-        append(kind, err.name === 'AbortError' ? 'cancelled' : 'error', `${err.name}: ${err.message}`);
+        append(kind, err.name === 'AbortError' ? 'canceled' : 'error', `${err.name}: ${err.message}`);
       }
     });
   }

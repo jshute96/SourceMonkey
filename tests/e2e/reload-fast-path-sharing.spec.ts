@@ -5,7 +5,7 @@
 // covered. See docs/injection.md#shared-work-across-the-batch and
 // `RefreshBatch` in src/extension/script-store.ts.
 //
-// The sharing has no behavioural signature by design — same rows, same
+// The sharing has no behavioral signature by design — same rows, same
 // verdicts, same writes — so what these tests assert on is the SW's own
 // count of collection rows read, and of `file://` directory listings
 // fetched. A page load's checks read each script file directly rather

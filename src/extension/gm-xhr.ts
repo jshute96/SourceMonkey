@@ -48,7 +48,7 @@
 //     answer from. Blind, but a real side effect.
 //
 // AbortController per request. Stored in a Map keyed by id so an
-// aborted request can be cancelled mid-fetch.
+// aborted request can be canceled mid-fetch.
 
 import { base64ToBytes, bytesToBase64 } from '../bytes.js';
 import {

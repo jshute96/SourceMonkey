@@ -421,7 +421,7 @@ function renderFields(): void {
 }
 
 // The two rows that say which copy is which — Collection and Location,
-// labelled like the rows under them — with the swap button between
+// labeled like the rows under them — with the swap button between
 // the sides, spanning both.
 function fieldsHead(l: Side, r: Side): HTMLTableSectionElement {
   const thead = document.createElement('thead');

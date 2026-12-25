@@ -245,7 +245,7 @@ Serves `sm-dev list`, `stop`, `attach` and the commands sent to a run.
     Each `cdp` call has its own limit, and a block may make many.
 - Past the limit, the runner reports the command as failed and takes
   the next one.
-  - The command's work can't be cancelled from Node, so it runs on.
+  - The command's work can't be canceled from Node, so it runs on.
     What it prints through the command's own output is dropped. What
     `load` and `update` print goes through the run's (`opts.out`), so
     it still shows in the stream.
@@ -1678,10 +1678,10 @@ only the claiming run's scripts, the ones in its test collection.
 - A tab switched to no scripts (`--noscript`) has its claim marked
   `scriptsOff` (`setTabScriptsOff`): no script runs there at all.
 
-#### How the extension honours a claim
+#### How the extension honors a claim
 
 - SourceMonkey wrappers ask the SW `sm:check-pending` before running
-  their script's body, and honour a `skip` answer. That is how "Reload
+  their script's body, and honor a `skip` answer. That is how "Reload
   page with no userscripts" works (`background.ts`).
 - A claim is a per-tab rule the check-pending handler consults first:
   `skip` unless the script is one of the claiming run's own.
@@ -1707,7 +1707,7 @@ Markers:
 
 - Each is a `window` listener that cancels an event of its type
   (`SM_DEV_MARKERS`). The wrapper dispatches the event synchronously
-  and reads whether it was cancelled, from any world.
+  and reads whether it was canceled, from any world.
 - sm-dev adds them over CDP, which runs them ahead of every extension
   script in a new document, so no page script can run first to fake
   one.
@@ -2149,13 +2149,13 @@ Terms used below:
 
 ### The toolbar badge in a claimed tab
 
-- The scripts the claim keeps out show as **not loaded** (grey), as
+- The scripts the claim keeps out show as **not loaded** (gray), as
   after "Reload page with no userscripts": nothing is wrong, they were
   told to skip.
 - The count is of the scripts the claim let run (`computeBadge` in
   tab-status.ts; the color is from `summarizeToolbar` in
   toolbar-summary.ts). The badge stays green when the run's scripts ran,
-  and is grey when nothing did (a tab with its scripts off included).
+  and is gray when nothing did (a tab with its scripts off included).
 - The toolbar popup opens with a `Page under sm-dev control` banner.
   The icon's tooltip says it too, under `SourceMonkey`
   (`summarizeToolbar` in toolbar-summary.ts).

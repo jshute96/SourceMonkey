@@ -381,7 +381,7 @@ test('fetchResourceBytes: a rejected content type is its own reason', async () =
 test('fetchResourceBytes: a file:// failure never claims an HTTP status', async () => {
   // Node has no XMLHttpRequest, so this takes the same `fetch` leg the
   // service worker does. A `file:` URL has no HTTP layer, so a
-  // synthesised non-ok status must not surface as `HTTP <n>` — that is
+  // synthesized non-ok status must not surface as `HTTP <n>` — that is
   // what made this leg disagree with the page-context XHR leg about a
   // missing local dependency.
   const res = await withStubbedFetch(

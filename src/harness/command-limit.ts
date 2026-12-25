@@ -4,7 +4,7 @@
 // Without a limit, one `eval` on a page stuck in a loop (or awaiting a
 // promise that never settles) holds up every command queued after it,
 // for good. Past the limit the run reports the command as failed and
-// takes the next one. The command's own work can't be cancelled from
+// takes the next one. The command's own work can't be canceled from
 // Node, so it runs on, and the runner drops what it prints after that.
 //
 // A page busy in JavaScript that never yields answers nothing, so

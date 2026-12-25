@@ -62,7 +62,7 @@ export function formatLogStatus(entry: LogEntry): string {
   return entry.state !== undefined ? formatScriptStatusLabel(entry.state) : entry.level;
 }
 
-// The CSS class the pane colours the Status cell by: the display state
+// The CSS class the pane colors the Status cell by: the display state
 // when the entry carries one, the level otherwise (`userscript.html`
 // defines both families).
 export function logStatusClass(entry: LogEntry): string {

@@ -126,7 +126,7 @@ Both name the script the same way, pivoted for where they're read.
   the pages were indistinguishable from their heading alone.
   - Only the `SourceMonkey | ` run wears `.brand` and takes the header
     bar's brown — the same split every other page's heading makes. The
-    preview's `Install | ` reads in the heading's own colour, beside
+    preview's `Install | ` reads in the heading's own color, beside
     the script's name. See
     [architecture.md](architecture.md#the-page-header-bar).
 - **The location is announced, not drawn.** When the label came from an
@@ -208,7 +208,7 @@ Both name the script the same way, pivoted for where they're read.
      *which* copy this page is about comes before anything that acts on
      it. In a preview's already-installed case the banner and the table
      are drawn as one green box (`#status-box.merged`).
-   - Full behaviour in [script-identity.md](script-identity.md).
+   - Full behavior in [script-identity.md](script-identity.md).
 3. **Controls row** (`#meta-row`) — everything that acts on the
    script itself, left to right: the post-install note and **Open on
    `<site>`** (below), a blank space, then the `Enabled` toggle, **Make local copy…**,
@@ -225,7 +225,7 @@ Both name the script the same way, pivoted for where they're read.
        status bar on hover.
      - A `file://` target (the fallback for a local script) is a plain
        link too.
-     - With no target it is greyed out as "Open target page", with the
+     - With no target it is grayed out as "Open target page", with the
        collections page's "Unable to extract link to target site"
        tooltip.
    - Right after an Install from the preview, the row starts with a
@@ -294,7 +294,7 @@ Both name the script the same way, pivoted for where they're read.
        `Exclude`, `Network access`
    - Tags that pay for none of it stay in the code view: `@author`,
      `@namespace`, `@run-at`, `@icon`, `@noframes`, and the rest.
-   - **`@grant` gets no row**, which is a judgement about our GM
+   - **`@grant` gets no row**, which is a judgment about our GM
      surface rather than a general one:
      - `GM_xmlhttpRequest` is the API that reaches other origins. Past
        the page's own origin, it reaches only the hosts `@connect`
@@ -357,7 +357,7 @@ Both name the script the same way, pivoted for where they're read.
      - `Location` — anchor wrapping the resolved location. Display form
        depends on collection kind:
        - `file://` → bare fs path
-       - `github` (any flavour) → `github.com/<o>/<r>/blob/<ref>/<path>`
+       - `github` (any flavor) → `github.com/<o>/<r>/blob/<ref>/<path>`
          page URL (raw URL is internal-only)
        - non-github `http(s)://` → URL, percent-decoded for reading
        - In preview mode it's the normalized URL being previewed.
@@ -595,7 +595,7 @@ failure in its own error slot.
   script triggers.
 - **The list** is the same one the install page uses, with the
   script's own collection marked *(current)*, disabled and
-  pre-selected, so Move is greyed until a destination is picked — see
+  pre-selected, so Move is grayed until a destination is picked — see
   [script-identity.md](script-identity.md#the-same-dropdown-for-a-move).
   It comes from the last "Other versions" paint, not a fresh store
   read: `readStoreSnapshot` reads every script row in the store,
@@ -604,11 +604,11 @@ failure in its own error slot.
   lock, so a stale entry costs a message, never a bad move.
 - **A destination that already holds this script** is disabled too,
   marked *(already installed)*. No message goes with either case: the
-  labels and the greyed button carry it, where red error text on open
+  labels and the grayed button carry it, where red error text on open
   would read as a failure.
 - **New collection…** renames the confirm button to **Create and
   move**, then stacks the collection dialog on top of this one, titled
-  *Create new collection and move script*. Cancelling that returns to
+  *Create new collection and move script*. Canceling that returns to
   the move dialog with the choice intact, rather than abandoning the
   move.
 - After a move the caller re-runs the exclusive-enable sweep — a move
@@ -670,7 +670,7 @@ re-renders when:
 - the **`scriptNumbers`** row changes — a new script gets its number
   just after it is added;
 - **this script's parent `collection:*`** row changes, but only in a field
-  this page shows — `enabled` (greys the Enable toggle), `displayName`
+  this page shows — `enabled` (grays the Enable toggle), `displayName`
   or `path` (the Collection row). The re-hydrate re-reads the collection
   alongside the script, so both reach the panel without a reload.
   - Everything else on that row is ignored on purpose. A refresh
@@ -794,7 +794,7 @@ is the only way to reach that copy.
       newer answer — and it is dropped altogether if they reached
       something outside the panel in the gap (`focusIsUnclaimed`): the
       restore is for focus that fell to `<body>` when the old row was
-      destroyed, not a licence to take it back off whatever they just
+      destroyed, not a license to take it back off whatever they just
       tabbed to.
   - **The `<h1>` when the row never arrives** (`claimPendingRowFocus`),
     same fallback under two shapes: the repaint failed, or the table
@@ -869,7 +869,7 @@ every row underneath the click that selected it.
   on the copy currently on screen, rather than going on describing
   copies of a row that no longer exists.
 - A full page load on another copy anchors on that copy — the
-  pre-navigation behaviour, and still what a middle-click or a link
+  pre-navigation behavior, and still what a middle-click or a link
   from elsewhere gives.
 - **The anchor files the table and nothing else.** Everything that is
   about the copy on screen — the Move picker's targets, the Enabled
@@ -896,7 +896,7 @@ Fragment grammar:
 - `#<filename>:<line>` — that tab, highlight line N.
 - `#<filename>:<line>:<col>` — also paints the column-accent bar.
 
-Behaviour:
+Behavior:
 
 - Tab clicks, gutter clicks, and stack-ref clicks all update the
   hash via `history.replaceState` (no Back-button entries, no
@@ -1208,23 +1208,23 @@ what installs it; `code-tabs.ts` does that, so the grammar travels with
 the view that highlights and the linkifier that reads its tokens.
 
 The outer token keeps the `comment` alias so non-tag lines inside
-the block still read as comment-grey. Inner tokens use existing
+the block still read as comment-gray. Inner tokens use existing
 Prism theme classes via `alias`:
 
 - `header-marker` → `bold` — wraps `==UserScript==` and
   `==/UserScript==` (the leading `//` stays plain).
 - `header-tag-name` → `constant` — wraps `@tag` (with optional
-  `:locale` suffix). Same colour as JS constants in the body.
+  `:locale` suffix). Same color as JS constants in the body.
 - `header-tag-value` → `string` — wraps the value text after the
-  tag. Same colour as JS string literals.
+  tag. Same color as JS string literals.
 
 Inner-pattern order matters: `header-tag-value` must run before
 `header-tag-name`, because its lookbehind needs the `@tag` substring
 to still be present in unconsumed text.
 
-Because the header block is recognised structurally by Prism (not by
+Because the header block is recognized structurally by Prism (not by
 line-shape post-walk), a single-line string literal like
-`"// ==UserScript=="` can't spoof header mode — Prism tokenises it
+`"// ==UserScript=="` can't spoof header mode — Prism tokenizes it
 as a string, not as our header block. A multi-line template literal
 containing both marker lines can still be picked up (our pattern is
 inserted before the string/template tokens), but no real userscript
@@ -1232,7 +1232,7 @@ embeds a fake metadata block that way.
 
 Files with two metadata blocks (see
 `userscripts/bad-examples/two-headers.user.js`) get a tinted band
-over each block; SourceMonkey itself only honours the first one and
+over each block; SourceMonkey itself only honors the first one and
 treats everything past it as body, so the second band is purely a
 visual cue that there's a stray block down there.
 
@@ -1326,7 +1326,7 @@ The link is then `D` + that filename.
 | `*://*/gm-menu.html` | *(no link)* — nothing to anchor on |
 | `*://*/other/gm-menu.html` | *(no link)* — `other` isn't `D`'s tail |
 | `*://*/gm-menu/*` | *(no link)* — not a filename |
-| `*://*/gm-menu/page.html?v=1` | *(no link)* — parametrised, not a file next door |
+| `*://*/gm-menu/page.html?v=1` | *(no link)* — parametrized, not a file next door |
 
 Notes:
 
@@ -1343,7 +1343,7 @@ Notes:
   around it.
 - A **github collection's** result is mapped raw → blob, the same
   rewrite the Location row uses: `raw.githubusercontent.com` serves
-  HTML as `text/plain`, so the raw neighbour of a script would open as
+  HTML as `text/plain`, so the raw neighbor of a script would open as
   a plaintext dump.
 - **Segment comparison is exact**, so a pattern that differs in case
   from the script's directory gets no link. Right for http and for
@@ -1362,7 +1362,7 @@ which is not a page a person wants to open. Each supported site
 encodes the script's identity in that URL, so the listing page is a
 pure rewrite — no network call, no stored field.
 
-| Site | URLs recognised | Page URL | Identity key |
+| Site | URLs recognized | Page URL | Identity key |
 | --- | --- | --- | --- |
 | Greasy Fork | `greasyfork.org/[<locale>/]scripts/<id>[-<slug>]/code/…`, `update.greasyfork.org/scripts/<id>/…`, and the page URL itself | `greasyfork.org/[<locale>/]scripts/<id>[-<slug>]` | `greasyfork.org:<id>` |
 | Sleazy Fork | the same shapes on `sleazyfork.org` | `sleazyfork.org/[<locale>/]scripts/<id>[-<slug>]` | `sleazyfork.org:<id>` |
@@ -1446,7 +1446,7 @@ pure rewrite — no network call, no stored field.
 
 #### Anchor styling
 
-- Anchors get `class="code-link"` and inherit Prism's token colour
+- Anchors get `class="code-link"` and inherit Prism's token color
   (CSS: `color: inherit; text-decoration: none;`); the hover
   underline is the only signal of clickability so the code box keeps
   reading as code.

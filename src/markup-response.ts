@@ -39,7 +39,7 @@
 //
 // `application/json` is deliberately absent: a JSON error envelope at
 // 200 is a real soft-failure shape, but so is a legitimate JS module
-// served by a mislabelling host, and the eval-side try/catch already
+// served by a mislabeling host, and the eval-side try/catch already
 // contains the damage.
 //
 // Trims defensively so the rule holds for a caller that hands over a

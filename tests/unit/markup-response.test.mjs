@@ -31,7 +31,7 @@ test('non-markup content types are accepted', () => {
   // Common and legitimate for JS — GitHub serves every release asset
   // this way — so it must not be swept up.
   assert.equal(isMarkupContentType('application/octet-stream'), false);
-  // A JSON error envelope is a real soft failure, but a mislabelled JS
+  // A JSON error envelope is a real soft failure, but a mislabeled JS
   // module is just as real; the eval-side catch handles the first.
   assert.equal(isMarkupContentType('application/json'), false);
   // No header at all: the file:// legs often have none.

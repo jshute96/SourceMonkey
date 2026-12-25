@@ -3937,7 +3937,7 @@ export function readPromptCommands(
     // command. It can't, so the first one only says so.
     if (!lines.line && running > 0 && !exitArmed) {
       exitArmed = true;
-      io.out('[sm-dev] A command is still running, and cannot be cancelled. Press Ctrl-C again to exit.');
+      io.out('[sm-dev] A command is still running, and cannot be canceled. Press Ctrl-C again to exit.');
       return;
     }
     if (!lines.line) {

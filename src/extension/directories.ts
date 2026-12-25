@@ -66,7 +66,7 @@ export const SINGLE_SCRIPT_USE_ADD_FIELD =
 export const UNSUPPORTED_LOCATION_FILE =
   `File must be a script (.user.js) or a manifest (${MANIFEST_FILENAME})`;
 
-// An http(s) URL that names no collection we recognise. GitHub is the
+// An http(s) URL that names no collection we recognize. GitHub is the
 // only folder we can scan over http — a plain web directory has no
 // listing to read — so naming it is not an example but the whole rule.
 // Deliberately shaped like `UNSUPPORTED_LOCATION_FILE`: one sentence
@@ -490,7 +490,7 @@ export async function scanForUserScripts(
       // it — from the page it just looks like adding the script itself.
       throw new Error(HTTP_URL_NOT_A_COLLECTION);
     }
-    // Local-directory only. Normalise file:// → raw path once so the
+    // Local-directory only. Normalize file:// → raw path once so the
     // downstream listing + recursion all see a single form.
     absolutePath = locationFsPath(absolutePath);
   }

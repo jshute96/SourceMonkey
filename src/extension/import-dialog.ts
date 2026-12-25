@@ -268,7 +268,7 @@ export function openImportDialog(): Promise<void> {
     const restoring = new Set<string>();
     let restored = new Set<number>();
     let taken = new Set<number>();
-    // Each existing script's row, greyed when the choice leaves it alone.
+    // Each existing script's row, grayed when the choice leaves it alone.
     const existingRows = new Map<number, HTMLElement>();
     const sections = [
       ui.sectionsWrap, ui.collectionsSection.root, ui.newSection.root, ui.existingSection.root, ui.unchangedSection.root, ui.invalidSection.root,
@@ -352,10 +352,10 @@ export function openImportDialog(): Promise<void> {
     // then it follows the default as the count changes.
     let existingPicked = false;
 
-    // The existing rows' greying, and the button's count, from the
-    // choices now. An existing row the choices do nothing to is greyed
+    // The existing rows' graying, and the button's count, from the
+    // choices now. An existing row the choices do nothing to is grayed
     // with its box disabled (it keeps its check for when they change);
-    // an unchecked one is greyed too.
+    // an unchecked one is grayed too.
     const refresh = (): void => {
       const newerOff = busy || done || newerCount === 0;
       ui.existingText[1].disabled = newerOff;
@@ -388,7 +388,7 @@ export function openImportDialog(): Promise<void> {
         if (tr) {
           const skip = noop || !kept;
           tr.classList.toggle('import-skip', skip);
-          // A column whose option is off is greyed; a difference the
+          // A column whose option is off is grayed; a difference the
           // import will apply is highlighted.
           const applies = { version: false, content: false, type: false, enabled: false, values: false };
           if (!skip && action.kind === 'update') {
@@ -415,7 +415,7 @@ export function openImportDialog(): Promise<void> {
         if (live.length > 0) allBox.checked = live.every((b) => b.checked);
       }
       ui.ok.disabled = busy || count === 0;
-      // Why it's greyed, once there's a backup to import.
+      // Why it's grayed, once there's a backup to import.
       ui.ok.title = !busy && !done && backup && count === 0 ? 'This import would update zero scripts' : '';
       ui.ok.textContent = count > 0 ? `Import ${count} ${count === 1 ? 'script' : 'scripts'}` : 'Import';
     };
@@ -558,7 +558,7 @@ export function openImportDialog(): Promise<void> {
       const type = typeCell(p.match!.fileUrl, 'Where the installed copy loads from');
       const to = locationChange(p);
       if (to !== undefined) type.append(ARROW, ...typeCell(to ?? undefined, 'Where it would load from').childNodes);
-      // Which cells `refresh` greys or highlights, and which show a
+      // Which cells `refresh` grays or highlights, and which show a
       // difference.
       for (const [td, col, differs] of [
         [version, 'version', version.textContent!.includes(ARROW)],
@@ -649,9 +649,9 @@ export function openImportDialog(): Promise<void> {
 
       ui.newerLabel.querySelector('span')!.textContent = newerLabel(newer);
       newerCount = newer;
-      // The default, unless it has nothing to do: then it is greyed,
+      // The default, unless it has nothing to do: then it is grayed,
       // and Keep is the choice. A choice the person made stays, unless
-      // it is the greyed one.
+      // it is the grayed one.
       if (!existingPicked) {
         const start = newer === 0 && DEFAULT_CHOICES.existing.text === 'newer' ? 'leave' : DEFAULT_CHOICES.existing.text;
         for (const r of ui.existingText) r.checked = r.value === start;

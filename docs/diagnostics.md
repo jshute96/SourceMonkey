@@ -54,7 +54,7 @@ so a rewording can't quietly stop matching what compares against them:
 The same rule covers anything that *recognizes* a message rather than
 prints it. The corpus validator (`validate-corpus.mjs`) groups its
 survey by message, and used to do it with regexes over the wording —
-which went stale silently the first time these were recased, mislabelling whole
+which went stale silently the first time these were recased, mislabeling whole
 buckets without failing. It now imports `SYNTAX_ERROR_PREFIX`, and calls
 `isFetchFailureMessage` (`external-files.ts`) and
 `unusableMatchGroupKey` (`url-match.ts`) — each derived from the
@@ -382,7 +382,7 @@ constant, so the copies can't drift:
 | Helper | Covers |
 |--------|--------|
 | `gmXhrError` (`gm-connect.ts`) | every failure `GM_xmlhttpRequest` hands back to a script |
-| `connectBlockedMessage`, `connectDeniedMessage`, `connectCancelledMessage`, `connectUnansweredMessage`, `connectPromptFailedMessage`, `localFileRefusedMessage` (`gm-connect.ts`) | the pre-flight and post-redirect refusals |
+| `connectBlockedMessage`, `connectDeniedMessage`, `connectCanceledMessage`, `connectUnansweredMessage`, `connectPromptFailedMessage`, `localFileRefusedMessage` (`gm-connect.ts`) | the pre-flight and post-redirect refusals |
 | `NO_ORIGINATOR_TAB` (`background.ts`) | the GM handlers that reply when the calling tab can't be identified |
 | `NOTIFICATIONS_UNAVAILABLE` (`gm-notification.ts`) | both guards on `chrome.notifications` |
 | `LOCATION_SHAPES` (`file-locations.ts`) | the Add-field and preview validators' description of a valid location |
@@ -553,7 +553,7 @@ timing: enable script: total 24ms (find copies 0.3 [3 script(s)],
 - **write**: the one storage write. Every changed script row is
   written whole; its bodies stay in their blobs.
 - **repaint** (`versions table enable`, in the page): the table redraw
-  the checkbox stays grey for.
+  the checkbox stays gray for.
 - Sizes are JSON lengths, roughly what Chrome stores and copies.
   Computing them is left out of the step times.
 
@@ -768,7 +768,7 @@ The same line for a read that is deliberately *not* a scan.
 
 ### Case study: what made `read-collection` slow
 
-Worth reading before optimising anything else here, because the first
+Worth reading before optimizing anything else here, because the first
 two diagnoses were both wrong and the log said so each time. Measured on
 one 192-script profile, same page, three scripts:
 

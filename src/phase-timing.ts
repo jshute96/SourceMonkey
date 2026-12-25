@@ -37,7 +37,7 @@ export interface PhaseTimer {
   // Takes a thunk as well as a string because some of these facts cost
   // real work to produce (walking every script to count probe targets,
   // say). A disabled timer must not pay for a line nobody prints —
-  // least of all on the path being optimised.
+  // least of all on the path being optimized.
   note(text: string | (() => string)): void;
   // Emit the single summary line.
   done(): void;

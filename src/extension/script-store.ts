@@ -2847,7 +2847,7 @@ export async function reconcileScriptMembership(): Promise<number> {
 // flaky network, …), so we err on the side of keeping the user's
 // scripts running until we see definitive evidence they're gone.
 //
-// Optimisation: skip the fetch and reuse the prior entry verbatim when
+// Optimization: skip the fetch and reuse the prior entry verbatim when
 // the collection can prove a file is unchanged — file:// uses Chrome's
 // directory-listing size+mtime; http(s):// uses a conditional GET
 // (304 from the server). This keeps "Refresh All" cheap when most

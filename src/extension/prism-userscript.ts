@@ -9,7 +9,7 @@
 // silently missing.
 //
 // The outer token keeps the `comment` alias so any non-tag line inside
-// the block still reads as comment-grey. Inner tokens use existing
+// the block still reads as comment-gray. Inner tokens use existing
 // Prism theme classes via `alias`:
 //   - markers (`==UserScript==`, `==/UserScript==`, sans `//`) → `bold`
 //   - `@tag` names → `constant` (matches identifier color in the body)

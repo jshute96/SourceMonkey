@@ -27,7 +27,7 @@
 // containing `/` (e.g. `feature/foo`) are not supported — the
 // first ref segment is taken and the rest folded into the path.
 //
-// Returns null for any URL that isn't a recognised raw URL — callers
+// Returns null for any URL that isn't a recognized raw URL — callers
 // fall back to the original URL.
 //
 // Query strings + fragments get stripped — they don't carry over to

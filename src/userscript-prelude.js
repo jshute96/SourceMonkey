@@ -248,7 +248,7 @@
      its start, errors and GM_* calls) before it is in. So the bridge
      cancels each event it takes, as a receipt: its listener runs
      inside our dispatch, so `dispatchEvent` returning true (not
-     cancelled) means nobody took it. Such a payload is held and sent
+     canceled) means nobody took it. Such a payload is held and sent
      again when the bridge announces itself (READY_MARKER in
      wrapper-bridge.js). The GM runtime holds its own requests the same
      way (`bridgeDispatch` in wrapper-gm-runtime.js).
@@ -393,7 +393,7 @@
 
      Without an answer the script does NOT run: the decision is what
      keeps a script out of an sm-dev run's tabs (and a run's own scripts
-     out of every other tab), honours "Reload page with no userscripts",
+     out of every other tab), honors "Reload page with no userscripts",
      and checks a `.tld` rule exactly. Running anyway would undo each of
      those. The skip carries `reason: "no-decision"` and a `detail`
      saying what went wrong, which the caller reports. */

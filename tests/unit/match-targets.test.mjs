@@ -225,7 +225,7 @@ test('linkPathFromMatchPath: keeps complete segments up to the first wildcard', 
 test('linkPathFromMatchPath: keeps the literal prefix when `*` is at the end of the last segment', () => {
   // `bar*` and `ol.php?type=precip*` both have a non-empty literal
   // prefix ending in `*`, so the link target is the full literal —
-  // typically a real page parametrised on the tail.
+  // typically a real page parametrized on the tail.
   assert.equal(linkPathFromMatchPath('/foo/bar*'), '/foo/bar');
   assert.equal(linkPathFromMatchPath('/ol.php?type=precip*'), '/ol.php?type=precip');
 });
@@ -351,9 +351,9 @@ test('sameDirLinkUrl: percent-encoded script directories still match', () => {
   );
 });
 
-test('sameDirLinkUrl: a query or fragment on the filename is not a plain neighbour', () => {
+test('sameDirLinkUrl: a query or fragment on the filename is not a plain neighbor', () => {
   // `?` is legal in a `@match` path glob, so these reach the filename
-  // check; a parametrised page is not the file-next-door case.
+  // check; a parametrized page is not the file-next-door case.
   assert.equal(sameDirLinkUrl('*://*/gm-menu/page.html?a=b', FILE_SCRIPT), null);
   assert.equal(sameDirLinkUrl('*://*/gm-menu/page.html?v=1.2', FILE_SCRIPT), null);
   assert.equal(sameDirLinkUrl('*://*/gm-menu/page.html#v1.2', FILE_SCRIPT), null);
@@ -390,7 +390,7 @@ test('sameDirLinkUrl: a script URL we cannot navigate from yields nothing', () =
 
 test('sameDirLinkUrl: a github script points at the page, not the raw bytes', () => {
   // raw.githubusercontent serves HTML as text/plain, so the raw
-  // neighbour is a plaintext dump — link the github.com page instead,
+  // neighbor is a plaintext dump — link the github.com page instead,
   // the same URL the Location row shows.
   assert.equal(
     sameDirLinkUrl(

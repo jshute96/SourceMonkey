@@ -411,7 +411,7 @@ test('run-new swaps the body, and not before the run-at gate', async () => {
 });
 
 // With no decision the script does NOT run: the decision is what keeps
-// it out of an sm-dev run's tabs and honours a skip. It says why, in the
+// it out of an sm-dev run's tabs and honors a skip. It says why, in the
 // page's console and in its report to the SW.
 for (const [what, cause, detail] of [
   ['no answer in time', (env) => env.timeOut(), /did not answer whether to run it within 10 seconds/],

@@ -368,7 +368,7 @@
         {
           "date": "2026-10-14",
           "version": "2024.02.01",
-          "text": "On a directly opened Wikimedia image (Fronalpstock_big.jpg, 10109x4542) in a 1280x720 window, the script fit it to the window (class `fill_H center`, 1280x575) on a grey body (rgb 128,128,128). `q` toggled it to original size (`org center_H`, 10109x4542). The config menu command registered."
+          "text": "On a directly opened Wikimedia image (Fronalpstock_big.jpg, 10109x4542) in a 1280x720 window, the script fit it to the window (class `fill_H center`, 1280x575) on a gray body (rgb 128,128,128). `q` toggled it to original size (`org center_H`, 10109x4542). The config menu command registered."
         }
       ]
     },
@@ -16468,7 +16468,7 @@
         {
           "date": "2026-10-06",
           "version": "3",
-          "text": "On https://www.baidu.com/ the script's `<style>` is added and applies: the first link's font-family is `\"Microsoft Yahei\"` with a 0.06px grey text-shadow; a `--noscript` tab has `Arial, sans-serif` and no shadow.\n- Script: its CSS has stray `;` after `}`, so the `a{transition}` rule and the `*{text-decoration:none; font-weight:500}` rule are dropped by the CSS parser (font-weight stays 400). That is the script's own CSS, the same in every manager."
+          "text": "On https://www.baidu.com/ the script's `<style>` is added and applies: the first link's font-family is `\"Microsoft Yahei\"` with a 0.06px gray text-shadow; a `--noscript` tab has `Arial, sans-serif` and no shadow.\n- Script: its CSS has stray `;` after `}`, so the `a{transition}` rule and the `*{text-decoration:none; font-weight:500}` rule are dropped by the CSS parser (font-weight stays 400). That is the script's own CSS, the same in every manager."
         }
       ]
     },
@@ -21796,7 +21796,7 @@
         {
           "date": "2026-12-12",
           "version": "2.2.47",
-          "text": "On a direct image URL the viewer set up: dark background, centered `#theImage`, a control panel and a link panel (IQDB etc.). Its update check asked to connect to greasyfork.org and update.greasyfork.org (allowed).\n- Clicking the panel's rotate/mirror/resize buttons worked (computed transform became a matrix; ResizeMode stored), and `t`/`r` cycled the colour scheme (`CSS9`).\n- Script: the hotkeys a/s/z/x/d/f/c/v (and numpad 1-9) throw `Cannot read properties of undefined (reading 'click')`. The handler queries `.resizeBtn, .transformBtn` while the buttons have classes `resizeBTN`/`transformBTN`; Chrome's image document is now in standards mode (`CSS1Compat`), where class selectors are case-sensitive, so it finds 0 buttons in any manager."
+          "text": "On a direct image URL the viewer set up: dark background, centered `#theImage`, a control panel and a link panel (IQDB etc.). Its update check asked to connect to greasyfork.org and update.greasyfork.org (allowed).\n- Clicking the panel's rotate/mirror/resize buttons worked (computed transform became a matrix; ResizeMode stored), and `t`/`r` cycled the color scheme (`CSS9`).\n- Script: the hotkeys a/s/z/x/d/f/c/v (and numpad 1-9) throw `Cannot read properties of undefined (reading 'click')`. The handler queries `.resizeBtn, .transformBtn` while the buttons have classes `resizeBTN`/`transformBTN`; Chrome's image document is now in standards mode (`CSS1Compat`), where class selectors are case-sensitive, so it finds 0 buttons in any manager."
         }
       ]
     },
@@ -23670,7 +23670,7 @@
         {
           "date": "2026-10-13",
           "version": "0.6",
-          "text": "Started on https://agar.io/ (the menu screen, no match joined). The page's `canvas` and `core.split` / `core.eject` globals still exist. With `core.split` and `core.eject` replaced by counters (so nothing reached the game server):\n- Left mousedown on the canvas: 1 split; middle: 4 more over 200ms.\n- Right mousedown held 500ms: 11 ejects, stopping on mouseup.\n- A `contextmenu` event on the canvas was cancelled."
+          "text": "Started on https://agar.io/ (the menu screen, no match joined). The page's `canvas` and `core.split` / `core.eject` globals still exist. With `core.split` and `core.eject` replaced by counters (so nothing reached the game server):\n- Left mousedown on the canvas: 1 split; middle: 4 more over 200ms.\n- Right mousedown held 500ms: 11 ejects, stopping on mouseup.\n- A `contextmenu` event on the canvas was canceled."
         }
       ]
     },
@@ -29366,7 +29366,7 @@
         {
           "date": "2026-10-14",
           "version": "0.3",
-          "text": "On a Wikipedia article, Alt+Q showed a grey overlay with a centered QR code image (PNG data URL) whose title is the page URL. Clicking the overlay closed it."
+          "text": "On a Wikipedia article, Alt+Q showed a gray overlay with a centered QR code image (PNG data URL) whose title is the page URL. Clicking the overlay closed it."
         }
       ]
     },
@@ -40689,7 +40689,7 @@
         {
           "date": "2026-10-03",
           "version": "0.4.11",
-          "text": "On a jianshu.com/p/ article, selected the article and dispatched a `copy` event on it. In a `--noscript` tab the site's handler cancels it and writes the text plus a \"作者/链接/来源/著作权归作者所有\" footer (html 2684 chars). With the script `body.oncopy` stops it: not cancelled, nothing written, so the browser copies the plain selection.\n\n- SourceMonkey: on the first load a third-party stat script (v1.cnzz.com) stalled, `load` never fired, readyState stayed `interactive`, and this `document-idle` script never ran (`body.oncopy` null). After a reload that completed, it ran. Same stall as 406337 on jianshu."
+          "text": "On a jianshu.com/p/ article, selected the article and dispatched a `copy` event on it. In a `--noscript` tab the site's handler cancels it and writes the text plus a \"作者/链接/来源/著作权归作者所有\" footer (html 2684 chars). With the script `body.oncopy` stops it: not canceled, nothing written, so the browser copies the plain selection.\n\n- SourceMonkey: on the first load a third-party stat script (v1.cnzz.com) stalled, `load` never fired, readyState stayed `interactive`, and this `document-idle` script never ran (`body.oncopy` null). After a reload that completed, it ran. Same stall as 406337 on jianshu."
         }
       ]
     },
@@ -49360,12 +49360,12 @@
         {
           "date": "2026-10-04",
           "version": "0.3.0",
-          "text": "On `https://music.163.com/#/discover/toplist` the chart lives in the same-origin `g_iframe` (`contentFrame`), and the script does all its work only when `window.top != window.self`.\n\n- SourceMonkey: the script ran only in the top frame (a logging copy printed `in https://music.163.com/#/discover/toplist false` once and never from the frame), so the frame kept its 30 greyed `.js-dis` rows.\n- Evaluating the same script body inside the frame's window by hand removed all 30 (`.js-dis` count 30 -> 0) without errors, so the script still works against the current site when it runs there.\n- Tampermonkey runs scripts in frames by default (no `@noframes`)."
+          "text": "On `https://music.163.com/#/discover/toplist` the chart lives in the same-origin `g_iframe` (`contentFrame`), and the script does all its work only when `window.top != window.self`.\n\n- SourceMonkey: the script ran only in the top frame (a logging copy printed `in https://music.163.com/#/discover/toplist false` once and never from the frame), so the frame kept its 30 grayed `.js-dis` rows.\n- Evaluating the same script body inside the frame's window by hand removed all 30 (`.js-dis` count 30 -> 0) without errors, so the script still works against the current site when it runs there.\n- Tampermonkey runs scripts in frames by default (no `@noframes`)."
         },
         {
           "date": "2026-10-09",
           "version": "0.3.0",
-          "text": "Re-tested after SourceMonkey began running scripts in iframes (allFrames unless @noframes): the chart is now unlocked.\n\n- On `https://music.163.com/#/discover/toplist` (logged out) the run printed \"started in an iframe on https://music.163.com/discover/toplist\". The frame's greyed `.js-dis` rows went from 50 (a `--noscript` tab) to 0, with no errors.\n- After a hash navigation to `#/song?id=186016`, the script started again in the reloaded frame: `#content-operation` got the play link (`u-btni-play-dis` 0, `[data-res-action=play]` 1).\n- Site: in later temp-browser runs music.163.com often went busy for minutes after load (page JavaScript unresponsive, the network service spinning on cookie reads and writes). A trivial `@grant none` script triggers it under Tampermonkey too; a skipped or isolated-world script didn't."
+          "text": "Re-tested after SourceMonkey began running scripts in iframes (allFrames unless @noframes): the chart is now unlocked.\n\n- On `https://music.163.com/#/discover/toplist` (logged out) the run printed \"started in an iframe on https://music.163.com/discover/toplist\". The frame's grayed `.js-dis` rows went from 50 (a `--noscript` tab) to 0, with no errors.\n- After a hash navigation to `#/song?id=186016`, the script started again in the reloaded frame: `#content-operation` got the play link (`u-btni-play-dis` 0, `[data-res-action=play]` 1).\n- Site: in later temp-browser runs music.163.com often went busy for minutes after load (page JavaScript unresponsive, the network service spinning on cookie reads and writes). A trivial `@grant none` script triggers it under Tampermonkey too; a skipped or isolated-world script didn't."
         }
       ]
     },
@@ -50436,7 +50436,7 @@
         {
           "date": "2026-10-04",
           "version": "0.2.1",
-          "text": "Logged out, the script's hook installs: on `https://music.163.com/#/song?id=3433437362` the page's `window.asrsea` is the script's wrapper (its source contains `data.level = 'exhigh'`).\n\n- Pressing 播放 on that song (one not greyed on the new-songs chart) opens the QR-code login dialog instead of playing, and the page then polls `weapi/login/qrcode/client/login`; no `player/url` request is made.\n- A copyright-greyed song (晴天, id 186016) has its play button disabled.\n- So the upgraded `level` in the player-URL request can't be observed without an account."
+          "text": "Logged out, the script's hook installs: on `https://music.163.com/#/song?id=3433437362` the page's `window.asrsea` is the script's wrapper (its source contains `data.level = 'exhigh'`).\n\n- Pressing 播放 on that song (one not grayed on the new-songs chart) opens the QR-code login dialog instead of playing, and the page then polls `weapi/login/qrcode/client/login`; no `player/url` request is made.\n- A copyright-grayed song (晴天, id 186016) has its play button disabled.\n- So the upgraded `level` in the player-URL request can't be observed without an account."
         }
       ]
     },
@@ -58796,7 +58796,7 @@
         {
           "date": "2026-09-29",
           "version": "1.2.2",
-          "text": "The script is CSS only: it labels any `[data-ow][data-oh]` element with those attributes (the original width and height). On `google.com/search?q=lighthouse&udm=2` SourceMonkey injected the style, but no element on the page has `data-ow` / `data-oh` any more (Google now keeps the sizes in inline JSON), so nothing is labelled. The site changed; the script needs rewriting.\n\nHeadless Chrome got Google's \"unusual traffic\" (`/sorry/`) page; this was tried in the visible `sm-dev --open-browser` browser."
+          "text": "The script is CSS only: it labels any `[data-ow][data-oh]` element with those attributes (the original width and height). On `google.com/search?q=lighthouse&udm=2` SourceMonkey injected the style, but no element on the page has `data-ow` / `data-oh` any more (Google now keeps the sizes in inline JSON), so nothing is labeled. The site changed; the script needs rewriting.\n\nHeadless Chrome got Google's \"unusual traffic\" (`/sorry/`) page; this was tried in the visible `sm-dev --open-browser` browser."
         }
       ]
     },
@@ -72957,7 +72957,7 @@
         {
           "date": "2026-10-07",
           "version": "0.1.0",
-          "text": "Opened `https://digdig.io/?showAd=<now in hex>` so the script skips its ad redirect, then joined an FFA game as a guest.\n- Script: its `WebAssembly.instantiate` hook ran on the game's 1,964,185-byte module and its first byte pattern matched (`here!!` logged); it started at `readyState` `interactive`, before the module loaded.\n- In game the whole view showed dirt and other players' tunnels, with no fog. A guest game in a run without this script showed the usual grey fog outside the player's lit area.\n- Script: without a recent `showAd` value it redirects the tab to `zertalious.xyz` (its declared `@antifeature ads`), passing the page URL. Its dialog stays up until closed."
+          "text": "Opened `https://digdig.io/?showAd=<now in hex>` so the script skips its ad redirect, then joined an FFA game as a guest.\n- Script: its `WebAssembly.instantiate` hook ran on the game's 1,964,185-byte module and its first byte pattern matched (`here!!` logged); it started at `readyState` `interactive`, before the module loaded.\n- In game the whole view showed dirt and other players' tunnels, with no fog. A guest game in a run without this script showed the usual gray fog outside the player's lit area.\n- Script: without a recent `showAd` value it redirects the tab to `zertalious.xyz` (its declared `@antifeature ads`), passing the page URL. Its dialog stays up until closed."
         },
         {
           "date": "2026-10-07",
@@ -75960,7 +75960,7 @@
         {
           "date": "2026-10-07",
           "version": "0.2",
-          "text": "On https://sploop.io/ (home screen) the keyboard panel is drawn at the top left (\"Made by Nudo\" with a color picker, Q W E R / A S D F / Space X keys, LCps, RCps, \"Fps: 53\").\n- A raw W keydown turned `#keyW` green; after keyup it went back to grey within 1 s. A click raised \"LCps: 1\". No errors.\n- moomoo.io not checked (sploop.io is its main site)."
+          "text": "On https://sploop.io/ (home screen) the keyboard panel is drawn at the top left (\"Made by Nudo\" with a color picker, Q W E R / A S D F / Space X keys, LCps, RCps, \"Fps: 53\").\n- A raw W keydown turned `#keyW` green; after keyup it went back to gray within 1 s. A click raised \"LCps: 1\". No errors.\n- moomoo.io not checked (sploop.io is its main site)."
         }
       ]
     },
@@ -83330,7 +83330,7 @@
         {
           "date": "2026-10-07",
           "version": "1.4",
-          "text": "On `https://www.xbox.com/en-US/play` (signed out) the script registers its four toggle menu commands and stores their defaults, and `window.xcloudHaptic` exists.\n- A real game stream needs a Microsoft account, so the rumble path was driven with a local loopback: two `RTCPeerConnection`s with a negotiated data channel labelled `input`. Sending the bytes `[128,0,0,255,128,0,0]` called `xcloudHaptic.SetState(65535, 32896)`, and an all-zero rumble frame called `SetState(0, 0)`.\n- Script: logs \"use window mode\" since `self.unsafeWindow` is undefined; harmless with `@inject-into page`."
+          "text": "On `https://www.xbox.com/en-US/play` (signed out) the script registers its four toggle menu commands and stores their defaults, and `window.xcloudHaptic` exists.\n- A real game stream needs a Microsoft account, so the rumble path was driven with a local loopback: two `RTCPeerConnection`s with a negotiated data channel labeled `input`. Sending the bytes `[128,0,0,255,128,0,0]` called `xcloudHaptic.SetState(65535, 32896)`, and an all-zero rumble frame called `SetState(0, 0)`.\n- Script: logs \"use window mode\" since `self.unsafeWindow` is undefined; harmless with `@inject-into page`."
         }
       ]
     },
@@ -84607,7 +84607,7 @@
         {
           "date": "2026-10-04",
           "version": "2.1",
-          "text": "The UI part works, but playing and downloading go through the MyFreeMP3 API, which is dead.\n\n- On the copyright-greyed song 晴天 (`#/song?id=186016`) the frame's play button loses `u-btni-play-dis` (class `u-btni u-btni-play`); a `--noscript` tab keeps `u-btni u-btni-play u-btni-play-dis`. Both menu commands register.\n- Clicking 下载 runs its search, which threw `md5 is not defined` in the `@require`d MyFreeMP3 API (line 342). That library loads `md5` by adding a page `<script>` from `cdn.bootcdn.net`, which fails TLS from here (curl: wrong version number).\n- The API hosts it then calls are gone anyway: `api.liumingye.cn/m/api/search` answers 522 and `api2.liumingye.cn` times out; the MyFreeMP3 site itself now redirects to an unrelated search engine.\n- Playing needs a login now (the play button opens the QR login dialog), so its `player/url` hook wasn't reached.\n- After the download click the tab's main thread stopped answering CDP `Runtime.evaluate` for over 5 minutes, so sm-dev commands on it hung."
+          "text": "The UI part works, but playing and downloading go through the MyFreeMP3 API, which is dead.\n\n- On the copyright-grayed song 晴天 (`#/song?id=186016`) the frame's play button loses `u-btni-play-dis` (class `u-btni u-btni-play`); a `--noscript` tab keeps `u-btni u-btni-play u-btni-play-dis`. Both menu commands register.\n- Clicking 下载 runs its search, which threw `md5 is not defined` in the `@require`d MyFreeMP3 API (line 342). That library loads `md5` by adding a page `<script>` from `cdn.bootcdn.net`, which fails TLS from here (curl: wrong version number).\n- The API hosts it then calls are gone anyway: `api.liumingye.cn/m/api/search` answers 522 and `api2.liumingye.cn` times out; the MyFreeMP3 site itself now redirects to an unrelated search engine.\n- Playing needs a login now (the play button opens the QR login dialog), so its `player/url` hook wasn't reached.\n- After the download click the tab's main thread stopped answering CDP `Runtime.evaluate` for over 5 minutes, so sm-dev commands on it hung."
         }
       ]
     },
@@ -109073,7 +109073,7 @@
         {
           "date": "2026-10-14",
           "version": "1.6.2",
-          "text": "On https://github.com/nazdridoy/github-commit-labels/commits/main the script labelled 35 commit messages (e.g. \"CI\", \"Docs\", \"Added\" badges with emoji). The \"Toggle Labels\" menu command hid all 35 and stored `labelsVisible: false`; firing it again showed them and stored true. No errors in the logs."
+          "text": "On https://github.com/nazdridoy/github-commit-labels/commits/main the script labeled 35 commit messages (e.g. \"CI\", \"Docs\", \"Added\" badges with emoji). The \"Toggle Labels\" menu command hid all 35 and stored `labelsVisible: false`; firing it again showed them and stored true. No errors in the logs."
         },
         {
           "date": "2026-11-10",
@@ -122462,7 +122462,7 @@
         {
           "date": "2026-10-10",
           "version": "6.6.7",
-          "text": "On https://www.bigmodel.cn/glm-coding the script started at document-start in the page world (`@grant none`) and logged its startup lines; afterwards `JSON.parse` in the page was its wrapper.\n\n- It promises to re-enable greyed-out buy buttons in the page only (no change to the backend).\n- No plan was sold out at test time, but the waitlist \"提交\" (submit) button was disabled with `is-disabled` in a `--noscript` tab, and enabled (no `disabled`, class `is-disabled` removed) with the script.\n- No purchase or submit was clicked."
+          "text": "On https://www.bigmodel.cn/glm-coding the script started at document-start in the page world (`@grant none`) and logged its startup lines; afterwards `JSON.parse` in the page was its wrapper.\n\n- It promises to re-enable grayed-out buy buttons in the page only (no change to the backend).\n- No plan was sold out at test time, but the waitlist \"提交\" (submit) button was disabled with `is-disabled` in a `--noscript` tab, and enabled (no `disabled`, class `is-disabled` removed) with the script.\n- No purchase or submit was clicked."
         },
         {
           "date": "2026-11-05",
@@ -138701,7 +138701,7 @@
         {
           "date": "2026-10-14",
           "version": "2.2.0",
-          "text": "On a juejin.cn article (`juejin.cn/post/7694835192107860009`), with four paragraphs selected, a `copy` event dispatched from the page:\n- In a `--noscript` tab, juejin's handler cancelled it and put the text plus its tail (\"作者：了回 / 链接：... / 来源：稀土掘金 / 著作权归作者所有...\") in the clipboard data.\n- With the script, its capture-phase listener stopped juejin's handler: the event was not cancelled and no tail was added, so the browser copies the plain selection.\n- Its four menu commands registered. Not run on CSDN, whose security check page blocked both headless and headed browsers, or 360doc, which timed out.\n- sm-dev: `cdp Browser.grantPermissions` (to read the clipboard) in a headed run hung, and the run then answered no commands until stopped."
+          "text": "On a juejin.cn article (`juejin.cn/post/7694835192107860009`), with four paragraphs selected, a `copy` event dispatched from the page:\n- In a `--noscript` tab, juejin's handler canceled it and put the text plus its tail (\"作者：了回 / 链接：... / 来源：稀土掘金 / 著作权归作者所有...\") in the clipboard data.\n- With the script, its capture-phase listener stopped juejin's handler: the event was not canceled and no tail was added, so the browser copies the plain selection.\n- Its four menu commands registered. Not run on CSDN, whose security check page blocked both headless and headed browsers, or 360doc, which timed out.\n- sm-dev: `cdp Browser.grantPermissions` (to read the clipboard) in a headed run hung, and the run then answered no commands until stopped."
         }
       ]
     },
@@ -141099,7 +141099,7 @@
         {
           "date": "2026-11-10",
           "version": "2.14.6",
-          "text": "Re-tested the dialog features after 85c5609 (sm-dev `dialog` command): the menu commands' prompts and alerts work, on https://github.com/jshute96/userscripts.\n- \"③ 清空翻译缓存\" (clear cache) showed its alert and stored `gh-zh-cache-v1` as `\"\"`.\n- \"④ 设置百度翻译\" (Baidu credentials): answering the APPID prompt and cancelling the key prompt stored nothing. Answering both prompts stored `{\"baidu\":{\"appid\":\"testappid\",\"key\":\"testsecret\"}}` in `ghzh_creds_v1`, then showed the saved alert.\n- \"⑦ 清空所有自定义翻译密钥\" (clear all keys) showed its alert and stored null for all three providers.\n- Real Baidu, Tencent Cloud or AI keys need an account, so translation through them was not tried."
+          "text": "Re-tested the dialog features after 85c5609 (sm-dev `dialog` command): the menu commands' prompts and alerts work, on https://github.com/jshute96/userscripts.\n- \"③ 清空翻译缓存\" (clear cache) showed its alert and stored `gh-zh-cache-v1` as `\"\"`.\n- \"④ 设置百度翻译\" (Baidu credentials): answering the APPID prompt and canceling the key prompt stored nothing. Answering both prompts stored `{\"baidu\":{\"appid\":\"testappid\",\"key\":\"testsecret\"}}` in `ghzh_creds_v1`, then showed the saved alert.\n- \"⑦ 清空所有自定义翻译密钥\" (clear all keys) showed its alert and stored null for all three providers.\n- Real Baidu, Tencent Cloud or AI keys need an account, so translation through them was not tried."
         }
       ]
     },

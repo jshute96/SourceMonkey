@@ -247,7 +247,7 @@ Import.
       the name one made for it will get (numbered if taken), with
       "(New)".
     - **Add to one collection** and the picker below. The Collection
-      column is greyed. Clicking or changing the picker picks this.
+      column is grayed. Clicking or changing the picker picks this.
   - Otherwise only the picker shows.
   - **Add to one collection:** a new scripts collection, "(New) Imported
     from Tampermonkey (date)", or an existing scripts collection.
@@ -290,18 +290,18 @@ Import.
       `✓ (Same)`, or
       `✓ → ✓ (Different)`. The installed values come from the worker
       (`readScriptValues`).
-  - The Enabled and Values columns are greyed while their Replace
+  - The Enabled and Values columns are grayed while their Replace
     option is off. A difference the current choices will apply has a
     light yellow cell: Version, Content and Type when the text is
     replaced, Enabled and Values when their option is on.
-  - A row the current choices do nothing to is greyed, with its
+  - A row the current choices do nothing to is grayed, with its
     checkbox disabled; it keeps its check for when the choices change.
     Its tooltip says why.
-    An unchecked row is greyed too.
+    An unchecked row is grayed too.
   - Which texts to replace:
     - **Keep existing version.**
     - **Replace when the imported version is newer** (the default),
-      with how many that is. Greyed out at zero, and Keep chosen
+      with how many that is. Grayed out at zero, and Keep chosen
       instead; the default comes back if restoring fewer
       collections raises the count, unless a choice was made.
     - **Replace with imported version always**, even when the text is
@@ -324,7 +324,7 @@ Import.
 - **Invalid scripts:** "These scripts cannot be imported", and a table
   of each one's name (its file, in a zip) and the reason.
 - The button counts what will happen: "Import 3 scripts", restored
-  and added scripts included. With nothing to do it's greyed, and its
+  and added scripts included. With nothing to do it's grayed, and its
   tooltip says "This import would update zero scripts".
 - Afterwards the dialog shows only the results: a line each for the
   collections restored ("Added 1 collection with 2 scripts."), scripts

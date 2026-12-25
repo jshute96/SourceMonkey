@@ -237,7 +237,7 @@ The colors mean:
 | **Orange** | Scripts are missing, unexpected, or still loading. |
 | **Purple** | Scripts were updated, enabled or disabled. Reload the page to apply the change. |
 | **Red** | A script had an error, Chrome refused to register a script, or user scripts are disabled in Chrome. |
-| **Grey** | No scripts ran, because script injection is off, or the page was reloaded with **Reload page with no userscripts**. |
+| **Gray** | No scripts ran, because script injection is off, or the page was reloaded with **Reload page with no userscripts**. |
 
 Hover over the icon for a more detailed summary. Double-click it to
 open the collections page.

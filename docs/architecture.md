@@ -344,7 +344,7 @@ How one extension page opens another — the rules live in
 - **The links are real anchors with a real `href`.** A
   Ctrl/Cmd/Shift/middle click is left to the browser, and the URL is
   copyable. Only a plain left click is reinterpreted as "the named tab".
-  - The `href` is also the behaviour before the page's scripts have run.
+  - The `href` is also the behavior before the page's scripts have run.
 - **The header buttons take the same gestures** (`wireOpenButton`):
   Options, Collections and Help.
   - A middle or Ctrl/Cmd click opens a new background tab right of this
@@ -403,11 +403,11 @@ Using one control shouldn't move the rest of the page. Opening something
 - **Brown.** The bar sits directly above the
   viewer's green "Other versions" card and the amber warning-banner
   slot. A tint from either family reads as the top of that card
-  instead of as page chrome; brown is where the icon's own colours
+  instead of as page chrome; brown is where the icon's own colors
   live and is far enough off both.
 - **The bar is full-bleed; its contents are not.** `.page-header` paints
-  the background edge to edge, and `.page-header-inner` centres the row
-  on `--page-width` — the same column `.page-body` centres, so the
+  the background edge to edge, and `.page-header-inner` centers the row
+  on `--page-width` — the same column `.page-body` centers, so the
   heading starts directly above the page's own first line.
   - Every page's content inset is 16px, the bar's included, so the two
     edges line up on the full-bleed pages too.
@@ -480,10 +480,10 @@ takes effect:
   A dense table can shrink the whole pair by redefining
   `--icon-btn-size` / `--icon-btn-glyph` on an ancestor — the script
   table does, so a row's trash can fits inside its line box instead of
-  making that row taller than its neighbours.
+  making that row taller than its neighbors.
 - **Icon buttons** add `.icon-btn` (put on by the code that paints the
   glyph, so a glyph can't arrive without its box): a square minimum, a
-  centred glyph, and roomier padding when the button also shows a word.
+  centered glyph, and roomier padding when the button also shows a word.
 
 ### Whole-pixel metrics
 

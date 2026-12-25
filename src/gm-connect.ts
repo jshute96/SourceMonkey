@@ -329,11 +329,11 @@ export function connectDeniedMessage(host: string): string {
   );
 }
 
-// The one phrasing for a request whose prompt the user cancelled (or
+// The one phrasing for a request whose prompt the user canceled (or
 // closed). Nothing is kept, so the next request asks again, which goes
 // without saying.
-export function connectCancelledMessage(host: string): string {
-  return gmXhrError(`SourceMonkey's permission prompt for connecting to ${host} was cancelled, so this request was blocked`);
+export function connectCanceledMessage(host: string): string {
+  return gmXhrError(`SourceMonkey's permission prompt for connecting to ${host} was canceled, so this request was blocked`);
 }
 
 // The one phrasing for a prompt that couldn't be shown. `cause` is

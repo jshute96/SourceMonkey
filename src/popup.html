@@ -26,7 +26,7 @@
         --purple: #d500f9;
         --purple-deep: #8e24aa;
         --purple-tint: #fbe9ff;
-        --grey: #757575;
+        --gray: #757575;
         --cyan: #00838f;
         --cyan-tint: #e0f7fa;
       }
@@ -39,7 +39,7 @@
          popup over a white page would have no edge. Drawn on an overlay
          pinned to the viewport rather than as the body's border: Chrome
          can size the popup a pixel short of the body, which clipped the
-         right and bottom edges. The header bar's border colour. The
+         right and bottom edges. The header bar's border color. The
          right and bottom insets are set by popup.ts (`trimEdges`). */
       body::after {
         content: ""; position: fixed; z-index: 30;
@@ -167,14 +167,14 @@
       .pill.error, .pill.rejected, .pill.invalid { background: var(--red); }
       .pill.reload { background: var(--purple); }
       .pill.missing, .pill.unexpected { background: var(--orange); }
-      .pill.not-loaded { background: var(--grey); }
+      .pill.not-loaded { background: var(--gray); }
       /* Amber outline: a warning leaves the badge color alone, so it gets no solid color. */
       .pill.warning { background: #fff8e1; color: #7a5800; border-color: #f9a825; }
       .pill.pending, .pill.still-running, .pill.untracked {
         background: var(--purple-tint); color: var(--purple-deep); border-color: var(--purple);
       }
       /* A manual script not run yet: nothing wrong, nothing to do. */
-      .pill.not-run { background: #fff; color: var(--grey); border-color: #c8c8c8; }
+      .pill.not-run { background: #fff; color: var(--gray); border-color: #c8c8c8; }
 
       .commands { margin: 2px 0 1px 14px; display: grid; gap: 1px; }
       .commands button {

@@ -1,6 +1,6 @@
 // URL matching for userscripts.
 //
-// Implements Tampermonkey-style three flavours of pattern:
+// Implements Tampermonkey-style three flavors of pattern:
 //
 //   @match    Chrome match-pattern grammar: <scheme>://<host>/<path>
 //             - scheme: *, http, https, file, ftp
@@ -35,7 +35,7 @@ export interface UrlMatching {
 const HTTP_LIKE_SCHEMES = /^(https?|file|ftp):/i;
 
 // Escape every regex metacharacter except `*`, which we want to keep so
-// the caller can substitute it in. Used by both pattern flavours.
+// the caller can substitute it in. Used by both pattern flavors.
 function escapeForRegexExceptStar(s: string): string {
   return s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -355,7 +355,7 @@ function matchCanonical(pattern: string, url: string): boolean {
     return false;
   }
   // If the pattern pinned a port, the URL must use exactly that port
-  // (after URL parsing normalises default ports — http defaults port to
+  // (after URL parsing normalizes default ports — http defaults port to
   // '', so a pattern of `http://host:80/*` won't match `http://host/`
   // because parsed.port is ''. That mirrors Chrome's literal compare.)
   if (patternPort !== '' && patternPort !== '*' && parsed.port !== patternPort) return false;

@@ -2007,7 +2007,7 @@ function withRegistrationLock<T>(run: () => Promise<T>): Promise<T> {
   // Every placement runs under this lock, so this is where a page that
   // reached one is stopped (docs/worker-writes.md).
   assertWorkerContext('change script registrations');
-  // Same callback for fulfil and reject: the previous operation's
+  // Same callback for fulfill and reject: the previous operation's
   // outcome is not ours to care about, only its completion. Called
   // through an arrow rather than passed directly so `run` can never be
   // handed the previous operation's value — or, on the rejection
@@ -2967,7 +2967,7 @@ async function runIncrementalSync(
 //     that needs it and finds none asks the SW rather than skip the
 //     round trip, and by the time the answer comes every
 //     document_start registration has executed.
-// The order is honoured. Chrome moves an UPDATED registration to the
+// The order is honored. Chrome moves an UPDATED registration to the
 // end of its set (verified), so grouping the placement calls by kind
 // would silently invert this — `placeSpecs` therefore places our own
 // specs first and individually, before any user spec.

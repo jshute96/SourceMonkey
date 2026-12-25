@@ -202,7 +202,7 @@ How the existence test works:
   stripped before the filesystem sees them, which would make the probe
   read a file and call it a directory.
 - With *Allow access to file URLs* off every read fails identically, so
-  the page shows the shared file-access banner instead of labelling
+  the page shows the shared file-access banner instead of labeling
   every root missing.
 
 ## What keeps it safe
@@ -399,7 +399,7 @@ persisted before the field existed read as enabled.
   collections page. (Distinct from the viewer's **Local overrides** row
   — this switches the feature on for a collection, that lists what it
   actually substituted for one script.)
-- Greyed out, with the reason, where it can't do anything: an http(s)
+- Grayed out, with the reason, where it can't do anything: an http(s)
   or GitHub directory / manifest, since every script under it loads
   over the network. A scripts collection always offers it — even the
   built-in web / GitHub defaults — because it may hold local scripts,

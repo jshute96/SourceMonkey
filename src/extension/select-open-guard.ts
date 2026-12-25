@@ -16,7 +16,7 @@
 // DOM. We can't place it, we can't see it, no event says it opened,
 // and the gesture has no opt-out.
 //
-// So the press is cancelled and the list is opened from the `click`
+// So the press is canceled and the list is opened from the `click`
 // that follows, by which time no button is held:
 //
 //   - `mousedown` is `preventDefault`ed, which is what stops Chrome
@@ -41,7 +41,7 @@ import { describeError } from '../script-build.js';
 // Open `select`'s list on release instead of on press.
 export function guardSelectOpeningClick(select: HTMLSelectElement): void {
   // Nothing to take over with, so the native press-to-open has to
-  // stand, bug and all — a cancelled press with no replacement is a
+  // stand, bug and all — a canceled press with no replacement is a
   // dead control. `showPicker` has been in Chrome since 121, well
   // below the extension's floor, so this covers only a future context
   // that withholds it.
@@ -50,7 +50,7 @@ export function guardSelectOpeningClick(select: HTMLSelectElement): void {
   // Cleared if `showPicker` ever refuses, which hands the control back
   // to the browser's own press-to-open rather than leaving a dropdown
   // that cannot be opened at all. The click that discovered the
-  // refusal is spent — its press was already cancelled — so that one
+  // refusal is spent — its press was already canceled — so that one
   // opens nothing and the next one opens natively.
   let takeover = true;
 
@@ -69,7 +69,7 @@ export function guardSelectOpeningClick(select: HTMLSelectElement): void {
     if (!takeover || event.button !== 0) return;
     event.preventDefault();
     openFromPress = true;
-    // The cancelled press took the focus it would have given with it.
+    // The canceled press took the focus it would have given with it.
     // Without scrolling: the control is under the pointer, so it is on
     // screen already, and a press never scrolls.
     select.focus({ preventScroll: true });

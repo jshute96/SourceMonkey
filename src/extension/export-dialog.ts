@@ -5,7 +5,7 @@
 import { fitLabels } from './fit-labels.js';
 import { describeError } from './script-store.js';
 import { makeCopyButton } from './copy-button.js';
-import { EXPORT_CANCELLED, runExport, type ExportScope } from './export-backup.js';
+import { EXPORT_CANCELED, runExport, type ExportScope } from './export-backup.js';
 
 interface DialogElements {
   dialog: HTMLDialogElement;
@@ -156,7 +156,7 @@ export function openExportDialog(request: ExportDialogRequest): Promise<void> {
       } catch (err) {
         setBusy(false);
         const message = describeError(err);
-        if (message !== EXPORT_CANCELLED) ui.error.textContent = `Export failed: ${message}`;
+        if (message !== EXPORT_CANCELED) ui.error.textContent = `Export failed: ${message}`;
       }
     };
 
