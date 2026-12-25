@@ -43,9 +43,12 @@ export async function launchDebugBrowser({ downloads = false }: { downloads?: bo
   // In a process group of its own, so its helper processes can be
   // stopped with it. Its temp folder is in `dir`, since `close` kills it
   // and it then leaves its singleton socket's folder behind.
+  // `--password-store=basic`, as Playwright launches it: on Linux, Chrome
+  // otherwise asks the desktop's keyring for a key before it loads its
+  // first web page, and waits about 25 seconds for one that doesn't answer.
   const browser = spawn(chromium.executablePath(), [
     '--headless=new', '--mute-audio', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', ...extensionArgs(), 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--password-store=basic', ...extensionArgs(), 'about:blank',
   ], { stdio: 'ignore', detached: true, env: profileTempEnv(dir) });
   let up = false;
   for (let i = 0; i < 100 && !up; i++) {
