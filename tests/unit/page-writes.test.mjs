@@ -40,10 +40,10 @@ const WRITERS = {
   'script-store': [
     'addCollection', 'createCollection', 'installScript', 'moveScript', 'removeScript', 'removeCollection',
     'moveCollection', 'setScriptEnabled', 'setScriptsEnabled', 'setCollectionEnabled', 'setCollectionOptions',
-    'setCollectionLocalFiles', 'markFirstRunComplete', 'backfillCollectionDisplayNames',
+    'setCollectionLocalFiles', 'markFirstRunComplete',
     'reconcileScriptMembership', 'refreshCollection', 'refreshScript', 'refreshAllCollections',
     'writeEnablement', 'writeEnablementFrom', 'writeRunScript', 'removeSmDevCollection', 'setVersionProbes',
-    'verifyParseChecks', 'recordMissingBlobs', 'migrateCollectionKeysForPage',
+    'verifyParseChecks', 'recordMissingBlobs',
   ],
   'script-updater': ['updateScript', 'updateCollection', 'updateAllCollections', 'refreshInBackground'],
   'auto-refresh': ['runAutoRefresh', 'onAutoRefreshAlarm', 'ensureAutoRefreshScheduled'],

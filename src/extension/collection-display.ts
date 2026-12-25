@@ -64,10 +64,10 @@ export function inferCollectionType(path: string): CollectionTypeKey {
 }
 
 // Fixed human-readable titles for the three built-in default
-// containers. These drive both the displayName backfill and the name
-// the install page shows for a default that doesn't exist yet. The
-// user can rename the row afterwards; the default is recognised by its
-// path (`containerKind`), not by this text.
+// containers. A default is created with this name, and the install
+// page shows it for one that doesn't exist yet. The user can rename the
+// row afterwards; the default is recognised by its path
+// (`containerKind`), not by this text.
 export const CONTAINER_DISPLAY_NAMES: Record<ContainerKind, string> = {
   file: 'Scripts from local disk',
   http: 'Scripts from web',

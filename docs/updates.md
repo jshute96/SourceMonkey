@@ -74,9 +74,6 @@ Only a Refresh loads a new copy then.
     only after a Refresh. A page load doesn't fetch the manifest.
   - A failed check changes nothing. Only a refresh reports one.
   - Version probes (`OUTDATED`) run as before.
-- **Not gated**: after a SourceMonkey update, the scripts an older
-  build refused with a header check that's gone are checked again from
-  their stored copies (`recheckStoredCopy`). That loads no new copy.
 
 ### Settings changes don't update scripts
 

@@ -34,7 +34,6 @@ import type { DownloadsCopiesSetting } from './local-copy.js';
 import { deletableCopyPath, readCopiesSetting } from './local-delete.js';
 import {
   describeError,
-  needsDisplayName,
   getAllScriptMetas,
   getCollectionWithScriptMeta,
   getScriptMetas,
@@ -50,7 +49,7 @@ import {
 } from './script-store.js';
 import {
   autoRefresh, createCollection, resolveCollectionFiles, updateAllCollections, updateCollection, updateScript,
-  backfillCollectionDisplayNames, moveCollection, reconcileScriptMembership, removeCollection, syncAfterUserScriptsAllowed,
+  moveCollection, reconcileScriptMembership, removeCollection, syncAfterUserScriptsAllowed,
   removeDeletedCopy, removeScript, setAllScriptsEnabled, setCollectionEnabledExclusive, setScriptEnabledExclusive, setScriptsOn,
   writeSetting,
 } from './worker-client.js';
@@ -1640,20 +1639,8 @@ async function render(startup = false): Promise<void> {
   }
   step('file access');
 
-  let collections = await getCollections();
+  const collections = await getCollections();
   step('collections');
-  // One-shot backfill so older collection rows (pre-displayName) pick
-  // up an inferred label on first view after upgrade. Asked of the
-  // worker only when a row has none.
-  if (collections.some(needsDisplayName)) {
-    try {
-      await backfillCollectionDisplayNames();
-      collections = await getCollections();
-    } catch (err) {
-      // Cosmetic: the sections draw with the names they have.
-      console.info('[SourceMonkey] display-name backfill failed', describeError(err));
-    }
-  }
 
   // Last of the three banners, because it is the most situational: it
   // appears only once a refresh has actually failed to save, where the

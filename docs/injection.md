@@ -993,12 +993,6 @@ sandboxed page and returns a verdict, see
 Persisted rather than recomputed, so every build of the script's
 bindings gives the same answer.
 
-- A row stored before the field existed reads as false, and a row is
-  only rebuilt when a fetch actually happens: the cheap-skip paths
-  (unchanged size+mtime, a 304) leave it exactly as it was. So
-  `backfillUsesUnsafeWindow` (`src/extension/script-store.ts`) fills
-  those rows in on `onInstalled` and re-syncs when any changed.
-
 #### `GM_*` in MAIN world
 
 The whole `GM_*` surface works in MAIN, the default world, as well as

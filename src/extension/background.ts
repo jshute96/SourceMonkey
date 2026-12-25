@@ -18,7 +18,7 @@
 
 import { installRowCache, rowCacheLoadsForTests } from './row-cache.js';
 import { installWorkerOps } from './worker-ops.js';
-import { droppedBlobRefs, type SweepResult } from './script-blobs.js';
+import { droppedBlobRefs, recordStoreFormat, type SweepResult } from './script-blobs.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
 import {
   debugDumpCache,
@@ -148,7 +148,6 @@ import { summarizeToolbar } from './toolbar-summary.js';
 import {
   _resetUpdaterStateForTests,
   replayScriptLogsAtBoot,
-  recheckStoredCopy,
   requestOpportunisticScriptChecks,
   updateAllCollections,
   updateScript,
@@ -183,16 +182,12 @@ import {
   getCollections,
   getCollectionWithScripts,
   isFirstRunComplete,
-  resetCollectionKeyMigrationForTests,
-  markStoreFormatForTests,
-  rerunStoreMigrationForTests,
-  forgetStoreMigrationForTests,
   sweepUnusedBlobsLocked,
   checkScriptRowWrite,
   seedStorageForTests,
   readLocalStorageUsage,
   STORAGE_NEARLY_FULL,
-  storeFormatReady,
+  ensureRemovalsFinished,
   _setCollectionWriteFailureForTests,
   markFirstRunComplete,
   removeCollection,
@@ -217,9 +212,7 @@ import {
   type NewCollectionSpec,
   backfillHeaderProblems,
   backfillStartupLogs,
-  retiredHeaderProblemIds,
   verifyParseChecks,
-  backfillUsesUnsafeWindow,
   type ScriptMeta,
   type StoredScript,
   type StoredCollection,
@@ -556,19 +549,13 @@ interface SourceMonkeyApi {
   // Wipe local + session storage and unregister every userscript so
   // each test starts clean.
   resetAllState: () => Promise<void>;
-  // Run the storage format migration again, as a worker start would,
-  // for a test that seeded format 1 rows.
-  rerunStoreMigration: () => Promise<void>;
-  // As a worker just started: the next write runs the migration.
-  forgetStoreMigration: () => Promise<void>;
   // One unused-blob check, as a change that drops a blob runs it.
   sweepUnusedBlobs: () => Promise<SweepResult>;
   // Write rows straight into storage, under the store's lock: script rows
   // written outside it are refused (`checkScriptRowWrite`).
   seedStorage: (items: Record<string, unknown>) => Promise<void>;
-  // The extension-update backfill of `usesUnsafeWindow`; how many rows
-  // it changed.
-  backfillUsesUnsafeWindow: () => Promise<number>;
+  // An extension-update backfill; how many rows it changed.
+  backfillStartupLogs: () => Promise<number>;
   // The pause an install or update event brings, as if the copy had this
   // `installType`, or its real one (`development` in tests, which never
   // pauses) when not given.
@@ -1043,10 +1030,9 @@ const api: SourceMonkeyApi = {
   syncNow: () => flushSync(),
   replayScriptLogsAtBoot,
   clearUpdateRateLimit: () => { _resetUpdaterStateForTests(); },
-  rerunStoreMigration: () => rerunStoreMigrationForTests(),
   forgetRegistrationState,
-  forgetStoreMigration: () => forgetStoreMigrationForTests(),
   sweepUnusedBlobs: async () => (await sweepUnusedBlobsLocked())!,
+  backfillStartupLogs,
   seedStorage: async (items) => {
     // A save still in flight would land on top of the seeded rows, so
     // they finish first, the forgotten maps' included.
@@ -1059,7 +1045,6 @@ const api: SourceMonkeyApi = {
     forgetLoadedValues();
   },
   pauseOnInstall,
-  backfillUsesUnsafeWindow,
   setScriptEnabledExclusive: async (id, enabled) => { await setScriptEnabledExclusive(id, enabled); },
   resetAllState: async () => {
     // The parse check re-enables itself: its off-switch lives in the
@@ -1135,13 +1120,8 @@ const api: SourceMonkeyApi = {
     await chrome.alarms.clear(RUN_SWEEP_ALARM);
     await chrome.alarms.clear(BLOB_SWEEP_ALARM);
     realBlobSweepsPaused = true;
-    // The legacy-key migration memo describes the profile we just
-    // wiped, so drop it — otherwise a test that seeds pre-rename rows
-    // would find nothing willing to move them.
-    resetCollectionKeyMigrationForTests();
-    // The empty profile is format 2 (docs/storage.md#format-2-migration),
-    // so a page opened next needn't ask this worker about it.
-    await markStoreFormatForTests();
+    // As on a new profile's first start.
+    await recordStoreFormat();
     // The clear above fires `storage.onChanged`, which would reset the
     // cached roots — but not necessarily before the next test's first
     // call. Drop them synchronously so a reset is a clean slate the
@@ -1314,39 +1294,22 @@ chrome.runtime.onInstalled.addListener((details) => {
   const paused = pauseOnInstall(details).catch((err: unknown) => {
     console.info('[SourceMonkey] could not turn script injection off:', describeError(err));
   });
-  // Fill in a derived field older rows don't carry. Runs on update as
-  // well as install (and before the first-run check below, which returns
-  // early for every existing profile) because a stored row is only
-  // rebuilt when a fetch happens: an unchanged script keeps whatever its
-  // row said, so without this the ungranted-`unsafeWindow` handling
-  // would never reach the scripts already installed. Re-syncs only when
-  // something actually changed, since the flag decides a script's world.
-  //
-  // Then re-derive the rows' parse-time warnings (`startupLogs`), for
-  // the same reason: a check added in an update would otherwise never
-  // reach an unchanged script. They ride in the registration's config,
-  // hence the re-sync.
+  // Re-derive the stored rows' parse-time warnings (`startupLogs`). Runs
+  // on update as well as install (and before the first-run check below,
+  // which returns early for every existing profile) because a stored row
+  // is only rebuilt when a fetch happens: a check added in an update
+  // would otherwise never reach an unchanged script. They ride in the
+  // registration's config, hence the re-sync when any changed.
   //
   // Then re-run the header checks, so a script a newer check refuses
   // stops running instead of keeping its old `ok` row.
-  //
-  // Last, check again the stored copies of the rows an older build
-  // refused with a check that's gone (`@run-at context-menu`), so they
-  // come back as manual scripts. Reads no new copy, so it runs with
-  // automatic updates off too.
   void (async () => {
     try {
-      const flagged = await backfillUsesUnsafeWindow();
-      if (flagged > 0) console.log(`[SourceMonkey] backfilled usesUnsafeWindow on ${flagged} script row(s)`);
       const relogged = await backfillStartupLogs();
       if (relogged > 0) console.log(`[SourceMonkey] re-derived startup logs on ${relogged} script row(s)`);
       const refused = await backfillHeaderProblems();
       if (refused > 0) console.log(`[SourceMonkey] marked ${refused} script row(s) invalid by a newer header check`);
-      if (flagged + relogged + refused > 0) await syncRegistrations();
-      for (const id of await retiredHeaderProblemIds()) {
-        console.log(`[SourceMonkey] rechecking ${id}, refused by a header check that's gone`);
-        await recheckStoredCopy(id);
-      }
+      if (relogged + refused > 0) await syncRegistrations();
     } catch (err) {
       console.info('[SourceMonkey] script row backfill failed:', err);
     }
@@ -6357,9 +6320,8 @@ const compileParseChecker: ParseChecker = async (script) => {
 };
 setParseChecker(compileParseChecker);
 
-// Move format 1 script rows to blobs, once (docs/storage.md#format-2-migration).
-// Writes wait for it.
-void storeFormatReady();
+void ensureRemovalsFinished();
+recordStoreFormat().catch((err: unknown) => console.info('[SourceMonkey] could not record the storage format:', describeError(err)));
 chrome.runtime.onStartup.addListener(() => {
   expireHistory().catch((err: unknown) => console.info('[SourceMonkey] could not delete old change history:', err));
 });

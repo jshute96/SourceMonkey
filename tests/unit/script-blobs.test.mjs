@@ -12,9 +12,8 @@ import {
   hasInlineBodies,
   hydrateScriptRows,
   markMissingBlobs,
-  migrateToBlobs,
-  MIGRATE_BATCH,
   MISSING_BLOB_MESSAGE,
+  recordStoreFormat,
   STORE_FORMAT_KEY,
   storedForm,
   sweepUnusedBlobs,
@@ -23,41 +22,27 @@ import {
 } from '../../dist/extension/script-blobs.js';
 import { sha256Hex } from '../../dist/bytes.js';
 
-// A fake `chrome.storage`: plain objects for `local` and `session`,
-// plus a log of local `set`s. `failSetAfter` makes the local `set`
-// after that many succeed throw, as a full store would.
+// A fake `chrome.storage.local`: a plain object, plus a log of `set`s.
 let store;
-let session;
 let sets;
-let failSetAfter;
-function area(get) {
-  return {
-    async get(keys) {
-      const data = get();
-      if (keys === null) return structuredClone(data);
-      const list = typeof keys === 'string' ? [keys] : keys;
-      return Object.fromEntries(list.filter((k) => k in data).map((k) => [k, structuredClone(data[k])]));
-    },
-    async remove(keys) { for (const k of typeof keys === 'string' ? [keys] : keys) delete get()[k]; },
-    async getKeys() { return Object.keys(get()); },
-  };
-}
 beforeEach(() => {
   store = {};
-  session = {};
   sets = [];
-  failSetAfter = Infinity;
   globalThis.chrome = {
     storage: {
       local: {
-        ...area(() => store),
+        async get(keys) {
+          if (keys === null) return structuredClone(store);
+          const list = typeof keys === 'string' ? [keys] : keys;
+          return Object.fromEntries(list.filter((k) => k in store).map((k) => [k, structuredClone(store[k])]));
+        },
+        async remove(keys) { for (const k of typeof keys === 'string' ? [keys] : keys) delete store[k]; },
+        async getKeys() { return Object.keys(store); },
         async set(items) {
-          if (sets.length >= failSetAfter) throw new Error('QUOTA_BYTES quota exceeded');
           sets.push(Object.keys(items));
           Object.assign(store, structuredClone(items));
         },
       },
-      session: { ...area(() => session), async set(items) { Object.assign(session, structuredClone(items)); } },
     },
   };
 });
@@ -209,24 +194,16 @@ test('hydrateScriptRows turns script values of a read into full scripts', async 
   assert.deepEqual(got['collection:c1'], { id: 'c1' });
 });
 
-test('migration converts format 1 rows once and records format 2', async () => {
-  const a = script({ id: 'a', requires: [req('lib();')] });
-  const b = script({ id: 'b' });
-  store = { 'script:a': structuredClone(a), 'script:b': structuredClone(b), other: 1 };
-  await migrateToBlobs();
-
+test('the storage format is recorded once, and never changed', async () => {
+  await recordStoreFormat();
   assert.equal(store[STORE_FORMAT_KEY], 2);
-  assert.equal(hasInlineBodies(store['script:a']), false);
-  assert.equal(hasInlineBodies(store['script:b']), false);
-  // Two script bodies are the same bytes; plus the require.
-  assert.equal(Object.keys(store).filter((k) => k.startsWith('blob:')).length, 2);
-  const back = await fromStorage([store['script:a'], store['script:b']]);
-  assert.deepEqual(back, [a, b]);
-
-  // Already format 2: nothing more is written.
   sets = [];
-  await migrateToBlobs();
+  await recordStoreFormat();
   assert.deepEqual(sets, []);
+  // One a newer build recorded stays.
+  store[STORE_FORMAT_KEY] = 3;
+  await recordStoreFormat();
+  assert.equal(store[STORE_FORMAT_KEY], 3);
 });
 
 test('a row half in each format reads each body as it finds it', async () => {
@@ -257,41 +234,6 @@ test('a blob in an encoding this build does not know reads as missing', async ()
   const [back] = await fromStorage([row]);
   assert.equal(back.status, 'invalid');
   assert.equal(back.errorMessage, MISSING_BLOB_MESSAGE);
-});
-
-test('migration across several batches shares blobs between batches', async () => {
-  const count = MIGRATE_BATCH * 2 + 3;
-  for (let i = 0; i < count; i++) store[`script:${i}`] = script({ id: String(i), requires: [req('lib();')] });
-  await migrateToBlobs();
-  assert.equal(store[STORE_FORMAT_KEY], 2);
-  // Three batches, then the format key.
-  assert.equal(sets.length, 4);
-  // Every row has the same body and require.
-  assert.equal(Object.keys(store).filter((k) => k.startsWith('blob:')).length, 2);
-  assert.ok(Object.keys(store).filter((k) => k.startsWith('script:')).every((k) => !hasInlineBodies(store[k])));
-});
-
-test('a failed migration stops for the session, and a later run finishes it', async () => {
-  for (let i = 0; i < MIGRATE_BATCH * 2; i++) store[`script:${i}`] = script({ id: String(i), bodyText: `body${i}();` });
-  failSetAfter = 1;
-  await assert.rejects(migrateToBlobs());
-  assert.equal(store[STORE_FORMAT_KEY], undefined);
-  const converted = Object.keys(store).filter((k) => k.startsWith('script:') && !hasInlineBodies(store[k]));
-  assert.equal(converted.length, MIGRATE_BATCH);
-
-  // Not again this session.
-  failSetAfter = Infinity;
-  sets = [];
-  await migrateToBlobs();
-  assert.deepEqual(sets, []);
-
-  // A new session finishes, converting only what's left.
-  session = {};
-  await migrateToBlobs();
-  assert.equal(store[STORE_FORMAT_KEY], 2);
-  assert.equal(sets.length, 2);
-  const back = await fromStorage(Object.keys(store).filter((k) => k.startsWith('script:')).map((k) => store[k]));
-  assert.deepEqual(back.map((s) => s.bodyText).sort(), [...Array(MIGRATE_BATCH * 2).keys()].map((i) => `body${i}();`).sort());
 });
 
 test('cleanup deletes a blob no row points at, on the first check', async () => {

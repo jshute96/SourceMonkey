@@ -124,8 +124,8 @@ interpolates the same `message` the Log row uses.
 | `swapped <logId> tab=<n> <url> (loadedAt …)` | no | log |
 | `abandoned <logId> tab=<n> <url> (reason=…)` | no | log |
 | `error <logId> tab=<n> <url>: <msg>` | no | info |
-| `migrated N collections and M scripts to the collection:* key spelling` | no | log |
-| `collection-key migration failed <err>` | no | info |
+| `could not finish an interrupted removal: <err>` | no | info |
+| `finished an interrupted removal: N row(s)` | no | info |
 
 The `check-pending` lines trace a wrapper asking the worker whether it
 may run. The wrapper gives up after 10s and doesn't run, so every
@@ -133,9 +133,8 @@ script on the page shows as Missing. An answer that slow is never
 normal, so its line isn't gated: it names what the worker was still
 waiting on.
 
-The last two fire at most once per JS context, and only on a profile
-written before the August 2026 sources → collections rename — see
-[storage.md](storage.md#legacy-key-migration-temporary).
+The last two are about a removal that stopped part way: see
+[storage.md](storage.md#removals).
 
 Per-script `parser`-source rows (e.g. `Ignoring unsupported @grant <names>`) live in the viewer's Log tab, not the SW console — see "Page-console startup logs" below.
 
@@ -224,7 +223,7 @@ still drives the Log-tab mirror.
 - The one exception is an `@icon` that can't be shown, which needs a
   download to find out (see
   [site-icons.md](site-icons.md#load-time-check)). It is added when the
-  icon is checked, and carried over by the backfills that rebuild a
+  icon is checked, and carried over by the backfill that rebuilds a
   row's logs from its header (`rederivedStartupLogs`).
 - The injector reads `script.startupLogs` straight off the stored row
   and bakes it into the per-script config blob (`buildConfigBlob`,

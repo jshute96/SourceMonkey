@@ -196,21 +196,20 @@ test.describe('worker writes', () => {
     dirs.push(dir);
     dir.write({
       relativePath: 'a.user.js',
-      meta: { name: 'Uses unsafeWindow', match: ['https://example.com/*'] },
-      body: 'unsafeWindow.x = 1;',
+      meta: { name: 'Plain', match: ['https://example.com/*'] },
+      body: 'void 0;',
     });
     const collection = await sm.addCollection(dir.path);
     const [a] = (await sm.getCollectionWithScripts(collection!.id))!.scripts;
-    expect(a.usesUnsafeWindow).toBe(true);
-    // As a row written before the flag existed.
+    // A warning this build's checks don't give, as an older build's row
+    // could hold.
     const sw = await getServiceWorker();
     const key = `script:${a.id}`;
     const row = (await sw.evaluate(async (k: string) => chrome.storage.local.get(k), key))[key] as Record<string, unknown>;
-    const { usesUnsafeWindow: _, ...old } = row;
-    await sm.seedStorage({ [key]: old });
+    await sm.seedStorage({ [key]: { ...row, startupLogs: [{ level: 'warn', message: 'old warning' }] } });
 
-    expect(await sm.backfillUsesUnsafeWindow()).toBe(1);
-    expect((await sm.getAllScriptMetas()).find((s) => s.id === a.id)!.usesUnsafeWindow).toBe(true);
+    expect(await sm.backfillStartupLogs()).toBe(1);
+    expect((await sm.getAllScriptMetas()).find((s) => s.id === a.id)!.startupLogs).toBeUndefined();
   });
 
   test('the related-copy index follows a refresh that renames a script', async ({ sm }) => {

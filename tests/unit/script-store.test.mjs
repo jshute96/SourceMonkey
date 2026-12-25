@@ -7,10 +7,7 @@ import assert from 'node:assert/strict';
 
 import {
   backfillHeaderProblems,
-  retiredHeaderProblemIds,
-  RETIRED_CONTEXT_MENU_UNSUPPORTED,
   backfillStartupLogs,
-  backfillUsesUnsafeWindow,
   distillMatching,
   extractStartupLogs,
   noConnectInfo,
@@ -576,7 +573,7 @@ test('rebuildCollection keeps a script it does not read, and checks an invalid o
     id: 'refused', collectionId: 'src-1', relativePath: 'refused.user.js',
     fileUrl: 'file:///dir/refused.user.js', text: VALID_SCRIPT, now: 50,
   });
-  const refused = { ...built, status: 'invalid', errorMessage: RETIRED_CONTEXT_MENU_UNSUPPORTED };
+  const refused = { ...built, status: 'invalid', errorMessage: 'The file is empty' };
   const result = await rebuildCollection({
     collectionId: 'src-1',
     collectionPath: '/dir',
@@ -1266,12 +1263,11 @@ test('sameStoredValue sees a real content change on a full row', async () => {
   assert.equal(sameStoredValue(first, edited), false);
 });
 
-// ---------- backfillUsesUnsafeWindow ----------
+// ---------- Backfills on an extension update ----------
 //
-// The one storage-touching function tested here, because what it exists
-// for can't be seen from the pure helpers: a row is only rebuilt when a
-// fetch happens, so a script installed before `usesUnsafeWindow` existed
-// would keep failing on the name indefinitely.
+// Tested over a fake storage, because what they exist for can't be seen
+// from the pure helpers: a row is only rebuilt when a fetch happens, so
+// a new check would never reach an unchanged script.
 
 const USES_UNSAFE_WINDOW = `// ==UserScript==
 // @name        Implicit
@@ -1282,8 +1278,7 @@ unsafeWindow.__PAGE_APP__.go();
 `;
 
 function legacyRow(over = {}) {
-  // A row as it would have been stored before the field existed: no
-  // `usesUnsafeWindow`, whatever `startupLogs` its header alone produced.
+  // A row an older build stored: none of the fields later checks add.
   const text = over.text ?? USES_UNSAFE_WINDOW;
   const body = text.slice(text.indexOf('==/UserScript==') + '==/UserScript=='.length);
   const row = {
@@ -1306,8 +1301,7 @@ function legacyRow(over = {}) {
 
 // `store.session` holds what the Log writes (`log:<id>` and friends).
 function stubStorage(rows) {
-  // Already storage format 2, so writes don't wait on a migration.
-  const store = { storeFormat: 2, ...Object.fromEntries(rows.map((r) => [`script:${r.id}`, r])) };
+  const store = Object.fromEntries(rows.map((r) => [`script:${r.id}`, r]));
   const session = {};
   Object.defineProperty(store, 'session', { value: session });
   globalThis.chrome = {
@@ -1329,36 +1323,6 @@ function stubStorage(rows) {
   };
   return store;
 }
-
-test('backfillUsesUnsafeWindow flips a pre-field row', async () => {
-  const store = stubStorage([legacyRow()]);
-  assert.equal(await backfillUsesUnsafeWindow(), 1);
-  const row = store['script:script-1'];
-  assert.equal(row.usesUnsafeWindow, true);
-  // Re-derived; a page-world script using it has nothing to report.
-  assert.deepEqual(row.startupLogs ?? [], []);
-});
-
-test('backfillUsesUnsafeWindow leaves rows it has nothing to add to', async () => {
-  const store = stubStorage([
-    // Already carries the flag.
-    legacyRow({ id: 'has-flag', usesUnsafeWindow: true }),
-    // Never runs, so it never reaches the injector.
-    legacyRow({ id: 'broken', status: 'invalid', errorMessage: 'The file is empty' }),
-    // Doesn't name unsafeWindow at all.
-    legacyRow({ id: 'plain', text: VALID_SCRIPT }),
-  ]);
-  assert.equal(await backfillUsesUnsafeWindow(), 0);
-  assert.equal(store['script:broken'].usesUnsafeWindow, undefined);
-  assert.equal(store['script:plain'].usesUnsafeWindow, undefined);
-});
-
-test('backfillUsesUnsafeWindow is idempotent', async () => {
-  const store = stubStorage([legacyRow()]);
-  assert.equal(await backfillUsesUnsafeWindow(), 1);
-  assert.equal(await backfillUsesUnsafeWindow(), 0);
-  assert.equal(store['script:script-1'].usesUnsafeWindow, true);
-});
 
 test('backfillHeaderProblems marks an installed row invalid when a newer check refuses it', async () => {
   // Stored `ok` by a build without the check: no @match or @include.
@@ -1400,21 +1364,6 @@ test('backfillHeaderProblems marks an installed row invalid when a newer check r
   assert.equal(store['script:broken'].errorMessage, 'The file is empty');
   assert.equal(store.session['log:broken'], undefined);
   assert.equal(await backfillHeaderProblems(), 0);
-});
-
-test('retiredHeaderProblemIds names the rows an older build refused for @run-at context-menu', async () => {
-  const text = `// ==UserScript==
-// @name        On demand
-// @match       https://example.com/*
-// @run-at      context-menu
-// ==/UserScript==
-`;
-  stubStorage([
-    legacyRow({ id: 'menu', text, status: 'invalid', errorMessage: RETIRED_CONTEXT_MENU_UNSUPPORTED }),
-    legacyRow({ id: 'broken', text, status: 'invalid', errorMessage: 'The file is empty' }),
-    legacyRow({ id: 'plain', text: VALID_SCRIPT }),
-  ]);
-  assert.deepEqual(await retiredHeaderProblemIds(), ['menu']);
 });
 
 test('backfillStartupLogs gives an installed row the warnings a newer check adds', async () => {

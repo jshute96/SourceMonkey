@@ -83,7 +83,7 @@ export interface SmApi {
   matchesFor(url: string): Promise<{ id: string }[]>;
   // Write rows straight into storage, under the store's write lock.
   seedStorage(items: Record<string, unknown>): Promise<void>;
-  backfillUsesUnsafeWindow(): Promise<number>;
+  backfillStartupLogs(): Promise<number>;
   pauseOnInstall(
     details: { reason: string; previousVersion?: string }, installType?: string,
   ): Promise<'update' | 'admin' | 'sideload' | 'preloaded' | null>;
@@ -110,10 +110,6 @@ export interface SmApi {
   // mark the open pages as loaded before the extension started.
   simulateExtensionStart(): Promise<void>;
   resetAllState(): Promise<void>;
-  // Run the storage format migration again, as a worker start would.
-  rerunStoreMigration(): Promise<void>;
-  // As a worker just started: the next write runs it.
-  forgetStoreMigration(): Promise<void>;
   // One unused-blob check.
   sweepUnusedBlobs(): Promise<{ checked: number; removed: number }>;
   // Forget the record of what Chrome holds, the session copy too: the

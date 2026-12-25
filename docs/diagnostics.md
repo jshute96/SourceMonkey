@@ -734,7 +734,7 @@ rows, so measuring it costs this thread nothing.
   it does, unrelated pending callbacks in that context wait. So a scan
   inflates phases that have nothing to do with it.
 - The line names the caller, because that is the part a reader needs:
-  `all scripts`, `key migration`, `blob migration`, `gm value wipe`.
+  `gm snapshot`, `gm value count`, `gm value wipe`.
 - The same line also reports the narrow reads of every script row
   (`scanStorageRows`). These list the keys and read only the rows, so
   they skip the bodies and GM values:
@@ -746,8 +746,8 @@ rows, so measuring it costs this thread nothing.
     `membership reconcile`.
   - `new copies`, and `all script rows` (pages, and the worker before
     its cache is on).
-  - The extension-update backfills: `startup log backfill`, `header
-    check backfill`, `retired header check`.
+  - The extension-update backfills: `startup log backfill` and
+    `header check backfill`.
 - Measured on a 266-row profile, a scan costs **129–193 ms** whoever
   asks. That is the unit to price any new one against.
 

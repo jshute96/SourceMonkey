@@ -102,23 +102,17 @@ import {
   withoutOversizeResources,
 } from '../external-files.js';
 import { type LocalFileScope, type LocalLookup } from '../local-file-overrides.js';
-import { scanAllStorage, scanStorageRows } from './storage-scan.js';
+import { scanStorageRows } from './storage-scan.js';
 import { cachedRows, cachedScriptRows, allCachedRows } from './row-cache.js';
-import { callWorker } from './worker-client.js';
 import { assertWorkerContext, isPageContext } from '../run-context.js';
 import {
   blobKeysOf,
-  clearMigrationFailureForTests,
-  fromStorage,
   hydrateScriptRows,
   carryBodyRef,
   MISSING_BLOB_MESSAGE,
   markMissingBlobs,
   newBlobItems,
   storedForm,
-  migrateToBlobs,
-  STORE_FORMAT,
-  STORE_FORMAT_KEY,
   sweepUnusedBlobs,
   withBlobs,
   type ScriptRow,
@@ -131,7 +125,6 @@ import {
 import { compareInCollection, preferredCopy } from './copy-preference.js';
 import { readValues, scriptValuesSaved, valueWritesSaved, wipeValues, writeValuesFromWorker, type WireValueWrite } from './value-store.js';
 import { connectGrantsKey } from './connect-grants.js';
-import { sourceUsesUnsafeWindow } from '../unsafe-window-use.js';
 import type { VersionProbe } from '../version-probe.js';
 import {
   describeDiagnostic,
@@ -173,7 +166,6 @@ import {
   parseCheckKey,
   type ParseCheckMode,
   rederivedStartupLogs,
-  RETIRED_CONTEXT_MENU_UNSUPPORTED,
   hashSource,
   type PendingUpdate,
   type ScriptMeta,
@@ -191,7 +183,6 @@ export {
   applyFiles,
   buildInitialInvalidEntry,
   buildScriptFromText,
-  RETIRED_CONTEXT_MENU_UNSUPPORTED,
   describeError,
   distillMatching,
   extractStartupLogs,
@@ -377,11 +368,10 @@ export interface StoredCollection {
   scanError?: string;    // set when the scan itself failed (directory listing, manifest fetch, bad URL shape)
   enabled: boolean;      // per-collection toggle; defaults true on first load
   // Short, human-readable label for the collections page heading + the
-  // viewer's Collection row. Backfilled from `inferDisplayName(path)`
-  // on first read after upgrade (see `backfillCollectionDisplayNames`)
-  // so every persisted row carries one. Treated as a future user-
-  // overridable value: when set, the UI uses it verbatim; the inferred
-  // form is only consulted when this field is absent/empty.
+  // viewer's Collection row. Set from `inferDisplayName(path)` when a
+  // collection is added without one, so every persisted row carries one.
+  // When set, the UI uses it verbatim; the inferred form is only
+  // consulted when this field is absent/empty.
   displayName?: string;
   // Per-collection opt-OUT of local stand-ins for `@require` /
   // `@resource` files (see `src/local-file-overrides.ts` and
@@ -1077,141 +1067,23 @@ function mutate<T>(fn: () => Promise<T>): Promise<T> {
 // install, so it never opens it again on its own.
 const FIRST_RUN_DONE_KEY = 'firstRunComplete';
 
-// ---------- Legacy key migration (temporary — see TODO.md) ----------
-//
-// Collections were called "sources" before the August 2026 rename, and
-// a profile written then holds a `"sources"` index, `source:<id>` rows,
-// and a `sourceId` back-reference on every script. Without this, an
-// upgrade would read as a wiped profile: every collection gone, every
-// script unregistered. Rewrite the rows once, on the first storage read
-// in each JS context, and drop the old keys.
-//
-// Not temporary: in the worker the same wait also covers finishing an
-// interrupted removal (`prepareRows`).
-const LEGACY_INDEX_KEY = 'sources';
-const LEGACY_COLLECTION_PREFIX = 'source:';
+// Set once this worker starts finishing the removals an earlier one left.
+let removalsFinished: Promise<void> | null = null;
 
-let migrationPromise: Promise<void> | null = null;
-// Whether this worker has finished the removals an earlier one left.
-let removalsFinished = false;
-
-// Idempotent, memoized per context. Awaited by every read path in this
-// module, and exported for the two SW modules that read the structural
-// rows straight out of `chrome.storage.local` (`match-index.ts` and
-// `injector.ts`) rather than through here. `script-log-id.ts` reads
-// `script:*` rows directly too and deliberately does NOT await: script
-// keys don't move, and it reads only `relativePath`.
+// Finishes a removal that was cut short (`removeRows`), once per worker,
+// so nothing sees its rows. Every read path in this module waits for it,
+// and so do the worker modules that read the structural rows straight
+// from `chrome.storage.local` (`match-index.ts`, `injector.ts`,
+// `sticky-numbers.ts`). A page doesn't wait: only the worker writes.
 //
-// Only the worker writes (docs/worker-writes.md): a page that finds the
-// old rows asks it to move them, and waits.
-export function ensureCollectionKeysMigrated(): Promise<void> {
-  const migrate = isPageContext() ? migrateViaWorker : () => asMigration(prepareRows);
-  migrationPromise ??= migrate().catch((err: unknown) => {
-    // Never let a failed migration wedge every read behind it: clear the
-    // memo so the next reader retries, and leave the old rows in place.
-    console.info('[SourceMonkey] collection-key migration failed', err);
-    migrationPromise = null;
+// Never rejects, so a failure can't block every read. The record stays,
+// for the next thing that finishes removals.
+export function ensureRemovalsFinished(): Promise<void> {
+  if (isPageContext()) return Promise.resolve();
+  removalsFinished ??= finishRemovals().catch((err: unknown) => {
+    console.info(`[SourceMonkey] could not finish an interrupted removal: ${describeError(err)}`);
   });
-  return migrationPromise;
-}
-
-// Forget that this context has already checked, for old rows and for an
-// interrupted removal. Only for the test
-// surface's `resetAllState`, which wipes storage — the memo describes a
-// profile that no longer exists, and a test seeding pre-rename rows
-// afterwards would otherwise never see them migrated.
-//
-// Scope is the calling context only: `resetAllState` runs in the service
-// worker, so an extension page already open keeps its own resolved memo.
-// A test that seeds pre-rename rows has to open the page afterwards.
-export function resetCollectionKeyMigrationForTests(): void {
-  migrationPromise = null;
-  removalsFinished = false;
-}
-
-async function migrateViaWorker(): Promise<void> {
-  if (await hasLegacyRows()) await callWorker('migrateCollectionKeys');
-}
-
-async function hasLegacyRows(): Promise<boolean> {
-  return LEGACY_INDEX_KEY in await chrome.storage.local.get(LEGACY_INDEX_KEY);
-}
-
-// The worker's answer to a page that found the old rows: the
-// migration, then a failure if the rows are still there, so the page
-// forgets its own memo and asks again on its next read.
-export async function migrateCollectionKeysForPage(): Promise<void> {
-  const first = ensureCollectionKeysMigrated();
-  await first;
-  // This worker's memo may predate the rows (old data restored since it
-  // checked): look again, once. Only the first page to ask resets it;
-  // another one asking meanwhile shares the new run.
-  if (await hasLegacyRows()) {
-    if (migrationPromise === first) migrationPromise = null;
-    await ensureCollectionKeysMigrated();
-  }
-  if (await hasLegacyRows()) throw new Error('Internal error: Could not move the collections to their current storage keys');
-}
-
-// What the worker does before its first read of the rows. A removal that
-// was cut short is finished here, so nothing sees its rows.
-async function prepareRows(): Promise<void> {
-  if (!removalsFinished) {
-    try {
-      await finishRemovals();
-      removalsFinished = true;
-    } catch (err) {
-      console.info(`[SourceMonkey] could not finish an interrupted removal: ${describeError(err)}`);
-    }
-  }
-  await migrateLegacyCollectionKeys();
-}
-
-async function migrateLegacyCollectionKeys(): Promise<void> {
-  // Cheap gate first. A profile with any collection at all has the old
-  // index row, so its absence means there is nothing to move. The memo
-  // means this runs at most once per worker wake (a page's request can
-  // re-run it), and the full scan below reads every row.
-  const probe = await chrome.storage.local.get(LEGACY_INDEX_KEY);
-  if (!(LEGACY_INDEX_KEY in probe)) return;
-
-  const all = await scanAllStorage('key migration');
-  const toSet: Record<string, unknown> = {};
-  const toRemove: string[] = [LEGACY_INDEX_KEY];
-  // Seed the index ONLY when the new spelling isn't there yet. This runs
-  // outside `mutate()`, so a run that read `all` before an earlier run
-  // finished migrating would otherwise write the stale legacy id list
-  // over an index a later add had already extended — orphaning that
-  // collection's row from the index.
-  if (!(COLLECTIONS_INDEX_KEY in all)) {
-    const ids = all[LEGACY_INDEX_KEY];
-    toSet[COLLECTIONS_INDEX_KEY] = Array.isArray(ids) ? ids : [];
-  }
-
-  let scriptsMoved = 0;
-  for (const [key, value] of Object.entries(all)) {
-    if (key.startsWith(LEGACY_COLLECTION_PREFIX)) {
-      toSet[collectionKey(key.slice(LEGACY_COLLECTION_PREFIX.length))] = value;
-      toRemove.push(key);
-      continue;
-    }
-    if (!key.startsWith('script:')) continue;
-    const row = value as StoredScript & { sourceId?: string };
-    if (row?.sourceId === undefined) continue;
-    const { sourceId, ...rest } = row;
-    toSet[key] = { ...rest, collectionId: rest.collectionId ?? sourceId };
-    scriptsMoved++;
-  }
-
-  // Write the new rows before dropping the old ones: an interrupted
-  // migration then leaves both spellings present, and the re-run is a
-  // no-op over the rows it already moved.
-  await setLocal(toSet);
-  await chrome.storage.local.remove(toRemove);
-  console.log(
-    `[SourceMonkey] migrated ${toRemove.length - 1} collections and `
-    + `${scriptsMoved} scripts to the collection:* key spelling`,
-  );
+  return removalsFinished;
 }
 
 // Script rows come back as full scripts, their bodies read from their
@@ -1232,7 +1104,7 @@ async function getMany(keys: string[]): Promise<Record<string, unknown>> {
 // In the worker, from its row cache when that is loaded (row-cache.ts).
 async function getRows(keys: string[]): Promise<Record<string, unknown>> {
   if (keys.length === 0) return {};
-  await ensureCollectionKeysMigrated();
+  await ensureRemovalsFinished();
   const cached = cachedRows(keys);
   if (!cached) return await chrome.storage.local.get(keys);
   if (cached.rest.length === 0) return cached.found;
@@ -1241,32 +1113,6 @@ async function getRows(keys: string[]): Promise<Record<string, unknown>> {
 
 async function getRow<T>(key: string): Promise<T | undefined> {
   return (await getRows([key]))[key] as T | undefined;
-}
-
-// ---------- Storage format ----------
-//
-// Format 2 keeps bodies out of the script rows (docs/storage.md#content-blobs).
-// The service worker moves format 1 rows over once, at startup
-// (`migrateToBlobs`). Reads take either format, so only writes wait for
-// it; only the worker writes.
-
-let storeFormatPromise: Promise<void> | null = null;
-
-// Resolves once script rows may be written. Never rejects, so a failure
-// can't wedge every write behind it: a failed migration is logged and
-// tried again in the next browser session (`migrateToBlobs`). Writes
-// carry on meanwhile, in format 2, as they always do.
-export function storeFormatReady(): Promise<void> {
-  storeFormatPromise ??= migrateStore().catch((err: unknown) => {
-    console.info('[SourceMonkey] storage format migration failed:', describeError(err));
-  });
-  return storeFormatPromise;
-}
-
-async function migrateStore(): Promise<void> {
-  // The old key spelling first: it moves rows the blob migration reads.
-  await ensureCollectionKeysMigrated();
-  await asMigration(migrateToBlobs);
 }
 
 // One unused-blob check (`sweepUnusedBlobs`), inside the write lock. A
@@ -1280,7 +1126,6 @@ async function migrateStore(): Promise<void> {
 export function sweepUnusedBlobsLocked(started?: () => boolean): Promise<SweepResult | null> {
   return mutate(async () => {
     if (started && !started()) return null;
-    await storeFormatReady();
     return await sweepUnusedBlobs((await cachedScriptRows()) ?? undefined);
   });
 }
@@ -1292,59 +1137,15 @@ export function seedStorageForTests(items: Record<string, unknown>): Promise<voi
   return mutate(() => chrome.storage.local.set(items));
 }
 
-// The migrations write script rows outside the lock: they run before
-// any write that takes it (`storeFormatReady`), and the cleanup waits
-// for them the same way. While one runs, every script-row write is let
-// through, so a legacy-key migration started mid-session (a page found
-// old rows) widens the check for its length. Rare: old rows restored
-// into a running profile.
-//
-// That mid-session run is also unguarded: it writes the script rows as
-// its scan read them, so a `removeScript` landing between the scan and
-// the write gets its row written back (its blobs possibly already
-// swept). It isn't moved under the lock because reads inside the lock
-// await this migration, so a section waiting on it would deadlock.
-let migrationsRunning = 0;
-async function asMigration<T>(run: () => Promise<T>): Promise<T> {
-  migrationsRunning++;
-  try {
-    return await run();
-  } finally {
-    migrationsRunning--;
-  }
-}
-
 // The worker's wrapped write calls this before every write (row-cache.ts):
 // a script row written outside the lock could race the blob cleanup.
 // A bug, so it throws. It sees whether SOME section is running, not
 // whether this write is in it: a write outside the lock made while a
 // section runs passes, so this catches most mistakes, not all.
 export function checkScriptRowWrite(keys: readonly string[]): void {
-  if (sectionsRunning > 0 || migrationsRunning > 0) return;
+  if (sectionsRunning > 0) return;
   const row = keys.find((k) => k.startsWith(SCRIPT_PREFIX));
   if (row) throw new Error(`Internal error: ${row} was written outside the store's write lock`);
-}
-
-// Test-only: run the migration again, as a worker start would. For
-// tests that seed format 1 rows.
-export async function rerunStoreMigrationForTests(): Promise<void> {
-  await forgetStoreMigrationForTests();
-  await storeFormatReady();
-}
-
-// Test-only: as a worker just started, before anything asked for the
-// format. The next write here runs the migration.
-export async function forgetStoreMigrationForTests(): Promise<void> {
-  storeFormatPromise = null;
-  await clearMigrationFailureForTests();
-}
-
-// Only for the test surface's `resetAllState`, which wipes storage: the
-// worker records the empty profile as format 2 again, as a fresh
-// profile's migration would, so a worker started later in the test
-// doesn't scan for format 1 rows.
-export async function markStoreFormatForTests(): Promise<void> {
-  await chrome.storage.local.set({ [STORE_FORMAT_KEY]: STORE_FORMAT });
 }
 
 async function readCollectionIndex(): Promise<string[]> {
@@ -1472,24 +1273,10 @@ export async function getScriptMetas(scriptIds: readonly string[]): Promise<Scri
 //
 // In the worker, from its row cache, which this loads (row-cache.ts).
 export async function getAllScriptMetas(reason = 'all script rows'): Promise<ScriptMeta[]> {
-  await ensureCollectionKeysMigrated();
+  await ensureRemovalsFinished();
   const rows = await cachedScriptRows()
     ?? await scanStorageRows(reason, (k) => k.startsWith(SCRIPT_PREFIX));
   return Object.values(rows) as ScriptMeta[];
-}
-
-// Read every stored script (across all collections, regardless of
-// status), bodies included. One `get(null)` scan rather than N
-// per-collection reads. Prefer `getAllScriptMetas` unless the bodies
-// are needed.
-export async function getAllScripts(): Promise<StoredScript[]> {
-  await ensureCollectionKeysMigrated();
-  const all = await scanAllStorage('all scripts');
-  const rows: ScriptRow[] = [];
-  for (const [key, value] of Object.entries(all)) {
-    if (key.startsWith('script:')) rows.push(value as ScriptRow);
-  }
-  return await fromStorage(rows, all);
 }
 
 // Several collection rows in one storage call. Missing ids are left out.
@@ -1720,9 +1507,7 @@ async function createLocationCollection(
       lastRefreshedAt: 0,
       scriptIds: [],
       enabled: opts.enabled !== false,
-      // Seed a displayName at add-time so a viewer opened mid-add (or
-      // any other reader) doesn't briefly see a row whose name only
-      // materialises on the next backfill pass.
+      // Named from the start, for a viewer opened mid-add.
       displayName: explicitName || inferred,
       ...togglesOff(opts),
     };
@@ -2715,80 +2500,19 @@ export async function emitInitialLoadLog(script: StoredScript, installed: boolea
   }
 }
 
-// A row with no name that one can be inferred for: a user-created
-// container infers none, so is left as it is.
-export function needsDisplayName(collection: StoredCollection): boolean {
-  return !collection.displayName?.trim() && inferDisplayName(collection.path) !== '';
-}
-
-// Fill in `displayName` on any collection row that doesn't have one
-// yet. The collections page asks for it at boot when a row needs one.
-// Cheap: one read of the collection index plus one bulk write iff
-// anything was missing. The pure-inference rules live in
-// `collection-display.ts`; that module only imports a TYPE from this
-// file so the cycle is compile-time only.
-export async function backfillCollectionDisplayNames(): Promise<void> {
-  // Read and written under the lock: a removal or refresh landing in
-  // between would otherwise be written over with the rows read before.
-  await mutate(async () => {
-    const collections = await getCollections();
-    const toSet: Record<string, unknown> = {};
-    for (const s of collections) {
-      if (!needsDisplayName(s)) continue;
-      const next: StoredCollection = { ...s, displayName: inferDisplayName(s.path) };
-      toSet[collectionKey(s.id)] = next;
-    }
-    if (Object.keys(toSet).length > 0) {
-      await writeLocal(toSet);
-    }
-  });
-}
-
-// One-time pass over stored script rows to fill `usesUnsafeWindow` for
-// rows written before the field existed. Returns how many rows changed.
+// ---------- Backfills on an extension update ----------
 //
-// Why it can't wait for a refresh: `buildScriptFromText` derives the flag
-// on every load, but a row is only rebuilt when a fetch actually happens.
-// The cheap-skip paths (unchanged size+mtime on disk, a conditional GET
-// answered 304) keep an untouched script's row exactly as it was, so a
-// script that uses `unsafeWindow` ungranted could sit broken
-// indefinitely after the upgrade that would have fixed it.
-//
-// Idempotent and cheap to repeat: every row whose body doesn't contain
-// the name at all costs one `indexOf`. Rows that already carry the flag,
-// and error rows (which never run), are skipped. `startupLogs` is
-// re-derived for the rows that change so the row stays self-consistent
-// with what the injector will do with it.
-//
-// The backfills read and write inside the write lock, as every write of
-// a script row must (`checkScriptRowWrite`): a row removed between the
-// read and the write would otherwise come back, pointing at blobs the
-// cleanup has deleted. They run once per extension update, so holding
-// the lock for a full read costs nothing that matters.
-export async function backfillUsesUnsafeWindow(): Promise<number> {
-  return mutate(async () => {
-    const scripts = await getAllScripts();
-    const toSet: Record<string, unknown> = {};
-    for (const script of scripts) {
-      if (script.status !== 'ok' || script.usesUnsafeWindow === true) continue;
-      if (!sourceUsesUnsafeWindow(script.bodyText)) continue;
-      const next: StoredScript = { ...script, usesUnsafeWindow: true };
-      const logs = rederivedStartupLogs(script, true);
-      if (logs.length > 0) next.startupLogs = logs;
-      else delete next.startupLogs;
-      toSet[scriptKey(script.id)] = next;
-    }
-    const changed = Object.keys(toSet).length;
-    if (changed > 0) await writeLocal(toSet);
-    return changed;
-  });
-}
+// They read and write inside the write lock, as every write of a script
+// row must (`checkScriptRowWrite`): a row removed between the read and
+// the write would otherwise come back, pointing at blobs the cleanup has
+// deleted. They run once per extension update, so holding the lock for a
+// full read costs nothing that matters.
 
 // Re-derive `startupLogs` on stored rows, so a new parse-time check
 // (e.g. the no-`@connect` warning) reaches scripts already installed.
-// Same reason as `backfillUsesUnsafeWindow`: an unchanged script's row
-// is never rebuilt. Runs after that backfill, so `usesUnsafeWindow` is
-// current. Writes only rows whose logs changed; returns how many.
+// A row is only rebuilt when a fetch happens, and an unchanged script
+// (the same size and modified time, or a 304) never gets one. Writes only
+// rows whose logs changed; returns how many.
 export async function backfillStartupLogs(): Promise<number> {
   return mutate(async () => {
     const scripts = await getAllScriptMetas('startup log backfill');
@@ -2810,7 +2534,7 @@ export async function backfillStartupLogs(): Promise<number> {
 
 // Re-run all of `validateHeader` on stored `ok` rows, so a header
 // check added in an update stops scripts already installed rather than
-// only new or changed ones. Same reason as the backfills above: an
+// only new or changed ones. Same reason as the backfill above: an
 // unchanged script's row is never rebuilt. Writes only rows that now
 // fail; returns how many.
 //
@@ -2846,19 +2570,6 @@ export async function backfillHeaderProblems(): Promise<number> {
     if (entry) await appendScriptLog(row.id, { ...entry, source: 'extension-update' });
   }
   return flipped.length;
-}
-
-// The opposite of `backfillHeaderProblems`: ids of rows an older build
-// refused with a check that no longer exists (`@run-at context-menu`,
-// before manual scripts). The caller refreshes them; a refresh always
-// refetches an invalid row (see `fetchOrSkipInParallel`), and the
-// rebuild then also loads the `@require` / `@resource` files an invalid
-// row never got. Flipping the row to `ok` in place would skip those.
-export async function retiredHeaderProblemIds(): Promise<string[]> {
-  const scripts = await getAllScriptMetas('retired header check');
-  return scripts
-    .filter((s) => s.status === 'invalid' && s.errorMessage === RETIRED_CONTEXT_MENU_UNSUPPORTED)
-    .map((s) => s.id);
 }
 
 // Reorder the collections index by moving the given collection one
@@ -3003,8 +2714,6 @@ async function scanMembershipRows(): Promise<{
   collections: StoredCollection[]; scripts: ScriptMeta[];
 }> {
   // One scan, so the index and the rows it filters are one snapshot.
-  // `ensureCollectionKeysMigrated` already ran, so this is the
-  // post-rename spelling.
   const all = await allCachedRows() ?? await scanStorageRows('membership reconcile', isStructuralKey);
   const scripts = Object.entries(all).filter(([key]) => key.startsWith(SCRIPT_PREFIX)).map(([, row]) => row as ScriptMeta);
   return { collections: [...listedCollectionRows(all).values()], scripts };
@@ -3035,7 +2744,7 @@ async function scanMembershipRows(): Promise<{
 // such a row back, and quietly deleting a user's script on a hunch is
 // worse than leaving an inert row.
 export async function reconcileScriptMembership(): Promise<number> {
-  await ensureCollectionKeysMigrated();
+  await ensureRemovalsFinished();
   // A script whose removal failed part way would be listed again below.
   await mutate(finishRemovals);
   const rows = await scanMembershipRows();
@@ -3258,7 +2967,7 @@ export async function refreshCollection(
   if (scanError) {
     return await mutate(async () => {
       // Re-read inside the lock so a concurrent setCollectionEnabled
-      // (or displayName backfill) that landed during the scan isn't
+      // (or a rename) that landed during the scan isn't
       // reverted — we only own lastRefreshedAt + scanError here.
       const curCollection = await getRaw<StoredCollection>(collectionKey(id));
       // Removed during the scan: writing it would bring the row back.
@@ -3823,11 +3532,9 @@ export async function refreshScript(
   // phase is not describing this code. See
   // docs/diagnostics.md#read-collection-is-still-slow.
   //
-  // "The read itself" is really `getRaw`, which gates on
-  // `ensureCollectionKeysMigrated`. Memoised, so free after the first
-  // call in a worker generation — but the first check after a wake
-  // attributes the migration probe to `gets: script`, and on an
-  // unmigrated profile the whole migration scan with it.
+  // "The read itself" is really `getRaw`, which waits for
+  // `ensureRemovalsFinished`: free after the first call in a worker,
+  // which reads one key.
   const scriptReadStarted = timingNow();
   const meta = await getScriptMeta(scriptId);
   const scriptReadMs = timingNow() - scriptReadStarted;
@@ -4421,28 +4128,19 @@ export function storageFullMessage(): string {
 // small row plus the blobs it points at, in this same `set`.
 async function writeLocal(items: Record<string, unknown>): Promise<void> {
   assertWorkerContext('write storage');
-  await storeFormatReady();
-  await setLocal(await withBlobs(items));
-}
-
-// `writeLocal` without the format handling, for the key-rename
-// migration, which runs before the format migration and writes rows as
-// it read them.
-async function setLocal(items: Record<string, unknown>): Promise<void> {
-  assertWorkerContext('write storage');
+  // So a key written here can't be one an unfinished removal deletes.
+  await ensureRemovalsFinished();
+  const stored = await withBlobs(items);
   try {
-    await chrome.storage.local.set(items);
+    await chrome.storage.local.set(stored);
   } catch (err) {
     throw translateStorageError(err);
   }
 }
 
-// Every script-row removal in this module, so none lands while the
-// worker is still converting rows (a converted copy would bring the row
-// back). The blobs stay; see docs/storage.md#writing-and-cleanup.
+// A script row's blobs stay; see docs/storage.md#writing-and-cleanup.
 async function removeLocal(keys: string | string[]): Promise<void> {
   assertWorkerContext('write storage');
-  await storeFormatReady();
   await chrome.storage.local.remove(keys);
 }
 
@@ -4466,9 +4164,8 @@ async function removeRows(keys: readonly string[], toSet: Record<string, unknown
 }
 
 // Deletes the rows of a removal that stopped after its first write, and
-// clears the scripts' values and logs. Not through `removeLocal`: the
-// first read in each worker waits for this, and `removeLocal` would wait
-// for that read.
+// clears the scripts' values and logs. The first read in each worker
+// waits for this, so nothing here may wait for such a read.
 async function finishRemovals(): Promise<void> {
   const stored = (await chrome.storage.local.get(PENDING_REMOVALS_KEY))[PENDING_REMOVALS_KEY];
   const keys = Array.isArray(stored) ? stored as string[] : [];
@@ -4476,7 +4173,7 @@ async function finishRemovals(): Promise<void> {
   assertWorkerContext('write storage');
   await chrome.storage.local.remove([...keys, PENDING_REMOVALS_KEY]);
   console.info(`[SourceMonkey] finished an interrupted removal: ${keys.length} row(s)`);
-  // Not awaited, for the same reason. It never throws.
+  // Not awaited: that could be such a read. It never throws.
   void forgetRemovedScripts(keys.filter((k) => k.startsWith(SCRIPT_PREFIX)).map((k) => k.slice(SCRIPT_PREFIX.length)));
 }
 

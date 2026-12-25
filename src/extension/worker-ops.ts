@@ -8,7 +8,7 @@
 // bodies).
 
 import {
-  addCollection, backfillCollectionDisplayNames, clearScriptValues, createCollection, describeError, importScripts, installScript, migrateCollectionKeysForPage, withoutBodies,
+  addCollection, clearScriptValues, createCollection, describeError, importScripts, installScript, withoutBodies,
   type AddCollectionResult, type ImportRequest, type InstallTarget, type NewCollectionSpec, type ScriptMeta, type StoredScript,
   moveCollection, moveScript, reconcileScriptMembership, removeCollection, removeScript, setCollectionOptions,
   setScriptsEnabled,
@@ -116,14 +116,10 @@ const WORKER_OPS = {
   },
 
   // ---------- Repairs the collections page asks for ----------
-  backfillCollectionDisplayNames,
   // From the worker's own read of the rows, not the page's.
   async reconcileScriptMembership(): Promise<number> {
     return await reconcileScriptMembership();
   },
-  // A page that finds rows in the old spelling waits for this before
-  // reading.
-  migrateCollectionKeys: migrateCollectionKeysForPage,
   // The collections page saw "Allow User Scripts" turned on. Chrome
   // tells the worker nothing when that happens, and the syncs that ran
   // while it was off registered nothing, so this places the whole set.

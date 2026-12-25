@@ -11,8 +11,8 @@
 //   - `require` / `resource`: each file, a `blob:` row.
 //   - For a script sm-dev pushed (a scratch script): sm-dev's copy of
 //     its text, and each file it pushed from disk.
-// A body still inline in a format 1 row (not yet migrated) is counted
-// as its own file, and taken out of the row's metadata.
+// A body still inline in the row (format 1) is counted as its own file,
+// and taken out of the row's metadata.
 
 import { blobKey, BLOB_PREFIX } from './script-blobs.js';
 import { collectionKey, SCRIPT_PREFIX } from './structural-keys.js';

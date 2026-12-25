@@ -214,7 +214,7 @@ const {
 } = await import('../../dist/extension/script-log.js');
 
 function seedScript({ scriptId, collectionId = 'src-x', startupLogs, ...overrides }) {
-  // replayScriptLogsAtBoot reads via getAllScripts (one storage.local
+  // replayScriptLogsAtBoot reads via getAllScriptMetas (one storage.local
   // .get(null) scan filtered to `script:` keys), so we only need the
   // script row — no collection row, no `collections` index.
   const script = {

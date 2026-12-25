@@ -478,12 +478,6 @@ export interface HeaderProblem {
 export const NO_NAME = 'No @name in the metadata block';
 export const NO_MATCH_OR_INCLUDE =
   'No @match or @include in the metadata block, so this script would never run on any page';
-// No longer produced: manual scripts are supported now. Kept so
-// `retiredHeaderProblemIds` can find the rows an older build refused
-// with it.
-export const RETIRED_CONTEXT_MENU_UNSUPPORTED =
-  '@run-at context-menu (run from the right-click menu) is not supported, so this script can\'t run';
-
 // Opens every parse-check verdict (`Syntax error: <what V8 said>`).
 // Exported for the same reason as the constants above: the corpus
 // validator groups its survey by the message AFTER this prefix, so it
@@ -973,7 +967,7 @@ async function applyIconCheck(
 // A stored row's startup logs, derived again: the header checks, plus
 // the stored `@icon` warning and `@resource` problems. Those come from a
 // download, not the header, so they are carried over rather than
-// re-derived. For the backfills that rebuild a row's logs without
+// re-derived. For the backfill that rebuilds a row's logs without
 // rebuilding the row.
 export function rederivedStartupLogs(
   script: Pick<StoredScript, 'iconCheck' | 'resourceProblems' | 'header' | 'relativePath'>,

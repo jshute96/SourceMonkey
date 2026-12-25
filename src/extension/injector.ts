@@ -73,7 +73,7 @@
 import { fromStorage, MISSING_BLOB_MESSAGE, type ScriptRow } from './script-blobs.js';
 import {
   describeError,
-  ensureCollectionKeysMigrated,
+  ensureRemovalsFinished,
   isScriptEnabled,
   isCollectionEnabled,
   recordMissingBlobs,
@@ -1565,9 +1565,7 @@ export async function userScriptsUsable(): Promise<boolean> {
 // Every script row and listed collection, without the scripts' bodies:
 // those are read by `withBodies`, for the scripts that get a spec.
 async function readAll(): Promise<{ scripts: ScriptMeta[]; collections: Map<string, StoredCollection>; numbers: Map<string, number> }> {
-  // See match-index's loadAll: the pre-rename key spelling has to be
-  // moved before anything reads the structural rows directly.
-  await ensureCollectionKeysMigrated();
+  await ensureRemovalsFinished();
   // From the worker's row cache (frozen rows, read only), with the
   // numbers row, which it doesn't keep, read beside it.
   const cached = await sharedRows(isStructuralKey);
@@ -1849,7 +1847,7 @@ async function readRows(
   scriptIds: Iterable<string>,
   collectionIds: Iterable<string>,
 ): Promise<Record<string, unknown>> {
-  await ensureCollectionKeysMigrated();
+  await ensureRemovalsFinished();
   const keys = [
     ...[...scriptIds].map((id) => SCRIPT_PREFIX + id),
     ...[...collectionIds].filter((id) => listedCollections.has(id)).map((id) => COLLECTION_PREFIX + id),
@@ -2376,8 +2374,7 @@ let listedCollections: ReadonlySet<string> = new Set();
 let syncedListed: ReadonlySet<string> | null = null;
 
 async function readListedCollections(): Promise<Set<string>> {
-  // Before the read: it moves the index from its old key.
-  await ensureCollectionKeysMigrated();
+  await ensureRemovalsFinished();
   const cached = cachedRows([COLLECTIONS_INDEX_KEY]);
   const got = cached ? cached.found : await chrome.storage.local.get(COLLECTIONS_INDEX_KEY);
   return listedCollectionIds(got[COLLECTIONS_INDEX_KEY]);
@@ -2510,7 +2507,7 @@ async function restoreRecord(): Promise<{ state: RegistrationState; scope: SyncS
   }
   timer.mark('list');
 
-  await ensureCollectionKeysMigrated();
+  await ensureRemovalsFinished();
   const all = (await sharedRows(isStructuralKey)) ?? await scanStorageRows('registration record', isStructuralKey);
   const now = new Map<string, string>();
   for (const [key, row] of Object.entries(all)) {

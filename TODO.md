@@ -1374,24 +1374,6 @@ Set aside while moving every write into the service worker
     changes nothing; or `<all_urls>`, which `buildGmRuntimeSpecs`
     argues against (the runtime's load on every site).
 
-## Storage-key migration — remove after 2026-09-01
-
-- **The migration in `src/extension/script-store.ts`
-  (`migrateLegacyCollectionKeys`) is temporary.** "Sources" were renamed
-  to "collections" in August 2026, which moved the `"sources"` index to
-  `"collections"`, every `source:<id>` row to `collection:<id>`, and each
-  script's `sourceId` field to `collectionId`.
-- The helper rewrites a pre-rename profile in place on the first storage
-  read in each JS context, so an upgrade doesn't read as a wiped
-  profile. Every read path in the store awaits it, and `match-index.ts`
-  / `injector.ts` await it before their direct `storage.local` reads.
-- **After 2026-09-01**, delete `migrateLegacyCollectionKeys`,
-  `migrateViaWorker`, `LEGACY_INDEX_KEY` and `LEGACY_COLLECTION_PREFIX`.
-  Keep the wait and its `await` sites, under a new name: the worker also
-  finishes interrupted removals there (`prepareRows`). Any profile
-  still on the old spelling by then re-adds its collections by hand,
-  which is a one-time cost paid by nobody in practice.
-
 ## Local copies — follow-ups
 
 See [docs/local-copy.md](docs/local-copy.md#whats-next) for the list;
@@ -1438,12 +1420,6 @@ the items with a trade-off worth recording:
 
 See [docs/manual-scripts.md](docs/manual-scripts.md).
 
-- **A retired row whose refresh fails keeps a false error.** A row an
-  older build refused for `@run-at context-menu` is refreshed on update
-  (`retiredHeaderProblemIds`). If that refresh fails (file gone, host
-  down), the row keeps "@run-at context-menu … is not supported", which
-  is no longer true. Rewrite it to a neutral "needs a refresh" message,
-  or log why the recheck failed.
 - **Two sources for "is this manual".** `recordScriptReport` asks the
   match index (`isManualScriptId`); `computeBadge` asks the document's
   `manualRuns`. They disagree only after a header edit adds or removes

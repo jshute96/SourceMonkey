@@ -22,7 +22,7 @@ Key spaces in `chrome.storage.local`:
 | `"collection:<cid>"`    | `StoredCollection`  | Per-collection metadata. |
 | `"script:<scid>"`      | `StoredScript`      | Per-file header text, parsed header, status, and the hashes of its bodies. No bodies. |
 | `"blob:<sha256>"`      | `StoredBlob`        | One stored body (a script body, `@require` or `@resource`), shared by every row whose body has the same bytes (see [Content blobs](#content-blobs)). |
-| `"storeFormat"`        | `number`            | Storage format version, `2` once bodies moved to blobs. Absent means format 1 (see [Format 2 migration](#format-2-migration)). |
+| `"storeFormat"`        | `number`            | Storage format version, now `2` (see [Storage format versions](#storage-format-versions)). |
 | `"pathIcon:<pageUrl>"` | `SiteIconEntry`     | Per-page-URL favicon hit (deep-page HTML discovery; see [site-icons.md](site-icons.md)). |
 | `"siteIcon:<orig>"`    | `SiteIconEntry`     | Origin-level favicon fallback for an `https://host` (see [site-icons.md](site-icons.md)). |
 | `"iconUrl:<url>"`      | `SiteIconEntry`     | Cached `@icon`-declared icon, keyed by header URL (see [site-icons.md](site-icons.md)). |
@@ -70,13 +70,16 @@ bodies differ between versions; every other key is the same.
 
 | Version | `storeFormat` | Script bodies |
 |---------|---------------|---------------|
-| 1 | absent | Inline on each `script:` row: `bodyText`, `requires[i].source`, `resources[i].bytesBase64`. Each row carries its own copy. |
+| 1 (before 0.5.0) | absent | Inline on each `script:` row: `bodyText`, `requires[i].source`, `resources[i].bytesBase64`. Each row carries its own copy. |
 | 2 | `2` | In shared `blob:<sha256>` rows (see [Content blobs](#content-blobs)). The row holds `bodyBlobRef`, and each require or resource entry a `blobRef`. |
 
 - **Current**: format 2. All writes produce it, whatever `storeFormat`
-  says.
-- **Reads accept both**, per body, so a format 1 row left behind (see
-  [Format 2 migration](#format-2-migration)) still reads normally.
+  says. The worker records the number at startup when there is none
+  (`recordStoreFormat`), for a later version to check. It doesn't look at
+  the rows, so a migration from format 2 has to accept format 1 rows too.
+- **Reads accept both**, per body. A row with its bodies inline, as tests
+  write some, reads normally, and the next write of the row converts it.
+- **No way back**: a build from before format 2 can't read it.
 - **A new version** bumps `STORE_FORMAT` in
   `src/extension/script-blobs.ts`, adds a row here, and gets its own
   migration section.
@@ -174,8 +177,7 @@ The rows' `contentHash` fields stay change-detection tokens; the
   - A blob goes on the first check that finds no script row using it.
   - A check runs inside the write lock (`sweepUnusedBlobsLocked`), and
     so does every write of a script row: the worker's wrapped `set`
-    refuses one made outside it (`checkScriptRowWrite`), apart from the
-    migrations, which the check waits for anyway. So no write lands
+    refuses one made outside it (`checkScriptRowWrite`). So no write lands
     between a check reading the rows and deleting: one that found a
     blob already stored, and so didn't write it again, would otherwise
     be left pointing at nothing.
@@ -213,8 +215,8 @@ The rows' `contentHash` fields stay change-detection tokens; the
 #### Reading without the bodies
 
 - **Two kinds of store read**:
-  - `getScript`, `getCollectionWithScripts`, `getAllScripts` return
-    full scripts (`StoredScript`), reading their blobs.
+  - `getScript` and `getCollectionWithScripts` return full scripts
+    (`StoredScript`), reading their blobs.
   - `getScriptMeta`, `getScriptMetas`, `getCollectionWithScriptMeta`,
     `getAllScriptMetas` return the rows as stored, typed `ScriptMeta`
     (a `StoredScript` without `bodyText`, require `source` or resource
@@ -241,81 +243,7 @@ The rows' `contentHash` fields stay change-detection tokens; the
     (`recordMissingBlobs`), and logs it.
   - The parse check, which records its verdict on the full row it
     hands back for registering (`verifyParseChecks`).
-  - Running a manual script, sm-dev's `script print`, and the
-    extension-update backfill of `usesUnsafeWindow`.
-
-### Format 2 migration
-
-Format 1 stored bodies inline on the script rows. The migration moves
-them to blobs.
-
-- **What moves**, per script row:
-  - `bodyText` → a blob; the row gets `bodyBlobRef`.
-  - each `requires[i].source` → a blob; the entry gets `blobRef`.
-  - each `resources[i].bytesBase64` → a blob; the entry gets `blobRef`.
-- **Who runs it**: the service worker, at startup (`migrateToBlobs`,
-  via `storeFormatReady` in `script-store.ts`), after the key-rename
-  migration below. Then it sets `storeFormat` to `2`.
-- **Reads don't wait**: they accept either format, so a format 1 row
-  reads as it is.
-- **Writes and removes wait** for it. Otherwise a write (an enable
-  toggle, say) could be overwritten by the converted copy of the row
-  the migration read earlier. Only the worker writes, so they await the
-  migration itself.
-- **Batches**: rows convert in `set`s of a few dozen. Each `set`
-  replaces its rows' inline bodies with blobs, so storage use barely
-  moves within a call, and blobs ride in the same call as their rows.
-- **Re-running is safe**: converted rows are skipped, so an interrupted
-  run finishes on the next worker start.
-- **A failed run** (storage full, say) is logged and leaves the rest in
-  format 1. Writes go on in format 2 meanwhile.
-  - It isn't retried until the next browser session (a flag in session
-    storage), so a store too full to convert isn't rescanned on every
-    worker wake.
-  - A page that gets no answer even the second time logs that, and asks
-    again before its next write. The write it was about to make goes
-    ahead unguarded.
-- **Logging**, in the worker's console:
-  - A run that moves anything always logs: how many scripts it's
-    moving, then how many it moved, the blobs it wrote, and how long
-    it took. A failed run says how far it got.
-  - Skipping a retry after a failure this session is always logged.
-  - Finding nothing to move (format 2 already in place at a worker
-    start, or a new profile) only with debug logging on.
-- **Format 1 rows after format 2**: the key-rename migration below
-  writes rows as it read them, so it could put back a format 1 row
-  after `storeFormat` is `2`. Tests write such rows too. Readers handle
-  them, and the next write of the row converts it.
-  - The blobs the migration wrote for such a row are then unused, and
-    cleanup deletes them.
-- **No way back**: an older build can't read format 2.
-
-### Legacy key migration (temporary)
-
-Collections were called "sources" until August 2026. A profile written
-before the rename carries the old spelling, and reading it with the new
-keys would look like a wiped profile.
-
-- **What moves**: `"sources"` → `"collections"`, every `source:<id>` row
-  → `collection:<id>`, and each script's `sourceId` field →
-  `collectionId`. Nothing else changes.
-- **When**: `ensureCollectionKeysMigrated` (`src/extension/script-store.ts`) runs
-  on the first storage read in each JS context, memoized. A cheap
-  `get("sources")` probe gates the full `get(null)`, so a migrated
-  profile pays one small read per context and no more.
-  - Only the worker moves rows. A page whose probe finds the old index
-    asks it (`migrateCollectionKeysForPage`) and waits; that re-checks
-    once in case the worker's memo predates the rows.
-- **Ordering**: new rows are written before the old ones are removed, so
-  an interrupted run leaves both spellings and the retry is a no-op over
-  what it already moved. A failed run clears the memo instead of wedging
-  every read behind it.
-- **Who awaits it**: every read path in the store, plus `loadAll` in
-  `src/extension/match-index.ts` and `readAll` in `src/extension/injector.ts` — the two
-  modules that read the structural rows straight out of
-  `chrome.storage.local`.
-- **Removal** is scheduled in [TODO.md](../TODO.md) for after
-  2026-09-01.
+  - Running a manual script, and sm-dev's `script print`.
 
 ### `StoredCollection`
 
@@ -360,8 +288,7 @@ keys would look like a wiped profile.
   disables it.
 - `displayName?` — the name shown on the collections page heading, the
   viewer's Collection row, and the install page's dropdown. Seeded from
-  `inferDisplayName(path)` at add time (and backfilled on first read
-  for older rows — `backfillCollectionDisplayNames`); the collection
+  `inferDisplayName(path)` at add time; the collection
   dialog's Name field rewrites it (`setCollectionOptions`). Required for
   a user-created container, which has no path to infer from. The UI
   prefers it over the inferred form whenever it's set (see
@@ -403,9 +330,6 @@ keys would look like a wiped profile.
     `backfillHeaderProblems` re-runs all of `validateHeader` on `ok`
     rows on each `onInstalled`, so a script a newer check refuses stops
     running, with its error in the Log.
-  - The reverse too: rows refused by a check that's gone are refreshed
-    (`retiredHeaderProblemIds`; see
-    [manual-scripts.md](manual-scripts.md#header-and-storage)).
   - `startupLogs` (the parse-time warnings, plus a stored `@icon`
     warning carried over from `iconCheck`, which the boot replay
     re-emits verbatim) are different: `backfillStartupLogs` re-derives
@@ -485,10 +409,7 @@ keys would look like a wiped profile.
   line for it, that is what resolves the script to MAIN world and emits
   the binding anyway (TM and VM both expose the name ungranted).
   Persisted rather than recomputed because the world decision sits on
-  the per-sync spec-build path. Absent on error rows and on rows written
-  before the field existed — `backfillUsesUnsafeWindow` fills those in
-  on the next `onInstalled`, since an unchanged script's row is never
-  rebuilt. See
+  the per-sync spec-build path. Absent on error rows. See
   [injection.md](injection.md#unsafewindow-is-the-pages-window).
 - `versionProbes?` — what the script's `@updateURL` / `@downloadURL`
   last claimed, as `{kinds, url, version?, error?, checkedAt}` rows.
@@ -1042,16 +963,16 @@ The Options page's read-only breakdown of `chrome.storage.local`
   `@resource`).
   - The count says `(N unique)` when sharing stores fewer bodies than
     there are files: `12 files (9 unique)`.
-  - Files not stored as blobs (never loaded, or not yet migrated) count
+  - Files not stored as blobs (never loaded, or format 1) count
     as unique, so they can't make the count look like sharing. Each
     kind counts its own distinct blobs, even one shared with another
     kind.
   - A blob nothing points at (left by a remove or a replaced body,
     until cleanup deletes it) counts under **Stored files no script
     uses**.
-  - A format 1 row not yet migrated carries its `@require` /
-    `@resource` bodies inline, so their JSON is subtracted from the row
-    and counted under their own kind.
+  - A format 1 row carries its `@require` / `@resource` bodies inline,
+    so their JSON is subtracted from the row and counted under their own
+    kind.
 - **Sizes** are key + JSON value in UTF-8 bytes, which is how Chrome
   charges. The total comes from `getBytesInUse`, and **Other** takes
   the difference so the rows always add up.
@@ -1368,13 +1289,6 @@ Still unguarded:
 
 - A copy installed between an enable's pre-lock read and its lock is
   not among the copies it considers (`writeEnablementFrom`).
-- The legacy-key migration a page requests mid-session
-  (`migrateCollectionKeysForPage`) runs outside the lock. It writes
-  script rows as its scan read them, so a `removeScript` landing in
-  between gets its row written back.
-  - Rare: it needs old rows restored into a running profile.
-  - Not moved under the lock: reads inside the lock await the
-    migration, so it would deadlock.
 
 ### Membership disagreements
 
@@ -1439,7 +1353,7 @@ If the worker stops or the `remove` fails in between, `finishRemovals`
 deletes what the record lists, with the scripts' values and logs. It runs:
 
 - in each new worker, before its first read of the rows
-  (`ensureCollectionKeysMigrated`)
+  (`ensureRemovalsFinished`)
 - before the membership repair, which would otherwise list a leftover
   script again
 - before the next removal, whose record replaces this one

@@ -98,7 +98,6 @@ export const forgetDeniedHost = op('forgetDeniedHost');
 export const clearScriptLog = op('clearScriptLog');
 export const clearScriptValues = op('clearScriptValues');
 export const writeSetting = op('writeSetting');
-export const backfillCollectionDisplayNames = op('backfillCollectionDisplayNames');
 export const reconcileScriptMembership = op('reconcileScriptMembership');
 export const syncAfterUserScriptsAllowed = op('syncAfterUserScriptsAllowed');
 

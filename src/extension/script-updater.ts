@@ -246,18 +246,6 @@ export function updateScript(
   );
 }
 
-// Check a script's stored copy again, as it is, under the current
-// header checks: for a script an older build refused with a check
-// that's gone. Reads no new copy, so it runs with automatic updates off.
-export function recheckStoredCopy(scriptId: string): Promise<StoredScript | null> {
-  return gate(
-    scriptState, scriptId, 'manual',
-    () => runScriptCheck(scriptId, 'manual', 'if-stale', 'await', undefined, null, true), null,
-    getScriptLogLabel(scriptId),
-    true,
-  );
-}
-
 // Only ever reached from a Refresh button, so probes force by default.
 export function updateCollection(
   collectionId: string,
@@ -375,9 +363,6 @@ async function runScriptCheck(
   parseCheck: ParseCheckMode = 'await',
   batch: RefreshBatch | undefined,
   trigger: HistoryTrigger | null,
-  // Check the stored copy again without reading the script
-  // (`recheckStoredCopy`).
-  filesOnly = false,
 ): Promise<StoredScript | null> {
   const prior = await getScriptMeta(scriptId);
   const label = getScriptLogLabel(scriptId);
@@ -402,13 +387,11 @@ async function runScriptCheck(
     next = await refreshScript(scriptId, {
       onDropped: () => { dropped = true; },
       onAutomaticOff: () => { skipped = true; },
-      recheckFiles: filesOnly ? 'preserve' : fileRecheckMode(mode),
+      recheckFiles: fileRecheckMode(mode),
       parseCheck,
       // Started by SourceMonkey, not by a Refresh: the reload fast path
-      // is `manual` (not rate-limited) but a page load all the same. A
-      // files-only check loads no new copy, so it runs either way.
-      automatic: !filesOnly && (mode === 'opportunistic' || trigger === 'page-load' || trigger === 'tab-focus'),
-      ...(filesOnly ? { filesOnly } : {}),
+      // is `manual` (not rate-limited) but a page load all the same.
+      automatic: mode === 'opportunistic' || trigger === 'page-load' || trigger === 'tab-focus',
       ...(batch ? { batch } : {}),
     });
   } catch (err) {
@@ -432,7 +415,7 @@ async function runScriptCheck(
     throw err;
   }
   logScriptOutcome(label, prior, next, mode);
-  emitScriptOutcomeLog(scriptId, prior, next, mode, skipped ? 'skipped' : filesOnly ? 'files' : 'check');
+  emitScriptOutcomeLog(scriptId, prior, next, mode, skipped ? 'skipped' : 'check');
   // Not awaited: the reload fast path races this promise (see below).
   // With no row and nothing dropped, something else removed the script
   // during the check, and recorded that itself.
@@ -443,7 +426,7 @@ async function runScriptCheck(
   // into it would blow that budget and drop the reload back to running
   // the old body. The probe's own storage write repaints any open
   // viewer via storage.onChanged when it lands.
-  if (next && !filesOnly) void runVersionProbes([next], probe);
+  if (next) void runVersionProbes([next], probe);
   // Not awaited, same as the probe above: it must not sit in the
   // fast-path window. No-ops unless this script is currently rejected,
   // in which case a refresh that changed nothing would otherwise never

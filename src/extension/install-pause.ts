@@ -45,8 +45,7 @@ async function hasStoredData(): Promise<boolean> {
   try {
     if (await isFirstRunComplete()) return true;
     const keys = await chrome.storage.local.getKeys();
-    // `source:` is a collection's old key.
-    return keys.some((key) => /^(collection|source|script):/.test(key));
+    return keys.some((key) => /^(collection|script):/.test(key));
   } catch (err) {
     // The install type can still call for a pause.
     console.info('[SourceMonkey] could not check for stored data:', describeError(err));

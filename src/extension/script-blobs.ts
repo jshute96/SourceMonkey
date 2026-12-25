@@ -9,20 +9,17 @@
 //     the code uses it) → the small row plus the blobs it needs.
 //   - `fromStorage`: small rows → full `StoredScript`s, reading their
 //     blobs in one call.
-// and runs the one-time migration of format 1 rows (bodies inline in
-// storage too), and the cleanup of blobs no row points at any more.
+// and runs the cleanup of blobs no row points at any more.
 //
 // Both directions take each body as it finds it: one already inline (a
-// format 1 row, or a full script handed to a write) stays as it is.
+// full script handed to a write, or a row stored that way: format 1)
+// stays as it is.
 
 import { assertWorkerContext } from '../run-context.js';
 import type { ScriptMeta, StoredScript } from '../script-build.js';
 import type { StoredRequire, StoredResource } from '../external-files.js';
 import { base64ToBytes, bytesToBase64, sha256Hex } from '../bytes.js';
 import { SCRIPT_PREFIX } from './structural-keys.js';
-import { scanAllStorage } from './storage-scan.js';
-import { dlog } from '../debug-log.js';
-import { formatMs } from '../phase-timing.js';
 
 export const BLOB_PREFIX = 'blob:';
 export const STORE_FORMAT_KEY = 'storeFormat';
@@ -333,86 +330,16 @@ export async function scriptRowBytes(scriptIds: readonly string[]): Promise<numb
   return await chrome.storage.local.getBytesInUse(scriptIds.map((id) => SCRIPT_PREFIX + id));
 }
 
-// ---------- Migration from format 1 ----------
+// ---------- Format record ----------
 
-// Rows per `set`. Each call replaces its rows' inline bodies with blobs,
-// so storage use barely moves within one call, and an interrupted run
-// keeps what earlier calls converted.
-export const MIGRATE_BATCH = 25;
-
-// Set in session storage when a run fails, so a store too full to
-// convert isn't rescanned on every worker wake. The next browser
-// session tries again.
-const MIGRATION_FAILED_KEY = 'storeFormatMigrationFailed';
-
-// Converts every format 1 row, then records format 2. Safe to re-run:
-// converted rows are skipped. Only the service worker runs it, before
-// anything else there writes (see `storeFormatReady` in script-store).
-//
-// Logged in full whenever it moves anything, since that's once per
-// profile; finding nothing to move, at each worker start or on a new
-// profile, only with debug logging on.
-export async function migrateToBlobs(): Promise<void> {
-  const format = (await chrome.storage.local.get(STORE_FORMAT_KEY))[STORE_FORMAT_KEY];
-  if (typeof format === 'number' && format >= STORE_FORMAT) {
-    dlog('[SourceMonkey] storage format 2: already in place');
-    return;
-  }
-  if ((await chrome.storage.session.get(MIGRATION_FAILED_KEY))[MIGRATION_FAILED_KEY]) {
-    console.info('[SourceMonkey] storage format 2: not moving script bodies again until the browser restarts, since it failed earlier');
-    return;
-  }
-  const started = performance.now();
-  let moved = 0;
-  let written = 0;
-  try {
-    const all = await scanAllStorage('blob migration');
-    const stored = new Set(Object.keys(all));
-    const old = Object.entries(all).filter(([k, v]) => k.startsWith(SCRIPT_PREFIX) && hasInlineBodies(v));
-    if (old.length > 0) {
-      console.info(`[SourceMonkey] storage format 2: moving the bodies of ${old.length} script(s) to shared storage`);
-    }
-    for (let i = 0; i < old.length; i += MIGRATE_BATCH) {
-      const blobs: Blobs = new Map();
-      const items: Record<string, unknown> = {};
-      const batch = old.slice(i, i + MIGRATE_BATCH);
-      for (const [k, v] of batch) items[k] = await toStorage(v as StoredScript, blobs);
-      let fresh = 0;
-      for (const [k, blob] of blobs) {
-        if (stored.has(k)) continue;
-        items[k] = blob;
-        stored.add(k);
-        fresh++;
-      }
-      assertWorkerContext('write storage');
-      await chrome.storage.local.set(items);
-      moved += batch.length;
-      written += fresh;
-    }
-    await chrome.storage.local.set({ [STORE_FORMAT_KEY]: STORE_FORMAT });
-    if (old.length === 0) {
-      // A new profile, or one whose rows were all converted already.
-      dlog('[SourceMonkey] storage format 2: no script bodies to move');
-    } else {
-      console.info(
-        `[SourceMonkey] storage format 2: moved ${moved} script(s), ${written} stored file(s), `
-        + `in ${formatMs(performance.now() - started)}`,
-      );
-    }
-  } catch (err) {
-    console.info(
-      `[SourceMonkey] storage format 2: stopped after moving ${moved} script(s), ${written} stored file(s); `
-      + 'the rest stay as they were until the browser restarts',
-    );
-    await chrome.storage.session.set({ [MIGRATION_FAILED_KEY]: true });
-    throw err;
-  }
-}
-
-// Only for the test surface: forget a failed run, as a new browser
-// session would.
-export async function clearMigrationFailureForTests(): Promise<void> {
-  await chrome.storage.session.remove(MIGRATION_FAILED_KEY);
+// Records the format this build writes, on a profile with none recorded,
+// for a later format change to check. It doesn't look at the rows: one
+// with its bodies inline (format 1) can still be there, so a migration
+// from format 2 has to accept those too.
+export async function recordStoreFormat(): Promise<void> {
+  if (STORE_FORMAT_KEY in await chrome.storage.local.get(STORE_FORMAT_KEY)) return;
+  assertWorkerContext('write storage');
+  await chrome.storage.local.set({ [STORE_FORMAT_KEY]: STORE_FORMAT });
 }
 
 // ---------- Cleanup ----------

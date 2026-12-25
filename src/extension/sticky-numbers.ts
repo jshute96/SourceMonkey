@@ -15,7 +15,7 @@
 import { sharedRows } from './row-cache.js';
 import { assertWorkerContext } from '../run-context.js';
 import { isSmDevCollection } from './directories.js';
-import { ensureCollectionKeysMigrated, type StoredCollection } from './script-store.js';
+import { ensureRemovalsFinished, type StoredCollection } from './script-store.js';
 
 export const SCRIPT_NUMBERS_KEY = 'scriptNumbers';
 export const COLLECTION_NUMBERS_KEY = 'collectionNumbers';
@@ -159,8 +159,7 @@ let assigning: Promise<AllNumbers | null> = Promise.resolve(null);
  */
 export function assignNumbers(): Promise<AllNumbers | null> {
   const run = assigning.then(async () => {
-    // Collection rows may still be under their old key spelling.
-    await ensureCollectionKeysMigrated();
+    await ensureRemovalsFinished();
     // Which scripts and collections exist: from the worker's row cache
     // when it's on (frozen rows, read only), else from storage.
     const isRow = (k: string): boolean => k.startsWith('script:') || k.startsWith('collection:');

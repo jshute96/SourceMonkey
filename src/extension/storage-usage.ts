@@ -69,10 +69,9 @@ function startsWithAny(key: string, prefixes: readonly string[]): boolean {
 // (docs/storage.md#content-blobs); each is counted once, under the kind
 // of the first row found pointing at it: a script body, a `@require`,
 // or a `@resource`. A blob nothing points at (left by a remove, or a
-// refresh that replaced a body, until cleanup deletes it)
-// gets its own row. A format 1 row, not yet migrated, carries its
-// `@require` / `@resource` bodies inline, so those are split out of the
-// row instead.
+// refresh that replaced a body, until cleanup deletes it) gets its own
+// row. A row stored with its bodies inline (format 1) has its `@require`
+// / `@resource` bodies split out instead.
 export function summarizeLocalStorage(rows: Record<string, unknown>): UsageRow[] {
   let scripts = 0, scriptBytes = 0;
   let requires = 0, requireBytes = 0;
@@ -161,7 +160,7 @@ export function summarizeLocalStorage(rows: Record<string, unknown>): UsageRow[]
   }
 
   // "(N unique)" when files stored as blobs share some. A file not
-  // stored as a blob (never loaded, or not yet migrated) counts as
+  // stored as a blob (never loaded, or format 1) counts as
   // unique, so it can't make the count look like sharing.
   const total: Record<Kind, number> = { script: scripts, require: requires, resource: resources };
   const withUnique = (text: string, kind: Kind) => {

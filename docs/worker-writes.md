@@ -186,8 +186,7 @@ production writes those rows, so it needs no change-event safety net
 | Add / install | collections Add field, the suggestion box, `?add=`, collection dialog; viewer preview Install | Port. Without the rejection retry; a single-script install probes, a whole-collection add doesn't (see [Open](#open)) |
 | Local copy | viewer Make a copy | Page does the downloads (blob URLs), then `registerLocalCopy`: create or find the collection, refresh, enable |
 | Change history | the history page, when its tab is in view; Options delete buttons | Request (`markHistorySeen`, `deleteHistory`). The worker writes the entries itself, as part of the other operations |
-| Repairs on load | collections `render`: display-name backfill, membership repair | Request: the backfill only when a row lacks a name, the repair without waiting |
-| Legacy key migration | first store read in any context | A page that finds the old index asks the worker, and waits |
+| Repairs on load | collections `render`: membership repair | Request, without waiting |
 | Site icon cache | icon rendering on collections, viewer, compare; debug icons page | Request to fetch-and-cache (`ensureCachedIcon`; the debug icons page's `refreshCachedIcon` always fetches); pages read cached rows themselves |
 
 The preview's parse check of a file not yet installed stays in the
@@ -209,8 +208,6 @@ page: it writes nothing.
 Now that no page writes:
 
 - **Gone**:
-  - `storeFormatReady`'s page path and the `sm:storeFormatReady`
-    message.
   - The log write's local fallback: a page's entry the worker didn't
     take is dropped, with a console line.
   - The pages' parse checker for the store, and their own copies of the
@@ -238,7 +235,7 @@ worker is still asynchronous to the page's repaint.
 ## Enforcement
 
 - `assertWorkerContext` (`run-context.ts`) throws in a page. The
-  store's write funnels (`writeLocal`, `setLocal`, `removeLocal`), the
+  store's write funnels (`writeLocal`, `removeLocal`), the
   injector's registration lock, and the session writers
   (`refresh-errors`, `injector-rejections`) call it.
 - `callWorker` refuses to run in the worker, where a port would reach
@@ -254,13 +251,11 @@ worker is still asynchronous to the page's repaint.
 1. **Done.** Client module and port, then enable toggles: the hot
    path, and the worker cache for related copies.
 2. **Done.** Small writes: remove, move, collection options, grants,
-   settings, repairs on load, the legacy key migration.
+   settings, repairs on load.
    - Settings go through one `writeSetting` operation, which accepts
      only the keys Options and the local copy set.
    - The collections page asks for the membership repair without
-     waiting; the display-name backfill only when a row lacks a name.
-   - A page that finds rows in the pre-rename spelling asks the worker
-     to move them, and waits.
+     waiting.
 3. **Done.** Long operations: refresh, add, install, and creating a
    location collection from the dialog (which adds and refreshes it).
    - The collections page's highlights still come from its own reads

@@ -25,7 +25,7 @@ import { compareScriptNames, scriptDisplayName } from '../script-display.js';
 import { scanStorageRows } from './storage-scan.js';
 import { sharedRows } from './row-cache.js';
 import {
-  ensureCollectionKeysMigrated,
+  ensureRemovalsFinished,
   isScriptEnabled,
   isCollectionEnabled,
   sameStoredValue,
@@ -104,9 +104,8 @@ export function ensureLoaded(): Promise<void> {
 
 async function loadAll(): Promise<void> {
   pendingDuringLoad = [];
-  // Before the read, not after: a profile still on the pre-rename key
-  // spelling would otherwise load an empty cache and inject nothing.
-  await ensureCollectionKeysMigrated();
+  // Before the read, so a removed script's leftover row can't match.
+  await ensureRemovalsFinished();
   const switchRead = await chrome.storage.local.get(SCRIPTS_ON_KEY);
   // From the worker's row cache when it's on (frozen rows, read only).
   const all = (await sharedRows(isStructuralKey)) ?? await scanStorageRows('match index', isStructuralKey);
