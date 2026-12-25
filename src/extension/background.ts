@@ -37,7 +37,7 @@ import {
   writeScriptsOn,
   type MatchedScript,
 } from './match-index.js';
-import { pauseOnInstall, type PauseReason } from './install-pause.js';
+import { pauseOnInstall, uninstallOnInstall, type PauseReason } from './install-pause.js';
 import { readScriptsOn } from './scripts-switch.js';
 import { BRIDGE_DENIED, STORAGE_SUBSYSTEMS, type ApiSubsystem } from '../gm-api-catalog.js';
 import {
@@ -1294,6 +1294,8 @@ chrome.runtime.onInstalled.addListener((details) => {
   const paused = pauseOnInstall(details).catch((err: unknown) => {
     console.info('[SourceMonkey] could not turn script injection off:', describeError(err));
   });
+  // Afterwards, since Chrome can refuse it.
+  const uninstalled = paused.then(() => uninstallOnInstall(details));
   // Re-derive the stored rows' parse-time warnings (`startupLogs`). Runs
   // on update as well as install (and before the first-run check below,
   // which returns early for every existing profile) because a stored row
@@ -1317,8 +1319,8 @@ chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install' || details.reason === 'update') void markTabsLoadedBefore();
   if (details.reason !== 'install') return;
   void (async () => {
-    // The pause reads the first-run flag, which is set below.
-    await paused;
+    // Also waits for the pause, which reads the first-run flag set below.
+    if (await uninstalled) return;
     if (await isFirstRunComplete()) {
       console.log(
         '[SourceMonkey] first run already complete (firstRunComplete=true); ' +

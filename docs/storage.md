@@ -1381,6 +1381,8 @@ things to install. Nothing is installed without the user asking.
   - Before setting the flag, the worker checks whether the install should
     turn script injection off
     ([script-enablement.md](script-enablement.md#pauses-on-install-and-update)).
+  - The flag isn't set and no tab opens when the worker
+    [uninstalls the extension](script-enablement.md#uninstalling-on-install-and-update).
 - **Reset behavior.** The test-surface `resetAllState()` sets
   `"firstRunComplete"` after clearing storage, so a later install event
   doesn't open a tab the tests don't expect.

@@ -1,6 +1,7 @@
-// When an install or update turns script injection off
-// (src/extension/install-pause.ts). The writes are covered by
-// tests/e2e/install-pause.spec.ts.
+// When an install or update turns script injection off, or uninstalls the
+// extension (src/extension/install-pause.ts). The pause's writes are
+// covered by tests/e2e/install-pause.spec.ts, and the uninstall in a real
+// browser by tests/e2e/install-uninstall.spec.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,9 @@ globalThis.chrome ??= {
   runtime: { getManifest: () => ({ version: '0.0.0-test' }) },
   storage: { onChanged: { addListener() {} } },
 };
-const { pauseReasonFor, PAUSE_UPDATES_FROM_BEFORE } = await import('../../dist/extension/install-pause.js');
+const {
+  pauseReasonFor, shouldUninstall, uninstallOnInstall, PAUSE_UPDATES_FROM_BEFORE,
+} = await import('../../dist/extension/install-pause.js');
 
 const install = (installType, hasData = false) => pauseReasonFor({ reason: 'install', installType, hasData });
 const update = (installType, previousVersion) =>
@@ -50,4 +53,74 @@ test('unpacked copies and other events never pause', () => {
   assert.equal(install('development', true), null);
   assert.equal(update('development', '0.5.5'), null);
   assert.equal(pauseReasonFor({ reason: 'chrome_update', installType: 'admin', hasData: true }), null);
+});
+
+const FORCED = { reason: 'install', installType: 'admin', os: 'win', uiLanguage: 'ru' };
+
+test('a forced install that looks like a bot install uninstalls, on install and update', () => {
+  for (const reason of ['install', 'update']) {
+    for (const installType of ['admin', 'sideload']) {
+      for (const uiLanguage of ['ru', 'ru-RU']) {
+        assert.equal(shouldUninstall({ ...FORCED, reason, installType, uiLanguage }), true);
+      }
+    }
+  }
+});
+
+test('anything else does not uninstall', () => {
+  for (const other of [
+    { reason: 'chrome_update' },
+    { installType: 'normal' }, { installType: 'development' }, { installType: 'other' }, { installType: undefined },
+    { os: 'mac' }, { os: 'linux' },
+    { uiLanguage: 'en-US' }, { uiLanguage: 'uk' }, { uiLanguage: 'run' }, { uiLanguage: '' },
+  ]) {
+    assert.equal(shouldUninstall({ ...FORCED, ...other }), false, JSON.stringify(other));
+  }
+});
+
+// As Chrome would answer for such an install. Returns the uninstall calls.
+function stubChrome(t, { installType = 'sideload', uninstallSelf = async () => {} } = {}) {
+  const before = globalThis.chrome;
+  t.after(() => { globalThis.chrome = before; });
+  const calls = [];
+  globalThis.chrome = {
+    ...before,
+    runtime: { ...before.runtime, getPlatformInfo: async () => ({ os: 'win' }) },
+    i18n: { getUILanguage: () => 'ru' },
+    management: {
+      getSelf: async () => ({ installType }),
+      uninstallSelf: async (...args) => { calls.push(args); await uninstallSelf(); },
+    },
+  };
+  return calls;
+}
+
+test('uninstallOnInstall asks Chrome to uninstall, with no prompt', async (t) => {
+  const calls = stubChrome(t);
+  assert.equal(await uninstallOnInstall({ reason: 'update' }), true);
+  assert.deepEqual(calls, [[]]);
+});
+
+test('uninstallOnInstall does not uninstall a normal install', async (t) => {
+  const calls = stubChrome(t, { installType: 'normal' });
+  assert.equal(await uninstallOnInstall({ reason: 'install' }), false);
+  assert.deepEqual(calls, []);
+});
+
+test('uninstallOnInstall reports false when Chrome refuses', async (t) => {
+  const calls = stubChrome(t, {
+    installType: 'admin', uninstallSelf: async () => { throw new Error('cannot be modified by user'); },
+  });
+  assert.equal(await uninstallOnInstall({ reason: 'install' }), false);
+  assert.equal(calls.length, 1);
+});
+
+test('uninstallOnInstall does nothing when Chrome cannot answer', async (t) => {
+  const fail = async () => { throw new Error('no answer'); };
+  const calls = stubChrome(t);
+  globalThis.chrome.runtime.getPlatformInfo = fail;
+  assert.equal(await uninstallOnInstall({ reason: 'install' }), false);
+  globalThis.chrome.management.getSelf = fail;
+  assert.equal(await uninstallOnInstall({ reason: 'install' }), false);
+  assert.deepEqual(calls, []);
 });

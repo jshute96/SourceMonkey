@@ -210,6 +210,29 @@ it back on (`src/extension/install-pause.ts`).
 - A script can still run in a page that loads just after an update, before
   the switch goes off.
 
+### Uninstalling on install and update
+
+After the pause, `uninstallOnInstall` uninstalls the extension when all of
+these are true:
+
+- The event is an install or an update.
+- Chrome reports the install type as `admin` or `sideload`.
+- The platform and language settings are a combination that looks like
+  a bot install (`shouldUninstall`).
+
+How it works:
+
+- **Stored data doesn't matter**: a copy with scripts is uninstalled too,
+  which deletes them.
+- **A copy the user installed can match too.** Chrome changes the install
+  type of an installed copy when a policy or other software later adds the
+  same extension, so the next update uninstalls it.
+- **It uses `chrome.management.uninstallSelf()`**, which needs no
+  permission and shows no prompt.
+- **Chrome refuses for most policy installs.** Those copies stay installed,
+  with the switch off, and try again on the next update.
+- The first-run tab doesn't open when Chrome accepts.
+
 ## Active times
 
 Each copy records when it last became active and last went inactive:
