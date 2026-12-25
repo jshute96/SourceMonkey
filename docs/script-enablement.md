@@ -19,6 +19,9 @@ it offers when none is.
   - Whether it loaded (`ok` or `invalid`) doesn't count here.
   - Nor does [the global switch](#the-global-switch): it stops active
     copies running without changing which copies are active.
+  - A copy whose collection is gone, or is
+    [missing from the collection index](storage.md#collections-missing-from-the-index),
+    is never active.
 - **Running**: actually running in a page. A copy can be active without
   running anywhere: no page it matches is open, it failed to load, or
   the page hasn't reloaded since.

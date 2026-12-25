@@ -145,7 +145,10 @@ Only the rows that moved are rebuilt, and a script that is staying
 registered is **updated in place**.
 
 1. Expand the scope — a collection row that appeared, went away, or
-   flipped its enabled flag moves every script under it.
+   flipped its enabled flag moves every script under it. So does a
+   collection that joined or left the collection index: one the index
+   doesn't list runs nothing
+   ([storage.md](storage.md#collections-missing-from-the-index)).
 2. `chrome.storage.local.get([...])` for just those rows, without
    their bodies. Not `get(null)`, which pulls every script body and the
    favicon cache.
@@ -265,7 +268,7 @@ nothing: that would strand stale registrations.
     `main.user.js#1`), and the label is baked into the registered
     `//# sourceURL=` directives. Every script whose label just moved is
     rebuilt too, however untouched its own row is.
-- With no record, the sync reads every script and collection row,
+- With no record, the sync reads every script row and listed collection,
   rebuilds every spec, and reconciles against
   `chrome.userScripts.getScripts()`: everything wanted is updated or
   registered, and only ids Chrome holds that storage no longer wants are
@@ -314,8 +317,9 @@ nothing: that would strand stale registrations.
     wider: the check diffs the whole stored row, because a spec reads
     far more of it than matching does.
 - **Ordinary collection-row writes.** A collection row is rewritten on
-  every scan; only the enabled flag and the row going away are
-  reported, or every refresh would re-register every script under it.
+  every scan. Only the enabled flag, the row going away and the index
+  listing or dropping a collection with scripts are reported, or every
+  refresh would re-register every script under it.
   - Not its arrival either: a collection appears together with the
     scripts under it, which are reported in their own right, and the
     sync fetches a collection row it hasn't seen when a script names
@@ -629,7 +633,8 @@ rules and why it carries no location.
 ## What gets registered
 
 For each `status: 'ok'` script whose own `enabled` flag **and** parent
-collection's `enabled` flag are both true, we build a
+collection's `enabled` flag are both true, and whose collection the
+collection index lists, we build a
 `RegisteredUserScript`:
 
 - `id` — the stored script UUID.

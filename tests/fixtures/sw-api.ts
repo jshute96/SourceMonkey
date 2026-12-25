@@ -80,6 +80,7 @@ export interface SmApi {
   setScriptEnabled(id: string, enabled: boolean): Promise<unknown>;
   // When each script last became active / went inactive (script-enablement.md).
   getEnablementTimes(): Promise<Record<string, { activeSince?: number; inactiveSince?: number }>>;
+  matchesFor(url: string): Promise<{ id: string }[]>;
   // Write rows straight into storage, under the store's write lock.
   seedStorage(items: Record<string, unknown>): Promise<void>;
   backfillUsesUnsafeWindow(): Promise<number>;

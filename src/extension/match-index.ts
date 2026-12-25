@@ -19,6 +19,7 @@
 // it is off, only manual scripts match.
 
 import { isFileUrl, scratchRunOf } from './directories.js';
+import { COLLECTION_PREFIX, COLLECTIONS_INDEX_KEY, SCRIPT_PREFIX, isStructuralKey, listedCollectionIds } from './structural-keys.js';
 import { parseScriptsOn, SCRIPTS_ON_KEY, setScriptsOn } from './scripts-switch.js';
 import { compareScriptNames, scriptDisplayName } from '../script-display.js';
 import { scanStorageRows } from './storage-scan.js';
@@ -60,9 +61,6 @@ export interface MatchedScript {
   noframes?: true;
 }
 
-const SCRIPT_PREFIX = 'script:';
-const COLLECTION_PREFIX = 'collection:';
-
 interface CacheEntry extends MatchedScript {
   // The GM subsystems the script's grants reach, for the same gate:
   // a relayed request is honored only through an API the script has.
@@ -83,6 +81,8 @@ let disabledCollections = new Set<string>();
 // Every collection's id, for reporting them all when the global switch
 // turns over.
 let allCollectionIds = new Set<string>();
+// The collections in the stored index. One that isn't there runs nothing.
+let listedCollections = new Set<string>();
 let scriptsOn = true;
 let loaded: Promise<void> | null = null;
 
@@ -107,10 +107,9 @@ async function loadAll(): Promise<void> {
   // Before the read, not after: a profile still on the pre-rename key
   // spelling would otherwise load an empty cache and inject nothing.
   await ensureCollectionKeysMigrated();
-  const isRow = (k: string): boolean => k.startsWith(SCRIPT_PREFIX) || k.startsWith(COLLECTION_PREFIX);
   const switchRead = await chrome.storage.local.get(SCRIPTS_ON_KEY);
   // From the worker's row cache when it's on (frozen rows, read only).
-  const all = (await sharedRows(isRow)) ?? await scanStorageRows('match index', isRow);
+  const all = (await sharedRows(isStructuralKey)) ?? await scanStorageRows('match index', isStructuralKey);
   const nextCache = new Map<string, CacheEntry>();
   const nextInvalid = new Map<string, ScriptMatching>();
   const nextDisabled = new Set<string>();
@@ -122,15 +121,18 @@ async function loadAll(): Promise<void> {
       if (entry) nextCache.set(entry.id, entry);
       else if (script.status === 'invalid' && script.matching) nextInvalid.set(script.id, script.matching);
     } else if (key.startsWith(COLLECTION_PREFIX)) {
-      const collection = value as StoredCollection;
-      if (!isCollectionEnabled(collection)) nextDisabled.add(collection.id);
-      nextIds.add(collection.id);
+      // Unlisted ones too: an index change that lists one later doesn't
+      // bring its row. `findMatchesForUrl` leaves them out until then.
+      const id = key.slice(COLLECTION_PREFIX.length);
+      if (!isCollectionEnabled(value as StoredCollection)) nextDisabled.add(id);
+      nextIds.add(id);
     }
   }
   cache = nextCache;
   invalidMatching = nextInvalid;
   disabledCollections = nextDisabled;
   allCollectionIds = nextIds;
+  listedCollections = listedCollectionIds(all[COLLECTIONS_INDEX_KEY]);
   scriptsOn = parseScriptsOn(switchRead[SCRIPTS_ON_KEY]);
   // Replay any changes that landed during the await on top of the
   // fresh snapshot, then stop buffering. A change for a key already in
@@ -204,6 +206,17 @@ function applyStorageChanges(changes: { [key: string]: chrome.storage.StorageCha
         collectionIds.push(...allCollectionIds);
       }
       scriptsOn = next;
+      continue;
+    }
+    if (key === COLLECTIONS_INDEX_KEY) {
+      const next = listedCollectionIds(change.newValue);
+      const moved = new Set([...next, ...listedCollections].filter((id) => next.has(id) !== listedCollections.has(id)));
+      listedCollections = next;
+      // Only one that already holds scripts: a new collection's are
+      // reported in their own right.
+      for (const entry of cache.values()) {
+        if (moved.delete(entry.collectionId)) collectionIds.push(entry.collectionId);
+      }
       continue;
     }
     if (key.startsWith(SCRIPT_PREFIX)) {
@@ -318,9 +331,10 @@ export interface CacheChange {
   // whose write moved nothing but its annotations is not reported —
   // see `onlyAnnotationsChanged`.
   scriptIds: string[];
-  // Ids of `collection:*` rows that went away or flipped their enabled
-  // flag. Other collection-row writes — including a collection being
-  // added — are not reported; see `applyStorageChanges`.
+  // Ids of `collection:*` rows that went away, flipped their enabled
+  // flag, or joined or left the collection index. Other collection-row
+  // writes — including a collection being added — are not reported; see
+  // `applyStorageChanges`.
   collectionIds: string[];
 }
 type ChangeListener = (change: CacheChange) => void;
@@ -362,6 +376,7 @@ export function findMatchesForUrl(url: string, kind: MatchKind = 'load'): Matche
   for (const entry of cache.values()) {
     if (!entry.enabled) continue;
     if (disabledCollections.has(entry.collectionId)) continue;
+    if (!listedCollections.has(entry.collectionId)) continue;
     if (!entry.manual && !scriptsOn) continue;
     if (kind === 'load' && entry.manual) continue;
     if (kind === 'manual' && !entry.manual) continue;

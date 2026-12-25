@@ -35,8 +35,9 @@ export interface CopyCollection {
   enabled?: boolean;
 }
 
-// A copy and its collection. No collection (a row whose collection is
-// gone) counts as an enabled one.
+// A copy and its collection. A copy with no collection (its row is gone,
+// or the collection index doesn't list it) doesn't run, so it is never
+// active and turns no other copy off.
 export interface CopyWithCollection {
   script: CopyRow;
   collection?: CopyCollection | null;
@@ -61,7 +62,7 @@ export function inRunCollection(c: CopyWithCollection): boolean {
 // Whether a copy is active: its own flag AND its collection's, so it
 // fires on the pages it matches.
 export function isActive(c: CopyWithCollection): boolean {
-  return isScriptEnabled(c.script) && (c.collection ? isCollectionEnabled(c.collection) : true);
+  return isScriptEnabled(c.script) && !!c.collection && isCollectionEnabled(c.collection);
 }
 
 // Every OTHER copy in `rows` that is active, outside a run's collection.
@@ -79,10 +80,10 @@ export function otherActiveCopies<T extends CopyWithCollection>(rows: readonly T
 //     collection. Copies elsewhere keep running, since `own` doesn't
 //     run; but the collection holds one ticked copy of the script, so
 //     turning it on later doesn't start two.
-//   - In a run's collection: none.
+//   - In a run's collection, or with no collection: none.
 export function copiesToTurnOff<T extends CopyWithCollection>(own: CopyWithCollection, rows: readonly T[]): T[] {
-  if (inRunCollection(own)) return [];
-  if (own.collection && !isCollectionEnabled(own.collection)) {
+  if (!own.collection || inRunCollection(own)) return [];
+  if (!isCollectionEnabled(own.collection)) {
     return rows.filter((r) =>
       r.script.id !== own.script.id && r.script.collectionId === own.script.collectionId && isScriptEnabled(r.script));
   }
@@ -102,8 +103,8 @@ export function copiesToTurnOffFromVersions<T extends CopyWithCollection>(
   own: CopyWithCollection,
   rows: readonly T[],
 ): T[] {
-  if (inRunCollection(own)) return [];
-  if (own.collection && !isCollectionEnabled(own.collection)) {
+  if (!own.collection || inRunCollection(own)) return [];
+  if (!isCollectionEnabled(own.collection)) {
     return rows.filter((r) => r.script.id !== own.script.id && !inRunCollection(r) && isScriptEnabled(r.script));
   }
   return otherActiveCopies(rows, own.script.id);

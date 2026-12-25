@@ -55,6 +55,33 @@ test.describe('script enablement', () => {
   const collectionBox = (page: Page, id: string) =>
     page.locator(`.collection[data-collection-id="${id}"] .collection-toggle input`);
 
+  test('a copy in a collection the index does not list keeps no other copy off', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const hidden = await addFolder(sm, folder([{ path: 'a.user.js' }]));
+    const one = await addFolder(sm, folder([{ path: 'a.user.js' }]));
+    const two = await addFolder(sm, folder([{ path: 'a.user.js' }]));
+    await sm.setScriptEnabled((await row(sm, hidden)).id, true);
+    await sm.seedStorage({ collections: [one, two] });
+
+    // Turning a collection off brings back the copy it displaced.
+    const page = await collectionsPage(extensionContext, extensionId);
+    expect((await row(sm, one)).enabled).toBe(false);
+    await collectionBox(page, two).uncheck();
+    await expect.poll(async () => (await row(sm, one)).enabled).toBe(true);
+    await page.close();
+
+    // A new file a refresh finds lands on.
+    const dir = folder([{ path: 'b.user.js', name: 'Another' }]);
+    const late = await addFolder(sm, dir);
+    await sm.setScriptEnabled((await row(sm, one)).id, false);
+    dir.write({
+      relativePath: 'a.user.js', meta: { name: 'Shared Script', match: ['https://example.com/*'] }, body: 'void 0;',
+    });
+    await sm.updateCollection(late, 'manual');
+    expect((await row(sm, late)).enabled).toBe(true);
+  });
+
   test('turning a script on turns its other active copy off; ctrl-click leaves it on', async ({
     extensionContext, extensionId, sm,
   }) => {

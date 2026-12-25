@@ -231,7 +231,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/location-kinds.ts` | Storage-free location naming: a script location's scheme kind, scratch and imported script URLs and keys, sm-dev collection paths |
 | `src/extension/file-access.ts` | "Allow access to file URLs" probe plus the shared "File access is disabled." banner, and the "Open extension settings" line the banners share |
 | `src/extension/github-provider.ts` | GitHub-only provider integration: URL parsing, default-branch resolution, blob→raw rewrite, Contents-API recursive dir scanner, per-script raw/display URL builders |
-| `src/extension/structural-keys.ts` | Storage key layout of the collection index, collection and script rows, `touchesStructuralRows`, the active-times key |
+| `src/extension/structural-keys.ts` | Storage key layout of the collection index, collection and script rows, `touchesStructuralRows`, the listed collections among stored rows, the pending-removals and active-times keys |
 | `src/extension/script-store.ts` | Persistent userscript store (chrome.storage.local) plus load/refresh pipeline, addCollection / createCollection / installScript / moveScript / setCollectionOptions / probeCollectionLocation, refreshAllCollections, the enable write that stamps active times, membership reconcile, first-run flag, legacy `source:*` key migration, the storage format gate |
 | `src/extension/auto-refresh.ts` | The daily background refresh: its alarm, catching up on a missed run, and which collections it covers |
 | `src/extension/script-updater.ts` | Single entry point for refresh; rate-limits opportunistic background checks, and mirrors every load/refresh outcome into the per-script Log |
@@ -475,6 +475,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/backup-interop.spec.ts` | Backups across real Tampermonkey and Violentmonkey: SM → TM/VM → SM, and their own backups into SM |
 | `tests/e2e/backup-roundtrip.spec.ts` | An export of every collection and script kind restored into an empty SourceMonkey gives the same state back |
 | `tests/e2e/script-log-relay.spec.ts` | The viewer's Clear log is performed by the worker, through its `sm:op` `clearScriptLog` request |
+| `tests/e2e/interrupted-removal.spec.ts` | Removals stopped between their two storage calls still finish, and a failed scan doesn't bring a removed collection back |
 | `tests/e2e/membership.spec.ts` | Collection membership vs. the script rows: moves and removals that land mid-refresh, and the repair sweep |
 | `tests/e2e/manifest.spec.ts` | Manifest collection refresh: vanished-entry deletion, unreadable-manifest preservation |
 | `tests/e2e/suggestions.spec.ts` | The collections page's suggestion box: what it lists, its install buttons, closing it and the Options checkbox |
@@ -545,7 +546,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/manager-commands.test.mjs` | Unit tests for the `collection` and `script` verbs: listings, naming, refusals, what the extension lists |
 | `tests/unit/sticky-numbers.test.mjs` | Unit tests for sticky numbers: lowest free first, the 7-day hold, shared numbers, which items get none |
 | `tests/unit/script-log.test.mjs` | Unit tests for the per-script log store: append/get/clear, concurrent appends, LOG_CAP rotation |
-| `tests/unit/match-index.test.mjs` | `onlyAnnotationsChanged` — which `script:*` writes may skip a re-registration, and the many that may not |
+| `tests/unit/match-index.test.mjs` | `onlyAnnotationsChanged` — which `script:*` writes may skip a re-registration, and the many that may not; only listed collections match |
 | `tests/unit/log-format.test.mjs` | Unit tests for the log cell strings, the CSV rendering (quoting, order), and the export filename |
 | `tests/unit/url-match.test.mjs` | Unit tests for `@match` / `@include` / `@exclude` URL matching |
 | `tests/unit/match-targets.test.mjs` | Unit tests for `@match` pattern parsing: origin / linkUrl extraction, distinct-site de-dup, wildcard-trim path rule, same-dir fallback |
@@ -648,6 +649,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/delete-icon.test.mjs` | Unit tests for the trash cans' Uninstall / Delete wording by script location |
 | `tests/unit/markup-response.test.mjs` | Unit tests for the markup guard: content-type families, leading-`<` body test, message wording |
 | `tests/unit/install-capture.test.mjs` | Unit tests for the `.user.js` capture helpers: URL predicate, forge page-view exclusion, install-page URL, one-shot bypass |
+| `tests/unit/structural-keys.test.mjs` | `listedCollectionRows`, and that only named modules scan for collection rows themselves |
 | `tests/unit/install-pause.test.mjs` | Unit tests for which installs and updates pause script injection |
 | `tests/unit/popup-imports.test.mjs` | Keeps the toolbar popup's module graph small: no script store or location scanner |
 | `tests/unit/popup-view.test.mjs` | Unit tests for the popup's view: grouping, one row per script identity and the copy shown, statuses since load, tooltips, banner wording |

@@ -1376,18 +1376,19 @@ Set aside while moving every write into the service worker
 
 ## Storage-key migration — remove after 2026-09-01
 
-- **`ensureCollectionKeysMigrated` in `src/extension/script-store.ts` is
-  temporary.** "Sources" were renamed to "collections" in August 2026,
-  which moved the `"sources"` index to `"collections"`, every
-  `source:<id>` row to `collection:<id>`, and each script's `sourceId`
-  field to `collectionId`.
+- **The migration in `src/extension/script-store.ts`
+  (`migrateLegacyCollectionKeys`) is temporary.** "Sources" were renamed
+  to "collections" in August 2026, which moved the `"sources"` index to
+  `"collections"`, every `source:<id>` row to `collection:<id>`, and each
+  script's `sourceId` field to `collectionId`.
 - The helper rewrites a pre-rename profile in place on the first storage
   read in each JS context, so an upgrade doesn't read as a wiped
   profile. Every read path in the store awaits it, and `match-index.ts`
   / `injector.ts` await it before their direct `storage.local` reads.
-- **After 2026-09-01**, delete `ensureCollectionKeysMigrated`,
-  `migrateLegacyCollectionKeys`, `LEGACY_INDEX_KEY`,
-  `LEGACY_COLLECTION_PREFIX`, and the three `await` sites. Any profile
+- **After 2026-09-01**, delete `migrateLegacyCollectionKeys`,
+  `migrateViaWorker`, `LEGACY_INDEX_KEY` and `LEGACY_COLLECTION_PREFIX`.
+  Keep the wait and its `await` sites, under a new name: the worker also
+  finishes interrupted removals there (`prepareRows`). Any profile
   still on the old spelling by then re-adds its collections by hand,
   which is a one-time cost paid by nobody in practice.
 

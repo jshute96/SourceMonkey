@@ -98,6 +98,9 @@ import { scanStorageRows } from './storage-scan.js';
 import { cachedRows, sharedRows } from './row-cache.js';
 import { isScratchUrl, scratchRunOf } from './directories.js';
 import { readScriptsOn } from './scripts-switch.js';
+import {
+  COLLECTION_PREFIX, COLLECTIONS_INDEX_KEY, SCRIPT_PREFIX, isStructuralKey, listedCollectionIds, listedCollectionRows,
+} from './structural-keys.js';
 import { evalHookKey, withEvalHook } from '../eval-hook.js';
 import { canonicalMatchPatterns, chromeIncludeGlob, hostEndsInTld, matchPatternProblem, pageMatcher, tldCoarseGlob } from '../url-match.js';
 import type { PageMatcher } from '../url-match.js';
@@ -139,9 +142,6 @@ import {
   writeRejections,
   type RejectionMap,
 } from './script-rejection.js';
-
-const SCRIPT_PREFIX = 'script:';
-const COLLECTION_PREFIX = 'collection:';
 
 // Reserved registration ids. Chrome's userScripts API rejects ids
 // that start with `_`, so we use a `sourcemonkey-` prefix; stored
@@ -1562,29 +1562,23 @@ export async function userScriptsUsable(): Promise<boolean> {
   return true;
 }
 
-// Every script and collection row, without the scripts' bodies: those
-// are read by `withBodies`, for the scripts that get a spec.
+// Every script row and listed collection, without the scripts' bodies:
+// those are read by `withBodies`, for the scripts that get a spec.
 async function readAll(): Promise<{ scripts: ScriptMeta[]; collections: Map<string, StoredCollection>; numbers: Map<string, number> }> {
   // See match-index's loadAll: the pre-rename key spelling has to be
   // moved before anything reads the structural rows directly.
   await ensureCollectionKeysMigrated();
   // From the worker's row cache (frozen rows, read only), with the
   // numbers row, which it doesn't keep, read beside it.
-  const isRow = (k: string): boolean => k.startsWith(SCRIPT_PREFIX) || k.startsWith(COLLECTION_PREFIX);
-  const cached = await sharedRows(isRow);
+  const cached = await sharedRows(isStructuralKey);
   const all = cached
     ? { ...cached, ...await chrome.storage.local.get(SCRIPT_NUMBERS_KEY) }
-    : await scanStorageRows('registration sync', (k) => isRow(k) || k === SCRIPT_NUMBERS_KEY);
+    : await scanStorageRows('registration sync', (k) => isStructuralKey(k) || k === SCRIPT_NUMBERS_KEY);
   const scripts: ScriptMeta[] = [];
-  const collections = new Map<string, StoredCollection>();
   for (const [k, v] of Object.entries(all)) {
     if (k.startsWith(SCRIPT_PREFIX)) scripts.push(v as ScriptMeta);
-    else if (k.startsWith(COLLECTION_PREFIX)) {
-      const s = v as StoredCollection;
-      collections.set(s.id, s);
-    }
   }
-  return { scripts, collections, numbers: numberMap(numbersFrom(all[SCRIPT_NUMBERS_KEY])) };
+  return { scripts, collections: listedCollectionRows(all), numbers: numberMap(numbersFrom(all[SCRIPT_NUMBERS_KEY])) };
 }
 
 // The rows among `rows` that would be registered, with their bodies:
@@ -1732,6 +1726,7 @@ export async function forgetRegistrationStateAsNewWorkerForTests(): Promise<void
   syncState = null;
   lastSyncKind = null;
   syncedScriptsOn = null;
+  syncedListed = null;
   mayRestoreRecord = true;
   recordMarkedStale = false;
   recordUnsaved = false;
@@ -1846,7 +1841,10 @@ async function placedPatterns(id: string): Promise<PlacedPatterns | undefined> {
 }
 
 // Read just the rows named, rather than the whole store. Script rows
-// come back without their bodies (see `withBodies`).
+// come back without their bodies (see `withBodies`). A collection the
+// index doesn't list is left out, as if its row were gone: the
+// collections page doesn't show it, so its scripts would run with nothing
+// showing them.
 async function readRows(
   scriptIds: Iterable<string>,
   collectionIds: Iterable<string>,
@@ -1854,7 +1852,7 @@ async function readRows(
   await ensureCollectionKeysMigrated();
   const keys = [
     ...[...scriptIds].map((id) => SCRIPT_PREFIX + id),
-    ...[...collectionIds].map((id) => COLLECTION_PREFIX + id),
+    ...[...collectionIds].filter((id) => listedCollections.has(id)).map((id) => COLLECTION_PREFIX + id),
   ];
   if (keys.length === 0) return {};
   const cached = cachedRows(keys);
@@ -2372,6 +2370,19 @@ let scriptsOn = true;
 // record. A sync that reads another value reconsiders every collection.
 let syncedScriptsOn: boolean | null = null;
 
+// The collection index as the current sync read it, and as the record's
+// collections were taken with (null with no record).
+let listedCollections: ReadonlySet<string> = new Set();
+let syncedListed: ReadonlySet<string> | null = null;
+
+async function readListedCollections(): Promise<Set<string>> {
+  // Before the read: it moves the index from its old key.
+  await ensureCollectionKeysMigrated();
+  const cached = cachedRows([COLLECTIONS_INDEX_KEY]);
+  const got = cached ? cached.found : await chrome.storage.local.get(COLLECTIONS_INDEX_KEY);
+  return listedCollectionIds(got[COLLECTIONS_INDEX_KEY]);
+}
+
 // A collection row as the sync takes it: turned off when the global
 // switch is off. The registration path asks only
 // `isCollectionEnabled` of a collection, so this is the one place the
@@ -2500,8 +2511,12 @@ async function restoreRecord(): Promise<{ state: RegistrationState; scope: SyncS
   timer.mark('list');
 
   await ensureCollectionKeysMigrated();
-  const isRow = (k: string): boolean => k.startsWith(SCRIPT_PREFIX) || k.startsWith(COLLECTION_PREFIX);
-  const rows = (await sharedRows(isRow)) ?? await scanStorageRows('registration record', isRow);
+  const all = (await sharedRows(isStructuralKey)) ?? await scanStorageRows('registration record', isStructuralKey);
+  const now = new Map<string, string>();
+  for (const [key, row] of Object.entries(all)) {
+    if (key.startsWith(SCRIPT_PREFIX)) now.set(key, scriptFingerprint(row as ScriptMeta));
+  }
+  for (const [id, row] of listedCollectionRows(all)) now.set(COLLECTION_PREFIX + id, collectionFingerprint(row));
   const kept = new Map(record.fingerprints);
   const scriptIds = new Set<string>();
   const collectionIds = new Set<string>();
@@ -2509,13 +2524,8 @@ async function restoreRecord(): Promise<{ state: RegistrationState; scope: SyncS
     if (key.startsWith(SCRIPT_PREFIX)) scriptIds.add(key.slice(SCRIPT_PREFIX.length));
     else collectionIds.add(key.slice(COLLECTION_PREFIX.length));
   };
-  for (const [key, row] of Object.entries(rows)) {
-    const now = key.startsWith(SCRIPT_PREFIX)
-      ? scriptFingerprint(row as ScriptMeta)
-      : collectionFingerprint(row as StoredCollection);
-    if (kept.get(key) !== now) changed(key);
-  }
-  for (const key of kept.keys()) if (!(key in rows)) changed(key);
+  for (const [key, fingerprint] of now) if (kept.get(key) !== fingerprint) changed(key);
+  for (const key of kept.keys()) if (!now.has(key)) changed(key);
   timer.mark('compare');
   timer.note(`taken; ${scriptIds.size} script(s) and ${collectionIds.size} collection(s) changed`);
   timer.done();
@@ -2571,6 +2581,7 @@ async function runSync(scope: SyncScope | undefined): Promise<void> {
     const numbers = (await beforeSync?.()) ?? null;
     await ensureWorldConfigured();
     scriptsOn = await readScriptsOn();
+    listedCollections = await readListedCollections();
     // A worker's first sync: the last worker's record, if this one can
     // take it, stands in for a full reconcile.
     if (!syncState && mayRestoreRecord) {
@@ -2585,6 +2596,7 @@ async function runSync(scope: SyncScope | undefined): Promise<void> {
         // Its fingerprints were compared through the switch as read
         // now, so the collections it changed are in its scope.
         syncedScriptsOn = scriptsOn;
+        syncedListed = listedCollections;
       }
     }
     // The global switch turned over since the last sync: every
@@ -2592,6 +2604,14 @@ async function runSync(scope: SyncScope | undefined): Promise<void> {
     // this doesn't depend on that report arriving first.
     if (scope && state && syncedScriptsOn !== null && syncedScriptsOn !== scriptsOn) {
       scope = mergeScopes(scope, { scriptIds: [], collectionIds: [...state.collections.keys()] });
+    }
+    // Likewise a collection that joined or left the index, whose own row
+    // may not have changed.
+    if (scope && state && syncedListed !== null) {
+      const before = syncedListed;
+      const moved = [...new Set([...before, ...listedCollections])]
+        .filter((id) => before.has(id) !== listedCollections.has(id));
+      if (moved.length > 0) scope = mergeScopes(scope, { scriptIds: [], collectionIds: moved });
     }
     // A scope is only actionable against a record of what we last left
     // registered. Without one — a fresh service worker, or a sync that
@@ -2608,6 +2628,7 @@ async function runSync(scope: SyncScope | undefined): Promise<void> {
       recordUnsaved = true;
     }
     syncedScriptsOn = scriptsOn;
+    syncedListed = listedCollections;
     // Saved when this sync changed something (`applyPlan` marks the
     // record stale first), built it afresh, or an earlier one did.
     if (generation !== stateGeneration) {
@@ -2716,7 +2737,7 @@ async function runFullSync(assigned: ReadonlyMap<string, number> | null): Promis
     collections,
     fingerprints: new Map([
       ...scripts.map((s) => [SCRIPT_PREFIX + s.id, scriptFingerprint(s)] as const),
-      ...[...collections.values()].map((c) => [COLLECTION_PREFIX + c.id, collectionFingerprint(c)] as const),
+      ...[...collections].map(([id, c]) => [COLLECTION_PREFIX + id, collectionFingerprint(c)] as const),
     ]),
   };
 }
@@ -2766,11 +2787,11 @@ async function runIncrementalSync(
       relativePath: row.relativePath, collectionId: row.collectionId,
     });
   }
-  // A script can name a collection this record has never seen: a
-  // collection row is reported only when its enabled flag moves or it
-  // goes away, so its arrival — which is what an added collection is —
-  // reaches us as the scripts under it. Fetch what's missing rather
-  // than calling those scripts ineligible.
+  // A script can name a collection this record has never seen, since a
+  // new collection's row isn't reported: it reaches us as the scripts
+  // under it. (A row is reported when its enabled flag moves, when it
+  // goes away, and when the index lists or drops one with scripts.)
+  // Fetch what's missing rather than calling those scripts ineligible.
   const unseen = [...new Set(scripts.map((s) => s.collectionId))]
     .filter((id) => !state.collections.has(id));
   if (unseen.length > 0) {

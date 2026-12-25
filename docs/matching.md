@@ -185,6 +185,9 @@ compose: turning the collection off blanks the count for every script
 under it, but each script's individual choice is preserved so flipping
 the collection back on restores the prior state.
 
+A collection that the collection index doesn't list takes part in no
+matching ([storage.md](storage.md#collections-missing-from-the-index)).
+
 ## In-memory match index
 
 `src/extension/match-index.ts` keeps an in-memory `Map<scriptId, MatchedScript>`
@@ -195,11 +198,12 @@ of every injectable script so the background SW never hits
 Lifecycle:
 
 - **Startup**: `ensureLoaded()` reads all `script:*` and `collection:*`
-  rows once, populates the cache, and records which collections are
-  disabled.
+  rows and the collection index once, populates the cache, and records
+  which collections are listed and which are disabled.
 - **Updates**: `installStorageListener()` registers a
   `chrome.storage.onChanged` listener that mutates the cache in place
-  on every `set`/`remove` of a `script:*` or `collection:*` key. `ok`
+  on every `set`/`remove` of a `script:*` or `collection:*` key, or of
+  the index. `ok`
   scripts are kept; `error` entries get evicted. The per-script
   `enabled` flag is checked in `findMatchesForUrl`, not at cache
   build. Collection changes

@@ -57,3 +57,12 @@ test('a new copy is kept off by an active copy elsewhere or a ticked one in its 
   // A ticked copy in another disabled collection, and a run's copy, don't count.
   assert.deepEqual(copiesThatKeepOff(own, [own, copy('d', 'off2', OFF2), copy('r', 'run', RUN)]), []);
 });
+
+test('a copy with no listed collection is never a rival, and turns nothing off', () => {
+  const hidden = copy('h', 'gone', undefined);
+  const own = copy('a', 'on', ON);
+  assert.deepEqual(copiesThatKeepOff(own, [own, hidden]), []);
+  assert.deepEqual(copiesToTurnOff(own, [own, hidden]), []);
+  assert.deepEqual(copiesToTurnOff(hidden, [own, hidden]), []);
+  assert.deepEqual(copiesToTurnOffFromVersions(hidden, [own, hidden]), []);
+});

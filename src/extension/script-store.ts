@@ -155,7 +155,8 @@ import {
 } from './concurrency.js';
 import { dlog } from '../debug-log.js';
 import {
-  COLLECTIONS_INDEX_KEY, COLLECTION_PREFIX, ENABLEMENT_TIMES_KEY, SCRIPT_PREFIX, collectionKey, scriptKey,
+  COLLECTIONS_INDEX_KEY, ENABLEMENT_TIMES_KEY, PENDING_REMOVALS_KEY, SCRIPT_PREFIX, collectionKey, isStructuralKey,
+  listedCollectionRows, scriptKey,
 } from './structural-keys.js';
 import { startPhaseTimer, storageSize, timePhase, formatMs, timingNow, type PhaseTimer } from '../phase-timing.js';
 import {
@@ -1084,10 +1085,15 @@ const FIRST_RUN_DONE_KEY = 'firstRunComplete';
 // upgrade would read as a wiped profile: every collection gone, every
 // script unregistered. Rewrite the rows once, on the first storage read
 // in each JS context, and drop the old keys.
+//
+// Not temporary: in the worker the same wait also covers finishing an
+// interrupted removal (`prepareRows`).
 const LEGACY_INDEX_KEY = 'sources';
 const LEGACY_COLLECTION_PREFIX = 'source:';
 
 let migrationPromise: Promise<void> | null = null;
+// Whether this worker has finished the removals an earlier one left.
+let removalsFinished = false;
 
 // Idempotent, memoized per context. Awaited by every read path in this
 // module, and exported for the two SW modules that read the structural
@@ -1099,7 +1105,7 @@ let migrationPromise: Promise<void> | null = null;
 // Only the worker writes (docs/worker-writes.md): a page that finds the
 // old rows asks it to move them, and waits.
 export function ensureCollectionKeysMigrated(): Promise<void> {
-  const migrate = isPageContext() ? migrateViaWorker : () => asMigration(migrateLegacyCollectionKeys);
+  const migrate = isPageContext() ? migrateViaWorker : () => asMigration(prepareRows);
   migrationPromise ??= migrate().catch((err: unknown) => {
     // Never let a failed migration wedge every read behind it: clear the
     // memo so the next reader retries, and leave the old rows in place.
@@ -1109,7 +1115,8 @@ export function ensureCollectionKeysMigrated(): Promise<void> {
   return migrationPromise;
 }
 
-// Forget that this context has already checked. Only for the test
+// Forget that this context has already checked, for old rows and for an
+// interrupted removal. Only for the test
 // surface's `resetAllState`, which wipes storage — the memo describes a
 // profile that no longer exists, and a test seeding pre-rename rows
 // afterwards would otherwise never see them migrated.
@@ -1119,6 +1126,7 @@ export function ensureCollectionKeysMigrated(): Promise<void> {
 // A test that seeds pre-rename rows has to open the page afterwards.
 export function resetCollectionKeyMigrationForTests(): void {
   migrationPromise = null;
+  removalsFinished = false;
 }
 
 async function migrateViaWorker(): Promise<void> {
@@ -1143,6 +1151,20 @@ export async function migrateCollectionKeysForPage(): Promise<void> {
     await ensureCollectionKeysMigrated();
   }
   if (await hasLegacyRows()) throw new Error('Internal error: Could not move the collections to their current storage keys');
+}
+
+// What the worker does before its first read of the rows. A removal that
+// was cut short is finished here, so nothing sees its rows.
+async function prepareRows(): Promise<void> {
+  if (!removalsFinished) {
+    try {
+      await finishRemovals();
+      removalsFinished = true;
+    } catch (err) {
+      console.info(`[SourceMonkey] could not finish an interrupted removal: ${describeError(err)}`);
+    }
+  }
+  await migrateLegacyCollectionKeys();
 }
 
 async function migrateLegacyCollectionKeys(): Promise<void> {
@@ -1829,6 +1851,9 @@ export async function writeRunScript(args: RunScriptArgs): Promise<WriteRunScrip
   // reads from disk goes.
   const hasFiles = files !== undefined && Object.keys(files).length > 0;
   const source: ScratchSource | undefined = args.source ? { fileUrl: args.source, given: name } : undefined;
+  // An unfinished removal of this script would delete the text written
+  // here, whose key is the same.
+  await mutate(finishRemovals);
   await writeLocal({
     [scratchTextKey(url)]: args.text,
     ...(hasFiles ? { [scratchFilesKey(url)]: files } : {}),
@@ -2504,11 +2529,10 @@ async function addScriptToContainer(
 // it. Re-read under the lock rather than replayed from the seed: another
 // tab can have installed into, or removed, the same container since.
 //
-// Every write here makes storage smaller — a `remove`, or a `set` of a
-// row with one id fewer — which Chrome accepts on a full quota, so this
-// works in exactly the state that made it necessary. Best effort all the
-// same: the caller is already reporting a failure, and a rollback that
-// can't land must not replace that report with its own.
+// This works on a full quota, exactly the state that made it necessary:
+// see `removeRows`. Best effort all the same: the caller is already
+// reporting a failure, and a rollback that can't land must not replace
+// that report with its own.
 async function unseedScript(
   scriptId: string,
   containerId: string,
@@ -2530,12 +2554,7 @@ async function unseedScript(
           toSet[collectionKey(containerId)] = { ...container, scriptIds: remaining };
         }
       }
-      // The `set` first: it is the only step Chrome can refuse, so if
-      // it does, nothing has changed. A `remove` can't be refused, so
-      // the pair only splits if the worker dies between them — leaving
-      // an unlisted row, which `reconcileScriptMembership` re-lists.
-      if (Object.keys(toSet).length > 0) await writeLocal(toSet);
-      await removeLocal(toRemove);
+      await removeRows(toRemove, toSet);
       if (dropContainer) await setRefreshError(containerId, null);
     });
   } catch (err) {
@@ -2881,8 +2900,7 @@ export async function removeCollection(id: string): Promise<void> {
       ...scriptIds.map(connectGrantsKey),
       ...await unreferencedScratchKeys(removed),
     ];
-    await writeLocal({ [COLLECTIONS_INDEX_KEY]: next, ...await withoutTimes(scriptIds) });
-    await removeLocal(removeKeys);
+    await removeRows(removeKeys, { [COLLECTIONS_INDEX_KEY]: next, ...await withoutTimes(scriptIds) });
     return next;
   });
   // Session-storage bookkeeping, so a removed collection can't leave a
@@ -2928,10 +2946,9 @@ export async function removeScript(id: string): Promise<void> {
         toSet[collectionKey(collection.id)] = { ...collection, scriptIds: nextIds };
       }
     }
-    if (Object.keys(toSet).length > 0) await writeLocal(toSet);
-    await removeLocal([
-      scriptKey(id), connectGrantsKey(id), ...await unreferencedScratchKeys([script]),
-    ]);
+    await removeRows(
+      [scriptKey(id), connectGrantsKey(id), ...await unreferencedScratchKeys([script])], toSet,
+    );
   });
   // After the write, not inside it: the local write is the one that has
   // to be atomic, and a failure here must not undo a removal that
@@ -2985,25 +3002,12 @@ async function unreferencedScratchKeys(removed: readonly ScriptMeta[]): Promise<
 async function scanMembershipRows(): Promise<{
   collections: StoredCollection[]; scripts: ScriptMeta[];
 }> {
-  const all = await allCachedRows() ?? await scanStorageRows('membership reconcile', (k) =>
-    k === COLLECTIONS_INDEX_KEY || k.startsWith(COLLECTION_PREFIX) || k.startsWith(SCRIPT_PREFIX));
-  // Out of the scan rather than a second read, so the index and the rows
-  // it filters are one snapshot. `ensureCollectionKeysMigrated` already
-  // ran, so this is the post-rename spelling.
-  const index = all[COLLECTIONS_INDEX_KEY];
-  const indexed = new Set(Array.isArray(index) ? index as string[] : []);
-  const collections: StoredCollection[] = [];
-  const scripts: ScriptMeta[] = [];
-  for (const [key, value] of Object.entries(all)) {
-    if (key.startsWith(COLLECTION_PREFIX)) {
-      if (indexed.has(key.slice(COLLECTION_PREFIX.length))) {
-        collections.push(value as StoredCollection);
-      }
-    } else if (key.startsWith(SCRIPT_PREFIX)) {
-      scripts.push(value as ScriptMeta);
-    }
-  }
-  return { collections, scripts };
+  // One scan, so the index and the rows it filters are one snapshot.
+  // `ensureCollectionKeysMigrated` already ran, so this is the
+  // post-rename spelling.
+  const all = await allCachedRows() ?? await scanStorageRows('membership reconcile', isStructuralKey);
+  const scripts = Object.entries(all).filter(([key]) => key.startsWith(SCRIPT_PREFIX)).map(([, row]) => row as ScriptMeta);
+  return { collections: [...listedCollectionRows(all).values()], scripts };
 }
 
 //
@@ -3032,6 +3036,8 @@ async function scanMembershipRows(): Promise<{
 // worse than leaving an inert row.
 export async function reconcileScriptMembership(): Promise<number> {
   await ensureCollectionKeysMigrated();
+  // A script whose removal failed part way would be listed again below.
+  await mutate(finishRemovals);
   const rows = await scanMembershipRows();
 
   // {script id → the collections currently listing it}. Built over
@@ -3254,7 +3260,9 @@ export async function refreshCollection(
       // Re-read inside the lock so a concurrent setCollectionEnabled
       // (or displayName backfill) that landed during the scan isn't
       // reverted — we only own lastRefreshedAt + scanError here.
-      const curCollection = await getRaw<StoredCollection>(collectionKey(id)) ?? collection;
+      const curCollection = await getRaw<StoredCollection>(collectionKey(id));
+      // Removed during the scan: writing it would bring the row back.
+      if (!curCollection) return null;
       const nextCollection: StoredCollection = {
         ...curCollection,
         lastRefreshedAt: now,
@@ -3472,9 +3480,10 @@ export async function refreshCollection(
       if (collectionWriteFailure !== null) {
         throw translateStorageError(new Error(collectionWriteFailure));
       }
-      await writeLocal(toSet);
       if (droppedIds.length > 0) {
-        await removeLocal([...droppedIds.map(scriptKey), ...droppedIds.map(connectGrantsKey)]);
+        await removeRows([...droppedIds.map(scriptKey), ...droppedIds.map(connectGrantsKey)], toSet);
+      } else {
+        await writeLocal(toSet);
       }
 
       return { collection: nextCollection, scripts: finalScripts, droppedIds };
@@ -3536,12 +3545,8 @@ async function settleNewCopies(
     .map((sid) => got[scriptKey(sid)] as ScriptMeta | undefined)
     .filter((r): r is ScriptMeta => r !== undefined && r.collectionId !== collection.id);
   const collIds = [...new Set(others.map((r) => r.collectionId))];
-  const gotColls = await getMany(collIds.map(collectionKey));
-  const collections = new Map<string, StoredCollection>([[collection.id, collection]]);
-  for (const cid of collIds) {
-    const c = gotColls[collectionKey(cid)] as StoredCollection | undefined;
-    if (c) collections.set(cid, c);
-  }
+  const gotColls = await getMany([...collIds.map(collectionKey), COLLECTIONS_INDEX_KEY]);
+  const collections = listedCollectionRows(gotColls).set(collection.id, collection);
   const counts = (c: StoredCollection | undefined) => !c || !isSmDevCollection(c.path);
   const withCollection = (row: ScriptMeta) => ({ script: row, collection: collections.get(row.collectionId) });
   const isActive = (row: ScriptMeta) => isActiveCopy(withCollection(row));
@@ -4441,12 +4446,51 @@ async function removeLocal(keys: string | string[]): Promise<void> {
   await chrome.storage.local.remove(keys);
 }
 
+// Deletes `keys`, writing `toSet` (what no longer names them: the index,
+// a collection's `scriptIds`) first. Chrome applies one `set` or one
+// `remove` whole or not at all, but can't do both at once. So the `set`
+// also records the keys, and if the `remove` never happens,
+// `finishRemovals` does it. Call inside `mutate`.
+async function removeRows(keys: readonly string[], toSet: Record<string, unknown>): Promise<void> {
+  // Before this record replaces an earlier one.
+  await finishRemovals();
+  try {
+    await writeLocal({ ...toSet, [PENDING_REMOVALS_KEY]: keys });
+  } catch (err) {
+    if (!isStorageFullError(err)) throw err;
+    // No room for the record. Removing is what frees space, so it goes
+    // ahead without one.
+    if (Object.keys(toSet).length > 0) await writeLocal(toSet);
+  }
+  await removeLocal([...keys, PENDING_REMOVALS_KEY]);
+}
+
+// Deletes the rows of a removal that stopped after its first write, and
+// clears the scripts' values and logs. Not through `removeLocal`: the
+// first read in each worker waits for this, and `removeLocal` would wait
+// for that read.
+async function finishRemovals(): Promise<void> {
+  const stored = (await chrome.storage.local.get(PENDING_REMOVALS_KEY))[PENDING_REMOVALS_KEY];
+  const keys = Array.isArray(stored) ? stored as string[] : [];
+  if (keys.length === 0) return;
+  assertWorkerContext('write storage');
+  await chrome.storage.local.remove([...keys, PENDING_REMOVALS_KEY]);
+  console.info(`[SourceMonkey] finished an interrupted removal: ${keys.length} row(s)`);
+  // Not awaited, for the same reason. It never throws.
+  void forgetRemovedScripts(keys.filter((k) => k.startsWith(SCRIPT_PREFIX)).map((k) => k.slice(SCRIPT_PREFIX.length)));
+}
+
 // Chrome's error rides along as `cause` for DevTools; `describeError`
 // reads only `.message`, so it never reaches a user-facing string.
 function translateStorageError(err: unknown): unknown {
   return CHROME_QUOTA_REJECTION.test(describeError(err))
     ? new Error(storageFullMessage(), { cause: err })
     : err;
+}
+
+// Whether `err`, from `writeLocal`, is the one for storage being full.
+function isStorageFullError(err: unknown): boolean {
+  return err instanceof Error && err.cause !== undefined && CHROME_QUOTA_REJECTION.test(describeError(err.cause));
 }
 
 // Flip a collection's enabled flag. The match-index listens for
@@ -4622,13 +4666,13 @@ export async function writeEnablementFrom(
       .map((id) => got[scriptKey(id)] as ScriptMeta | undefined)
       .filter((s): s is ScriptMeta => s != null);
     const collIds = [...new Set([...(scope.collectionIds ?? []), ...scripts.map((s) => s.collectionId)])];
-    const colls = await getRows(collIds.map(collectionKey));
+    const colls = await getRows([...collIds.map(collectionKey), COLLECTIONS_INDEX_KEY]);
     t.mark('re-read', () => storageSize({ ...got, ...colls }));
     const w = plan({
       scripts,
-      collections: collIds
-        .map((id) => colls[collectionKey(id)] as StoredCollection | undefined)
-        .filter((c): c is StoredCollection => c != null),
+      // Listed ones only: a copy in another doesn't run, so it isn't a
+      // rival (copy-rivals.ts).
+      collections: [...listedCollectionRows(colls).values()],
       times: (got[ENABLEMENT_TIMES_KEY] as EnablementTimesMap | undefined) ?? {},
     });
     t.mark('plan');

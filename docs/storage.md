@@ -39,6 +39,7 @@ Key spaces in `chrome.storage.local`:
 | `"importInfo:<url>"` | `ImportInfo` | Where an imported script came from: the manager, when, the file's id for it, and its old location (see [import.md](import.md#imported-scripts)). |
 | `"scriptNumbers"`      | `StickyNumbers`     | Each script's number, and the removed scripts' numbers held back from reuse (see [Sticky numbers](#sticky-numbers)). |
 | `"connectGrants:<scid>"` | `ConnectGrants` | The hosts the user allowed (or "all sites") or denied a script's `GM_xmlhttpRequest` beyond its `@connect` rules (see [connect-permissions.md](connect-permissions.md)). Removed with the script. |
+| `"pendingRemovals"`    | `string[]` | The keys a removal has yet to delete; absent otherwise (see [Removals](#removals)). |
 | `"enablementTimes"`    | `Record<scid, EnablementTimes>` | When each script last became active and went inactive (see [script-enablement.md](script-enablement.md#active-times)). One key, not fields on the rows, so a collection toggle doesn't rewrite every row. |
 | `"collectionNumbers"`  | `StickyNumbers`     | Each collection's number, and the removed collections' numbers held back from reuse (see [Sticky numbers](#sticky-numbers)). |
 | `"history:<n>"`        | `HistoryEntry[]`    | About 100 entries of the change history (see [change-history.md](change-history.md#storage)). |
@@ -1160,9 +1161,7 @@ content, no header) before the refresh that loads it — see
 - **Unlike `addCollection`**, whose seeded collection row stays with a
   refresh-error message and a Refresh button (above): an empty
   collection is a valid state, a content-less script row is not.
-- **Works on a full quota**: every write in the rollback shrinks
-  storage, which Chrome accepts. The `set` (the only refusable step)
-  goes first, so a refused rollback changes nothing.
+- **Works on a full quota**, as every [removal](#removals) does.
 
 ### Scan failure: leave scripts untouched
 
@@ -1403,6 +1402,57 @@ means to represent. Two kinds:
   `removeCollection` drops both together, so it shouldn't arise, and
   there is nowhere to put such a row back. (`script-identity.md` calls
   that shape an orphan too — same word, different failure.)
+
+### Collections missing from the index
+
+**The `"collections"` index is the source of truth for which collections
+exist.** The collections page shows those, and everything else follows it.
+A collection row the index doesn't list is ignored, and left in storage.
+
+- **Its scripts don't run.** The registration sync and the match index
+  leave it out, and a manual run refuses it.
+- **They don't count as active copies**, so one can't keep a visible copy
+  of the same script off ([script-enablement.md](script-enablement.md)).
+- **The sync and the match index follow the index**, so a collection that
+  joins or leaves it is synced even when its own row didn't change.
+- **Reading them:** `getCollections` returns only listed collections. Code
+  that has already read the rows filters them with `listedCollectionRows`
+  (`structural-keys.ts`).
+  - `tests/unit/structural-keys.test.mjs` fails when a module scans for
+    collection rows by key prefix, apart from the ones it names with a
+    reason. It doesn't catch reads of one collection by id.
+- **Normal writes don't leave one.** Adding a collection writes its row
+  and its index entry in one `set`, and an interrupted removal is finished
+  later (below, with one exception for full storage).
+
+### Removals
+
+Chrome applies one `storage.local` `set` or `remove` whole or not at all
+(it is one LevelDB batch), but no call does both. So removing a collection
+or a script, or dropping a script in a refresh, takes two (`removeRows`):
+
+1. A `set` takes it out of the index or the collection's `scriptIds`, and
+   records the keys to delete in `"pendingRemovals"`.
+2. A `remove` deletes those rows and the record.
+
+If the worker stops or the `remove` fails in between, `finishRemovals`
+deletes what the record lists, with the scripts' values and logs. It runs:
+
+- in each new worker, before its first read of the rows
+  (`ensureCollectionKeysMigrated`)
+- before the membership repair, which would otherwise list a leftover
+  script again
+- before the next removal, whose record replaces this one
+- before sm-dev writes a script, which can reuse a `scratch:` key that the
+  record lists
+
+Limits:
+
+- **When storage is too full for the record**, the removal goes ahead
+  without one, since removing is what frees space. If that removal is
+  interrupted, its rows stay.
+- **Values are wiped after the rows**, so a worker that stops between those
+  leaves `gmval:` rows, which the storage debug page can delete.
 
 ## First run
 

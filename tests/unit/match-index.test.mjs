@@ -20,7 +20,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { onlyAnnotationsChanged } from '../../dist/extension/match-index.js';
+import {
+  ensureLoaded, findMatchesForUrl, installStorageListener, onCacheChanged, onlyAnnotationsChanged,
+} from '../../dist/extension/match-index.js';
 
 const ROW = {
   id: 'a',
@@ -138,4 +140,39 @@ test('a creation or deletion is never probe-only', () => {
   assert.equal(onlyAnnotationsChanged(undefined, ROW), false);
   assert.equal(onlyAnnotationsChanged(ROW, undefined), false);
   assert.equal(onlyAnnotationsChanged(undefined, undefined), false);
+});
+
+test('only listed collections match, and one listed later keeps its switch', async () => {
+  const script = (id, collectionId) => ({ ...ROW, id, collectionId });
+  const rows = {
+    collections: ['c'],
+    'collection:c': { id: 'c', enabled: true },
+    'collection:on': { id: 'on', enabled: true },
+    'collection:off': { id: 'off', enabled: false },
+    'script:a': script('a', 'c'),
+    'script:b': script('b', 'on'),
+    'script:d': script('d', 'off'),
+  };
+  let changed;
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (keys) => Object.fromEntries((keys == null ? Object.keys(rows) : [keys].flat())
+          .filter((k) => k in rows).map((k) => [k, rows[k]])),
+        getKeys: async () => Object.keys(rows),
+      },
+      onChanged: { addListener: (fn) => { changed = fn; } },
+    },
+  };
+  installStorageListener();
+  await ensureLoaded();
+  const matches = () => findMatchesForUrl('https://e.com/x').map((m) => m.id).sort();
+  const reported = [];
+  onCacheChanged((c) => reported.push(...c.collectionIds));
+  assert.deepEqual(matches(), ['a']);
+  changed({ collections: { oldValue: ['c'], newValue: ['c', 'on', 'off', 'empty'] } }, 'local');
+  assert.deepEqual(matches(), ['a', 'b'], 'the disabled one stays off');
+  assert.deepEqual(reported.sort(), ['off', 'on'], 'only collections with scripts are reported');
+  changed({ collections: { oldValue: [], newValue: ['on'] } }, 'local');
+  assert.deepEqual(matches(), ['b']);
 });

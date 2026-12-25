@@ -93,7 +93,7 @@ export function copyFacts(
 ): CopyFacts {
   return {
     enabled: isScriptEnabled(script),
-    collectionOn: collection ? isCollectionEnabled(collection) : true,
+    collectionOn: collection ? isCollectionEnabled(collection) : false,
     collectionName: collection ? effectiveDisplayName(collection) : '',
     activeSince: times?.activeSince,
     inactiveSince: times?.inactiveSince,
@@ -256,7 +256,7 @@ function restoredFor(
       if (
         !isScriptEnabled(r.script)
         && snap.times[r.script.id]?.inactiveSince === activeSince
-        && (r.collection ? isCollectionEnabled(r.collection) : true)
+        && r.collection && isCollectionEnabled(r.collection)
         && !inRunCollection(r)
       ) on.add(r.script.id);
     }

@@ -18,6 +18,7 @@
 // taken the snapshot the mutation has to survive.
 
 import { test, expect } from '../fixtures/extension';
+import { ScriptsDir } from '../fixtures/scripts-dir';
 import { UserscriptServer, userscriptText } from '../fixtures/userscript-server';
 
 test.describe('collection membership', () => {
@@ -185,5 +186,38 @@ test.describe('collection membership', () => {
 
     expect((await sm.getCollectionWithScripts(other.id))!.collection.scriptIds).toEqual([]);
     expect((await sm.getCollectionWithScripts(mine.id))!.collection.scriptIds).toContain(scriptId);
+  });
+
+  // The collections page doesn't show one, so nothing would show what runs.
+  test('a collection missing from the index runs nothing', async ({ extensionContext, fixtureServer, sm }) => {
+    const dir = ScriptsDir.create();
+    try {
+      dir.write({
+        relativePath: 'late.user.js',
+        meta: { name: 'Late', match: [`${fixtureServer.baseUrl}/*`] },
+        body: `document.title = 'late ran';`,
+      });
+      const { id } = (await sm.addCollection(dir.path))!;
+      await sm.syncNow();
+      const url = `${fixtureServer.baseUrl}/target.html`;
+      const page = await extensionContext.newPage();
+      await page.goto(url);
+      await expect(page).toHaveTitle('late ran');
+
+      await sm.seedStorage({ collections: [] });
+      await expect.poll(() => sm.matchesFor(url)).toEqual([]);
+      await sm.syncNow();
+      await page.reload();
+      await expect(page).toHaveTitle('target');
+
+      await sm.seedStorage({ collections: [id] });
+      await expect.poll(async () => (await sm.matchesFor(url)).length).toBe(1);
+      await sm.syncNow();
+      await page.reload();
+      await expect(page).toHaveTitle('late ran');
+      await page.close();
+    } finally {
+      dir.cleanup();
+    }
   });
 });

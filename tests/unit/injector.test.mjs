@@ -2443,6 +2443,12 @@ function seedStore(scriptId, { matches = ['https://e/*'], grants = [], injectInt
     ?? { id: 'src-1', path: '/tmp/x', enabled: true, scriptIds: [] };
   if (!collection.scriptIds.includes(scriptId)) collection.scriptIds.push(scriptId);
   localStore.set('collection:src-1', collection);
+  listCollection('src-1');
+}
+
+function listCollection(id) {
+  const index = localStore.get('collections') ?? [];
+  if (!index.includes(id)) localStore.set('collections', [...index, id]);
 }
 
 test('retryRejectedRegistrations: rate-limits automatic retries, not clicks', async () => {
@@ -2802,6 +2808,7 @@ test('syncRegistrations: the global switch off unregisters all collections\' scr
   seedStore('b');
   localStore.set('script:b', { ...localStore.get('script:b'), collectionId: 'dev-1' });
   localStore.set('collection:dev-1', { id: 'dev-1', path: 'container:sm-dev:run1', enabled: true, scriptIds: ['b'] });
+  listCollection('dev-1');
   const chrome_ = fakeRegistrationSet();
   await syncRegistrations();
   assert.deepEqual(chrome_.ids(), ['a', 'b', BRIDGE_SCRIPT_ID].sort());
@@ -2816,6 +2823,51 @@ test('syncRegistrations: the global switch off unregisters all collections\' scr
   localStore.delete('smScriptsOn');
   await syncRegistrations({ scriptIds: [], collectionIds: [] });
   assert.deepEqual(chrome_.ids(), ['a', 'b', BRIDGE_SCRIPT_ID].sort());
+});
+
+test('syncRegistrations: a collection the index does not list registers nothing', async (t) => {
+  t.after(resetUserScriptStubs);
+  sessionStore.clear();
+  localStore.clear();
+  forgetRegistrationState();
+  seedStore('a');
+  localStore.set('collections', []);
+  const chrome_ = fakeRegistrationSet();
+  await syncRegistrations();
+  assert.deepEqual(chrome_.ids(), [], 'not on a full sync');
+  await syncRegistrations({ scriptIds: ['a'], collectionIds: [] });
+  assert.deepEqual(chrome_.ids(), [], 'nor when its script changes');
+
+  // Listed, then not: a sync with no rows named sees it move.
+  localStore.set('collections', ['src-1']);
+  await syncRegistrations({ scriptIds: [], collectionIds: [] });
+  assert.deepEqual(chrome_.ids(), ['a', BRIDGE_SCRIPT_ID].sort());
+  localStore.set('collections', []);
+  await syncRegistrations({ scriptIds: [], collectionIds: [] });
+  assert.deepEqual(chrome_.ids(), []);
+
+  // A row under another key can't stand in for a listed collection.
+  localStore.set('collections', ['src-1']);
+  localStore.set('collection:src-1', { ...localStore.get('collection:src-1'), enabled: false });
+  localStore.set('collection:x', { ...localStore.get('collection:src-1'), enabled: true });
+  forgetRegistrationState();
+  await syncRegistrations();
+  assert.deepEqual(chrome_.ids(), []);
+});
+
+test('syncRegistrations: a new worker\'s record catches a collection unlisted while no worker ran', async (t) => {
+  t.after(resetUserScriptStubs);
+  sessionStore.clear();
+  localStore.clear();
+  forgetRegistrationState();
+  seedStore('a');
+  const chrome_ = fakeRegistrationSet();
+  await syncRegistrations();
+  await forgetRegistrationStateAsNewWorkerForTests();
+  localStore.set('collections', []);
+  await syncRegistrations();
+  assert.equal(lastSyncKindForTests(), 'incremental', 'the record was taken');
+  assert.deepEqual(chrome_.ids(), []);
 });
 
 test('syncRegistrations: a new worker\'s record catches a global switch flipped while no worker ran', async (t) => {
