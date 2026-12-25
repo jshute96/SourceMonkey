@@ -166,7 +166,7 @@ import {
   isFileSchemeAccessAllowed,
   renderFileAccessBanner,
 } from './file-access.js';
-import { probeUserScriptsApi, USER_SCRIPTS_OFF_HEADING, userScriptsFixLine } from './user-scripts-access.js';
+import { onReturnToPage, probeUserScriptsApi, renderUserScriptsBanner } from './user-scripts-access.js';
 import { readScriptsOn, SCRIPTS_ON_KEY } from './scripts-switch.js';
 import {
   POPUP_PILL_CLICK_HINT, SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE,
@@ -3679,53 +3679,15 @@ async function syncUserScriptsBanner(): Promise<void> {
 
 // Recheck when the person comes back, so the banner goes away once
 // they've turned the toggle on in the extension settings, without a
-// reload. Coming back to this tab fires `visibilitychange`; coming back
-// to this window from another one fires only `focus`. Both run one
-// recheck, since a return can fire both.
+// reload.
 //
 // Not before the first render is done: it draws the banners in order,
 // and a recheck finishing in the middle would put this one first.
-let recheckOnReturn: ReturnType<typeof setTimeout> | null = null;
-function recheckUserScriptsWhenBack(): void {
-  if (recheckOnReturn !== null) return;
-  recheckOnReturn = setTimeout(() => {
-    recheckOnReturn = null;
-    initialRenderDone.then(syncUserScriptsBanner).catch((err) => {
-      console.info('[SourceMonkey] user scripts recheck failed', describeError(err));
-    });
-  }, 50);
-}
-window.addEventListener('focus', recheckUserScriptsWhenBack);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') recheckUserScriptsWhenBack();
+onReturnToPage(() => {
+  initialRenderDone.then(syncUserScriptsBanner).catch((err) => {
+    console.info('[SourceMonkey] user scripts recheck failed', describeError(err));
+  });
 });
-
-function renderUserScriptsBanner(error?: string): HTMLElement {
-  const div = document.createElement('div');
-  // Red: nothing runs until it's fixed. The popup's bar matches.
-  div.className = 'banner banner-error';
-
-  const heading = document.createElement('strong');
-  heading.textContent = USER_SCRIPTS_OFF_HEADING;
-  div.appendChild(heading);
-
-  // The raw API error, so a failure other than the toggle being off
-  // (a revoked permission, say) isn't masked by the toggle advice.
-  if (error) {
-    const detail = document.createElement('p');
-    detail.className = 'banner-detail';
-    // Only Chrome's own message is in code type.
-    const message = document.createElement('code');
-    message.textContent = error;
-    detail.append('Chrome reported: ', message);
-    div.appendChild(detail);
-  }
-
-  const fix = userScriptsFixLine('p');
-  div.appendChild(fix);
-
-  return div;
-}
 
 function makeMessage(className: string, text: string): HTMLElement {
   const p = document.createElement('p');

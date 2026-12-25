@@ -1,7 +1,7 @@
-// The global switch that turns script injection off, on the toolbar popup
-// and the collections page. It overrides the switch on each collection
-// and script without changing them, sm-dev's test collections included.
-// Manual scripts ignore it. Design: docs/script-enablement.md#the-global-switch.
+// The global switch that turns script injection off, on the toolbar popup,
+// the collections page and the install and update page. It overrides the
+// switch on each collection and script without changing them, sm-dev's test
+// collections included. Manual scripts ignore it. Design: docs/script-enablement.md#the-global-switch.
 
 import { assertWorkerContext } from '../run-context.js';
 

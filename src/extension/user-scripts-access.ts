@@ -1,5 +1,6 @@
 // The "Allow User Scripts" probe and the text that explains it being
-// off, shared by the collections page's banner and the popup's bar.
+// off, shared by the banner on the collections page and the install and
+// update page, and the popup's bar.
 //
 // The toggle lives on `chrome://extensions`. While it's off nothing
 // injects, though matching still works (the badge counts scripts).
@@ -37,4 +38,48 @@ export async function probeUserScriptsApi(): Promise<UserScriptsState> {
 // enable "Allow User Scripts" for SourceMonkey."
 export function userScriptsFixLine(tag: 'p' | 'span'): HTMLElement {
   return extensionSettingsFixLine(tag, 'Allow User Scripts');
+}
+
+// The banner for a page's body. `error` is the probe's.
+export function renderUserScriptsBanner(error?: string): HTMLElement {
+  const div = document.createElement('div');
+  // Red: nothing runs until it's fixed. The popup's bar matches.
+  div.className = 'banner banner-error';
+
+  const heading = document.createElement('strong');
+  heading.textContent = USER_SCRIPTS_OFF_HEADING;
+  div.appendChild(heading);
+
+  // The raw API error, so a failure other than the toggle being off
+  // (a revoked permission, say) isn't masked by the toggle advice.
+  if (error) {
+    const detail = document.createElement('p');
+    detail.className = 'banner-detail';
+    // Only Chrome's own message is in code type.
+    const message = document.createElement('code');
+    message.textContent = error;
+    detail.append('Chrome reported: ', message);
+    div.appendChild(detail);
+  }
+
+  div.appendChild(userScriptsFixLine('p'));
+  return div;
+}
+
+// Calls `recheck` when the person comes back to this page, perhaps from
+// changing the toggle. Coming back to this tab fires `visibilitychange`;
+// coming back to this window from another one fires only `focus`. Both
+// run one recheck, since a return can fire both.
+export function onReturnToPage(recheck: () => void): void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const schedule = (): void => {
+    timer ??= setTimeout(() => {
+      timer = null;
+      recheck();
+    }, 50);
+  };
+  window.addEventListener('focus', schedule);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') schedule();
+  });
 }

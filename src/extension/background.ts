@@ -37,7 +37,8 @@ import {
   writeScriptsOn,
   type MatchedScript,
 } from './match-index.js';
-import { pauseOnInstall, uninstallOnInstall, type PauseReason } from './install-pause.js';
+import { installPageFor, openPendingInstallPage, showInstallPage } from './install-page.js';
+import { ownInstallType, pauseOnInstall, uninstallOnInstall, type PauseReason } from './install-pause.js';
 import { readScriptsOn } from './scripts-switch.js';
 import { BRIDGE_DENIED, STORAGE_SUBSYSTEMS, type ApiSubsystem } from '../gm-api-catalog.js';
 import {
@@ -1282,12 +1283,14 @@ async function openCollectionsPage(windowId: number | null): Promise<void> {
   }
 }
 
-// First run: open the collections page so the user lands somewhere
-// useful instead of an empty toolbar. Its suggestion box offers
-// collections and scripts to install (suggestions.ts). Gated by the
-// persisted flag (not just the install reason) because
-// unpacked-extension reloads re-fire onInstalled with reason 'install';
-// without the flag check every dev reload would reopen the tab.
+// An install or an update opens the page about it (install-page.ts).
+//
+// An unpacked copy's first run opens the collections page instead. Its
+// suggestion box offers collections and scripts to install
+// (suggestions.ts). Gated by the persisted flag (not just the install
+// reason) because unpacked-extension reloads re-fire onInstalled with
+// reason 'install'; without the flag check every dev reload would reopen
+// the tab.
 chrome.runtime.onInstalled.addListener((details) => {
   console.log(`[SourceMonkey] onInstalled (reason=${details.reason})`);
   // First, so scripts stop as early as they can.
@@ -1317,10 +1320,25 @@ chrome.runtime.onInstalled.addListener((details) => {
     }
   })();
   if (details.reason === 'install' || details.reason === 'update') void markTabsLoadedBefore();
-  if (details.reason !== 'install') return;
   void (async () => {
     // Also waits for the pause, which reads the first-run flag set below.
     if (await uninstalled) return;
+    const installType = await ownInstallType();
+    const page = installPageFor({
+      reason: details.reason,
+      previousVersion: details.previousVersion,
+      version: chrome.runtime.getManifest().version,
+      installType,
+    });
+    if (page) {
+      try {
+        if (page === 'install') await markFirstRunComplete();
+      } finally {
+        await showInstallPage(page);
+      }
+      return;
+    }
+    if (details.reason !== 'install') return;
     if (await isFirstRunComplete()) {
       console.log(
         '[SourceMonkey] first run already complete (firstRunComplete=true); ' +
@@ -1337,8 +1355,14 @@ chrome.runtime.onInstalled.addListener((details) => {
     } catch (err) {
       console.info('[SourceMonkey] failed to open first-run collections page:', err);
     }
-  })();
+  })().catch((err: unknown) => {
+    console.info('[SourceMonkey] failed to open the page for this install or update:', describeError(err));
+  });
 });
+
+// The page may still be waiting for a window to open in.
+chrome.windows.onCreated.addListener(() => void openPendingInstallPage());
+chrome.runtime.onStartup.addListener(() => void openPendingInstallPage());
 
 // ---------- Pages open before the extension started ----------
 //

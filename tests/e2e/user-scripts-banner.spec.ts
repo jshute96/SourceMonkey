@@ -125,6 +125,47 @@ test.describe('user-scripts banner', () => {
     }
   });
 
+  test('the update page shows it only with scripts, and registers them once allowed; the install page never does', async ({
+    extensionContext, extensionId, getServiceWorker, sm,
+  }) => {
+    const dir = ScriptsDir.create();
+    const settings = await extensionContext.newPage();
+    const { flip, restore } = await openToggle(settings, extensionId);
+    try {
+      await flip();
+      const page = await extensionContext.newPage();
+      await page.goto(`chrome-extension://${extensionId}/welcome.html?updated`);
+      const banner = page.locator('#user-scripts-off');
+      await expect(page.locator('#script-count')).toHaveText('No scripts are installed.');
+      await expect(banner).toBeHidden();
+
+      dir.write({ relativePath: 'a.user.js', meta: { name: 'A', match: ['https://e.com/*'] }, body: 'void 0;' });
+      await sm.addCollection(dir.path);
+      await expect(banner).toContainText(BANNER);
+      const install = await extensionContext.newPage();
+      await install.goto(`chrome-extension://${extensionId}/welcome.html`);
+      await expect(install.locator('#script-count')).toHaveText('1 script in 1 collection.');
+      // Long enough for the check after the count.
+      await install.waitForTimeout(300);
+      await expect(install.locator('#user-scripts-off')).toBeHidden();
+      await install.close();
+      await expect(sm.syncNow()).rejects.toThrow('userScripts.getScripts');
+
+      await flip();
+      await returnToTab(page);
+      await expect(banner).toBeHidden();
+      const sw = await getServiceWorker();
+      await expect.poll(() => sw.evaluate(async () => (
+        (await chrome.userScripts.getScripts()).some((s) => s.js?.some((j) => j.code?.includes('void 0;')))
+      ))).toBe(true);
+      await page.close();
+    } finally {
+      await restore();
+      await settings.close();
+      dir.cleanup();
+    }
+  });
+
   test('a page loaded while disabled is red until they are enabled, then asks for a reload', async ({
     extensionContext, extensionId, fixtureServer, getServiceWorker, sm,
   }) => {

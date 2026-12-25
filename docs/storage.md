@@ -26,7 +26,8 @@ Key spaces in `chrome.storage.local`:
 | `"pathIcon:<pageUrl>"` | `SiteIconEntry`     | Per-page-URL favicon hit (deep-page HTML discovery; see [site-icons.md](site-icons.md)). |
 | `"siteIcon:<orig>"`    | `SiteIconEntry`     | Origin-level favicon fallback for an `https://host` (see [site-icons.md](site-icons.md)). |
 | `"iconUrl:<url>"`      | `SiteIconEntry`     | Cached `@icon`-declared icon, keyed by header URL (see [site-icons.md](site-icons.md)). |
-| `"firstRunComplete"`   | `boolean`           | Set once the SW has opened the collections page on install (see [First run](#first-run)). |
+| `"firstRunComplete"`   | `boolean`           | Set on the first install event (see [First run](#first-run)). |
+| `"installPage"`        | `string`            | `install` or `update` while the page about it is still to open (see [First run](#first-run)). |
 | `"smScriptsOn"`        | `false`             | The global switch: `false` while script injection is off, absent when on (see [script-enablement.md](script-enablement.md#the-global-switch)). |
 | `"smShowSuggestions"`  | `boolean`           | Whether the collections page's suggestion box shows; absent means on (see [suggestions.md](suggestions.md)). |
 | `"smAutoRefresh"`     | `boolean`           | Whether collections are refreshed in the background once a day; absent means on (see [updates.md](updates.md#daily-background-refresh)). |
@@ -1370,16 +1371,27 @@ Limits:
 
 ## First run
 
-A fresh install opens the collections page, whose
-[suggestion box](suggestions.md) offers the example scripts and other
-things to install. Nothing is installed without the user asking.
+Each install and update opens the install and update page
+(`src/welcome.html`, `src/extension/install-page.ts`). An unpacked copy
+opens the collections page on its first run instead. Nothing is installed
+without the user asking.
 
-- **Open trigger.** On `chrome.runtime.onInstalled` with reason
-  `install`, and only while `"firstRunComplete"` is unset, the SW sets
-  the flag and opens `collections.html`. The flag check matters because
-  unpacked reloads re-fire `onInstalled('install')`.
-  - Before setting the flag, the worker checks whether the install should
-    turn script injection off
+- **The install and update page** opens on `chrome.runtime.onInstalled`,
+  for an install or an update to another version.
+  - No stored value stops it, `"firstRunComplete"` included.
+  - Chrome can send the event while it has no window. `"installPage"`
+    holds the page until a tab opens, and the worker tries again when a
+    window opens or Chrome starts.
+  - It reuses the tab left open from an earlier install or update.
+- **An unpacked copy** (`development`) opens `collections.html`, whose
+  [suggestion box](suggestions.md) offers the example scripts and other
+  things to install.
+  - It opens on an `install` event, and only while `"firstRunComplete"`
+    is unset. The flag check matters because unpacked reloads re-fire
+    `onInstalled('install')`.
+- **Order.** The worker waits for the pause and the uninstall first.
+  - Before setting `"firstRunComplete"`, the worker checks whether the
+    install should turn script injection off
     ([script-enablement.md](script-enablement.md#pauses-on-install-and-update)).
   - The flag isn't set and no tab opens when the worker
     [uninstalls the extension](script-enablement.md#uninstalling-on-install-and-update).

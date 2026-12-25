@@ -65,7 +65,7 @@ async function turnOffCollections(): Promise<void> {
   }
 }
 
-async function ownInstallType(): Promise<string | undefined> {
+export async function ownInstallType(): Promise<string | undefined> {
   try {
     return (await chrome.management.getSelf()).installType;
   } catch (err) {

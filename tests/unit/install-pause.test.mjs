@@ -1,7 +1,7 @@
 // When an install or update turns script injection off, or uninstalls the
 // extension (src/extension/install-pause.ts). The pause's writes are
 // covered by tests/e2e/install-pause.spec.ts, and the uninstall in a real
-// browser by tests/e2e/install-uninstall.spec.ts.
+// browser by tests/e2e/install-events.spec.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

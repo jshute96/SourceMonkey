@@ -147,8 +147,9 @@ still turns the other copies off, working ones included.
 
 ## The global switch
 
-One switch turns script injection off, from the toolbar popup's header and
-the collections page's (`src/extension/scripts-switch.ts`).
+One switch turns script injection off, from the toolbar popup's header, the
+collections page's, and a button on the install and update page
+(`src/extension/scripts-switch.ts`).
 
 - **Stored** as `smScriptsOn` in `chrome.storage.local`: `false` when
   off, absent when on. Written by the worker (`setScriptsOn`).
@@ -231,7 +232,7 @@ How it works:
   permission and shows no prompt.
 - **Chrome refuses for most policy installs.** Those copies stay installed,
   with the switch off, and try again on the next update.
-- The first-run tab doesn't open when Chrome accepts.
+- No page opens when Chrome accepts.
 
 ## Active times
 

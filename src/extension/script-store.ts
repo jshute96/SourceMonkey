@@ -1063,8 +1063,9 @@ function mutate<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-// Set to `true` the first time the SW opens the collections page on
-// install, so it never opens it again on its own.
+// Set to `true` on the first install event. In an unpacked copy, that is
+// when the SW opens the collections page, and the flag keeps it from
+// opening it again on its own.
 const FIRST_RUN_DONE_KEY = 'firstRunComplete';
 
 // Set once this worker starts finishing the removals an earlier one left.
@@ -1535,14 +1536,14 @@ async function createLocationCollection(
   return { kind: 'newCollection', collection: refreshed?.collection ?? seed };
 }
 
-// First-run gate: whether the SW has opened the collections page on
-// install yet.
+// First-run gate: whether an install event has been handled yet.
 export async function isFirstRunComplete(): Promise<boolean> {
   return (await getRaw<boolean>(FIRST_RUN_DONE_KEY)) === true;
 }
 
-// Record that first-run handling is done so the SW stops opening the
-// collections page on install events (unpacked reloads fire them too).
+// Record that first-run handling is done. An unpacked copy then stops
+// opening the collections page on install events, which its reloads fire
+// too.
 // Also called by the test-surface reset.
 export async function markFirstRunComplete(): Promise<void> {
   await writeLocal({ [FIRST_RUN_DONE_KEY]: true });

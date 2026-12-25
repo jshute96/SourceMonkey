@@ -135,7 +135,7 @@ async function findNamedTab(
 //
 // `documentUrl` is the URL the tab shows now, including the viewer's
 // in-place moves to another script (`history.pushState`).
-async function findTab(
+export async function findTab(
   windowId: number | null,
   matches: (url: string) => boolean,
 ): Promise<FoundTab | null> {
