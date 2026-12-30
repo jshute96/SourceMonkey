@@ -71,14 +71,14 @@ export function runTotals(result: AutoRefreshResult): ChangeCounts & { unread: n
   return totals;
 }
 
-// `2 scripts updated, 1 failed. Refresh failed for 1 collection.`
+// `2 scripts updated, 1 failed. Update failed for 1 collection.`
 export function runSummary(result: AutoRefreshResult): string {
-  if (result.error) return `Refresh failed: ${result.error.replace(/\.$/, '')}.`;
+  if (result.error) return `Update failed: ${result.error.replace(/\.$/, '')}.`;
   const totals = runTotals(result);
   const counts = COUNTED.filter((k) => totals[k] > 0)
     .map((k, i) => `${i === 0 ? plural(totals[k], 'script') : totals[k]} ${k}`);
   const scripts = counts.length > 0 ? `${counts.join(', ')}.` : 'No changes.';
-  return totals.unread > 0 ? `${scripts} Refresh failed for ${plural(totals.unread, 'collection')}.` : scripts;
+  return totals.unread > 0 ? `${scripts} Update failed for ${plural(totals.unread, 'collection')}.` : scripts;
 }
 
 // `2 updated, 1 failed`, for one collection's row.

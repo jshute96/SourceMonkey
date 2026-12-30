@@ -5,7 +5,7 @@
 //   - `webNavigation` fires for `file://` at all, so the capture works
 //   - the preview can read a local file from an extension page
 //   - Install lands in the file container under the same bare path the
-//     collections page's path field produces, and Refresh works afterwards
+//     collections page's path field produces, and Update works afterwards
 //   - the bypass lets the user reach the file they meant to read
 //
 // Environment note: Chrome grants "Allow access to file URLs"
@@ -69,7 +69,7 @@ test.describe('.user.js capture for local files', () => {
     await page.close();
   });
 
-  test('Install stores the bare path, and Refresh picks up an edit', async ({
+  test('Install stores the bare path, and Update picks up an edit', async ({
     extensionContext, sm,
   }) => {
     const { path, url } = writeScript('hello.user.js', 'Hello From Disk');
@@ -93,7 +93,7 @@ test.describe('.user.js capture for local files', () => {
     expect(script.bodyText).toContain('console.log("local")');
 
     // A source that can never refresh would be worse than no install at
-    // all, so prove the round trip: edit on disk, click Refresh, see it.
+    // all, so prove the round trip: edit on disk, click Update, see it.
     dir.rewriteBody('hello.user.js', 'console.log("edited on disk");\n');
     await page.locator('#refresh-btn').click();
     await expect(page.locator('#content')).toContainText('edited on disk');

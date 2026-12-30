@@ -52,10 +52,10 @@ test.describe('change history', () => {
     await history.goto(`chrome-extension://${extensionId}/history.html`);
     const entry = history.locator('.entry');
     await expect(entry).toHaveCount(1);
-    await expect(entry.locator('.entry-summary')).toHaveText('Background refresh: 1 script added, 1 updated');
+    await expect(entry.locator('.entry-summary')).toHaveText('Background update: 1 script added, 1 updated');
     const updated = entry.locator('.script-row', { hasText: 'Alpha' });
     await expect(updated.locator('.change-badge')).toHaveText('Updated');
-    await expect(updated.locator('.change-badge')).toHaveAttribute('title', /^Updated by a refresh in the background\n\d{4}-/);
+    await expect(updated.locator('.change-badge')).toHaveAttribute('title', /^Updated in the background\n\d{4}-/);
     await expect(updated.locator('.script-version')).toHaveText('1.0 \u2192 1.0.1');
     await expect(entry.locator('.script-row', { hasText: 'Beta' }).locator('.script-version')).toHaveText('2.0');
 
@@ -98,13 +98,13 @@ test.describe('change history', () => {
     await sm.syncNow();
     writeScript('a.user.js', 'Alpha', '1.0.1');
     const page = await extensionContext.newPage();
-    await page.goto(`chrome-extension://${extensionId}/collections.html?refresh_local`);
+    await page.goto(`chrome-extension://${extensionId}/collections.html?update_local`);
     await expect(page).toHaveURL(/collections\.html$/);
     const history = await extensionContext.newPage();
     await history.goto(`chrome-extension://${extensionId}/history.html`);
     await expect(history.locator('.entry .summary-main')).toHaveText(['1 script updated']);
     await expect(history.locator('.entry .change-badge')).toHaveAttribute(
-      'title', /^Updated by a refresh from a URL launch \(collections\.html\?refresh_local\)\n/,
+      'title', /^Updated from a URL launch \(collections\.html\?update_local\)\n/,
     );
     await expect(history.locator('.section-heading')).toHaveCount(0);
     await expect(page.locator('#open-history .bell-badge')).toBeHidden();

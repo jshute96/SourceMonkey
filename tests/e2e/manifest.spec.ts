@@ -1,5 +1,5 @@
 // End-to-end behavior for manifest sources:
-//   - Refresh updates the script list to match the manifest's entries.
+//   - Update updates the script list to match the manifest's entries.
 //   - Entries the user removed from the manifest get DELETED (no
 //     'missing' tombstone — manifests are the user's source of truth).
 //   - When the manifest itself can't be read, the collection records a

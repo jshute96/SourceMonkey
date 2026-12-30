@@ -2,7 +2,7 @@
 //
 // Pages used to run `addCollection` / `updateCollection` /
 // `updateScript` themselves, with no checker installed: a viewer
-// Refresh CLEARED a prior `invalid` verdict, and Install landed a broken
+// Update CLEARED a prior `invalid` verdict, and Install landed a broken
 // script as `ok`. They now ask the service worker, which checks through
 // the offscreen document (docs/worker-writes.md); the install preview
 // still checks in the page (src/extension/parse-check-client.ts). These
@@ -35,7 +35,7 @@ test.describe('parse check on page-driven paths', () => {
     });
   }
 
-  test('a viewer Refresh keeps a broken script invalid', async ({
+  test('a viewer Update keeps a broken script invalid', async ({
     extensionContext, extensionId, sm,
   }) => {
     writeMain(BROKEN_BODY);
@@ -52,14 +52,14 @@ test.describe('parse check on page-driven paths', () => {
     // The row is already `invalid` going in, so polling its status
     // would succeed on the first read — before the click's async work
     // had written anything — and pass just as happily with the fix
-    // reverted. The manual-refresh log line is the completion signal:
+    // reverted. The manual-update log line is the completion signal:
     // this row can't take the unchanged-content shortcut (an `invalid`
     // row always re-fetches and re-validates), so the pass always
     // writes one, saying either what's still wrong or that it
     // recovered.
     await expect.poll(async () => {
       const log = await sm.getScriptLog(script.id);
-      return log.filter((e) => e.source === 'manual-refresh').length;
+      return log.filter((e) => e.source === 'manual-update').length;
     }, { message: 'the refresh never reported an outcome' }).toBeGreaterThan(0);
 
     const after = (await sm.getCollectionWithScripts(collections[0].id))!.scripts[0];
@@ -71,7 +71,7 @@ test.describe('parse check on page-driven paths', () => {
     await page.close();
   });
 
-  test('a viewer Refresh still lets a fixed script recover', async ({
+  test('a viewer Update still lets a fixed script recover', async ({
     extensionContext, extensionId, sm,
   }) => {
     // The accept side of the case above: routing the check through the
@@ -389,7 +389,7 @@ test.describe('parse check on page-driven paths', () => {
     await page.close();
   });
 
-  test('a collections-page Refresh All catches a newly-broken @require', async ({
+  test('a collections-page Update All catches a newly-broken @require', async ({
     extensionContext, extensionId, sm,
   }) => {
     // Same delegation, driven from the other page — and through a

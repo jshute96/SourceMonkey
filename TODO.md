@@ -234,7 +234,7 @@ of a 500 ms budget, the decision lands at ~243 ms. What remains:
   keep going after one fails. Fine for local files; a script with many
   CDN requires would fetch them all at once.
 - **The searching checks still list roots one after another.** Focus
-  checks and Refresh stop at the first root with the file, but a miss
+  checks and Update stop at the first root with the file, but a miss
   lists each root in turn. Listing them all at once would cost more
   reads on a hit; only worth it if a miss shows up in measurements.
 - **`build-specs` costs ~320 ms on the sync right after a swap**, 2 ms
@@ -1097,7 +1097,7 @@ See [docs/harness-design.md](docs/harness-design.md).
   script (`scriptUpdateChip`):
   - `OUTDATED`: an `@updateURL` / `@downloadURL` declares a newer
     `@version` (`versionProbes` on the row).
-  - A web script's `REFRESH PENDING`: a new copy found at its URL while
+  - A web script's `UPDATE AVAILABLE`: a new copy found at its URL while
     automatic updates are off (`pendingUpdate`). sm-dev shows a local
     file's edit as "modified on disk", which could note it alongside.
 
@@ -1458,7 +1458,7 @@ See [docs/file-changes.md](docs/file-changes.md).
   - Follow the store: repaint when either copy is refreshed.
 
 - **http(s) files that are really gone.** A 404 on refresh is treated
-  as a transient failure (`REFRESH FAILED`, keep running), because a
+  as a transient failure (`UPDATE FAILED`, keep running), because a
   404 is not proof — but a script whose URL has 404'd on every refresh
   for weeks is probably removed. A count of consecutive 404s on the
   row could escalate the badge's wording to "probably removed" without
@@ -1541,7 +1541,7 @@ with a trade-off worth recording:
   pre-computed scan.
 
 - **A `file://` row inside an http(s) collection can't be targeted.**
-  `?refresh_file=` decides "local" from the collection's own location,
+  `?update_file=` decides "local" from the collection's own location,
   so a `script_manifest.json` served over http that lists a `file://`
   entry is skipped — the caller gets "No local collection or script
   covers …" for a path that really is on disk. Refreshing just that row
@@ -1589,7 +1589,7 @@ with a trade-off worth recording:
   - The Options page usage table sizes blobs from the refs and
     `getBytesInUse`, without reading them.
   - Compression of large blobs, as a new `encoding`.
-  - Refresh still reads the bodies of the copy it starts from, to
+  - Update still reads the bodies of the copy it starts from, to
     reuse them when the file hasn't changed. Reading them only on that
     outcome would need the rebuild to take the row and load bodies on
     demand.
@@ -1768,7 +1768,7 @@ Rough edges left:
 - **The `loglevel:` sentinel is monotonic within one version.** A
   script whose own code hit WARNING/ERROR keeps that badge until the
   log is cleared or a refresh loads new content.
-  - Load-state transitions (REFRESH FAILED, INVALID, REJECTED,
+  - Load-state transitions (UPDATE FAILED, INVALID, REJECTED,
     OUTDATED…) don't feed it: they carry a `state` on the log entry and
     are badged by the row, which clears on recovery.
   - `Loaded new content` resets it, which covers the edit-and-retry
@@ -1788,13 +1788,13 @@ Rough edges left:
   script per reload — and two rows for a script that is still failing.
   Dropping the row for non-user-initiated checks would fix it; the
   blocker is that `manual` currently means "not rate-limited", not
-  "the user clicked", so the fast-path can't be told apart from a
-  Refresh click.
+  "the user clicked", so the fast-path can't be told apart from an
+  Update click.
   - Restating parse-time diagnostics rides on the same gate, so a
     permanently-misconfigured script (e.g. `@grant unsafeWindow` with
     `@inject-into content`) now repeats its warning once per reload as
     well. `probe === 'force'` is the signal the rest of the file uses
-    for "the user clicked Refresh" — threading it into
+    for "the user clicked Update" — threading it into
     `emitScriptOutcomeLog` would gate both rows properly.
 - **Parse-time diagnostics live only in the Log.** A script whose
   header can't do what it asks (the `@grant unsafeWindow` +
@@ -1892,7 +1892,7 @@ itself once a sync places it. What's missing:
 
 ## Log and error message quality
 
-The Source labels are written for users (`manual-refresh`,
+The Source labels are written for users (`manual-update`,
 `extension-startup`, `script-wrapper` — see
 [docs/script-log.md](docs/script-log.md#source-labels)), and both the
 **script validation** messages and the ones reporting on the
@@ -2042,7 +2042,7 @@ they follow are in
   instead — so the one case where the whole table emptied out is the one
   case with no explanation on screen. Wants the empty message to carry
   the reason when the refresh that emptied it is the one being shown
-  ("the last refresh removed the scripts this collection had"), which
+  ("the last update removed the scripts this collection had"), which
   means the message needs to know what the refresh just did rather than
   only what is stored now. Reachable for any collection kind now that
   an empty scan drops rows too.
@@ -2056,6 +2056,21 @@ they follow are in
   happened on our side). Options: compare the DB hit against the DB's own
   answer for the known SSO host, or skip the DB tier for hosts whose HTML
   probe redirected cross-host.
+
+## Deprecated `refresh` names
+
+The UI and sm-dev renamed "refresh" to "update" on 2026-12-30. The old
+names still work, for other tools that use them. Remove these once
+enough time has passed since then:
+
+- The collections page's `?refresh`, `?refresh_local`, `?refresh_file`
+  and `?auto_refresh` (`OLD_TRIGGER_NAMES` in
+  `src/extension/collections.ts`).
+  - Before that, switch the `install-in-SourceMonkey` skill to the new
+    URLs. It uses the old ones because they also work in extension
+    versions from before the change.
+- sm-dev's `script refresh` and `collection refresh` (`OLD_KEYWORDS` in
+  `src/harness/command-list.ts`).
 
 ## User docs: follow-ups
 

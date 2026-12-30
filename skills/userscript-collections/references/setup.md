@@ -165,7 +165,7 @@ them from here as a local collection.
 - This directory uses the layout from the `userscript-collections`
   skill. Load that skill when adding, renaming, removing or documenting
   a script, or changing this directory's setup.
-- After adding, renaming or removing a script, refresh the collection
+- After adding, renaming or removing a script, update the collection
   in SourceMonkey with the `install-in-SourceMonkey` skill, so I can
   try it.
 - In new userscripts, use these header values:

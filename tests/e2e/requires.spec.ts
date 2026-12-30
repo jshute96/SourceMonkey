@@ -63,7 +63,7 @@ test.describe('@require', () => {
     expect(data!.scripts[0].requires).toHaveLength(1);
     expect(data!.scripts[0].requires?.[0]?.url).toMatch(/\/lib\.js$/);
     expect(data!.scripts[0].requires?.[0]?.source).toBe(requireBody);
-    // contentHash bookkeeping enables explicit Refresh's change detect.
+    // contentHash bookkeeping enables explicit Update's change detect.
     expect(data!.scripts[0].requires?.[0]?.contentHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
@@ -664,10 +664,10 @@ test.describe('@require', () => {
       await server.stop();
     }
   });
-  // A manual Refresh rebuilds dependencies from scratch so a user can
+  // A manual Update rebuilds dependencies from scratch so a user can
   // pick up a library update without touching the script — which meant
   // re-downloading every `@require` and `@resource` body on every click,
-  // measured at ~1.3s of a Refresh All on a real profile even when
+  // measured at ~1.3s of an Update All on a real profile even when
   // nothing had changed.
   //
   // Now the refetch is conditional. The point of the test is that BOTH
@@ -739,7 +739,7 @@ test.describe('@require', () => {
   // fetched locally. That hop carries a headers field, and a conditional
   // re-check that forgot to populate it would still 200 happily —
   // correct, silently unconditional, and green in every worker-driven
-  // test. Which is where the real Refresh button lives.
+  // test. Which is where the real Update button lives.
   test('the conditional re-check survives the page → worker fetch hop', async ({
     sm, extensionContext, extensionId,
   }) => {
@@ -763,7 +763,7 @@ test.describe('@require', () => {
       await expect(card).toBeVisible();
 
       const before = server.requestLog.filter((e) => e.path === '/hop-lib.js').length;
-      await card.getByRole('button', { name: 'Refresh this collection' }).click();
+      await card.getByRole('button', { name: 'Update this collection' }).click();
       await expect.poll(
         () => server.requestLog.filter((e) => e.path === '/hop-lib.js').length,
       ).toBeGreaterThan(before);

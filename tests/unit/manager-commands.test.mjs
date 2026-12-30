@@ -85,6 +85,16 @@ test('in a run, script list numbers its own scripts as it does, and marks the se
   assert.deepEqual(scripts.map((s) => [s.id, s.selected]), [['E4', true], ['1', undefined]]);
 });
 
+test('a script whose last update failed says why, in text and as `updateError` in JSON', async () => {
+  const failing = { ...manager, scripts: async () => scripts.map((s) => (s.id === 's1' ? { ...s, refreshError: 'HTTP 404' } : s)) };
+  const [json] = await lines((out) => scriptList(failing, undefined, out, true));
+  const listed = JSON.parse(json.slice(json.indexOf('{'))).scripts;
+  assert.deepEqual(listed.filter((s) => s.updateError).map((s) => [s.id, s.updateError]), [['E4', 'HTTP 404']]);
+  assert.doesNotMatch(json, /refresh/i);
+  const text = await lines((out) => scriptList(failing, undefined, out, false));
+  assert.ok(text.map((l) => plainLine(l)).includes('      Its last update failed: HTTP 404'), text.join('\n'));
+});
+
 test('a collection is named by number, id, whole name, or a part only it has', () => {
   assert.equal(pickCollection(collections, 'c2').id, 'web');
   assert.equal(pickCollection(collections, 'id=dir').id, 'dir');
@@ -171,7 +181,7 @@ test('turning a script on lists the copies it turned off, and says when its coll
 test('the listings mark local files changed on disk, as the collections page does', async () => {
   const onDisk = { ...manager, onDisk: async () => ({ scripts: { s1: 'modified' }, collections: { dir: { modified: 1, deleted: 0, added: 2 } } }) };
   const listed = await lines((out) => collectionList(onDisk, out, false));
-  assert.ok(listed.includes('      Refresh pending from local files: 1 script updated, 2 new'), listed.join('\n'));
+  assert.ok(listed.includes('      Updates available from local files: 1 script updated, 2 new'), listed.join('\n'));
   const shown = [];
   await managerVerb({ manager: onDisk, out: (l) => shown.push(plainLine(l)), json: false, guarded: true, cwd: '/' }, 'collection', 'show', 'C1', [], {});
   assert.ok(shown.some((l) => /^ {2}On disk: +1 script updated, 2 new, not loaded yet$/.test(l)), shown.join('\n'));

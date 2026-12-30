@@ -10,7 +10,7 @@
 //   - **Same location** rows are the same bytes, so a refetch is
 //     meaningful — refetching that row is refetching this script. The
 //     button takes the name the surrounding page already uses for the
-//     same call: Refresh in the viewer, Update in a preview.
+//     same call: Update.
 //   - **Same identity** rows are a different file that happens to be
 //     the same script. We cannot install one over the other (a
 //     `file://` copy can't overwrite an http one, and two mirrors are
@@ -257,26 +257,25 @@ export function renderRelatedVersions(
     // PANEL's: it covers every row `actionsCell` gives a button to —
     // in the installed viewer, the different-URL section too, since a
     // refresh there is the same per-row refetch (`updatableRows`).
-    const verb = refetchVerb(model.mode);
     const updatable = updatableRows(model).map((r) => r.script.id);
     const scope = model.mode === 'preview' ? 'all copies at this URL' : 'all copies of this script';
     const table = makeTable({
       headerAction:
         updatable.length > 1 && model.actions.update
           ? (model.mode === 'preview'
-            ? button(`${verb} all`, `${verb} ${scope}`, () =>
+            ? button(`${REFETCH_VERB} all`, `${REFETCH_VERB} ${scope}`, () =>
               void model.actions.update?.(updatable))
             : glyphButton(
               '#sm-refresh',
-              `${verb} ${scope}`,
+              `${REFETCH_VERB} ${scope}`,
               () => void model.actions.update?.(updatable),
-              `${verb} all`,
+              `${REFETCH_VERB} all`,
             ))
           : undefined,
     });
     for (const rel of sameLocation) {
       table.tBodies[0].appendChild(
-        versionRow(rel, model, verb, allRows),
+        versionRow(rel, model, allRows),
       );
     }
     container.appendChild(table);
@@ -289,7 +288,7 @@ export function renderRelatedVersions(
     const table = makeTable();
     for (const rel of sameIdentity) {
       table.tBodies[0].appendChild(
-        versionRow(rel, model, refetchVerb(model.mode), allRows),
+        versionRow(rel, model, allRows),
       );
     }
     container.appendChild(table);
@@ -396,7 +395,7 @@ function collapseToggle(container: HTMLElement, model: RelatedVersionsModel): HT
 // Why measure at all: `table-layout: fixed` is what keeps the two
 // tables' columns aligned, and under it the `<colgroup>` decides the
 // width outright, so a column can't shrink to fit its own content. A
-// fixed guess has to cover the worst case (`REFRESH FAILED`, a
+// fixed guess has to cover the worst case (`UPDATE FAILED`, a
 // date-shaped `2026.08.19`), which left a short `1.2.0` stranded a
 // column's breadth from the button beside it.
 //
@@ -425,7 +424,7 @@ function fitColumns(container: HTMLElement): void {
   // Back to one can wide, so `fitSpannedHeader` decides afresh rather
   // than only ever growing it.
   container.style.removeProperty('--w-col-remove');
-  // The header's Refresh all is taken out of the measurement entirely,
+  // The header's Update all is taken out of the measurement entirely,
   // not merely skipped when its own cell is read. It spans Remove and
   // Actions (see `appendHeadings`), and under `auto` layout the browser
   // pushes a spanning cell's excess width down INTO the columns it
@@ -493,20 +492,14 @@ function fitSpannedHeader(container: HTMLElement, spanHead: HTMLTableCellElement
   }
 }
 
-// One call, two operations as far as the user is concerned — the same
-// `updateScript(id, 'manual', 'force')`, named for the page it appears
-// on. The installed viewer's own control says Refresh, so the panel's
-// rows do too; a preview is about bringing a copy up to the file
-// already on screen, so there they say Update. A third name would read
-// as a third operation.
+// The button's name in both modes: the page's own control says Update
+// for the same call, `updateScript(id, 'manual', 'force')`.
 //
-// The two also LOOK different, which is `actionsCell`'s business:
-// Refresh is the arrow glyph, Update stays a word. A preview fetches
-// nothing — the file is already downloaded — so the refresh arrow
-// would be a promise of a round trip that never happens.
-function refetchVerb(mode: 'installed' | 'preview'): string {
-  return mode === 'installed' ? 'Refresh' : 'Update';
-}
+// The modes LOOK different, which is `actionsCell`'s business. The
+// installed viewer shows the arrow glyph, and a preview shows the word.
+// A preview fetches nothing (the file is already downloaded), so the
+// arrow would promise a round trip that never happens.
+const REFETCH_VERB = 'Update';
 
 // Which rows get the refetch button, and so which ones "…all" covers.
 //
@@ -607,7 +600,7 @@ function appendHeadings(
     ['', 'col-remove'],
     ['', 'col-actions'],
   ] as const) {
-    // The header action (Refresh all) is the table's own control, not
+    // The header action (Update all) is the table's own control, not
     // the actions column's heading, so it spans the removal column and
     // that one, right-aligned like the refresh buttons under it. One
     // cell, classed as the actions column's, standing in for both.
@@ -631,7 +624,6 @@ function appendHeadings(
 function versionRow(
   rel: RelatedScript,
   model: RelatedVersionsModel,
-  verb: string,
   allRows: readonly RelatedScript[],
 ): HTMLTableRowElement {
   const { script } = rel;
@@ -694,7 +686,7 @@ function versionRow(
   tr.appendChild(contentCell(isCurrent ? undefined : script, model));
   // Trash can, then refresh: the order of the controls row above.
   tr.appendChild(removeCell(rel, actions, deletesFile));
-  tr.appendChild(actionsCell(rel, actions, isCurrent, verb, mode));
+  tr.appendChild(actionsCell(rel, actions, isCurrent, mode));
   return tr;
 }
 
@@ -1020,7 +1012,6 @@ function actionsCell(
   rel: RelatedScript,
   actions: RelatedVersionsActions,
   isCurrent: boolean,
-  verb: string,
   mode: RelatedVersionsModel['mode'],
 ): HTMLTableCellElement {
   const td = cell('col-actions');
@@ -1028,13 +1019,13 @@ function actionsCell(
   // script's own row is NOT excluded: see the call site.
   if (rowUpdatable(rel, mode) && actions.update) {
     const title = isCurrent
-      ? `${verb} this script from its collection`
-      : `${verb} this copy from its collection`;
+      ? `${REFETCH_VERB} this script from its collection`
+      : `${REFETCH_VERB} this copy from its collection`;
     // Two different operations, so two different-looking buttons —
     // this is the one place the panel does NOT reuse the refresh arrow
-    // (see `refetchVerb`).
+    // (see `REFETCH_VERB`).
     //
-    // Installed: the arrow, the same refetch this page's own Refresh
+    // Installed: the arrow, the same refetch this page's own Update
     // does — go and see whether the upstream moved.
     //
     // Preview: a word. Nothing is fetched; the file is already
@@ -1048,7 +1039,7 @@ function actionsCell(
     // gives up its emphasis to it (`showInstallCallout`).
     td.appendChild(
       mode === 'preview'
-        ? button(verb, title, () => void actions.update?.([rel.script.id]), true)
+        ? button(REFETCH_VERB, title, () => void actions.update?.([rel.script.id]), true)
         : glyphButton('#sm-refresh', title, () => void actions.update?.([rel.script.id])),
     );
   }

@@ -235,7 +235,7 @@ The rows' `contentHash` fields stay change-detection tokens; the
   come from its indexes ([worker-writes.md](worker-writes.md#the-row-cache)).
 - **Who reads bodies**:
   - The viewer, for the script on screen, and the compare page.
-  - Refresh, for the copy it starts from, whose bodies it reuses when
+  - Update, for the copy it starts from, whose bodies it reuses when
     the file hasn't changed. Its re-read inside the write lock is of
     rows only (see [Only changed rows are written](#only-changed-rows-are-written)).
   - The registration sync, for the scripts it registers only (see
@@ -275,7 +275,7 @@ The rows' `contentHash` fields stay change-detection tokens; the
 - `scanError?` — set when the directory listing itself failed.
 - `manifestSize?` / `manifestMtime?` — a `file://` manifest's own
   listing stat at its last successful scan, for the collections page's
-  "refresh pending" chip ([file-changes.md](file-changes.md)). Absent
+  "update available" chip ([file-changes.md](file-changes.md)). Absent
   for every other kind.
 - `enabled` — user-controlled on/off toggle. When `false`, every
   script under this collection is treated as effectively disabled by the
@@ -504,7 +504,7 @@ viewer render. Priority order (highest wins):
   [injection.md](injection.md#rejected-registrations)). Ranks under
   `INVALID` — both mean "can't run", and the two can't co-occur since
   an invalid script is never offered to Chrome. Rendered in red.
-- `REFRESH FAILED` — `status === 'ok'` but `refreshError` is set (the
+- `UPDATE FAILED` — `status === 'ok'` but `refreshError` is set (the
   script runs from its cached copy; the last update failed). Ranks
   above the log-derived levels — staleness is a distinct, specific
   signal — but below `INVALID`, which means it can't run at all. Rendered in amber, distinct from red `INVALID`.
@@ -518,7 +518,7 @@ Two families, kept apart:
 
 - The states above `ERROR` come from the row (or the rejection map /
   probes) and clear when it recovers — a network mount that comes back
-  takes REFRESH FAILED with it.
+  takes UPDATE FAILED with it.
 - `WARNING` / `ERROR` come from the session log's `loglevel:` sentinel,
   which only script-originated entries bump.
   - A refresh failure logged into the script's Log carries a `state`
@@ -885,7 +885,7 @@ Steps 2–4 run concurrently across entries, but with a cap
     worth of fetches, so the worst case is the two multiplied.
 - **The inner limit carries the balance**, and is the larger of the two.
   Most profiles have one or a few collections, and a per-collection
-  Refresh button never engages the outer limit at all — so the inner one
+  Update button never engages the outer limit at all — so the inner one
   is what the common cases actually hit. A larger outer limit would only
   speed up a many-collection profile, at the cost of capping the
   single-collection case everyone hits.
@@ -1073,7 +1073,7 @@ content, no header) before the refresh that loads it — see
 - **Into an existing container**, the siblings and the container stay;
   only the seed goes. The container keeps the refresh-error record its
   refresh left (its siblings were re-read and not saved either), so its
-  section shows the message and a Refresh button as after any failed
+  section shows the message and an Update button as after any failed
   refresh.
 - **Races across contexts are accepted**: the refresh runs outside the
   lock, so another tab can dedup-reject its own install against a seed
@@ -1081,7 +1081,7 @@ content, no header) before the refresh that loads it — see
   destination's `scriptIds`, which reads filter out). Both need a real
   quota failure and a same-moment action elsewhere.
 - **Unlike `addCollection`**, whose seeded collection row stays with a
-  refresh-error message and a Refresh button (above): an empty
+  refresh-error message and an Update button (above): an empty
   collection is a valid state, a content-less script row is not.
 - **Works on a full quota**, as every [removal](#removals) does.
 
@@ -1184,8 +1184,8 @@ content, no header) before the refresh that loads it — see
 - `refreshCollection(id)` — full rescan + reload of one collection
   (with the unchanged-file skip described above).
 - `refreshAllCollections()` — runs `refreshCollection` for every registered
-  collection, a bounded few at a time. Used by the collections page's "Refresh All"
-  button and by the `?refresh` URL trigger.
+  collection, a bounded few at a time. Used by the collections page's "Update All"
+  button and by the `?update` URL trigger.
 - `removeCollection(id)` — drop the collection row + every child script row +
   rewrite the index, and clear those scripts' GM values and Log rows.
 - `moveCollection(id, 'up' | 'down')` — swap the collection one position in
@@ -1202,7 +1202,7 @@ content, no header) before the refresh that loads it — see
     values are keyed by id, so nothing could reattach them.
 - `refreshScript(scriptId)` — one-file fast path used by the viewer.
   Goes through the same `fetchOrSkipInParallel` + `rebuildCollection`
-  pipeline as the collection-level Refresh (so the two paths can't
+  pipeline as the collection-level Update (so the two paths can't
   drift on skip rules, fsMtime handling, enabled preservation, error
   shape — they share the per-file logic), but with a single-element
   scan. For any `file://` script it does a targeted directory-listing
@@ -1211,7 +1211,7 @@ content, no header) before the refresh that loads it — see
   when that listing is read and no longer shows the file, and the
   fetch fails too, the row is dropped right there (see
   [Vanished entries](#vanished-entries)); other files that went are
-  the collection-level Refresh's to notice. A manifest entry is never
+  the collection-level Update's to notice. A manifest entry is never
   dropped by this path — the manifest decides what it lists.
 - `writeEnablement({ collection?, scripts?, started? })` — the one enable
   write. Flips a collection's flag and scripts' flags in a **single**
@@ -1412,7 +1412,7 @@ goes through, so concurrency and rate-limiting live in one place.
 - **`updateScript(id, mode)`**, **`updateCollection(id, mode)`**,
   **`updateAllCollections(mode)`** — thin gates over the corresponding
   `script-store` `refresh*` functions.
-- **`mode: 'manual'`** — Refresh buttons. Always runs. Awaited by the
+- **`mode: 'manual'`** — Update buttons. Always runs. Awaited by the
   caller so the UI can show a spinner and re-render.
 - **`mode: 'opportunistic'`** — the background SW calls this for each
   script that matches a page the user just navigated to. Fire-and-
@@ -1497,16 +1497,16 @@ collection**:
   refreshes the collection on save).
   - A gear rather than a pencil: the dialog is mostly options, and a
     pencil would promise editing the scripts themselves.
-- **Refresh** circular arrow → `refreshCollection`. Rightmost in the
-  row, matching Refresh All at the top of the page.
-  - Icon-only, so the tooltip *Refresh this collection* is its whole
+- **Update** circular arrow → `refreshCollection`. Rightmost in the
+  row, matching Update All at the top of the page.
+  - Icon-only, so the tooltip *Update this collection* is its whole
     label. While it runs, the arrow spins in place instead of a label
-    changing to "Refreshing…" (`setGlyphButtonBusy`, src/extension/glyph.ts) —
+    changing to "Updating…" (`setGlyphButtonBusy`, src/extension/glyph.ts) —
     nothing beside it moves.
   - Under `prefers-reduced-motion` the arrow dims rather than spins, so
     the in-flight cue there is the dimming plus the disabled state. The
     tooltip still says it, but only on hover — a real loss against the
-    old visible "Refreshing…", and the reason Refresh All keeps words.
+    old visible "Updating…", and the reason Update All keeps words.
 - Table with columns **(bulk toggle) | Name | Size | Status** — plus,
   in a scripts collection, a small scheme chip (`file` / `http` /
   `github` / `scratch`) after the name, since one such collection can
@@ -1599,7 +1599,7 @@ Routes by what was typed (trimmed):
   scripts collection.
 
 Creating from a location loads it immediately — no need to click
-Refresh after adding.
+Update after adding.
 
 ### The collection dialog
 
@@ -1698,14 +1698,14 @@ Each rendered collection section gets a stable DOM id
 or via `jumpToCollection(id)`. After a successful add the page scrolls
 to the new section and writes `#collection-<id>` into the URL.
 
-A page-level **Refresh All** button at the top of the collections page
+A page-level **Update All** button at the top of the collections page
 runs `refreshAllCollections()` and re-renders every section in place. The
 same flow is auto-triggered when the collections page is opened with
-`?refresh` in the query string — i.e. an external tool can poke the
+`?update` in the query string — i.e. an external tool can poke the
 extension with:
 
 ```
-google-chrome chrome-extension://<extension-id>/collections.html?refresh
+google-chrome chrome-extension://<extension-id>/collections.html?update
 ```
 
 after writing new userscripts to disk. Combined with the unchanged-file
@@ -1714,16 +1714,16 @@ this is cheap when most files are untouched.
 
 #### Narrower refresh triggers
 
-`?refresh` re-reads every http(s) and GitHub collection too, which is
+`?update` re-reads every http(s) and GitHub collection too, which is
 wasted work when what changed was a file on disk. Two narrower triggers
 cover that case (selection rules in `src/extension/refresh-targets.ts`):
 
-- **`?refresh_local`** — every local collection: scanned directories,
+- **`?update_local`** — every local collection: scanned directories,
   local `script_manifest.json` collections, and the local-files
   container. No http(s) or GitHub collection is touched. (A *local*
   manifest listing http(s) entries still refetches them — "local" is
   about where the collection lives, not every file it names.)
-- **`?refresh_file=<path>`** — one file or directory path, as a raw
+- **`?update_file=<path>`** — one file or directory path, as a raw
   absolute path or a `file://` URL. Selects:
   - each scanned local collection whose directory **overlaps** the path
     — in either direction, so naming a file finds the directory that
@@ -1738,18 +1738,18 @@ Notes:
 - Overlapping collections refresh **whole**, not just the named file.
   That re-scan is what notices files added, renamed, or deleted
   alongside the edit.
-- Disabled collections refresh too, matching Refresh All.
+- Disabled collections refresh too, matching Update All.
 - Each target refreshes on its own — no shared file-fetch cache and one
   update-probe pass per collection, unlike `refreshAllCollections`.
 - A collection that fails doesn't stop its siblings, also matching
-  Refresh All; the reason lands where the repaint shows it.
+  Update All; the reason lands where the repaint shows it.
 
 **Slashes need no escaping** — write the path as it appears on disk.
 The value is read with `URLSearchParams`, which applies form decoding,
 so only a filename containing `+` (arrives as a space), `%`, `&`, or
 `#` (cuts the value short) has to be percent-encoded.
 
-Rejected up front, with `Refresh failed: <reason>` on the page's error
+Rejected up front, with `Update failed: <reason>` on the page's error
 line:
 
 - A relative path or an http(s) URL.
@@ -1764,8 +1764,8 @@ path through a symlink matches nothing when the collection was added
 under the symlink's target (or the reverse).
 
 ```
-google-chrome chrome-extension://<extension-id>/collections.html?refresh_local
-google-chrome 'chrome-extension://<extension-id>/collections.html?refresh_file=/home/me/scripts/a.user.js'
+google-chrome chrome-extension://<extension-id>/collections.html?update_local
+google-chrome 'chrome-extension://<extension-id>/collections.html?update_file=/home/me/scripts/a.user.js'
 ```
 
 #### `?add=<path-or-url>`
@@ -1779,13 +1779,13 @@ google-chrome 'chrome-extension://<extension-id>/collections.html?refresh_file=/
   gets a name and a readability check before it exists.
 - Scrubs the param from the URL once it was consumed; a canceled
   dialog leaves it in place so the user can edit and retry.
-- `?refresh` / `?refresh_local` are also scrubbed once consumed, so a
+- `?update` / `?update_local` are also scrubbed once consumed, so a
   reload after the bootstrap actions doesn't re-fire them.
-- `?refresh_file=` follows the `?add` rule instead: scrubbed only when
+- `?update_file=` follows the `?add` rule instead: scrubbed only when
   it was acted on, so a path that was rejected or matched nothing stays
   in the URL alongside its message.
 - `?add` runs first, so a collection the same URL adds is included in
-  the refresh — and a `?refresh_file=` rejection is the message left
+  the refresh — and a `?update_file=` rejection is the message left
   standing on the page's single error line.
 
 ### Row highlights after refresh
@@ -1820,7 +1820,7 @@ validators). See
 
 The tags stay until the next refresh **of that collection**, which
 clears the previous ones before applying its own — a single-collection
-Refresh leaves every other section's tags alone. So the user can leave
+Update leaves every other section's tags alone. So the user can leave
 the page and come back without losing the what-changed signal.
 
 The row under the pointer gets a tint, whether it is highlighted or
@@ -1856,8 +1856,8 @@ too, from the snapshot, so the row is still recognizable at a glance.
   announced.
 - **DOM-only.** The next refresh clears it along with the other tags,
   and a reload never rebuilds it. Unrelated repaints keep it.
-- **Only for a refresh the page ran** — Refresh All, a collection's own
-  Refresh, a `?refresh_local` / `?refresh_file` trigger. A background
+- **Only for a refresh the page ran** — Update All, a collection's own
+  Update, a `?update_local` / `?update_file` trigger. A background
   opportunistic refresh drops a row without a ghost, the same way it
   changes one without a highlight.
 - **Marked `data-tombstone`, never `data-script-id`.** That is what
@@ -1889,7 +1889,7 @@ on every interaction. Each user action mutates only the affected DOM:
   on the page (the copies it turned off or brought back), from the
   write's result. They change together with the clicked one, rather
   than one repaint later.
-- Add directory, Remove, Refresh, Refresh All → write, then repaint
+- Add directory, Remove, Update, Update All → write, then repaint
   from storage (see [Live repaint](#live-repaint-changes-from-any-origin)).
   The section list, the empty placeholder, and each row follow from what
   was stored rather than from a hand-rendered result.
@@ -1913,7 +1913,7 @@ position — is undisturbed.
 The in-place mutators above cover the page's **own** actions.
 A `chrome.storage.local.onChanged` listener covers everything else:
 
-- a Refresh from the viewer, or a background opportunistic refresh;
+- an Update from the viewer, or a background opportunistic refresh;
 - an Install captured in another tab, or a second Collections tab.
 
 The page therefore always shows the current stored state without a
@@ -1967,7 +1967,7 @@ have to be.
 
 - **Sections** are matched to the stored collection list: gone ones are
   removed, new ones built, the rest updated in place. The section
-  element is never replaced, so the Refresh button's busy state and
+  element is never replaced, so the Update button's busy state and
   every row's spinner survive.
 - **Rows** are matched to the collection's scripts the same way: a `<tr>`
   that is still wanted is updated in place rather than recreated, so
@@ -2000,12 +2000,12 @@ have to be.
   shared with the initial render so the two cannot disagree — notably
   about the `(in <file>, line N)` the hover text depends on. Fields that
   no longer apply are **deleted**: a stale `data-script-refresh-error`
-  used to pin the recompute to REFRESH FAILED forever, which is the
+  used to pin the recompute to UPDATE FAILED forever, which is the
   issue-#10 bug.
 
 #### Coordination with the page's own handlers
 
-The worker does the writes for a page's Add / Remove / Refresh, and
+The worker does the writes for a page's Add / Remove / Update, and
 `chrome.storage` fires in every other context, so each one echoes back
 to the page as a repaint. That echo is harmless: a repaint only ever
 converges the DOM onto storage.
@@ -2016,7 +2016,7 @@ themselves rather than hand-rendering their result:
 - **Add / Remove**, both per-collection and per-script, write and then
   `await repaintPage()`. Sections, rows, and the empty placeholder come
   and go as a consequence of what is stored.
-- **Refresh** writes, awaits the repaint, and then paints its
+- **Update** writes, awaits the repaint, and then paints its
   change-highlights onto the live rows. Because rows are updated in
   place, the highlight lands on the same `<tr>` the user was already
   looking at. `applyChangeHighlights` clears the previous refresh's

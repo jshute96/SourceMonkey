@@ -47,7 +47,7 @@ export const checkScriptParses: ParseChecker = async (script) => {
 // One frame per page, created on the first check rather than at
 // startup: a page that never adds or refreshes anything (the common
 // case for the viewer) never pays for it. Once created it stays for
-// the life of the page — checks come in bursts (a Refresh All is one
+// the life of the page — checks come in bursts (an Update All is one
 // per script), and re-creating the frame per check would pay the load
 // and readiness handshake every time.
 let host: ParseSandboxHost | null = null;

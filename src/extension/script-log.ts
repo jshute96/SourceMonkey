@@ -52,12 +52,12 @@ export interface LogEntry {
   // Epoch ms when the event was recorded.
   timestamp: number;
   level: LogLevel;
-  // Origin label: e.g. 'manual-refresh', 'script-wrapper'. Read by
+  // Origin label: e.g. 'manual-update', 'script-wrapper'. Read by
   // users in the Log tab's Source column, so it names the thing that
   // produced the entry rather than the internal that emitted it. See
   // [docs/script-log.md] for the full set. Pairs with the optional
   // tabId so the log pane can render either "tab 17 — script-wrapper"
-  // or just "manual-refresh" depending on what the entry carries.
+  // or just "manual-update" depending on what the entry carries.
   source: string;
   // Chrome tab ID, when the event originated from injected code in a
   // specific tab. Absent for SW-side and other background events.

@@ -290,7 +290,7 @@ the *other* rows.
   sections, the current script's own row included. The refetch is
   per row — each copy re-reads from its own collection — so a
   `sameIdentity` row refreshes as well as a `sameLocation` one, and a
-  row the page marks `refresh pending` always has the button that acts on
+  row the page marks `update available` always has the button that acts on
   it. Duplicating the control at the top of the page is fine: a table
   where one row lacks the control its neighbors have reads as though
   that row could not be refreshed.
@@ -300,14 +300,12 @@ the *other* rows.
     looking at" — a `sameIdentity` row would refetch its own, different
     upstream, and offering that here would read as though it were the
     same thing.
-- **The label follows the page**, because the call is the same one the
-  page's own control makes (`updateScript(id, 'manual', 'force')`):
-  **Refresh** / **Refresh all** in the viewer, **Update** / **Update
-  all** in a preview. A third name would read as a third operation.
-  - **The two modes look different, not just read differently.**
-    Installed rows carry the circular-arrow glyph with no text, so
-    Refresh's name lives in the tooltip; a preview's rows keep the
-    word **Update**.
+- **The label is Update / Update all**, because the call is the same one
+  the page's own control makes (`updateScript(id, 'manual', 'force')`).
+  Another name would read as another operation.
+  - **The two modes look different.** Installed rows carry the
+    circular-arrow glyph with no text, so Update's name lives in the
+    tooltip; a preview's rows keep the word **Update**.
   - Why: a preview fetches nothing. The file is already downloaded and
     on screen, and the button decides whether to write it over that
     copy — so the refresh arrow would promise a round trip that never
@@ -546,7 +544,7 @@ hides it.
 
 - **Compare** says whether a row holds the same loaded code as the copy
   the panel is about: `SAME` (green, Status's OK) or a `DIFF` button
-  (blue — not the `refresh pending` chip's teal, which is a near twin of green
+  (blue — not the `update available` chip's teal, which is a near twin of green
   on this card). A button rather than a colored word, because a word
   in a column of verdicts did not read as clickable: it opens the
   compare page for that row against the base, in a new tab
@@ -561,7 +559,7 @@ hides it.
     being shown (`previewContent` in `userscript.ts`): its text hash
     plus the parse check's requires.
   - **Loaded, not on disk.** A local file edited since it was read still
-    says Same until it is refreshed; the Location cell's `refresh pending` chip
+    says Same until it is refreshed; the Location cell's `update available` chip
     is what reports the disk.
   - **`BASE`**, uncolored, on the row being compared against — the
     current row; on a preview the offer row is the reference and reads
@@ -590,7 +588,7 @@ hides it.
   section table and writes the result to the panel as custom properties;
   Location absorbs everything left over.
   - Under `table-layout: fixed` a column cannot shrink to its content,
-    so a fixed width has to cover the worst case (`REFRESH FAILED`, a
+    so a fixed width has to cover the worst case (`UPDATE FAILED`, a
     date-shaped `2026.08.19`) — which left a short `1.2.0` stranded a
     column's breadth from the button beside it.
   - Measured by switching the tables to `auto` layout at `max-content`
@@ -721,13 +719,13 @@ opened from the toolbar popup and the collections page
   copy's Log tab.
   - In the popup: this tab's status for each copy the popup lists, and
     Invalid for any other copy that failed to load.
-  - On the collections page: Invalid, Rejected and Refresh failed.
-    The OUTDATED and REFRESH PENDING chips get no pill: they are about
+  - On the collections page: Invalid, Rejected and Update failed.
+    The OUTDATED and UPDATE AVAILABLE chips get no pill: they are about
     a newer copy that isn't installed, and the copy's own row shows
     them.
   - The pill column takes the width of the menu's widest pill, but no
     less than a minimum that fits the short labels. Only a long label
-    such as `REFRESH FAILED` makes it wider (`sizePillColumn`).
+    such as `UPDATE FAILED` makes it wider (`sizePillColumn`).
   - A menu where no copy has a pill has no pill column, and the
     locations take its room.
 

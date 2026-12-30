@@ -143,7 +143,7 @@ source and drives the offscreen document.
 
 ### Extension pages
 
-Pages run no part of the load pipeline: Add, Refresh, Refresh All and
+Pages run no part of the load pipeline: Add, Update, Update All and
 Install run in the service worker ([worker-writes.md](worker-writes.md)),
 so every stored row is checked through the offscreen document.
 
@@ -283,7 +283,7 @@ Two things a user sees change when the verdict is deferred:
   appends the syntax error underneath. The awaited path wrote one
   `invalid` entry and no "loaded" line.
 - **The `source` moved.** That error arrives as `parser` rather than
-  `manual-refresh` / `background-refresh`, so a Log tab filtered by
+  `manual-update` / `background-update`, so a Log tab filtered by
   source shows it somewhere else — including in the ordinary
   edit-save-reload loop, which is now a deferring path end to end.
 
@@ -528,7 +528,7 @@ See [harness-design.md](harness-design.md#preparets-script-in-injectable-script-
   and its `vm.Script` location probes.
 - `tests/e2e/parse-check-install.spec.ts` — what a user sees.
 - `tests/e2e/parse-check-pages.spec.ts` — the page-driven paths, via
-  the real Install / Refresh / Refresh All buttons.
+  the real Install / Update / Update All buttons.
 - `tests/e2e/reload-fast-path-parse-check.spec.ts` — the deferred mode:
   a fresh body reaches the page on one reload with the verdict still
   outstanding, and a broken edit is swapped in and then flips the row.

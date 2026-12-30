@@ -26,7 +26,7 @@ linked to upstream).
   dialog.
 - That directory is the **Scripts copied in Downloads** collection,
   created by the first copy. The copy is scanned in like any file in a
-  directory collection, so an editor's saves are picked up by Refresh.
+  directory collection, so an editor's saves are picked up by Update.
 - The copy becomes the running version: every other copy of the script
   is switched off, and the viewer moves to the copy in place.
 - The copy stays *the same script* as its original — `@name` is
@@ -128,7 +128,7 @@ An extension has a few ways to put bytes on disk, and only one fits.
 ## The dialog
 
 Opened by **Make local copy…**, in the controls row under the heading,
-between **Enabled** and **Refresh**.
+between **Enabled** and **Update**.
 
 - It appears for every installed script, whether or not its collection
   row can be read — the copy is written into the Downloads collection,

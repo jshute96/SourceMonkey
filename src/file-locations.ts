@@ -382,8 +382,8 @@ async function fetchFileUrlResponse(url: string): Promise<Response> {
   // path fell through.
   if (response.type === 'opaque') {
     throw new Error(
-      `Could not read ${url} in background refresh (file:// fetch is not permitted there). ` +
-      `Try Refresh from the script page.`,
+      `Could not read ${url} in a background update (file:// fetch is not permitted there). ` +
+      `Try Update from the script page.`,
     );
   }
   return response;
@@ -544,7 +544,7 @@ export function hasCachedListing(
 // just the entry for `fileName` (or null if absent). Used by the
 // single-file refresh path so it can capture the file's current
 // size/mtime without doing a full recursive scan — keeps the
-// unchanged-file skip honest for the next Refresh All.
+// unchanged-file skip honest for the next Update All.
 //
 // `cache` is optional and batch-scoped: a navigation's fan-out passes
 // one so N scripts in the same folder list it once between them.

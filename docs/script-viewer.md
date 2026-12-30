@@ -170,20 +170,19 @@ Both name the script the same way, pivoted for where they're read.
      [architecture.md](architecture.md#cross-page-navigation)), the copy's location as plain text (a link only in
      a preview — see [switching copies](#switching-copies-in-place)),
      status linking to that copy's Log tab, version, a refetch button —
-     the circular arrow, called **Refresh**, matching the control the
+     the circular arrow, called **Update**, matching the control the
      page already shows. It is icon-only, so the name lives in its
-     tooltip. In a **preview** that button is the word **Update**
-     instead: nothing is being fetched there, so it does not wear the
-     refresh arrow (see
+     tooltip. In a **preview** that button shows the word instead of the
+     arrow: nothing is being fetched there (see
      [script-identity.md](script-identity.md)). The trash can comes
      just before it, live only for single-file installs.
    - **Every row refreshes** in the installed viewer, both sections:
      the refetch re-reads that copy from its own collection, so a
      different-URL copy is as refreshable as a same-URL one — and a row
-     wearing a `refresh pending` chip ([file-changes.md](file-changes.md))
+     wearing an `update available` chip ([file-changes.md](file-changes.md))
      always has the button that acts on it, wherever the anchor filed
-     it. **Refresh all**, in the first table's header, covers the whole
-     panel. A preview offers **Update** (and *Update all*) on same-URL
+     it. **Update all**, in the first table's header, covers the whole
+     panel. A preview offers them on same-URL
      rows only: the same per-row refetch, but a preview is about the
      URL on screen, and a different-URL row would refetch something
      else ([script-identity.md](script-identity.md)).
@@ -212,7 +211,7 @@ Both name the script the same way, pivoted for where they're read.
 3. **Controls row** (`#meta-row`) — everything that acts on the
    script itself, left to right: the post-install note and **Open on
    `<site>`** (below), a blank space, then the `Enabled` toggle, **Make local copy…**,
-   **History** ([change-history.md](change-history.md)), the trash can, and the **Refresh**
+   **History** ([change-history.md](change-history.md)), the trash can, and the **Update**
    circular arrow → `refreshScript(scriptId)`. Installed mode only; preview shows the
    banner + action row in its place (see
    [Preview mode](#preview-mode)).
@@ -242,7 +241,7 @@ Both name the script the same way, pivoted for where they're read.
      [script-identity.md](script-identity.md#enabling-is-exclusive-disabling-is-not).
 4. **Error message** (`<p class="message …">`) — visible when the
    script is flagged. Shows `errorMessage` (red, `.error`) for an
-   `invalid` row, or `Refresh failed: <reason>` (amber,
+   `invalid` row, or `Update failed: <reason>` (amber,
    `.refresh-failed`) for a still-running `refresh-failed` row
    (`status: ok` + `refreshError`). Hidden when neither is set.
    Accompanied by the file-access banner when the toggle explains it
@@ -314,10 +313,10 @@ Both name the script the same way, pivoted for where they're read.
    - Parsed-header fields (when a metadata block is present):
      - `Name` (in bold), `Description`, `Version`
      - `Version on disk` / `Version at URL` — immediately under
-       `Version`, for a newer copy a Refresh would load. Its value is
-       tinted like the REFRESH PENDING chip, in a lighter teal, and has
+       `Version`, for a newer copy an Update would load. Its value is
+       tinted like the UPDATE AVAILABLE chip, in a lighter teal, and has
        `DIFF` (the compare page, with that copy as the preview side,
-       labeled as this row) and `Refresh` buttons after it.
+       labeled as this row) and `Update` buttons after it.
        - `Version at URL`: the script's `pendingUpdate`, a copy found at
          its URL while automatic updates are off. Drawn with the
          render.
@@ -336,7 +335,7 @@ Both name the script the same way, pivoted for where they're read.
          latest check succeeded gets no row when its version matches
          ours. An update URL gets none when it repeats the version at
          the download URL (if that check succeeded too), or the version
-         a Refresh would load from the script's URL.
+         an Update would load from the script's URL.
        - **Any probe carrying an error keeps its row**, whatever its
          version says — that row is the failure's only surface anywhere
          in the UI.
@@ -464,7 +463,7 @@ Both name the script the same way, pivoted for where they're read.
        doesn't include; that it was declared at all is the code view's
        story, where it has its own tab.
    - `Status` — installed mode only. `OK` / `INVALID` / `REJECTED` /
-     `REFRESH FAILED` / `WARNING` / `ERROR`
+     `UPDATE FAILED` / `WARNING` / `ERROR`
      (see [storage.md → Displayed status](storage.md#displayed-status-ui-level)),
      color-coded.
      - Any status but `OK` is followed by its reason (`WARNING:
@@ -473,7 +472,7 @@ Both name the script the same way, pivoted for where they're read.
          the matching code tab.
        - `REJECTED`: the `describeRejection` sentence, which ends with
          Chrome's reason.
-       - `REFRESH FAILED`: `refreshError`.
+       - `UPDATE FAILED`: `refreshError`.
        - `WARNING` / `ERROR`: the first line of the newest log entry
          behind it, cut to a short length.
      - The rest of the row is an `<a href="#Log">`, so clicking it
@@ -514,7 +513,7 @@ Both name the script the same way, pivoted for where they're read.
      paint epoch discards a slow load whose tab the user already left.
    - Log tab swaps in a `<table>` view of the script's event log.
      Columns: Time / Status / Source / Message — Status is the badge
-     word for a state transition (`REFRESH FAILED`, `OK`) or the level
+     word for a state transition (`UPDATE FAILED`, `OK`) or the level
      for a script-originated entry. See
      [script-log.md](script-log.md) for the data model and what gets
      logged. Sticky toolbar with **Save**, **Copy** and
@@ -544,13 +543,13 @@ Both name the script the same way, pivoted for where they're read.
        placeholder line.
      - Text controls and open dialogs keep the browser's own select-all.
 
-### Refresh
+### Update
 
-Clicking Refresh:
+Clicking Update:
 
 1. Disables the button and spins its glyph in place
    (`setGlyphButtonBusy`, src/extension/glyph.ts). The tooltip becomes
-   "Refreshing…"; the button itself neither changes size nor moves
+   "Updating…"; the button itself neither changes size nor moves
    what sits beside it.
    - Under `prefers-reduced-motion` the glyph doesn't spin — it dims,
      and the disabled state and tooltip carry the rest.
@@ -578,7 +577,7 @@ what keeps a wrapping name from dragging it onto the last wrapped line.
 - **Why this row and not the controls row above.** Move… is about where
   the script is *filed*, which is what the Collection row says. The
   controls that act on the script itself — Enabled, Make local copy…,
-  History, the trash can, the Refresh arrow — are in the row under the
+  History, the trash can, the Update arrow — are in the row under the
   heading.
 
 - No button at all for a directory or manifest script. Its
@@ -623,7 +622,7 @@ failure in its own error slot.
 ### Making a local copy
 
 **Make local copy…** sits in the controls row under the heading, between the
-**Enabled** box and **Refresh**, and appears for every installed
+**Enabled** box and **Update**, and appears for every installed
 script. It opens the copy dialog (`src/extension/copy-dialog.ts`), which writes an
 editable copy into the *Scripts copied in Downloads* collection under
 the browser's Downloads folder.
@@ -664,7 +663,7 @@ the browser's Downloads folder.
 
 An installed viewer stays current with state written elsewhere — the
 collections page, a background opportunistic refresh, another tab — not just
-its own Refresh. A `chrome.storage.onChanged` listener re-hydrates and
+its own Update. A `chrome.storage.onChanged` listener re-hydrates and
 re-renders when:
 
 - a **`script:*`** row changes — this script (status, content, size,
@@ -706,7 +705,7 @@ collections page, or a refresh that dropped it.
     Reinstall, since its stored text was its only copy.
   - *This script's file has been deleted* (a local copy deleted here),
     or *This script has been removed because its file was deleted*
-    (Refresh found the file gone). Reinstall only from the header's
+    (Update found the file gone). Reinstall only from the header's
     `@downloadURL`, when it names a `.user.js` on the web.
 - **The details panel** keeps Name, *Was in* (its collection), Location,
   the hosting site's page and Homepage, each left out when there is
@@ -722,7 +721,7 @@ collections page, or a refresh that dropped it.
   own removals. A removal from elsewhere reads as uninstalled; for a
   local file, Reinstall shows only once a probe finds the file still
   there.
-- **Refresh on a deleted local file** drops the row itself
+- **Update on a deleted local file** drops the row itself
   ([file-changes.md](file-changes.md)) and, like the panel's trash
   can, moves to the next copy when there is one.
   - The wording and the successor are decided before the check runs:
@@ -738,7 +737,7 @@ If the URL has neither a `script` nor a `preview` param, or the ID
 doesn't resolve in the store and the tab has no record of it (a tab
 opened on an ID removed earlier), the viewer renders a "not available"
 message instead of crashing: *This script is not installed*. The
-Refresh button is hidden.
+Update button is hidden.
 
 ### Switching copies in place
 
@@ -864,7 +863,7 @@ every row underneath the click that selected it.
   costs nothing, since every row has the same controls whichever
   section it sits in.
 - It is an **id**. The location and identity behind it are re-read from
-  the store on every paint (`resolveAnchor`), so a Refresh that rewrites
+  the store on every paint (`resolveAnchor`), so an Update that rewrites
   the anchor's `@name`, or a Move that changes its URL, re-files the
   table around what it is now.
 - **Removed anchor** — its trash can is in this very table — re-anchors
@@ -879,7 +878,7 @@ every row underneath the click that selected it.
   lookup keyed on the displayed script (`displayed` in
   `paintRelatedVersions`), which is skipped in the ordinary case where
   the two agree.
-- One consequence worth knowing: a Refresh that changes the
+- One consequence worth knowing: an Update that changes the
   **displayed** script's `@name` can drop it out of a table that is
   still on screen — no highlight, no *(this page)*. Reload to
   re-anchor.
@@ -915,7 +914,7 @@ Behavior:
   share a basename collide; the URL routes to whichever appears
   first in the tab strip. Uncommon, but flagging it here so a
   reader doesn't go looking for a bug.
-- Hash + URL are also re-anchored after a Refresh, an Enabled
+- Hash + URL are also re-anchored after an Update, an Enabled
   toggle, or an external storage update — the re-render wipes
   the flash overlay, so we re-paint (without scrolling) to keep
   the visible state matching the URL.
@@ -1006,7 +1005,7 @@ Banner (`#banner-slot`) states what this file is; the action row
   to `chrome://extensions/?id=<our id>`.
 - Both modes raise it, because both can hit the toggle:
   - **Preview** — the fetch behind `Could not fetch this script: …`.
-  - **Installed** — a load error or a failed **Refresh** on a script
+  - **Installed** — a load error or a failed **Update** on a script
     that lives on disk.
 - A refused *navigation* raises it too. With the toggle off Chrome
   won't open a tab on a `file://` URL either, so the paths that do

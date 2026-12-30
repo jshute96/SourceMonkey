@@ -426,7 +426,7 @@ tests:
   `setScriptEnabled(id, on)`.
 - Updates: `updateScript(id, mode, probe?)`, `updateCollection(id, mode)`,
   `updateAllCollections(mode)`. `mode` is `'manual'` or `'opportunistic'`.
-  `probe` is `'force'` for a genuine Refresh **click** — `mode:
+  `probe` is `'force'` for a genuine Update **click** — `mode:
   'manual'` only means "not rate-limited" and the reload fast-path uses
   it too, so behaviors that key off a real click (upstream version
   probes, retrying a refused registration immediately) need `'force'`.
@@ -497,12 +497,12 @@ before a navigation — and exactly what you must **not** do when the
 behavior under test *is* whether production reaches that step on its
 own.
 
-- A test asserting "a Refresh re-offers the script to Chrome" that
+- A test asserting "an Update re-offers the script to Chrome" that
   calls `syncNow()` afterwards passes whether or not the production
   path works, because the test performed the missing step itself.
 - This is not hypothetical: the first version of
   `rejected-registration.spec.ts` did exactly that, and passed for
-  several full-suite runs while a Refresh silently never retried
+  several full-suite runs while an Update silently never retried
   anything. (Chrome fires no `storage.onChanged` when a `set` writes an
   identical value, so a no-op refresh never reaches `scheduleSync` —
   see [injection.md](injection.md#rejected-registrations).)

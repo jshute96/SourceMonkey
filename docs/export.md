@@ -15,7 +15,7 @@ Tampermonkey or Violentmonkey. The file's format is in
 The collections page has two ⋯ menus (`src/extension/more-menu.ts`,
 shared with the toolbar popup):
 
-- In the header, right of Refresh All: **Export all collections…**
+- In the header, right of Update All: **Export all collections…**
 - In each collection's button bar, at the right: **Export this
   collection…**
   - Not on an sm-dev test collection: those are never exported.

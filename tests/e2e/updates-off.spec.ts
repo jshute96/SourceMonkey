@@ -1,7 +1,7 @@
-// With automatic updates off (Refresh automatically on Options, or a
-// collection's Allow automatic refresh), the checks SourceMonkey starts
+// With automatic updates off (Update scripts automatically on Options, or a
+// collection's Allow automatic updates), the checks SourceMonkey starts
 // on its own load nothing: a local script isn't read, and an http(s)
-// script is only checked for a new copy, shown as REFRESH PENDING
+// script is only checked for a new copy, shown as UPDATE AVAILABLE
 // (docs/updates.md#when-automatic-updates-are-off).
 
 import type { Page } from '@playwright/test';
@@ -32,7 +32,7 @@ async function setAutomatic(
     return;
   }
   await ctx.page.goto(`chrome-extension://${ctx.extensionId}/options.html`);
-  await ctx.page.getByLabel('Refresh automatically').setChecked(on);
+  await ctx.page.getByLabel('Update scripts automatically').setChecked(on);
   // Saved before the test goes on.
   await expect.poll(() => ctx.page.evaluate(
     async () => (await chrome.storage.local.get('smAutoRefresh')).smAutoRefresh !== false)).toBe(on);
@@ -93,7 +93,7 @@ test.describe('automatic updates off', () => {
     });
   }
 
-  for (const where of ['collection', 'options'] as const) test(`a new copy of an http script is found but not loaded, and shown as REFRESH PENDING (off in ${where})`, async ({
+  for (const where of ['collection', 'options'] as const) test(`a new copy of an http script is found but not loaded, and shown as UPDATE AVAILABLE (off in ${where})`, async ({
     extensionContext, extensionId, fixtureServer, sm,
   }) => {
     const server = await UserscriptServer.start();
@@ -119,7 +119,7 @@ test.describe('automatic updates off', () => {
       await page.reload();
       await expect.poll(async () => (await row()).pendingUpdate?.version).toBe('2');
       await expect(page).toHaveTitle('v1');
-      await expect.poll(log).toContain(`Version 2 is available at the script's URL. Use Refresh to load it.`);
+      await expect.poll(log).toContain(`Version 2 is available at the script's URL. Use Update to load it.`);
       expect(await log()).not.toContain(NO_CHANGE);
       // The next check asks about the copy it found, and the server
       // answers that it still has it.
@@ -134,23 +134,23 @@ test.describe('automatic updates off', () => {
       const status = collections.locator('tr[data-script-id] td.status-cell a');
       const chip = collections.locator('tr[data-script-id] .file-change-chip-pending');
       await expect(status).toHaveText('OK');
-      await expect(chip).toHaveText('refresh pending');
+      await expect(chip).toHaveText('update available');
       await expect(chip).toHaveAttribute('title', /^Version 2 is available at the script's URL\./);
       await expect(chip).toHaveAttribute('href', /^userscript\.html\?script=/);
       await expect(collections.locator('.collection-display-name .file-change-chip-pending'))
-        .toHaveAttribute('title', 'Updates available online: 1 script updated\nClick Refresh to load.');
+        .toHaveAttribute('title', 'Updates available online: 1 script updated\nClick Update to load.');
       const viewer = await extensionContext.newPage();
       await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
       const viewerChip = viewer.locator('.filename-cell .file-change-chip-pending');
       await expect(viewerChip).toHaveAttribute('title', /^Version 2 is available/);
-      // The row under Version shows the new copy, with DIFF and Refresh.
+      // The row under Version shows the new copy, with DIFF and Update.
       const online = viewer.locator('#header-summary dt', { hasText: 'Version at URL' });
       await expect(online.locator('+ dd .version-value')).toHaveText('2 (Newer)');
       await expect(online.locator('+ dd button.version-diff')).toHaveAttribute(
         'data-href', `compare.html?preview=${encodeURIComponent(`${server.baseUrl}/live.user.js`)}&other=${id}&as=online`);
-      await expect(online.locator('+ dd').getByRole('button', { name: 'Refresh' })).toBeVisible();
+      await expect(online.locator('+ dd').getByRole('button', { name: 'Update' })).toBeVisible();
 
-      // Refresh loads it, and the state goes.
+      // Update loads it, and the state goes.
       await sm.updateCollection(added.id, 'manual');
       await expect(chip).toHaveCount(0);
       await expect(viewerChip).toHaveCount(0);
@@ -162,7 +162,7 @@ test.describe('automatic updates off', () => {
       await expect(page).toHaveTitle('v2');
 
       // A server back on our copy clears a pending one: found by a
-      // check, or by a Refresh that the server answers with a 304.
+      // check, or by an Update that the server answers with a 304.
       for (const clearedBy of ['check', 'refresh'] as const) {
         server.setRoute('/live.user.js', scriptText(match, '3'), { etag: '"3"' });
         await sm.clearUpdateRateLimit();
@@ -188,7 +188,7 @@ test.describe('automatic updates off', () => {
     }
   });
 
-  test('the update URL is not shown when it repeats the version a Refresh would load', async ({
+  test('the update URL is not shown when it repeats the version an Update would load', async ({
     extensionContext, extensionId, sm,
   }) => {
     const server = await UserscriptServer.start();
@@ -262,7 +262,7 @@ test.describe('automatic updates off', () => {
       // script's files again.
       await sm.moveScript((await script()).id, { collectionId: other.id });
       expect(await loaded()).toBe(before);
-      // A Refresh loads the edit.
+      // An Update loads the edit.
       await sm.updateScript((await script()).id, 'manual', 'force');
       expect(await loaded()).not.toBe(before);
     } finally {

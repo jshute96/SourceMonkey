@@ -55,7 +55,7 @@ sites/
 4. **README:** run `update_readme.py`. It also rewrites the doc's `#`
    title line.
 5. **Installed copies:** in SourceMonkey, a new, renamed or removed
-   script needs a refresh (see `install-in-SourceMonkey`).
+   script needs an update (see `install-in-SourceMonkey`).
 
 A change to `@name` or `@description` also needs steps 2 and 4, and a
 `@version` bump so installed copies pick it up.

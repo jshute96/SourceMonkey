@@ -20,7 +20,7 @@ const AT = new Date(2026, 7, 5, 14, 3, 22, 17).getTime();
 const AT_TEXT = '2026-08-05 14:03:22.017';
 
 function entry(over = {}) {
-  return { timestamp: AT, level: 'info', source: 'manual-refresh', message: 'Loaded', ...over };
+  return { timestamp: AT, level: 'info', source: 'manual-update', message: 'Loaded', ...over };
 }
 
 test('formatLogTimestamp: zero-pads every field', () => {
@@ -30,7 +30,7 @@ test('formatLogTimestamp: zero-pads every field', () => {
 });
 
 test('formatLogSource: tab-scoped entries name their tab', () => {
-  assert.equal(formatLogSource(entry()), 'manual-refresh');
+  assert.equal(formatLogSource(entry()), 'manual-update');
   assert.equal(formatLogSource(entry({ source: 'script-wrapper', tabId: 17 })),
     'tab 17 · script-wrapper');
 });
@@ -86,9 +86,9 @@ test('formatLogCsv: cells match what the pane renders', () => {
 
 test('formatLogCsv: a state-carrying entry shows the badge word, not the level', () => {
   const [, row] = formatLogCsv([
-    entry({ level: 'warning', state: 'refresh-failed', message: 'Refresh failed: HTTP 404' }),
+    entry({ level: 'warning', state: 'refresh-failed', message: 'Update failed: HTTP 404' }),
   ]).split('\n');
-  assert.equal(row, `"${AT_TEXT}","REFRESH FAILED",manual-refresh,"Refresh failed: HTTP 404"`);
+  assert.equal(row, `"${AT_TEXT}","UPDATE FAILED",manual-update,"Update failed: HTTP 404"`);
 });
 
 test('formatLogCsv: a stack trace is one line, so line tools still work', () => {
@@ -101,7 +101,7 @@ test('formatLogCsv: a stack trace is one line, so line tools still work', () => 
   assert.equal(rows[0], 'Time,Status,Source,Message');
   assert.equal(
     rows[1],
-    `"${AT_TEXT}",error,manual-refresh,"Error: boom\\n    at f (main.user.js:3:9)"`,
+    `"${AT_TEXT}",error,manual-update,"Error: boom\\n    at f (main.user.js:3:9)"`,
   );
 });
 

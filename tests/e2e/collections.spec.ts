@@ -194,7 +194,7 @@ test.describe('collections', () => {
 
   test('a single-script check drops a file the directory no longer lists', async ({ sm }) => {
     // The per-script refresh (navigation, tab focus, the viewer's
-    // Refresh) lists the parent directory for size+mtime anyway, so a
+    // Update) lists the parent directory for size+mtime anyway, so a
     // file that has gone is dropped there too — the same outcome as a
     // collection refresh, rather than a "refresh failed" row that
     // keeps running from its cached body.

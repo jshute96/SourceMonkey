@@ -79,7 +79,7 @@ test.describe('update probes', () => {
     expect(script.headerText).toContain('@version     1.0');
   });
 
-  test('an install from the preview checks for a newer version without a Refresh', async ({
+  test('an install from the preview checks for a newer version without an Update', async ({
     sm, extensionContext, extensionId,
   }) => {
     server.setRoute('/thing.meta.js', metaBlock('2.0'));
@@ -220,7 +220,7 @@ test.describe('update probes', () => {
   test('the startup restatement skips a row that is not running', async ({ sm }) => {
     // A local file rather than an http(s) route: over http a body that
     // stops parsing is treated as a login page standing in for the
-    // script and keeps the good copy running (REFRESH FAILED), whereas a
+    // script and keeps the good copy running (UPDATE FAILED), whereas a
     // local edit that breaks the header is flagged INVALID at once.
     const dir = ScriptsDir.create();
     try {
@@ -252,7 +252,7 @@ test.describe('update probes', () => {
     }
   });
 
-  test('a local edit\'s REFRESH PENDING chip hides the OUTDATED chip', async ({
+  test('a local edit\'s UPDATE AVAILABLE chip hides the OUTDATED chip', async ({
     extensionContext, extensionId, sm,
   }) => {
     const dir = ScriptsDir.create();
@@ -270,12 +270,12 @@ test.describe('update probes', () => {
       dir.writeRaw('thing.user.js', `${text}// edited\n`);
       await page.reload();
       const edited = page.locator('.script-table .file-change-chip-modified');
-      await expect(edited).toHaveText('refresh pending');
+      await expect(edited).toHaveText('update available');
       await expect(outdated).toBeHidden();
       // It opens the script page, as the OUTDATED chip does.
       const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
       await expect(edited).toHaveAttribute('href', `userscript.html?script=${scriptId}`);
-      // A Refresh loads the edit, which is still behind the probe.
+      // An Update loads the edit, which is still behind the probe.
       await sm.updateCollection(collection!.id, 'manual');
       await page.reload();
       await expect(edited).toHaveCount(0);
@@ -388,7 +388,7 @@ test.describe('update probes', () => {
   test('a background check does not re-probe a fresh answer', async ({ sm }) => {
     // The pacing that keeps probes off the per-navigation and
     // per-reload paths. `manual` mode is deliberately NOT enough to
-    // force a probe — only an explicit Refresh click is.
+    // force a probe — only an explicit Update click is.
     server.setRoute('/thing.meta.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
@@ -405,7 +405,7 @@ test.describe('update probes', () => {
     expect(server.requestLog.filter((e) => e.path === '/thing.meta.js').length)
       .toBe(afterFirst);
 
-    // An explicit Refresh still checks now.
+    // An explicit Update still checks now.
     await sm.updateCollection(collection!.id, 'manual');
     expect(server.requestLog.filter((e) => e.path === '/thing.meta.js').length)
       .toBe(afterFirst + 1);
@@ -671,8 +671,8 @@ test.describe('update probes', () => {
   });
   // A probe result is a display annotation, but it is stored on the
   // script row — and every `script:*` write used to schedule a full
-  // unregister-all + register-all across every registered script. A
-  // Refresh All probes each script in turn and writes each result
+  // unregister-all + register-all across every registered script. An
+  // Update All probes each script in turn and writes each result
   // separately, so the annotation pass alone produced a re-registration
   // per probed script: measured at 23 syncs averaging 356ms on a
   // 177-script profile, most of them after the refresh had finished.

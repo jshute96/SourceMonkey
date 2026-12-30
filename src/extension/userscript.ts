@@ -15,7 +15,7 @@
 //
 // Both modes render: a heading (favicon + location), a controls row,
 // the details panel (`script-details.ts`), and the tabbed code view
-// (`code-tabs.ts`). Preview swaps the Enable/Refresh controls for the
+// (`code-tabs.ts`). Preview swaps the Enable/Update controls for the
 // install actions and has no Log tab; installed scripts have no
 // install actions.
 //
@@ -232,7 +232,7 @@ import { installSelectAll } from './select-all.js';
 
 // The preview's fetch runs in the page, so the page needs its own copy
 // of the cached GitHub token, and awaits it before fetching so an early
-// load can't go out unauthenticated. Refresh runs in the worker, which
+// load can't go out unauthenticated. Update runs in the worker, which
 // waits for its own copy.
 installGithubAuthListener();
 const githubTokenReady = loadGithubAuthToken();
@@ -279,7 +279,7 @@ const openTargetEl = document.getElementById('open-target-btn') as HTMLAnchorEle
 document.getElementById('close-tab-btn')!.addEventListener('click', closeTab);
 // Built once with the idle label and restored to it after every
 // refresh, so the two spellings can't drift.
-const REFRESH_LABELS = { idle: 'Refresh', busy: 'Refreshing…' };
+const REFRESH_LABELS = { idle: 'Update', busy: 'Updating…' };
 const bannerSlotEl = document.getElementById('banner-slot')!;
 // Wraps the banner slot and the versions panel. Carries `merged` while
 // the two are one green box — see `renderInstalledBanner`.
@@ -349,7 +349,7 @@ let fileAccessAllowed = true;
 
 installLocalRootsListener();
 // Same as the collections page: without the flag, this page's `dlog`
-// and timing lines (an enable click's, a Refresh's) never print.
+// and timing lines (an enable click's, an Update's) never print.
 installDebugLoggingListener();
 void loadDebugLoggingFlag();
 // The header bar's icon and product name are a link home. Delegated, so
@@ -403,7 +403,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     // script's parent collection. A collection enable/disable or rename
     // done on the collections page or in another tab has to reach the
     // viewer's Enable toggle and Collection row, not just this script's
-    // own Refresh.
+    // own Update.
     const collectionKey = currentScript ? `collection:${currentScript.collectionId}` : null;
     let touched = false;
     for (const key of Object.keys(changes)) {
@@ -710,11 +710,11 @@ function diskVersionKey(script: StoredScript): string {
   return `${script.id}|${script.size ?? ''}|${script.fsMtime ?? ''}`;
 }
 
-// The copy a Refresh would load, for the row under Version: a new copy
+// The copy an Update would load, for the row under Version: a new copy
 // found online, or the changed file on disk when this page has read it.
 function pendingVersionFor(script: StoredScript): PendingVersion | undefined {
   if (script.pendingUpdate) {
-    // The REFRESH PENDING chip's rule (`updateChip`).
+    // The UPDATE AVAILABLE chip's rule (`updateChip`).
     return script.status === 'ok'
       ? { where: 'online', version: script.pendingUpdate.version, location: script.fileUrl }
       : undefined;
@@ -778,7 +778,7 @@ async function onRefresh(): Promise<void> {
     await refreshConnectAnswers(wanted);
     render(next);
     // Re-anchor highlight + URL after the repaint. Scroll skipped so
-    // a Refresh doesn't yank the user's scroll position.
+    // an Update doesn't yank the user's scroll position.
     tabsView.applyHash(false);
   } finally {
     setGlyphButtonBusy(refreshBtn, false, REFRESH_LABELS);
@@ -786,8 +786,8 @@ async function onRefresh(): Promise<void> {
 }
 
 // Refresh `wanted`, the copy this page is showing. Shared by the page's
-// own Refresh button and the versions panel's row buttons (its row for
-// this copy, and "Refresh all"), so both handle the row being dropped
+// own Update button and the versions panel's row buttons (its row for
+// this copy, and "Update all"), so both handle the row being dropped
 // the same way.
 //
 // Returns the refreshed row for the caller to paint, or null when
@@ -799,7 +799,7 @@ async function refreshShownScript(wanted: string): Promise<StoredScript | null> 
   // Routed through the shared updater: if a background opportunistic
   // check is already in flight for this script, we wait for it
   // instead of starting a second fetch.
-  // 'force': this is a real Refresh click, so check upstream now
+  // 'force': this is a real Update click, so check upstream now
   // rather than waiting out the probe interval.
   // A local script's check can find its file gone and drop the row
   // itself (docs/file-changes.md) — the outcome the `deleted`
@@ -1004,11 +1004,11 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
   // reason: a local script we couldn't read has most likely hit the
   // file-access toggle. Cleared first because `render` re-runs on every
   // storage change — the banner must not outlive the error that raised
-  // it (a Refresh that succeeds clears `refreshError`).
+  // it (an Update that succeeds clears `refreshError`).
   //
   // Reload is the wrong advice here: this row is already in storage, so
   // re-opening the page re-renders the same cached copy and the same
-  // error. Refresh is what re-reads.
+  // error. Update is what re-reads.
   bannerSlotEl.replaceChildren();
   if (readFailed(script)) {
     showFileAccessBannerIfBlocked(script.fileUrl);
@@ -1245,8 +1245,8 @@ async function removeCopy(
 // which is the pre-navigation behavior, and still what a
 // middle-click or a link from elsewhere gives.
 // The anchor is an ID, not a frozen copy of the row: the location and
-// identity behind it are re-read from the store on every paint, so a
-// Refresh or a Move of the anchor script re-files the table around what
+// identity behind it are re-read from the store on every paint, so an
+// Update or a Move of the anchor script re-files the table around what
 // it is NOW. Only *which* script the sections are computed from is
 // sticky.
 //
@@ -1316,7 +1316,7 @@ versionsEl.addEventListener('click', (ev: MouseEvent) => {
   const id = row.dataset.scriptId;
   if (!id || id === scriptId) return;
   // Every control in the row means something of its own: the enable
-  // checkbox and its label, Refresh, the trash can, the offer section's
+  // checkbox and its label, Update, the trash can, the offer section's
   // dropdown. A click that lands on one is that control's, not the
   // row's.
   if (from.closest('button, input, select, label')) return;
@@ -1359,7 +1359,7 @@ versionsEl.addEventListener('keydown', (ev: KeyboardEvent) => {
 // Landing on the row rather than on the same column's control in it:
 // the columns don't line up as controls. The Collection cell holds two
 // links (the type bubble and the name), a same-identity row has no
-// Refresh, a disabled collection's checkbox is disabled — so "the
+// Update, a disabled collection's checkbox is disabled — so "the
 // corresponding one" is often a guess, and a guess that lands on the
 // bubble when you started on the name is worse than a rule you can
 // predict. Tab still walks the controls within a row.
@@ -1535,7 +1535,7 @@ async function showSelectedScript(): Promise<void> {
   logPaintEpoch++;
   setMessage('');
   // NOT `relatedVersionsMessage`: it reports what happened to one ROW
-  // ("Could not refresh <copy>"), and the table it belongs to is
+  // ("Could not update <copy>"), and the table it belongs to is
   // exactly what this navigation leaves standing.
   tabsView.reseedFromHash();
   // Where focus goes once the new copy is on screen. The panel is
@@ -1674,7 +1674,7 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
       // The other rows' refreshes never touch what this page shows.
       //
       // Captured once: a drop moves `scriptId` to the successor, which
-      // is the next row in table order — and so, in a Refresh all, the
+      // is the next row in table order — and so, in an Update all, the
       // next id in this loop. Read live, it would be taken for the
       // shown copy in its turn. (A preview has no `scriptId`, so the
       // mode test only says so in words.)
@@ -1691,9 +1691,9 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
       // "Update failed" alone leaves the user no way to tell which one
       // to look at — see docs/diagnostics.md#wording.
       if (failures.length === 1) {
-        relatedVersionsMessage = `Could not refresh ${failures[0]}`;
+        relatedVersionsMessage = `Could not update ${failures[0]}`;
       } else if (failures.length > 1) {
-        relatedVersionsMessage = `Could not refresh ${failures.length} copies: ${failures.join('; ')}`;
+        relatedVersionsMessage = `Could not update ${failures.length} copies: ${failures.join('; ')}`;
       }
       // The page moved — a swap to the successor, the not-found state,
       // or a row the user picked mid-refresh: the paint it made on the
@@ -1813,7 +1813,7 @@ async function survivingRowAfter(
 
 // Where this paint's two sections are computed from.
 //
-// The anchor row is re-read here rather than remembered, so a Refresh
+// The anchor row is re-read here rather than remembered, so an Update
 // or Move of the anchor script re-files the table. If it has been
 // removed outright — its trash can is in this very table — the page
 // re-anchors on the copy currently on screen: a table filed under a
@@ -1972,7 +1972,7 @@ let lastRelatedPaint: RelatedVersionsPaint | null = null;
 // The ids the panel last drew a Status cell for. Kept so a session
 // change can be tested against what is actually on screen.
 let lastRelatedIds = new Set<string>();
-// The rows themselves, in table order, for a Refresh that drops the
+// The rows themselves, in table order, for an Update that drops the
 // copy on screen and wants the next one (`survivingRowAfter`).
 let lastRelatedRows: readonly RelatedScript[] = [];
 
@@ -2005,7 +2005,7 @@ const REMOVED_FILE_HERE = 'This script\'s file has been deleted';
 const REMOVED_FILE_GONE = 'This script has been removed because its file was deleted';
 
 // Set while this page is the one making the script it shows go away —
-// a trash can, or a Refresh that may find the file deleted — to what
+// a trash can, or an Update that may find the file deleted — to what
 // the not-found state that follows should say. Without it that state
 // reads as "the store lost your script" rather than "that worked".
 // Null when no removal of ours is pending. One value rather than a
@@ -2245,7 +2245,7 @@ function codeTabProvenance(
 }
 
 // Build the Status row content: the effective status (INVALID /
-// REJECTED / REFRESH FAILED / ERROR / WARNING / OK) computed against
+// REJECTED / UPDATE FAILED / ERROR / WARNING / OK) computed against
 // the current log level and registration verdict, and the reason for any
 // status but OK, as `WARNING: <message>`. This row is where the page
 // explains a flagged script.
@@ -2669,7 +2669,7 @@ function syntaxErrorOutcome(): string {
   // has nothing worth keeping, so the bad parse is stored like any
   // other.
   if (isHttpUrl(previewLocation) && previewInstalledStatus === 'ok') {
-    return 'Updating it will leave the installed copy running and mark the refresh as failed.';
+    return 'Updating it will leave the installed copy running and mark the update as failed.';
   }
   return 'Updating it will store it as INVALID.';
 }
@@ -3241,7 +3241,7 @@ let moveTargetContext: {
 // relative to its collection root, so it has no absolute spelling to
 // carry into a container. `moveScript` refuses those too.
 // The controls in the row under the heading, between the Enabled box
-// and Refresh: Make local copy…, History and the trash can. They act on the
+// and Update: Make local copy…, History and the trash can. They act on the
 // script the page is showing, which is what the rest of that row is
 // about — the Collection row below keeps only Move…, which acts on the
 // collection membership.
@@ -3275,7 +3275,7 @@ function oneOfMany(rows: readonly RelatedScript[], id: string): boolean {
   return rows.some((r) => r.script.id === id) && rows.some((r) => r.script.id !== id);
 }
 
-// The trash can beside Refresh: removes the copy on screen, exactly as
+// The trash can beside Update: removes the copy on screen, exactly as
 // its row's trash can in the versions table does (`removeCopy`). Here
 // for every script, so the only copy of one can be removed too.
 //   - A local copy's deletes its file as well, through the delete
@@ -4101,7 +4101,7 @@ function paintLog(entries: LogEntry[]): void {
   if (entries.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'log-empty';
-    empty.textContent = 'No log entries yet. Refresh the script or trigger an event to populate this view.';
+    empty.textContent = 'No log entries yet. Update the script or trigger an event to populate this view.';
     logPaneEl.appendChild(empty);
     return;
   }

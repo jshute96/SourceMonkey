@@ -151,7 +151,7 @@ work. Any of these counts, with a message naming the resource:
   - So an update that moves a resource to a URL that fails doesn't land.
 - **Without one,** the recorded failure is kept until a refresh tries
   the file again, so a dead URL isn't fetched on each page load:
-  - An explicit Refresh always tries again.
+  - An explicit Update always tries again.
   - A background refresh does too for a failure that may pass by
     itself (no response, a timeout), as for `@icon`.
   - A local stand-in is read every pass, as usual.
@@ -164,7 +164,7 @@ Shared with `@require`. See
 [requires.md](requires.md#refresh-policy) for the full description.
 Short form: the `recheckFiles` option drives both kinds together.
 
-- Explicit Refresh → `'all'`: refetch every declared dep.
+- Explicit Update → `'all'`: refetch every declared dep.
 - Opportunistic refresh → `'preserve'`: reuse cached priors verbatim
   unless the declaration list changed.
 - Exception: a resource served by a **local stand-in** is re-read every

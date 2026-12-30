@@ -62,7 +62,7 @@ test.describe('focus-triggered refresh', () => {
 
     // Switch away, edit the file the way an editor would, then switch
     // back. Nothing else touches the extension in between — no
-    // navigation, no Refresh click.
+    // navigation, no Update click.
     const other = await openSwitchAwayTab(extensionContext);
     scriptsDir.rewriteBody('live.user.js', `document.title = 'v2';`);
     // The navigation above already ran an opportunistic check, and this

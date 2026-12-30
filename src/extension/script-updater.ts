@@ -3,7 +3,7 @@
 // The trigger modes share the same underlying work (refreshScript /
 // refreshCollection / refreshAllCollections in script-store.ts):
 //
-//   - 'manual'        — the user clicked a Refresh button. Always runs.
+//   - 'manual'        — the user clicked an Update button. Always runs.
 //                       Awaited by the caller so the UI can show a
 //                       spinner and react to the result.
 //   - 'scheduled'     — the daily background refresh (auto-refresh.ts).
@@ -133,7 +133,7 @@ export function gate<T>(
   // all-collections sentinel, and only a script has a readable label —
   // so the naming is passed in rather than guessed from the key.
   label: string = String(key),
-  // A caller that needs its own run's result (a Refresh click: forced
+  // A caller that needs its own run's result (an Update click: forced
   // probe, awaited parse check) rather than a running check's. It waits
   // for that check, then runs, and later callers join it instead.
   own = false,
@@ -197,7 +197,7 @@ const ALL_COLLECTIONS_KEY = '*';
 // rate-limited as a refresh", and the reload fast-path uses it for
 // every matched script on every explicit tab reload — so treating
 // `manual` as "the user asked, check upstream now" would fire a
-// third-party request per script per reload. Only a genuine Refresh
+// third-party request per script per reload. Only a genuine Update
 // click passes `'force'`.
 //
 // `parseCheck` follows one rule, and it is deliberately not the same
@@ -216,13 +216,13 @@ const ALL_COLLECTIONS_KEY = '*';
 //
 // The same coalescing would let a user-initiated check inherit a
 // verdict-less row, and miss its forced probe. So a check that forces
-// the probe (a Refresh click, from a page or from sm-dev) doesn't join a
+// the probe (an Update click, from a page or from sm-dev) doesn't join a
 // running one: it waits for it, then runs its own (`own` in `gate`).
 // `batch` shares the reads a group of checks started together would
 // otherwise each do (see `RefreshBatch`). Every navigation-triggered
 // fan-out passes one — the reload fast path and the opportunistic
 // sweep share the batch their common `onCommitted` created. The
-// user-initiated single-script callers (the Refresh buttons) don't:
+// user-initiated single-script callers (the Update buttons) don't:
 // they check one script, so there is nothing to share.
 //
 // **A coalesced call inherits the running check's batch, and that is
@@ -246,7 +246,7 @@ export function updateScript(
   );
 }
 
-// Only ever reached from a Refresh button, so probes force by default.
+// Only ever reached from an Update button, so probes force by default.
 export function updateCollection(
   collectionId: string,
   mode: UpdateMode,
@@ -289,7 +289,7 @@ export function resolveCollectionFiles(collectionId: string): Promise<RefreshedC
   );
 }
 
-// Only ever reached from Refresh All, so probes force by default.
+// Only ever reached from Update All, so probes force by default.
 export function updateAllCollections(
   mode: UpdateMode,
   probe: ProbePolicy = 'force',
@@ -310,7 +310,7 @@ export function updateAllCollections(
 }
 
 // The daily background refresh, of the collections `ids`. Its own gate
-// entry, so a Refresh All clicked meanwhile still covers all of them.
+// entry, so an Update All clicked meanwhile still covers all of them.
 export function refreshInBackground(ids: ReadonlySet<string>): Promise<BackgroundRefresh> {
   return gate<unknown>(
     allCollectionsState,
@@ -389,7 +389,7 @@ async function runScriptCheck(
       onAutomaticOff: () => { skipped = true; },
       recheckFiles: fileRecheckMode(mode),
       parseCheck,
-      // Started by SourceMonkey, not by a Refresh: the reload fast path
+      // Started by SourceMonkey, not by an Update: the reload fast path
       // is `manual` (not rate-limited) but a page load all the same.
       automatic: mode === 'opportunistic' || trigger === 'page-load' || trigger === 'tab-focus',
       ...(batch ? { batch } : {}),
@@ -433,7 +433,7 @@ async function runScriptCheck(
   // re-offer it to Chrome. See `retryRejectedRegistrations`.
   //
   // `probe === 'force'` is the only signal we have for "the user
-  // clicked Refresh" — `mode: 'manual'` means "not rate-limited" and
+  // clicked Update" — `mode: 'manual'` means "not rate-limited" and
   // the reload fast-path uses it for every matched script on every
   // reload. A click retries immediately; a navigation-driven check
   // takes the rate limit, so one page load can't produce a burst of
@@ -537,7 +537,7 @@ async function collectionFailureMessage(
   const recorded = (await readRefreshErrors())[collectionId];
   return recorded
     ? describeRefreshError(recorded)
-    : `Could not refresh this collection: ${fallbackReason}`;
+    : `Could not update this collection: ${fallbackReason}`;
 }
 
 async function runAllCollectionsCheck(
@@ -551,7 +551,7 @@ async function runAllCollectionsCheck(
 ): Promise<Map<string, RefreshedCollection>> {
   console.log(`[SourceMonkey] refreshing all collections (${mode})`);
   // Same split as runCollectionCheck: each collection times its own
-  // refresh, so what this adds is the work Refresh All does AROUND
+  // refresh, so what this adds is the work Update All does AROUND
   // them — the prior snapshot, and the probe + retry pass that runs
   // once over every script in every collection rather than per
   // collection.
@@ -575,7 +575,7 @@ async function runAllCollectionsCheck(
     // drift.
     for (const snapshot of priorByCollectionId.values()) {
       logCollectionEventToScripts(
-        [...snapshot.scripts.values()], mode, `Could not refresh this collection: ${msg}`,
+        [...snapshot.scripts.values()], mode, `Could not update this collection: ${msg}`,
       );
     }
     throw err;
@@ -583,7 +583,7 @@ async function runAllCollectionsCheck(
 
   // Collections that were refreshed but couldn't be saved are absent
   // from `result` without the pass having failed. They still owe their
-  // scripts a Log entry — a Refresh All that silently skipped this would
+  // scripts a Log entry — an Update All that silently skipped this would
   // say less than refreshing the same collection on its own, which does
   // log (see runCollectionCheck).
   //
@@ -625,7 +625,7 @@ async function runAllCollectionsCheck(
   // probed scripts is therefore the number of re-syncs this pass can
   // provoke, which is not something the elapsed time shows.
   timer.note(() => `${probedCount(allScripts)} of ${allScripts.length} scripts have a probe target`);
-  // Refresh All is the other "try again" button, so it retries every
+  // Update All is the other "try again" button, so it retries every
   // refused registration it just re-read. See
   // `retryRejectedRegistrations`.
   await retryRejectedRegistrations(
@@ -646,7 +646,7 @@ async function runAllCollectionsCheck(
 // for what "probe" means here and [docs/updates.md] for why we don't
 // simply update from the probed URL.
 //
-// Awaited by the collection-level entry points (a Refresh button click,
+// Awaited by the collection-level entry points (an Update button click,
 // where the user is watching a spinner and expects the row to be
 // current when it stops) but not by the per-script one, which sits on
 // the navigation hot path — see runScriptCheck.
@@ -655,7 +655,7 @@ async function runVersionProbes(
   probe: ProbePolicy,
 ): Promise<void> {
   // Bounded for the same reason the refresh fan-out is (see
-  // src/extension/concurrency.ts): "Refresh All" hands this every script in every
+  // src/extension/concurrency.ts): "Update All" hands this every script in every
   // collection, and each one expands into its own pool of probe fetches.
   // Unbounded here would put the product in flight at once.
   await mapWithConcurrency(scripts, PROBE_SCRIPTS_CONCURRENCY, (s) =>
@@ -667,10 +667,10 @@ async function runVersionProbes(
 }
 
 // After a single-script install: check for a newer version at once, so
-// an install of an already-outdated copy says so without waiting for a
-// Refresh. Not awaited by the install, like the per-script refresh's:
+// an install of an already-outdated copy says so without waiting for an
+// Update. Not awaited by the install, like the per-script refresh's:
 // the result lands on the row, and the pages repaint from it. A whole
-// collection added at once isn't probed here; its first Refresh does.
+// collection added at once isn't probed here; its first Update does.
 export function probeInstalledScript(result: AddCollectionResult): void {
   const id = result?.kind === 'existingContainer' ? result.scriptId
     : result && isContainerCollection(result.collection.path) ? result.collection.scriptIds[0]
@@ -708,7 +708,7 @@ async function probeOneScript(
     return;
   }
   const now = nowMsImpl();
-  // Everything but an explicit Refresh click respects the interval —
+  // Everything but an explicit Update click respects the interval —
   // including the reload fast-path, which runs in `manual` mode on
   // every tab reload.
   if (policy === 'if-stale' && probesAreFresh(script.versionProbes, targets, now)) return;
@@ -779,7 +779,7 @@ type RefreshPair = readonly [
 ];
 
 // One `refresh` entry per collection the refresh changed, sharing a
-// batch id when there's more than one (Refresh All). sm-dev's test
+// batch id when there's more than one (Update All). sm-dev's test
 // collections aren't recorded.
 function refreshEntries(
   pairs: readonly RefreshPair[],
@@ -875,7 +875,7 @@ function logScriptOutcome(
     console.log(`[SourceMonkey] loaded new content: ${label}${size}`);
   } else {
     // "no change" pairs with the entry log: visible on manual, gated
-    // on opportunistic. Otherwise a Refresh click could log "update
+    // on opportunistic. Otherwise an Update click could log "update
     // check" with nothing following.
     const outcomeLog = mode === 'manual' ? console.log : dlog;
     outcomeLog(`[SourceMonkey] no change: ${label}`);
@@ -897,7 +897,7 @@ function dependenciesOnlyChange(prior: ScriptMeta | undefined, next: ScriptMeta)
 //
 // Every failure the UI surfaces on a script row also lands here, so
 // clicking a red/amber badge always leads to an explanation: the entry
-// carries the `state` the badge shows (INVALID / REFRESH FAILED, and
+// carries the `state` the badge shows (INVALID / UPDATE FAILED, and
 // OK for the recovery) — see `loadStateLogEntry` for the
 // phrasing.
 //
@@ -1046,7 +1046,7 @@ export function emitScriptOutcomeLog(
 export type OutcomeKind = 'check' | 'files' | 'skipped';
 
 // A new copy found at the script's URL, or the server back on ours.
-// Whichever pass found it: a page-load check, a Refresh, the daily
+// Whichever pass found it: a page-load check, an Update, the daily
 // refresh.
 function emitPendingLog(scriptId: string, prior: ScriptMeta | undefined, next: StoredScript, source: string): void {
   const pending = next.pendingUpdate;
@@ -1075,7 +1075,7 @@ function emitPendingLog(scriptId: string, prior: ScriptMeta | undefined, next: S
 //
 // Plain append. A collection that stays unreadable re-logs on each pass,
 // which is honest — every one of those passes really did try to read
-// it. Reached from a Refresh / Refresh All click, and once a day from
+// it. Reached from an Update / Update All click, and once a day from
 // the background refresh.
 function logCollectionEventToScripts(
   scripts: readonly ScriptMeta[],
@@ -1092,7 +1092,7 @@ function logCollectionEventToScripts(
 // users, and "opportunistic" describes our scheduling policy rather
 // than anything they did or would recognize.
 function refreshLogSource(mode: UpdateMode): string {
-  return mode === 'manual' ? 'manual-refresh' : 'background-refresh';
+  return mode === 'manual' ? 'manual-update' : 'background-update';
 }
 
 // The single line a check writes when it has nothing to report: names
@@ -1133,7 +1133,7 @@ function hasReportableOutcome(
 // the parse started succeeding, or the server did.
 function recoveryMessage(prior: ScriptMeta): string {
   if (prior.status === 'invalid') return 'Loads cleanly again (was invalid)';
-  return 'Refresh succeeded again (collection is reachable)';
+  return 'Update succeeded again (collection is reachable)';
 }
 
 // Sentinel key in chrome.storage.session that records "we've already

@@ -7,7 +7,7 @@
 // login / error page) cases should:
 //   - leave `status: 'ok'` so the script stays injectable,
 //   - preserve the prior good `bodyText` (we don't clobber it),
-//   - set `refreshError` so the UI can flag REFRESH FAILED,
+//   - set `refreshError` so the UI can flag UPDATE FAILED,
 //   - and clear `refreshError` again once a good refresh lands.
 //
 // Every one of those states must also be readable in the script's own
@@ -130,7 +130,7 @@ test.describe('refresh failed (keep prior good copy)', () => {
     await sm.syncNow();
     await sm.updateCollection(collection!.id, 'manual');
     const afterFirst = await sm.getScriptLog(scriptId);
-    const failures = afterFirst.filter((e) => /Refresh failed/.test(e.message));
+    const failures = afterFirst.filter((e) => /Update failed/.test(e.message));
     expect(failures.length).toBe(1);
     expect(failures[0].level).toBe('warning');
     // The entry carries the state the badge shows, and — because it
@@ -145,7 +145,7 @@ test.describe('refresh failed (keep prior good copy)', () => {
     await sm.updateCollection(collection!.id, 'manual');
     await sm.updateCollection(collection!.id, 'manual');
     const afterRepeats = await sm.getScriptLog(scriptId);
-    expect(afterRepeats.filter((e) => /Refresh failed/.test(e.message)).length).toBe(3);
+    expect(afterRepeats.filter((e) => /Update failed/.test(e.message)).length).toBe(3);
 
     // 3. Collection comes back → an info entry says so, and the log's
     //    highest level stops being the last word on the script.
@@ -153,7 +153,7 @@ test.describe('refresh failed (keep prior good copy)', () => {
     server.setRoute('/app.user.js', userscriptText('App', ' /* v2 */'));
     await sm.updateCollection(collection!.id, 'manual');
     const afterRecovery = await sm.getScriptLog(scriptId);
-    const recovery = afterRecovery.filter((e) => /Refresh succeeded again/.test(e.message));
+    const recovery = afterRecovery.filter((e) => /Update succeeded again/.test(e.message));
     expect(recovery.length).toBe(1);
     expect(recovery[0].level).toBe('info');
     expect(recovery[0].state).toBe('ok');
@@ -173,7 +173,7 @@ test.describe('refresh failed (keep prior good copy)', () => {
     await sm.updateCollection(collection!.id, 'manual');
 
     const log = await sm.getScriptLog(scriptId);
-    const failures = log.filter((e) => /Refresh failed/.test(e.message));
+    const failures = log.filter((e) => /Update failed/.test(e.message));
     expect(failures.length).toBe(1);
     expect(failures[0].level).toBe('warning');
     expect(failures[0].message).toMatch(/HTML page, not JavaScript/);
@@ -209,7 +209,7 @@ test.describe('refresh failed (keep prior good copy)', () => {
     // by the message alone.
     expect(new Set(allErrors.map((e) => e.message)).size).toBe(1);
     expect(allErrors[0].source).toBe('add');
-    expect(allErrors[1].source).toBe('manual-refresh');
+    expect(allErrors[1].source).toBe('manual-update');
   });
 
   test('a cleared log gets its explanation back on the next refresh', async ({ sm }) => {

@@ -55,7 +55,7 @@ export function formatLogSource(entry: LogEntry): string {
 }
 
 // The Status cell: the state the entry moved the script into, in the
-// Status badge's own words (`REFRESH FAILED`, `INVALID`, `OK`), or the
+// Status badge's own words (`UPDATE FAILED`, `INVALID`, `OK`), or the
 // bare level (`info` / `warning` / `error`) for an entry about
 // something the script itself did. See `LogEntry.state`.
 export function formatLogStatus(entry: LogEntry): string {

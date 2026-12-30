@@ -245,12 +245,12 @@ test('appendScriptLog only bumps the max when the new entry is strictly higher',
 });
 
 test('an entry carrying a state is stored but never bumps the max log level', async () => {
-  // A load-state transition (REFRESH FAILED, INVALID, …) is badged by
+  // A load-state transition (UPDATE FAILED, INVALID, …) is badged by
   // the row, which clears on recovery. If it also drove the sentinel,
   // the badge would fall through to WARNING for the rest of the session
   // after the row had recovered.
   await appendScriptLog('s1', {
-    level: 'warning', state: 'refresh-failed', source: 'x', message: 'Refresh failed: HTTP 404', timestamp: 1,
+    level: 'warning', state: 'refresh-failed', source: 'x', message: 'Update failed: HTTP 404', timestamp: 1,
   });
   assert.equal(await getMaxLogLevel('s1'), undefined);
   await appendScriptLog('s1', {

@@ -53,10 +53,10 @@ export type ScriptRow = Omit<StoredScript, 'bodyText' | 'requires' | 'resources'
 
 // Shown on a script whose row points at a blob that isn't there (or
 // that this build can't decode): a row edited by hand, or a cleanup bug
-// (see `sweepUnusedBlobs`). Refresh fetches the file again, as for one
+// (see `sweepUnusedBlobs`). Update fetches the file again, as for one
 // that failed to load.
 export const MISSING_BLOB_MESSAGE =
-  'Part of the stored copy of this script is missing. Refresh the script to load it again.';
+  'Part of the stored copy of this script is missing. Update the script to load it again.';
 
 const encoder = new TextEncoder();
 // `ignoreBOM` keeps a leading U+FEFF: the blob's bytes are exactly what

@@ -149,7 +149,7 @@ test.describe('layout shift', () => {
 
       await open('collections.html', 'section.collection tbody input[type=checkbox]');
       await click('collections: script toggle', page.locator('section.collection tbody input[type=checkbox]').first());
-      await click('collections: refresh', page.getByRole('button', { name: 'Refresh this collection' }).first());
+      await click('collections: refresh', page.getByRole('button', { name: 'Update this collection' }).first());
 
       await open('history.html', '.entry');
       for (const name of ['Action', 'Collection type', 'Script change', 'Script location']) {

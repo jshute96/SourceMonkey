@@ -41,7 +41,7 @@ For any reading to work the user must:
   every fetch the page could make will fail.
 - **Script viewer / install preview** — only after a `file://` read
   actually failed, since an unrelated page has no reason to nag. Covers
-  the preview fetch, a load error, and a failed **Refresh**, but not a
+  the preview fetch, a load error, and a failed **Update**, but not a
   parse verdict on a file we read successfully. See
   [script-viewer.md](script-viewer.md#when-a-local-file-wont-read).
 - **Options page** — only when checking whether a configured local

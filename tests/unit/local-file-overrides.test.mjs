@@ -592,7 +592,7 @@ test('attachFiles: the longest matching suffix wins', async () => {
 
 // The dev-loop property: an overridden file is re-read on EVERY pass,
 // including opportunistic ones, or an edit on disk wouldn't surface
-// until the user clicked Refresh.
+// until the user clicked Update.
 test('attachFiles: recheck=preserve still re-reads a local stand-in', async () => {
   const prior = {
     ref: 'https://cdn.example.com/util.js',

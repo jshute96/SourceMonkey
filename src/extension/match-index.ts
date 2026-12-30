@@ -222,7 +222,7 @@ function applyStorageChanges(changes: { [key: string]: chrome.storage.StorageCha
       // A write that only moved an annotation (`versionProbes`, or the
       // parse check's verdict) is not a change to anything downstream
       // of this listener, and saying otherwise is expensive: each one
-      // schedules a registration sync. A "Refresh All" probes each
+      // schedules a registration sync. An "Update All" probes each
       // script in turn and writes each result as its own row, so
       // treating those as cache changes turned one refresh into a
       // re-registration per probed script — measured at 23 syncs
@@ -319,7 +319,7 @@ export function onlyAnnotationsChanged(
 }
 
 // Allow the background SW to refresh open-tab badges when the script
-// set changes (e.g. after a directory Refresh on the collections page,
+// set changes (e.g. after a directory Update on the collections page,
 // or a per-collection / per-script enabled toggle).
 //
 // The callback is handed the rows that moved. Listeners that only care

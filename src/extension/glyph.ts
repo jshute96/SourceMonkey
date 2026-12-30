@@ -51,7 +51,7 @@ export interface GlyphButtonOptions {
 //
 // `label` also becomes the accessible name, but ONLY for an icon-only
 // button. A button that shows words has to be announced by the words a
-// sighted user can read — an `aria-label` overrides them, so "Refresh
+// sighted user can read — an `aria-label` overrides them, so "Update
 // All" on screen would be announced (and matched by voice control) as
 // something else entirely.
 export function setGlyphButton(
@@ -92,7 +92,7 @@ export function setGlyphButtonLabel(btn: HTMLElement, label: string): void {
 // The in-flight state for a button whose action takes a while.
 //
 // The glyph spins in place rather than the label changing to
-// "Refreshing…". That used to be the only signal, and it can't survive
+// "Updating…". That used to be the only signal, and it can't survive
 // an icon-only button — but it was also the thing that made the button
 // change width mid-click, nudging its neighbors. Spinning the glyph
 // says the same thing and moves nothing.

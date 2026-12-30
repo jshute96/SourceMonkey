@@ -136,7 +136,7 @@ stay directly in `src/` so the extension's URLs have no folder in them.
 | `src/manifest.json` | MV3 extension manifest |
 | `src/parse-sandbox.html` | Sandboxed page (manifest `sandbox.pages`) — the only context allowed `'unsafe-eval'` / `'unsafe-inline'` |
 | `src/offscreen.html` | Offscreen document markup — hosts the sandboxed parse iframe |
-| `src/collections.html` | Collections page markup: header bar with the global switch, the history bell, Help / Options / Refresh All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
+| `src/collections.html` | Collections page markup: header bar with the global switch, the history bell, Help / Options / Update All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
 | `src/history.html` | Change history page markup: header bar, the two filter lines, the entries list |
 | `src/popup.html` | Toolbar popup markup ("Active scripts"): header bar with a ⋯ menu (popup.ts adds the global switch), banners, script area |
 | `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), history retention, local search-roots box + file-access banner slot, Downloads-folder field, GitHub auth token, storage-usage table with links to the debug pages |
@@ -168,7 +168,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/background.ts` | Service worker entrypoint; per-tab badge, toolbar click / double click / right-click items and the popup's view + requests, sm:* listener, the pages' `sm:op` worker-ops port, focus-triggered local refresh, the pages' http-read and log-write relays, injector + match-index bootstrap, first-run collections-page open |
 | `src/extension/stall-monitor.ts` | Under debug logging, logs each time the service worker's thread was blocked for over 200 ms |
 | `src/extension/install-capture.ts` | Captures http(s) + file:// navigations to `*.user.js` and opens the viewer's preview mode, in a new tab beside a page |
-| `src/extension/collections.ts` | Collections page controller — Add-field routing into the dialog, options gear, render, membership repair, in-place updates, refresh highlights + dropped-row ghosts, repaint-from-storage on change, suggestion box, `?refresh`/`?refresh_local`/`?refresh_file`/`?auto_refresh`/`?add` triggers |
+| `src/extension/collections.ts` | Collections page controller — Add-field routing into the dialog, options gear, render, membership repair, in-place updates, refresh highlights + dropped-row ghosts, repaint-from-storage on change, suggestion box, `?update`/`?update_local`/`?update_file`/`?auto_update`/`?add` triggers |
 | `src/extension/collection-dialog.ts` | The create / edit collection dialog shared by the collections page and the install page: name / location / options fields, an inferred Type row, live validation, pre-create readability probe, create/install/move wording |
 | `src/extension/history.ts` | Change history page controller: filters, checkbox menus, the entry and script rows, collapsing, Install and Re-add collection |
 | `src/extension/history-recorder.ts` | Wraps an add, remove, install, move or import so it is recorded in the change history, from reads before and after it |
@@ -176,7 +176,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/auto-refresh-options.ts` | The Options page's automatic refresh status, and its table of collections |
 | `src/extension/collection-settings.ts` | A collection's on/off settings, with their defaults and backup names, and the global automatic refresh setting |
 | `src/extension/change-history.ts` | The change history's entries: the before/after diff, merging nearby changes, chunked storage with its cap, the bell's unseen count |
-| `src/extension/refresh-targets.ts` | Picks the collections/scripts a `?refresh_local` or `?refresh_file=<path>` trigger should refresh |
+| `src/extension/refresh-targets.ts` | Picks the collections/scripts a `?update_local` or `?update_file=<path>` trigger should refresh |
 | `src/extension/popup.ts` | Toolbar popup controller: renders the worker's view, the global and collection switches, script toggles, menus, menu commands, reloads |
 | `src/extension/more-menu.ts` | The ⋯ button and the menu it opens, shared by the toolbar popup and the collections page |
 | `src/extension/popup-commands-open.ts` | SW-side store of which scripts' command lists are open in a tab's popup, kept for the tab's lifetime |
@@ -212,7 +212,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/delete-icon.ts` | Paints the two removal glyphs (record, file) and words their tooltips: Uninstall, or Delete for stored-text scripts |
 | `src/extension/confirm-dialog.ts` | A yes/no confirmation in the shared dialog shell; asks before uninstalling a script, or deleting its stored values or the change history. Also a message with only OK |
 | `src/extension/delete-dialog.ts` | The delete-local-script-file confirmation: the file and its path, the dependency lists, an on-disk watch, runs the deletion |
-| `src/extension/file-changes.ts` | Paint-time "deleted" / "refresh pending" file chips and the per-collection "refresh pending" chip: listing-based probe, new-file scan, pending counts, tagging, tooltips |
+| `src/extension/file-changes.ts` | Paint-time "deleted" / "update available" file chips and the per-collection "update available" chip: listing-based probe, new-file scan, pending counts, tagging, tooltips |
 | `src/extension/local-delete.ts` | Deleting a local copy from disk: which scripts qualify, what goes with them, download-history lookup and removal |
 | `src/extension/local-copy.ts` | Local copies of a script: name rules, header rewriting, dependency layout, the `chrome.downloads` write; the worker adds the result |
 | `src/extension/export-backup.ts` | The backup export: plans the zip's entries (manifest, TM metadata, values, dependency files), gathers inputs, saves |
@@ -473,7 +473,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/install-target.spec.ts` | The install page's "Install into" dropdown: groups and order, renamed / missing default, install into a chosen or new collection, second copy of one URL |
 | `tests/e2e/move-script.spec.ts` | The move-script dialog from the viewer's Collection row: destination list, id preserved, stacked create dialog, disabled destination, button placement |
 | `tests/e2e/frames.spec.ts` | Scripts in iframes: one popup row per script, its iframe line, menu commands per frame, frames ending, `@noframes` updates |
-| `tests/e2e/file-changes.spec.ts` | The deleted / refresh pending chips on the viewer's rows, the versions table and the collections page, the "refresh pending" chip, and their removal on refresh |
+| `tests/e2e/file-changes.spec.ts` | The deleted / update available chips on the viewer's rows, the versions table and the collections page, the "update available" chip, and their removal on refresh |
 | `tests/e2e/local-delete.spec.ts` | Deleting a local copy: own dependencies go, shared ones are kept, an untracked file blocks until deleted by hand, files gone from disk, from every trash can that offers it, control placement; the viewer's trash can on other scripts |
 | `tests/e2e/local-copy.spec.ts` | Local copies: first copy creates the Downloads collection and takes over, Replace for files and installed scripts, name rules, dependency files, cleanup after a refused write, a copy refusing its own name |
 | `tests/e2e/export.spec.ts` | Backup export: the ⋯ menus and dialog, the saved zip's manifest, TM metadata, values, dependency files |
@@ -499,14 +499,14 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/rejected-registration.spec.ts` | REJECTED state end to end: a `@match` Chrome refuses stays `ok` but never runs, and every retry re-reports until it's fixed |
 | `tests/e2e/log-level-reset.spec.ts` | A refresh that loads new content resets the WARNING / ERROR badge, keeps the log, and lets the new version's parse diagnostics re-badge it |
 | `tests/e2e/status-row-message.spec.ts` | The script page's Status row shows the reason after any status but OK, in the status's color |
-| `tests/e2e/refresh-failed.spec.ts` | Refresh failures (markup response, soft 200-not-a-script, hard 404) keep the prior good copy running with `refreshError`, and land in the script's Log once |
+| `tests/e2e/refresh-failed.spec.ts` | Update failures (markup response, soft 200-not-a-script, hard 404) keep the prior good copy running with `refreshError`, and land in the script's Log once |
 | `tests/e2e/install-capture.spec.ts` | E2E for the `.user.js` capture: preview in a new tab, middle-click, attachments, another manager's page, Install, web pages, option off |
 | `tests/e2e/install-capture-file.spec.ts` | E2E for the `file://` half of the capture: preview takeover, bare-path install + refresh, dedup, bypass paths |
-| `tests/e2e/auto-refresh.spec.ts` | The daily background refresh, run by `?auto_refresh`, and the settings that control it |
-| `tests/e2e/updates-off.spec.ts` | With automatic updates off: page loads and tab switches load nothing, an http script's new copy gets a REFRESH PENDING chip, and settings changes load no edit |
-| `tests/e2e/refresh-triggers.spec.ts` | The collections page's `?refresh_local` / `?refresh_file=<path>` triggers, incl. the no-match and bad-shape messages |
+| `tests/e2e/auto-refresh.spec.ts` | The daily background refresh, run by `?auto_update`, and the settings that control it |
+| `tests/e2e/updates-off.spec.ts` | With automatic updates off: page loads and tab switches load nothing, an http script's new copy gets an UPDATE AVAILABLE chip, and settings changes load no edit |
+| `tests/e2e/refresh-triggers.spec.ts` | The collections page's `?update_local` / `?update_file=<path>` triggers, incl. the no-match and bad-shape messages |
 | `tests/e2e/refresh-error.spec.ts` | A refresh that reads fine but can't be saved: the recorded reason, untouched scripts, the rolled-back install, and the page's message + banner |
-| `tests/e2e/file-access-banner.spec.ts` | "File access is disabled." banner with the toggle probe stubbed off: where it appears, where it must not, and that a good Refresh clears it |
+| `tests/e2e/file-access-banner.spec.ts` | "File access is disabled." banner with the toggle probe stubbed off: where it appears, where it must not, and that a good Update clears it |
 | `tests/e2e/script-details.spec.ts` | E2E for which rows the details panel shows, and for the row-label tooltips |
 | `tests/e2e/script-preview.spec.ts` | E2E for the viewer's preview mode: Add install, Update, invalid-header refusal, a web page reported rather than followed, `@require` tabs |
 | `tests/unit/prelude-gates.test.mjs` | Drives the minified prelude in a `node:vm` DOM stub to pin the decision / @run-at join and when `document-start` skips asking |
@@ -523,7 +523,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/userscript-header.test.mjs` | Unit tests for the metadata-block parser + header/body splitter |
 | `tests/unit/script-store.test.mjs` | Unit tests for the pure helpers in the script store (merge, validate, build, compare) |
 | `tests/unit/script-updater.test.mjs` | Unit tests for the updater's rate-limit / concurrency gate, its Log-tab outcome entries, and the startup replay |
-| `tests/unit/refresh-pending-hint.test.mjs` | The tooltip of a collection's "refresh pending" chip, from disk changes and new copies found online |
+| `tests/unit/refresh-pending-hint.test.mjs` | The tooltip of a collection's "update available" chip, from disk changes and new copies found online |
 | `tests/unit/script-display.test.mjs` | Unit tests for the size/status display helpers + the name/path decode helpers |
 | `tests/unit/version-compare.test.mjs` | Unit tests for `@version` ordering: numeric segments, missing tails, prereleases, empty input, the `-local` edit verdict |
 | `tests/unit/local-delete.test.mjs` | Unit tests for deleting local copies: which files qualify, the own / shared dependency split |
@@ -572,12 +572,12 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/local-file-overrides.test.mjs` | Unit tests for local stand-in search roots, host/path-suffix candidates, containment, and the `attachFiles` `localRoots` leg |
 | `tests/e2e/parse-check.spec.ts` | The parse-check mechanism: compiles without executing, judges as a function body, catches join-only conflicts |
 | `tests/e2e/parse-check-install.spec.ts` | Install/refresh-time parse failures surface as `invalid`, healthy scripts stay `ok`, and an unverified row is caught before it registers |
-| `tests/e2e/parse-check-pages.spec.ts` | The parse check holds on the paths pages start: the install preview's warning, Install, Refresh, Refresh All |
+| `tests/e2e/parse-check-pages.spec.ts` | The parse check holds on the paths pages start: the install preview's warning, Install, Update, Update All |
 | `tests/e2e/sm-dev-claims.spec.ts` | sm-dev's tab claims: only the run's scripts run, across reloads and opened tabs, until released or expired |
 | `tests/e2e/scratch-scripts.spec.ts` | sm-dev test collections: write, rewrite, per-run isolation, release, crashed-run sweep, locking, bubble |
 | `tests/e2e/preload-hints.spec.ts` | A fetched response's `Link: rel=preload` header reaches no extension page — both page-side readers hop to the service worker |
 | `tests/e2e/local-file-overrides.spec.ts` | End-to-end local stand-ins across `@require` / `@resource` / `@icon`: suffix matching, live re-read, fallback, opt-out, traversal, configured roots |
-| `tests/e2e/local-known-paths.spec.ts` | Page-load checks read the script and known stand-ins without listing; Refresh still finds new or nearer ones |
+| `tests/e2e/local-known-paths.spec.ts` | Page-load checks read the script and known stand-ins without listing; Update still finds new or nearer ones |
 | `tests/e2e/options-local-roots.spec.ts` | Options-page local-file-override roots box: hydration, saving, format complaints, missing-directory warnings |
 | `tests/e2e/options-history.spec.ts` | Options-page History section (the retention setting, deleting old or all history), and the GitHub token's Show button |
 | `tests/e2e/options-storage-usage.spec.ts` | Options-page storage-usage table: per-kind rows, totals against Chrome's quota, repaint on change |
@@ -618,7 +618,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/gm-storage.spec.ts` | E2E tests for `GM_setValue`/`GM_getValue`/`GM_deleteValue`/`GM_listValues` round-trip, persistence across reloads, per-script isolation, `GM.` promised forms, bulk `GM_*Values` |
 | `tests/e2e/versions-navigation.spec.ts` | E2E for the panel's place on the page, its keyboard walk, and selecting copies from it in place: click / Enter / Space / new-tab, where focus lands, sticky sections, Back, the preview's merged box |
 | `tests/e2e/compare.spec.ts` | E2E tests for the compare page: fields table, per-file tabs and chips, view controls, swap, preview side, missing copy |
-| `tests/e2e/other-versions.spec.ts` | E2E tests for the other-versions panel: absolute-URL matching across collection kinds, per-row toggle, Refresh all, removing the copy on screen, the preview's callout / banner / install-offer section, the heading fold |
+| `tests/e2e/other-versions.spec.ts` | E2E tests for the other-versions panel: absolute-URL matching across collection kinds, per-row toggle, Update all, removing the copy on screen, the preview's callout / banner / install-offer section, the heading fold |
 | `tests/e2e/version-menu.spec.ts` | E2E tests for the versions menu in the popup and on the collections page, and the checkboxes of copies in a disabled collection |
 | `tests/e2e/user-script-world-csp.spec.ts` | E2E tests for userscript-inserted `<script>` elements (inline and `src`) under the world CSP and a strict page CSP |
 | `tests/e2e/gm-dom.spec.ts` | E2E tests for `GM_addStyle` / `GM_addElement`: parents, gating, and CSP exemption and reports |

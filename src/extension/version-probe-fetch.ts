@@ -61,8 +61,8 @@ export async function runProbe(
 
 // Probe every target of ONE script, at most
 // PROBE_URLS_PER_SCRIPT_CONCURRENCY at a time — a guard that cannot bind
-// at today's two-targets-per-script maximum. What actually caps a
-// Refresh All burst is PROBE_SCRIPTS_CONCURRENCY, one level up in
+// at today's two-targets-per-script maximum. What actually caps an
+// Update All burst is PROBE_SCRIPTS_CONCURRENCY, one level up in
 // `runVersionProbes`.
 //
 // Takes the targets rather than re-deriving them from the header,

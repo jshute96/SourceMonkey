@@ -164,7 +164,7 @@ function scriptJson(s: ManagedScript, collection: ManagedCollection | undefined,
     enabled: s.enabled,
     status: s.status,
     ...(s.error !== undefined ? { error: s.error } : {}),
-    ...(s.refreshError !== undefined ? { refreshError: s.refreshError } : {}),
+    ...(s.refreshError !== undefined ? { updateError: s.refreshError } : {}),
     ...(disk?.scripts[s.id] ? { onDisk: disk.scripts[s.id] } : {}),
     ...(isSelected(s, view) ? { selected: true } : {}),
     ...(s.run !== undefined ? { run: s.run } : {}),
@@ -174,8 +174,8 @@ function scriptJson(s: ManagedScript, collection: ManagedCollection | undefined,
 
 /** The verbs each command takes. `script` without one picks a script instead. */
 export const MANAGER_VERBS = {
-  collection: ['list', 'show', 'enable', 'disable', 'refresh', 'rename'],
-  script: ['list', 'show', 'print', 'save', 'enable', 'disable', 'refresh', 'install', 'uninstall', 'move'],
+  collection: ['list', 'show', 'enable', 'disable', 'update', 'rename'],
+  script: ['list', 'show', 'print', 'save', 'enable', 'disable', 'update', 'install', 'uninstall', 'move'],
 } as const;
 
 /** Said for `collection <words>` with no verb it takes: `C3 frob`, or one word alone. */
@@ -206,11 +206,11 @@ export async function collectionList(manager: ManagerControl, out: (line: string
   }
 }
 
-// `Refresh pending from local files: 1 script updated`, with the same
+// `Updates available from local files: 1 script updated`, with the same
 // counts as the tooltip of the collections page's chip.
 function pendingText(c: ManagedCollection, disk: ManagedOnDisk | null): string | undefined {
   const counts = disk?.collections[c.id];
-  return counts ? `Refresh pending from local files: ${pendingSummary(counts)}` : undefined;
+  return counts ? `Updates available from local files: ${pendingSummary(counts)}` : undefined;
 }
 
 // A script's line in `script list` and `collection show`: `* E3: Name 1.2 (disabled): INVALID`.
@@ -291,7 +291,7 @@ export async function scriptList(
       const where = (s.loadedAs !== undefined ? givenPath(s.loadedAs) : s.location);
       if (where) out(ui`      ${url(where)}`);
       if (s.error) out(`      ${s.error}`);
-      if (s.refreshError) out(asError(`      Its last refresh failed: ${s.refreshError}`));
+      if (s.refreshError) out(asError(`      Its last update failed: ${s.refreshError}`));
     }
   }
 }
@@ -492,31 +492,31 @@ async function collectionVerb(ctx: ManagerContext, verb: string, subject: string
       changed(next, ui`Renamed ${idRole(collectionLabel(next))} to ${nameRole(next.name)}`);
       return true;
     }
-    case 'refresh': {
-      const result = await attempt(`refresh ${shown}`, ctx.manager.refreshCollection(picked.id));
+    case 'update': {
+      const result = await attempt(`update ${shown}`, ctx.manager.refreshCollection(picked.id));
       const view = ctx.run;
       if (ctx.json) {
-        ctx.out(jsonResult('collection refresh', {
+        ctx.out(jsonResult('collection update', {
           collection: collectionJson(result.collection),
           updated: result.updated.map((s) => scriptJson(s, result.collection, view)),
           unchanged: result.unchanged,
           removed: result.removed.map((s) => scriptJson(s, result.collection, view)),
           ...(result.failed ? { failed: result.failed.map((s) => scriptJson(s, result.collection, view)) } : {}),
-        } satisfies J.CollectionRefreshData));
+        } satisfies J.CollectionUpdateData));
         return true;
       }
       const failed = result.failed ?? [];
       const notes = [`${result.updated.length} updated`, `${result.unchanged} unchanged`, ...(result.removed.length > 0 ? [`${result.removed.length} removed`] : []),
         ...(failed.length > 0 ? [`${failed.length} failed`] : [])];
-      ctx.out(ui`Refreshed ${collectionMarked(result.collection)}: ${notes.join(', ')}`);
+      ctx.out(ui`Checked ${collectionMarked(result.collection)}: ${notes.join(', ')}`);
       if (result.collection.error) ctx.out(asError(indentLines(`  Failed to load: ${result.collection.error}`, '  ')));
       for (const s of result.updated) {
         ctx.out(ui`  Updated ${scriptMarked(s, view)}${s.status === 'invalid' ? ': INVALID' : ''}`);
         if (s.error) ctx.out(`      ${s.error}`);
-        if (s.refreshError) ctx.out(asError(`      Its last refresh failed: ${s.refreshError}`));
+        if (s.refreshError) ctx.out(asError(`      Its last update failed: ${s.refreshError}`));
       }
       for (const s of result.removed) ctx.out(ui`  Removed ${scriptMarked(s, view)}`);
-      for (const s of failed) ctx.out(asError(ui`  Failed to refresh ${scriptMarked(s, view)}: ${s.refreshError ?? ''}`));
+      for (const s of failed) ctx.out(asError(ui`  Failed to update ${scriptMarked(s, view)}: ${s.refreshError ?? ''}`));
       return true;
     }
   }
@@ -593,7 +593,7 @@ async function scriptVerb(
       enableChanged(next, ui`${enabled ? 'Enabled' : 'Disabled'} ${scriptMarked(next.script, view)}`);
       return true;
     }
-    case 'refresh': {
+    case 'update': {
       // From disk, as `update` does, so the run knows its new text.
       if (own) {
         const before = await ctx.manager.scriptText(picked.id);
@@ -601,20 +601,20 @@ async function scriptVerb(
         if (ctx.json) {
           const [after] = (await ctx.manager.scripts()).filter((s) => s.id === picked.id);
           const updated = (await ctx.manager.scriptText(picked.id)) !== before;
-          ctx.out(jsonResult('script refresh', { script: scriptJson(after ?? picked, collection, view), updated } satisfies J.ScriptRefreshData));
+          ctx.out(jsonResult('script update', { script: scriptJson(after ?? picked, collection, view), updated } satisfies J.ScriptUpdateData));
         }
         return true;
       }
       if (othersRun !== undefined) throw new Error(`${shown} is a script of run ${othersRun}, which only that run changes`);
-      const result = await attempt(`refresh ${shown}`, ctx.manager.refreshScript(picked.id));
+      const result = await attempt(`update ${shown}`, ctx.manager.refreshScript(picked.id));
       const s = result.script;
       if (ctx.json) {
-        ctx.out(jsonResult('script refresh', { script: scriptJson(s, collection, view), updated: result.updated } satisfies J.ScriptRefreshData));
+        ctx.out(jsonResult('script update', { script: scriptJson(s, collection, view), updated: result.updated } satisfies J.ScriptUpdateData));
         return true;
       }
-      ctx.out(ui`Refreshed ${scriptMarked(s, view)}: ${result.updated ? 'updated' : 'no change'}${s.status === 'invalid' ? ', and it is INVALID' : ''}`);
+      ctx.out(ui`${result.updated ? 'Updated' : 'No change to'} ${scriptMarked(s, view)}${s.status === 'invalid' ? ', and it is INVALID' : ''}`);
       if (s.error) ctx.out(`  ${s.error}`);
-      if (s.refreshError) ctx.out(`  The refresh failed, so its last good copy still runs: ${s.refreshError}`);
+      if (s.refreshError) ctx.out(`  The update failed, so its last good copy still runs: ${s.refreshError}`);
       return true;
     }
     case 'uninstall': {
@@ -1250,7 +1250,7 @@ async function scriptShow(ctx: ManagerContext, picked: ManagedScript, collection
   add('Location', location ? url(location) : undefined);
   add('Status', plain(`${details.enabled ? 'Enabled' : 'Disabled'}, ${details.status === 'invalid' ? 'INVALID' : 'ok'}${onDisk ? `, ${onDisk} on disk` : ''}`));
   add('Error', details.error ? asError(details.error) : undefined);
-  add('Refresh', details.refreshError ? asError(`The last refresh failed, so its last good copy runs: ${details.refreshError}`) : undefined);
+  add('Update failed', details.refreshError ? asError(`Its last good copy runs: ${details.refreshError}`) : undefined);
   add('Updated', details.updatedAt !== undefined ? plain(shortTime(details.updatedAt)) : undefined);
   add('@match', codes(details.match));
   add('@include', codes(details.include));

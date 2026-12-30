@@ -120,7 +120,7 @@ async function autoRefreshOn(): Promise<boolean> {
   return readAutoRefresh((await chrome.storage.local.get(AUTO_REFRESH_KEY))[AUTO_REFRESH_KEY]);
 }
 
-// The refresh itself, for the alarm and `collections.html?auto_refresh`.
+// The refresh itself, for the alarm and `collections.html?auto_update`.
 // Returns what it did, as logged to the worker's console.
 export async function runAutoRefresh(): Promise<string> {
   const outcome = await refreshAllowed();
@@ -129,7 +129,7 @@ export async function runAutoRefresh(): Promise<string> {
 }
 
 // The collections the refresh covers. A turned-off one counts, as in
-// Refresh All.
+// Update All.
 export function autoRefreshTargets(collections: readonly StoredCollection[]): StoredCollection[] {
   return collections.filter((c) => c.autoRefresh !== false && !isSmDevCollection(c.path));
 }

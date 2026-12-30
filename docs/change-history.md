@@ -31,7 +31,7 @@ Not covered:
 
 An entry lists script changes in one collection. Changes made soon after
 each other [share an entry](#merging). An operation that touches multiple
-collections (Refresh All, an import, a move) writes to one entry per
+collections (Update All, an import, a move) writes to one entry per
 collection.
 
 ```ts
@@ -124,7 +124,7 @@ install, a move, or a refresh someone asked for.
 | `action` | Shown as | Script changes |
 |----------|----------|----------------|
 | *(none)* | *(counts only)* | All of them |
-| `background-refresh` | Background refresh: a refresh nobody started | added, updated, removed, failed |
+| `background-refresh` | Background update: a refresh nobody started | added, updated, removed, failed |
 | `add-collection` | Collection added | added (every script in it) |
 | `remove-collection` | Collection removed | removed (every script in it) |
 | `import` | Import: scripts came in from a backup | added, updated |
@@ -157,15 +157,15 @@ badge's tooltip.
 | `trigger` | Started by |
 |-----------|------------|
 | `ui` | A click on an extension page or the popup |
-| `background` | The [daily background refresh](updates.md#daily-background-refresh), including one started by `collections.html?auto_refresh`, and the recheck of some scripts after an extension update |
+| `background` | The [daily background refresh](updates.md#daily-background-refresh), including one started by `collections.html?auto_update`, and the recheck of some scripts after an extension update |
 | `tab-focus` | A tab running a local script coming to the front ([updates.md](updates.md#focus-triggered-refresh)) |
 | `page-load` | The local check when a page loads ([injection.md](injection.md#reload-fast-path)) |
-| `url` | A URL launch from a script or skill: `collections.html?refresh`, `?refresh_local`, `?refresh_file=` |
+| `url` | A URL launch from a script or skill: `collections.html?update`, `?update_local`, `?update_file=` |
 | `sm-dev` | An sm-dev command that installs, uninstalls, moves or refreshes scripts outside a test collection ([sm-dev-managers.md](sm-dev-managers.md)) |
 
 - Only `background` refreshes get an action and light the bell. The
   viewer shows the trigger in the change badge's tooltip.
-- `triggerDetail` for `url` is the parameter that ran (`refresh_file`),
+- `triggerDetail` for `url` is the parameter that ran (`update_file`),
   shown in the same tooltip. A one-script refresh doesn't carry it.
 - `?add=` isn't a `url` trigger: it opens the create dialog or the
   install page, and the change happens on a click there, so it's `ui`.
@@ -341,7 +341,7 @@ the latest change:
       the same `@namespace` + `@name`.
   - The Collection dropdown shows the script's collection but doesn't
     limit the list.
-- **After Refresh All** with changes, a dismissible banner shows how
+- **After Update All** with changes, a dismissible banner shows how
   many scripts changed, with a link to the history (not built yet).
 
 ## The viewer page
@@ -433,7 +433,7 @@ elsewhere.
 - **The change** is a badge in the Log's badge colors: green for added,
   blue for updated, gray for removed, orange for failed, and purple
   for moved. Its tooltip shows how the change was made and when, such as
-  `Updated by a refresh on page load`.
+  `Updated on page load`.
 - **The script** shows its site icon and name, like a row on the
   collections page:
   - The name links to the script viewer while the script exists.
@@ -487,4 +487,4 @@ elsewhere.
 
 ## Not built yet
 
-- The banner after Refresh All.
+- The banner after Update All.

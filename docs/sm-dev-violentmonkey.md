@@ -92,7 +92,7 @@ manager about as well as under SourceMonkey (SM).
   the script's last line, e.g.
   `// sm-dev: run=D1 started=2026-10-04T12:00:00Z file=/home/me/foo.user.js`.
   - `file`: the file it came from, which `script show` shows and
-    `refresh` re-reads.
+    `script update` re-reads.
   - `run` and `started`: only on a run's script. They make it a run's
     script rather than an installed one (see
     [The run's scripts](#the-runs-scripts)). The start time tells a
@@ -236,7 +236,7 @@ Where VM defines these (links are to v2.49.0):
 | `GetData` lists scripts, with `props.id`, `meta.name`, `meta.namespace`, `meta.version`, `meta.match` / `include` / `exclude` / `excludeMatch`, `config.enabled`, `config.removed` and `custom.lastInstallURL` | `script list`, `show`, finding a run's scripts | Listing fails, or shows wrong fields | Yes |
 | `props.id` is a number that stays with a script | E-ids | E-ids shift or break | Yes |
 | `GetScriptCode` takes an id or a list of ids, and returns the text as installed | `script print`, reading sm-dev's comment | Printing, and telling a run's scripts apart, fail | Yes |
-| `ParseScript {code, id?, url?}` installs, or replaces the script with that `id`, or else with the same name and namespace. It returns `isNew` and `where.id` | `install`, `load`, `update`, `refresh` | Installing fails, or adds copies | Yes |
+| `ParseScript {code, id?, url?}` installs, or replaces the script with that `id`, or else with the same name and namespace. It returns `isNew` and `where.id` | `install`, `load`, `update`, `script update` | Installing fails, or adds copies | Yes |
 | `ParseScript`'s `require` and `cache` maps supply `@require` and `@resource` contents, by the URL they resolve to; a resource as `<content type>,<base64>` | Scripts with local dependencies | Their dependencies are missing | Yes |
 | `blacklistNet` refuses only `file://` dependencies by default, not `https://sm-dev.invalid/` ones | Scripts with local dependencies | Their dependencies are missing | Yes |
 | An answer is unwrapped once the options page has loaded | Every call | Calls fail on a wrapped answer | Yes |
@@ -289,7 +289,7 @@ Where VM defines these (links are to v2.49.0):
 | --- | --- |
 | `collection list`, `C0 show` | `C0` only, with its script count and whether VM's switch is on |
 | `C0 enable`, `C0 disable` | VM's on/off switch (`isApplied`) |
-| `C0 refresh` | Refreshes each script with a source, as a container collection's refresh does. One that fails is listed with why (`Failed to refresh E3: ...`), and the rest go on |
+| `C0 update` | Refreshes each script with a source, as a container collection's refresh does. One that fails is listed with why (`Failed to update E3: ...`), and the rest go on |
 | `rename` | Refused: `C0` has no name of its own |
 | `--collection` | Only `C0` |
 
@@ -301,7 +301,7 @@ Where VM defines these (links are to v2.49.0):
 | `script show` | Header fields, enabled, last updated, source, and in a run, the tabs it's expected on |
 | `script print`, `script save` | `GetScriptCode`, without sm-dev's comment. Not the `@require` / `@resource` files |
 | `script enable`, `disable` | `UpdateScriptInfo`. VM doesn't turn other copies off, so neither does sm-dev |
-| `script refresh` | Re-reads the source (the comment's `file`, or `lastInstallURL`) and installs it by `id` |
+| `script update` | Re-reads the source (the comment's `file`, or `lastInstallURL`) and installs it by `id` |
 | `script install <file\|url>` | `ParseScript`. Replacing one with the same name and namespace is reported as such, and needs `--force` outside a temp browser, unless an ended run left it |
 | `script uninstall` | To VM's recycle bin. Needs `--force` outside a temp browser, as under SM |
 | `script move` | Refused: there's only `C0` |

@@ -141,7 +141,7 @@ interface Collection {
   error?: string;        // why it failed to load
   scriptCount: number;
   // collection list and show: a local collection's files that differ
-  // from what it loaded, as the collections page's "refresh pending" chip.
+  // from what it loaded, as the collections page's "update available" chip.
   // A manifest's deleted files aren't counted: see each script's onDisk
   onDisk?: { modified: number; deleted: number; added: number; manifest?: true };
 }
@@ -191,7 +191,7 @@ interface Script {
   enabled?: boolean;
   status?: "ok" | "invalid"; // run's scripts, and in `script list`
   error?: string;        // why it is invalid
-  refreshError?: string; // why its last refresh failed; its last good copy still runs
+  updateError?: string; // why its last update failed; its last good copy still runs
   onDisk?: "modified" | "deleted"; // script list and show: its local file, since it loaded
   selected?: boolean;    // the script get and set act on
   // Under another manager, in script list and show:
@@ -1470,33 +1470,33 @@ interface ScriptInstallData {
 - A change sm-dev or SourceMonkey refuses is a failure, as text on
   stderr, like any other.
 
-The refreshes say what they updated:
+The `update` verbs report what they updated:
 
 ```ts
-interface ScriptRefreshData {
+interface ScriptUpdateData {
   script: Script;
   updated: boolean;      // it loaded different text
 }
-interface CollectionRefreshData {
+interface CollectionUpdateData {
   collection: Collection;
   updated: Script[];     // added, or loaded different text
   unchanged: number;
   removed: Script[];     // gone, as they were
-  failed?: Script[];     // under TM or VM: couldn't be refreshed, each with refreshError
+  failed?: Script[];     // under TM or VM: couldn't be updated, each with updateError
 }
 ```
 
 Text:
 
 ```text
-Refreshed C3: My scripts: 1 updated, 4 unchanged, 1 removed
+Checked C3: My scripts: 1 updated, 4 unchanged, 1 removed
   Updated E7: New one
   Removed E5: Broken
 ```
 
-- `script refresh` on one of the run's own scripts re-reads it from
+- `script update` on one of the run's own scripts re-reads it from
   disk, as `update` does: its text is what `update` prints, and its
-  JSON a `ScriptRefreshData`.
+  JSON a `ScriptUpdateData`.
 
 ### What a result covers
 

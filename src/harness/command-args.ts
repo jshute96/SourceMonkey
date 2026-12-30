@@ -31,7 +31,7 @@
 // - Arguments a command doesn't take are refused.
 
 import {
-  commandSyntax, GLOBAL_FLAGS, globalFlagMistake, hasPlainForm, noSuchFlag, noSuchSubcommand, plainFormWords, SAME_COMMANDS, subcommandsOf,
+  commandSyntax, currentKeyword, GLOBAL_FLAGS, globalFlagMistake, hasPlainForm, noSuchFlag, noSuchSubcommand, plainFormWords, SAME_COMMANDS, subcommandsOf,
   TIMEOUT_FLAG, TIMEOUT_NEEDS_SECONDS, timeoutSecondsMs, withUsage, type ArgSyntax, type CommandSyntax,
 } from './command-list.js';
 import { TAB_ARG } from './tab-refs.js';
@@ -209,11 +209,12 @@ export function parseCommandArgs(command: string, input: { line: string } | { wo
     }
     // The form's keyword, first among the arguments after a tab, or
     // second, after the subject, for a form that names one first.
-    if (parsed.form === undefined && !word.quoted && Object.hasOwn(syntax.forms, word.text)
-      && (ownCount() === 0 || (ownCount() === 1 && syntax.subjectForms.has(word.text)))) {
+    const keyword = currentKeyword(command, word.text);
+    if (parsed.form === undefined && !word.quoted && Object.hasOwn(syntax.forms, keyword)
+      && (ownCount() === 0 || (ownCount() === 1 && syntax.subjectForms.has(keyword)))) {
       if (ownCount() === 1) parsed.subject = args[args.length - 1].text;
-      parsed.form = word.text;
-      shape = syntax.forms[word.text];
+      parsed.form = keyword;
+      shape = syntax.forms[keyword];
       // A tab led for the plain form (`wait T2`), but this form takes
       // one only as `--tab` (`wait T2 selector .x`).
       if (ledTab && shape.tab === 'flag') mistake ??= { error: misplacedTab(`${command} ${parsed.form}`, parsed.tab!) };

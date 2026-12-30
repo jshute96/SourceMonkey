@@ -275,11 +275,11 @@ export function effectiveScriptStatus(
   return 'ok';
 }
 
-// The tooltip of a script's REFRESH PENDING chip: a new copy found at
+// The tooltip of a script's UPDATE AVAILABLE chip: a new copy found at
 // its URL, not loaded because automatic updates are off.
 export function pendingUpdateHint(pending: Pick<PendingUpdate, 'version'>): string {
   const found = pending.version ? `Version ${pending.version}` : 'A new copy';
-  return `${found} is available at the script's URL. Use Refresh to load it.`;
+  return `${found} is available at the script's URL. Use Update to load it.`;
 }
 
 // The tooltip of a script's OUTDATED chip: a newer `@version` at an
@@ -309,10 +309,10 @@ export function outdatedHint(
 }
 
 // The chip beside a script for a newer copy it hasn't loaded, if any:
-// REFRESH PENDING for one a Refresh loads (`pendingUpdate`), else
+// UPDATE AVAILABLE for one an Update loads (`pendingUpdate`), else
 // OUTDATED for one at an `@updateURL` / `@downloadURL`. The pending one
 // wins: its copy may well be the newer version. Only a running script
-// gets one. A local file's edit gets its REFRESH PENDING chip from the
+// gets one. A local file's edit gets its UPDATE AVAILABLE chip from the
 // page's disk check (`markFileChanges`), which hides an OUTDATED chip
 // beside it.
 export interface UpdateChip {
@@ -342,7 +342,7 @@ export function scriptOutdatedProbe(
   return outdatedProbe(loadedVersion, script.versionProbes);
 }
 
-// Text shown in the "Status" cell. REJECTED means the script is fine but Chrome refused to register it. REFRESH
+// Text shown in the "Status" cell. REJECTED means the script is fine but Chrome refused to register it. UPDATE
 // FAILED means the script still runs from its cached copy but the last
 // update attempt failed. WARNING / ERROR mean the script
 // loaded fine but its Log carries entries at that level (see
@@ -352,7 +352,7 @@ export function formatScriptStatusLabel(status: DisplayStatus): string {
     case 'ok': return 'OK';
     case 'invalid': return 'INVALID';
     case 'rejected': return 'REJECTED';
-    case 'refresh-failed': return 'REFRESH FAILED';
+    case 'refresh-failed': return 'UPDATE FAILED';
     case 'warning': return 'WARNING';
     case 'error': return 'ERROR';
   }
@@ -568,7 +568,7 @@ export function requireBasename(url: string, ref: string): string {
 // ---------- Changes on disk ----------
 
 // What a local collection's disk holds that its rows don't: what the
-// collections page's "refresh pending" chip counts, and sm-dev's
+// collections page's "update available" chip counts, and sm-dev's
 // `onDisk` gives.
 export interface PendingOnDisk {
   modified: number;

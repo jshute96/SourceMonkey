@@ -237,6 +237,9 @@ test('sm-dev\'s own commands read the same way', () => {
 
 test('a form can name what it acts on before its keyword, or leave it out', () => {
   assert.deepEqual(typed('script', 'E4 move C2'), { flags: {}, form: 'move', subject: 'E4', words: ['C2'] });
+  // `refresh` is the old name of `update`.
+  assert.deepEqual(typed('script', 'E4 refresh'), { flags: {}, form: 'update', subject: 'E4', words: [] });
+  assert.deepEqual(sent('collection', 'C3', 'refresh'), { flags: {}, form: 'update', subject: 'C3', words: [] });
   assert.deepEqual(typed('script', 'move C2'), { flags: {}, form: 'move', words: ['C2'] });
   assert.deepEqual(typed('script', '"Dark mode" enable --json'), { flags: { '--json': true }, form: 'enable', subject: 'Dark mode', words: [] });
   assert.deepEqual(sent('collection', 'C3', 'rename', 'My', 'scripts'), { flags: {}, form: 'rename', subject: 'C3', words: ['My', 'scripts'] });

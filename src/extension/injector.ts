@@ -3127,7 +3127,7 @@ function helperName(id: string): string {
 // each one would re-offer the spec and write its own Log row, so a
 // single page load produced a burst of identical entries.
 //
-// A genuine Refresh click ignores the floor on the way in (see
+// A genuine Update click ignores the floor on the way in (see
 // `userInitiated`): the user asked, so they get an answer every time.
 // It still resets it on the way out, so a click also postpones the next
 // automatic attempt by 10 s — which is right, since the click just did
@@ -3170,7 +3170,7 @@ export function resetRejectionRetryGate(): void {
 //
 // Why the refresh paths need this at all: `syncRegistrations` is
 // normally driven by `onCacheChanged`, which rides on
-// `chrome.storage.onChanged` — and a Refresh that finds nothing new
+// `chrome.storage.onChanged` — and an Update that finds nothing new
 // raises no such event, so it never re-offers the spec. Nothing fires
 // by either of two routes: the refresh skips the write entirely for a
 // row that didn't change (see `changedScriptRows` in script-store.ts),
@@ -3235,7 +3235,7 @@ export async function retryRejectedRegistrations(
     } catch (err) {
       // Contained like the version probe beside it in script-updater:
       // this is incidental work hanging off a refresh, and a failure
-      // here must not fail the Refresh the user actually asked for (the
+      // here must not fail the Update the user actually asked for (the
       // collection paths await us) or surface as an unhandled rejection
       // (the per-script path does not).
       console.info('[SourceMonkey] registration retry failed:', describeError(err));
@@ -3705,8 +3705,8 @@ async function reregisterScripts(ids: readonly string[]): Promise<void> {
 //
 // Written on EVERY refused attempt, not just when the state changes. A
 // suppressed retry is indistinguishable from no retry: the Log would go
-// quiet while we were still trying, and "Clear log" followed by a
-// Refresh would leave the row explaining nothing. Each entry is a real
+// quiet while we were still trying, and "Clear log" followed by an
+// Update would leave the row explaining nothing. Each entry is a real
 // event — we offered the spec, Chrome said no. The retry rate limit
 // above is what keeps that from becoming a burst; the answer is to make
 // fewer attempts, not to hide the ones we make.

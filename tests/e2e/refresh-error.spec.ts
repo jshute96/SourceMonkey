@@ -154,10 +154,10 @@ test.describe('a refresh that cannot be saved', () => {
     await page.close();
   });
 
-  // Refresh All must not say less than refreshing the same collection on
+  // Update All must not say less than refreshing the same collection on
   // its own. Once `refreshAllCollections` stopped rethrowing, the catch
   // that used to fan this out became unreachable for a write failure.
-  test('Refresh All still logs the failure to every affected script', async ({ sm }) => {
+  test('Update All still logs the failure to every affected script', async ({ sm }) => {
     const collection = await sm.addCollection(scriptsDir.path);
     const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
     await sm.clearScriptLog(script!.id);
@@ -175,7 +175,7 @@ test.describe('a refresh that cannot be saved', () => {
   // two are asserted separately — they are exactly the pair that drifted.
   // Both assert the SHARED sentence, not just the raw reason: asserting
   // only the reason is what let the two wordings diverge unnoticed.
-  test('refreshing one collection logs the same sentence Refresh All does', async ({ sm }) => {
+  test('refreshing one collection logs the same sentence Update All does', async ({ sm }) => {
     const collection = await sm.addCollection(scriptsDir.path);
     const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
     await sm.clearScriptLog(script!.id);
@@ -193,7 +193,7 @@ test.describe('a refresh that cannot be saved', () => {
   // couldn't be saved. `addCollection` commits the seeded row before it
   // refreshes, so the collection exists and re-adding would only report
   // a duplicate — the section has to appear with its own message and the
-  // Refresh button that is the actual way back.
+  // Update button that is the actual way back.
   //
   // Driven through the SW rather than the page's Add box because
   // `failCollectionWrites` sets a module variable in the SW's copy of
@@ -220,10 +220,10 @@ test.describe('a refresh that cannot be saved', () => {
     await expect(section.locator('p.error[data-message-kind="refresh"]'))
       .toContainText(SECTION_MESSAGE);
 
-    // That section's Refresh is a real way out: once storage accepts
+    // That section's Update is a real way out: once storage accepts
     // writes again, the same button completes what the add started.
     await sm.failCollectionWrites(null);
-    await section.getByRole('button', { name: 'Refresh this collection' }).click();
+    await section.getByRole('button', { name: 'Update this collection' }).click();
     await expect(section.locator('p.error[data-message-kind="refresh"]')).toHaveCount(0);
     await expect(section.locator('tr[data-script-id]')).toHaveCount(1);
     await page.close();

@@ -243,8 +243,8 @@ export interface Script {
   status?: ScriptStatus;
   /** Why it is invalid. */
   error?: string;
-  /** Why its last refresh failed, while its last good copy still runs. */
-  refreshError?: string;
+  /** Why its last update failed, while its last good copy still runs. */
+  updateError?: string;
   /**
    * Installed scripts, in `script list` and `show`: its local file
    * changed or went since it was loaded, so a refresh would load that.
@@ -592,7 +592,7 @@ export interface CollectionChangeData {
   collection: Collection;
 }
 
-export interface CollectionRefreshData {
+export interface CollectionUpdateData {
   /** As it is after. */
   collection: Collection;
   /** Its scripts that were added or loaded different text. */
@@ -601,7 +601,7 @@ export interface CollectionRefreshData {
   unchanged: number;
   /** Its scripts that are gone, as they were. */
   removed: Script[];
-  /** Under another manager: its scripts that couldn't be refreshed, each with `refreshError`. */
+  /** Under another manager: its scripts that couldn't be updated, each with `updateError`. */
   failed?: Script[];
 }
 
@@ -619,7 +619,7 @@ export interface ScriptChangeData {
   collectionDisabled?: true;
 }
 
-export interface ScriptRefreshData {
+export interface ScriptUpdateData {
   script: Script;
   /** It loaded different text. */
   updated: boolean;

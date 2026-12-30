@@ -12,6 +12,10 @@ newer copy it *won't* fetch.
   header line, changes nothing but a display annotation. Lives in
   `src/version-probe.ts`.
 
+The UI calls a refresh an **Update**: the buttons, chips, settings and
+messages, and sm-dev's `update` verbs. The code and these docs keep
+"refresh" for the operation, so it isn't confused with a probe.
+
 Keeping them apart is the point of the design. A probe host that's down
 must not disable a working script, and a URL the script names in its
 own header must not silently become an update channel.
@@ -25,26 +29,26 @@ Every collection kind already auto-updates from where it was installed:
 - **`http(s)://`** — a conditional GET (`If-None-Match` /
   `If-Modified-Since`); a 304 skips the body, anything else re-stores.
 
-Both run on manual Refresh and opportunistically when a matching page
+Both run on manual Update and opportunistically when a matching page
 loads (rate-limited; see `UPDATE_MIN_INTERVAL_MS` in
 `script-updater.ts`), and once a day in the [background
 refresh](#daily-background-refresh). So a local edit and a published update both land
 without the user doing anything, unless automatic updates are off: then
-only a Refresh loads a new copy ([below](#when-automatic-updates-are-off)).
+only an Update loads a new copy ([below](#when-automatic-updates-are-off)).
 
 ## When automatic updates are off
 
 Both settings that control the [daily refresh](#daily-background-refresh)
 also cover the checks SourceMonkey starts on its own: a page load (with
 the [reload fast path](injection.md#reload-fast-path)) and a tab switch.
-Only a Refresh loads a new copy then.
+Only an Update loads a new copy then.
 
 - **The gate** is `automaticUpdatesOn` in `collection-settings.ts`: the
   global setting is on and the collection allows it. sm-dev's test
   collections are always on.
 - **`refreshScript` checks it** for a call marked `automatic` (the
   `page-load` and `tab-focus` checks) after reading the collection row.
-  - A local script isn't read at all. Its `refresh pending` chip and
+  - A local script isn't read at all. Its `update available` chip and
     the collection's already show edits, from a
     listing when the page is shown ([file-changes.md](file-changes.md)).
   - An http(s) script is checked for a new copy without loading it
@@ -64,14 +68,14 @@ Only a Refresh loads a new copy then.
   it doesn't register the script again.
 - **The reload fast path** gets the stored row back, so the wrapper
   runs the copy it has.
-- **What shows**: a `refresh pending` chip after the script's name on
+- **What shows**: an `update available` chip after the script's name on
   the collections page and after its Location on the script page, the
   same chip a local file's edit gets. The status is unchanged. The
   collection's chip counts it (*Updates available online: 1 script
   updated*), and the Log has an `info` entry.
 - **Not covered**:
   - Scripts that are new to an http(s) manifest, or gone from it, show
-    only after a Refresh. A page load doesn't fetch the manifest.
+    only after an Update. A page load doesn't fetch the manifest.
   - A failed check changes nothing. Only a refresh reports one.
   - Version probes (`OUTDATED`) run as before.
 
@@ -101,7 +105,7 @@ loads. So it resolves those files again, but reads no script:
 - **It isn't an update check**: the Log gets what changed (a local file
   found, a script loading again), but no "found no change". Version
   probes don't run.
-- **A Refresh clicked during the pass** waits for it, then runs.
+- **An Update clicked during the pass** waits for it, then runs.
 - Deleting a script and adding it back installs from its location, so
   it gets the current copy. That is an install, not one of these.
 
@@ -188,7 +192,7 @@ stay distinguishable — the distinction that found the Linux gap.
     every alt-tab, for a script the user is unlikely to be editing.
 - `@require` / `@resource` follow the ordinary opportunistic policy: a
   local stand-in is re-read, a remote dependency keeps its cached copy
-  until an explicit Refresh. See
+  until an explicit Update. See
   [requires.md](requires.md#refresh-policy).
 
 ### What it costs
@@ -228,16 +232,16 @@ inside that window is a no-op.
 nobody watching.
 
 - **Settings**: both are on unless turned off.
-  - **Refresh automatically** on the Options page (`smAutoRefresh`).
-  - **Allow automatic refresh** in each collection's dialog
+  - **Update scripts automatically** on the Options page (`smAutoRefresh`).
+  - **Allow automatic updates** in each collection's dialog
     (`StoredCollection.autoRefresh`).
 - **They also cover** the page-load and tab-switch checks: see [When
   automatic updates are off](#when-automatic-updates-are-off).
 - **What it refreshes**: the collections that allow it, including ones
-  that are turned off, like Refresh All. sm-dev's test collections are
+  that are turned off, like Update All. sm-dev's test collections are
   skipped.
 - **How**: the `scheduled` update mode.
-  - It re-reads `@require` and `@resource` files, like Refresh All.
+  - It re-reads `@require` and `@resource` files, like Update All.
   - It makes an extension call every 20 seconds, so that Chrome doesn't
     stop the worker during a long download ([worker-writes.md](worker-writes.md)).
   - It stays quiet in the script Logs when nothing changed, like a
@@ -248,13 +252,13 @@ nobody watching.
 
 ### On the Options page
 
-`src/extension/auto-refresh-options.ts` shows, under **Refresh
+`src/extension/auto-refresh-options.ts` shows, under **Update scripts
 automatically**:
 
 - **The last run**: when it started, and how many scripts changed.
 - **How many collections allow it**, with **Show collections** to open a
   table of them. Each row has:
-  - A checkbox for the collection's **Allow automatic refresh** setting.
+  - A checkbox for the collection's **Allow automatic updates** setting.
   - When the collection was last refreshed automatically and what changed,
     linked to its history. A collection excluded since then keeps this.
 
@@ -263,7 +267,7 @@ The worker saves what these show when a run ends (`smAutoRefreshResult`).
 - The counts match the history, so `failed` is scripts that started
   failing in that run. A script that was already failing is counted only
   in the table, as `still failing`.
-- A run that does nothing (automatic refresh is off, no collection
+- A run that does nothing (automatic updates are off, no collection
   allows it, or there is no network) leaves the last result in place.
 
 ### When it runs
@@ -278,15 +282,15 @@ The worker saves what these show when a run ends (`smAutoRefreshResult`).
     off for 5 minutes.
 - **With no network**, it tries again every 30 minutes. Otherwise every
   script from the web would be recorded as failed.
-- **While automatic refresh is off**, the alarm still fires and counts as
+- **While automatic updates are off**, the alarm still fires and counts as
   a run. Turning it on later then doesn't look like a missed run.
 
 ### Running it now
 
-`collections.html?auto_refresh` does what the scheduled run would do at
+`collections.html?auto_update` does what the scheduled run would do at
 that moment, for debugging and tests.
 
-- It does nothing if automatic refresh is off, no collection allows it,
+- It does nothing if automatic updates are off, no collection allows it,
   or there is no network. The outcome is logged to the page's console and
   the worker's.
 - It doesn't change the schedule.
@@ -334,11 +338,11 @@ it.
 Straight after a refresh, against the rows it produced, for `ok` rows
 only. Also straight after a single script is installed
 (`probeInstalledScript`), so an install of an outdated copy says so
-without a Refresh; not awaited by the install. A whole collection added
-at once waits for its first Refresh. How hard it tries is a
+without an Update; not awaited by the install. A whole collection added
+at once waits for its first Update. How hard it tries is a
 `ProbePolicy`, passed explicitly:
 
-- **`force`** — an actual Refresh / Refresh All / viewer-Update click,
+- **`force`** — an actual Update or Update All click,
   and the check after an install. Ignores the interval; the user asked.
 - **`if-stale`** (the default) — everything else, including the
   opportunistic navigation check *and the reload fast path*. Probes
@@ -361,9 +365,9 @@ Staleness rules:
 - A failed probe still records `checkedAt`, so an unreachable host
   isn't retried on every navigation.
 - `PROBE_SCRIPTS_CONCURRENCY` caps how many scripts probe at once, so
-  Refresh All over a large collection doesn't open one request per
+  Update All over a large collection doesn't open one request per
   script (see [storage.md](storage.md#fan-out-is-bounded)).
-  - Sized for the callers that **await** the pass — a Refresh holds its
+  - Sized for the callers that **await** the pass — an Update holds its
     spinner until the probes land, so the cap is wall-clock the user
     sees, not just background load. It was tuned much lower for the
     fire-and-forget per-script caller until measurement showed the
@@ -381,7 +385,7 @@ Awaited by the collection-level entry points, not by the per-script one:
   and drop the reload back to running the old body.
 - Its storage write repaints any open viewer when it lands, so nothing
   is lost by not waiting.
-- The Refresh / Refresh All buttons do await — the user is watching a
+- The Update / Update All buttons do await — the user is watching a
   spinner and expects the row to be current when it stops.
 
 ### What it records
@@ -437,13 +441,13 @@ found a newer version; hovering gives the version and the URL
 (`updateChip`, `outdatedHint` in `script-display.ts`).
 
 - **On a script's row, it links to the script page**, in a new tab as
-  the script's name does. So does the row's `REFRESH PENDING` chip. The
+  the script's name does. So does the row's `UPDATE AVAILABLE` chip. The
   page shows both versions, and offers `DIFF` and `Install…` or
-  `Refresh` where there is a whole script to load.
+  `Update` where there is a whole script to load.
 - **A chip, not a status**: the Status cell still shows how the script
   runs, so an outdated script logging errors still shows `ERROR`.
-- **The same place as `REFRESH PENDING`**, the teal chip for a newer
-  copy a Refresh would load. A script gets one or the other:
+- **The same place as `UPDATE AVAILABLE`**, the teal chip for a newer
+  copy an Update would load. A script gets one or the other:
   - A pending copy (`pendingUpdate`) wins, since it may be the newer
     version.
   - So does a local file's edit: the page's disk check
@@ -489,7 +493,7 @@ URL` under it.
       differ or either check failed.
   - It is an update URL that found the same version as the new copy at
     the script's own URL, shown in the `Version at URL` row with
-    `Refresh` (automatic updates are off).
+    `Update` (automatic updates are off).
     - The usual case is a script installed from its download URL, which
       isn't probed.
 - Otherwise, each of these earns a row:

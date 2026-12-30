@@ -103,8 +103,8 @@ Here's a typical setup:
   * If you're using GitHub, that's a checkout of your GitHub repo.
 * You add that directory to SourceMonkey as a directory collection.
   * SourceMonkey loads all userscripts (`*.user.js`) under that directory.
-  * Refreshing the collection picks up all changed scripts, including scripts that
-    were added, deleted or renamed. Use Refresh after creating a new script.
+  * Updating the collection picks up all changed scripts, including scripts that
+    were added, deleted or renamed. Use Update after creating a new script.
   * When you edit an existing script file, SourceMonkey picks up the new version
     automatically when you visit a matching page.
     * If a page needs a reload to get the new version, SourceMonkey's

@@ -282,7 +282,7 @@ export function installRowCache(checkWrite: (keys: readonly string[]) => void = 
 // Every cached row, loaded first when needed. Null when the cache isn't
 // on in this context, or a write kept landing during the load (three
 // tries): the caller reads storage itself then, and the next read tries
-// to load again. Under constant writes (a Refresh All) that is a scan
+// to load again. Under constant writes (an Update All) that is a scan
 // per read until the writes pause.
 async function loaded(): Promise<Map<string, unknown> | null> {
   if (!installed) return null;

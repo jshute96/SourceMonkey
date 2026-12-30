@@ -36,7 +36,7 @@ test.describe('collections page live updates', () => {
     await expect(row).toHaveAttribute('data-script-status', 'invalid');
 
     // Fix the file and refresh it from the SW — i.e. NOT via this page's
-    // own Refresh button. The row must follow the stored status off
+    // own Update button. The row must follow the stored status off
     // INVALID, and the stale `data-script-*` snapshot must be cleared so
     // the recompute can't pin the cell to INVALID (the issue-#10 bug).
     scriptsDir.write({
@@ -533,14 +533,14 @@ test.describe('collections page live updates', () => {
 // The stale-dataset bug this PR fixes was specifically about
 // `data-script-refresh-error`: it was written when a refresh failed and
 // never removed when the refresh started working again, so every later
-// repaint recomputed REFRESH FAILED from the leftover value. Needs an
+// repaint recomputed UPDATE FAILED from the leftover value. Needs an
 // HTTP collection, since that's what can fail a fetch and then recover.
 test.describe('collections page live updates (refresh failures)', () => {
   let server: UserscriptServer;
   test.beforeEach(async () => { server = await UserscriptServer.start(); });
   test.afterEach(async () => { await server.stop(); });
 
-  test('REFRESH FAILED appears and clears again without a reload', async ({
+  test('UPDATE FAILED appears and clears again without a reload', async ({
     extensionContext, extensionId, sm,
   }) => {
     server.setRoute('/app.user.js', userscriptText('App'));
@@ -554,11 +554,11 @@ test.describe('collections page live updates (refresh failures)', () => {
     await expect(statusLink).toHaveText('OK');
 
     // The URL starts 404'ing. The script stays `ok` and injectable; only
-    // the update failed, so the row flips to REFRESH FAILED and stores
+    // the update failed, so the row flips to UPDATE FAILED and stores
     // the reason for its hover text.
     server.removeRoute('/app.user.js');
     await sm.updateCollection(collection!.id, 'manual');
-    await expect(statusLink).toHaveText('REFRESH FAILED');
+    await expect(statusLink).toHaveText('UPDATE FAILED');
     await expect(row).toHaveAttribute('data-script-refresh-error', /.+/);
     await expect(row).toHaveAttribute('data-script-status', 'ok');
 
@@ -576,7 +576,7 @@ test.describe('collections page live updates (refresh failures)', () => {
     // the cell (see `LogEntry.state`). Clearing the log then goes
     // through `applyStatusCellsToDom`, the repaint that recomputes
     // purely from the row datasets. It's the path a stale snapshot used
-    // to poison, so this is where REFRESH FAILED would come back from
+    // to poison, so this is where UPDATE FAILED would come back from
     // the dead.
     await expect(statusLink).toHaveText('OK');
     await sm.clearScriptLog(script.id);

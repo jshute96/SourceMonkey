@@ -69,7 +69,7 @@ function fillRow(row: Row, c: StoredCollection, outcome: CollectionOutcome | und
   const shown = JSON.stringify([name, c.path, outcome]);
   if (row.shown === shown) return;
   row.shown = shown;
-  row.box.setAttribute('aria-label', `Allow automatic refresh of ${name}`);
+  row.box.setAttribute('aria-label', `Allow automatic updates of ${name}`);
   const hash = collectionAnchorId(c.id);
   const link = document.createElement('a');
   link.href = namedPageUrl('collections', hash);
@@ -89,7 +89,7 @@ function describeOutcome(id: string, outcome: CollectionOutcome): (Node | string
   const counts = parts.flatMap((p, i) => (i === 0 ? [p] : [', ', p]));
   if (!outcome.error) return counts;
   const error = document.createElement('div');
-  error.textContent = `Refresh failed: ${outcome.error}`;
+  error.textContent = `Update failed: ${outcome.error}`;
   return [error, ...counts];
 }
 
@@ -115,10 +115,10 @@ export function initAutoRefreshStatus(): void {
     if (shown === lastShown) return;
     lastShown = shown;
     if (!result) {
-      last.textContent = 'Last automatic refresh: none yet.';
+      last.textContent = 'Last automatic update: none yet.';
       return;
     }
-    last.textContent = `Last automatic refresh: ${formatTimestampSeconds(result.time)}. ${runSummary(result)}`;
+    last.textContent = `Last automatic update: ${formatTimestampSeconds(result.time)}. ${runSummary(result)}`;
     if (hasChanges(runTotals(result))) last.append(' ', historyLink('See history'), '.');
   };
 
@@ -130,7 +130,7 @@ export function initAutoRefreshStatus(): void {
     // sm-dev's test collections are never refreshed automatically.
     const collections = all.filter((c) => !isSmDevCollection(c.path));
     const allowed = collections.filter((c) => c.autoRefresh !== false).length;
-    count.textContent = !readAutoRefresh(got[AUTO_REFRESH_KEY]) ? 'Automatic refresh is off.'
+    count.textContent = !readAutoRefresh(got[AUTO_REFRESH_KEY]) ? 'Automatic updates are off.'
       : collections.length === 0 ? 'There are no collections yet.'
       : `Enabled for ${allowed} of ${collections.length} collection${collections.length === 1 ? '' : 's'}.`;
     paintLast(result);

@@ -121,7 +121,7 @@ export interface StoredScript {
   // (or proves the cached content unchanged). See [docs/storage.md].
   refreshError?: string;
   // A new copy an automatic check found at the script's http(s) URL,
-  // while automatic updates are off for it. A Refresh loads it; until
+  // while automatic updates are off for it. An Update loads it; until
   // then the row keeps its current copy. Cleared by a refresh, or by a
   // check that finds the server back to our copy (docs/updates.md).
   pendingUpdate?: PendingUpdate;
@@ -642,7 +642,7 @@ export async function buildScriptFromText(args: BuildArgs): Promise<StoredScript
 //   - prior was `ok`: this is a *refresh* failure, not a content
 //     problem — we have a last-known-good copy. Keep it running
 //     (`status: 'ok'`) and record `refreshError` so the UI can flag
-//     REFRESH FAILED. A transient logout / network blip must never
+//     UPDATE FAILED. A transient logout / network blip must never
 //     silently disable a working script.
 //   - prior was anything else (already invalid): no good copy to
 //     protect, so flip to `invalid` with the message as before.
@@ -735,7 +735,7 @@ export function buildInitialInvalidEntry(args: {
 //
 // `recheck === 'preserve'` reuses every cached prior verbatim and only
 // fetches refs the script newly declares. `recheck === 'all'` refetches
-// every declared file (used by explicit Refresh). The fetchCache is
+// every declared file (used by explicit Update). The fetchCache is
 // shared across all scripts in a single refresh pass so two scripts
 // referencing the same canonical URL share one fetch — and a require
 // + a resource pointing at the same URL also share a single fetch.
@@ -786,7 +786,7 @@ export async function applyFiles(
   //
   // Skipped entirely when the script has local search roots: a stand-in
   // has to be re-read every pass or an edit on disk wouldn't surface
-  // until the user clicked Refresh, which is the workflow the whole
+  // until the user clicked Update, which is the workflow the whole
   // feature exists for. The per-entry loaders still preserve cached
   // REMOTE entries in that case, so only local reads are paid for.
   //
@@ -848,7 +848,7 @@ export async function applyFiles(
     // A failed @require/@resource fetch against a prior `ok` row is a
     // *refresh* failure, not a content problem: keep the script
     // running on its cached deps (`status: 'ok'`) and record
-    // `refreshError` so the UI flags REFRESH FAILED. A flaky dep host
+    // `refreshError` so the UI flags UPDATE FAILED. A flaky dep host
     // (or a logged-out CDN) must never silently disable a working
     // script. Note we can only catch dep *fetch* failures this way —
     // a 200 returning a login page in place of a @require is caught by
@@ -1017,8 +1017,8 @@ export type ParseChecker = (script: StoredScript) => Promise<ParseVerdict | null
 // without one?
 //
 //   - 'await'  — the verdict is part of the row the caller receives.
-//                Everything a user is watching (Install, the Refresh
-//                buttons, Refresh All, the harness) uses this.
+//                Everything a user is watching (Install, the Update
+//                buttons, Update All, the harness) uses this.
 //   - 'defer'  — skip the round trip, return the row unchecked, and let
 //                the caller run the check afterwards
 //                (`checkParsesInBackground`, script-store.ts). The row keeps no

@@ -33,7 +33,7 @@ import {
 } from './manager-commands.js';
 import { helpRequest, helpSubcommand, parseCommandArgs, splitWords, unquoteWhole, type ParsedArgs } from './command-args.js';
 import { commandLimitMs, DIALOG_LIMIT_MS, givenTimeoutMs, GRACE_MS, pageBusy, stopPageScript } from './command-limit.js';
-import { ALIASES, COMMAND_NAMES, RUN_COMMAND_NAMES, SAME_COMMANDS, TIMEOUT_FLAG, commandHelp, commandSuggestion, commandSyntax, unsupportedCommand } from './command-list.js';
+import { ALIASES, COMMAND_NAMES, RUN_COMMAND_NAMES, SAME_COMMANDS, TIMEOUT_FLAG, commandHelp, commandSuggestion, commandSyntax, currentKeyword, unsupportedCommand } from './command-list.js';
 import { errorSentence, readJsonFile, writeProblem } from './input-file.js';
 import { CDP_FRAME_ARG, PAGE_COMMANDS, runPageCommand, type EvalIn } from './page-commands.js';
 import { editMultiLine } from './prompt-editor.js';
@@ -685,7 +685,7 @@ export function managerCommandOf(words: string[]): { command: 'collection' | 'sc
   return verb !== null ? { command: 'script', verb } : null;
 }
 
-// The verb of `script list`, `script E4 show`, `collection C3 refresh`
+// The verb of `script list`, `script E4 show`, `collection C3 update`
 // and the rest, as command-args.ts reads it, or null: for `script`,
 // picking a script instead (`script E4`). A line that doesn't parse is
 // still the verb's when a word of it is one, so the verb's own message
@@ -697,7 +697,7 @@ function managedVerb(name: string, rest: { line: string } | { words: string[] })
   if (!('error' in parsed)) return parsed.form ?? null;
   const all = 'line' in rest ? splitWords(rest.line.split('\n')[0]).map((w) => w.text) : rest.words;
   const verbs = commandSyntax(command).forms;
-  return all.find((w) => !w.startsWith('--') && Object.hasOwn(verbs, w)) ?? null;
+  return all.map((w) => currentKeyword(command, w)).find((w) => !w.startsWith('--') && Object.hasOwn(verbs, w)) ?? null;
 }
 
 // The verbs that only look.

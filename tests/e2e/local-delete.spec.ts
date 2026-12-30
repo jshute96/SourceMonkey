@@ -214,9 +214,9 @@ test.describe('deleting a local copy', () => {
   // Both controls act on the script the page is showing, so they sit in
   // its own controls row rather than on the Collection row, which is
   // about where the script is filed. The height is asserted against
-  // Refresh because the whole row is supposed to come off one shared
+  // Update because the whole row is supposed to come off one shared
   // button size (styles.css) — a mismatch means something re-broke it.
-  test('the two controls sit between the Enabled box and Refresh', async ({
+  test('the two controls sit between the Enabled box and Update', async ({
     extensionContext, extensionId, sm,
   }) => {
     const libUrl = `${server.baseUrl}/lib/util.js`;

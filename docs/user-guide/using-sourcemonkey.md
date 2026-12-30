@@ -91,7 +91,8 @@ Fork, GitHub, your own disk or anywhere else), SourceMonkey redirects the link
 to open the install page for that script.
 
 To let Chrome handle these links instead (for example, when another
-userscript manager installs them), turn off **Handle .user.js links**
+userscript manager installs them), turn off
+**Redirect .user.js links to script install page**
 on the [Options](#options) page.
 
 ## Script install page
@@ -118,11 +119,11 @@ SourceMonkey title in the toolbar popup.
   - A bell, which opens the [change history](#change-history).
   - **Help**, which opens this guide.
   - **Options**, which opens the [Options](#options) page.
-  - **Refresh All**, which checks all collections for updates.
+  - **Update All**, which checks all collections for updates.
   - A **⋯** menu, with additional commands, including [Export and Import](#backups-export-and-import).
 - Below the header, the **Add** box adds scripts or collections.
 - Then the page lists collections, and the scripts in each collection.
-- Each collection has controls to enable or disable it, refresh,
+- Each collection has controls to enable or disable it, update,
   remove or move it, and do other actions.
 
 ### Script status
@@ -136,13 +137,13 @@ reason after the status.
 | `OK` | The script is loaded and registered. |
 | `INVALID` | The script can't run: its headers are bad or missing, a `@require` file didn't load, or it has a syntax error. |
 | `REJECTED` | The script is valid, but Chrome refused to register it. |
-| `REFRESH FAILED` | The last update failed. The script still runs its last good copy. |
+| `UPDATE FAILED` | The last update failed. The script still runs its last good copy. |
 | `ERROR` / `WARNING` | The script loaded, but it has logged errors or warnings this session. |
 
 Chips after a script's name or location show newer versions or changes
 that haven't been loaded:
 
-- `REFRESH PENDING` means a refresh would load a new version: the
+- `UPDATE AVAILABLE` means an update would load a new version: the
   local file changed on disk, or a new version was found online while
   automatic updates are off.
 - `OUTDATED` means a newer version is available at the script's
@@ -150,7 +151,7 @@ that haven't been loaded:
   [Update URLs](#update-urls).
 - `DELETED` means the local file was deleted since SourceMonkey last
   read it.
-- `REFRESH PENDING` after a collection's name means it has changes
+- `UPDATE AVAILABLE` after a collection's name means it has changes
   that haven't been loaded. This can include scripts that will be
   added or removed.
 
@@ -280,26 +281,26 @@ Reload the page to start the new version.
 
 **To turn off automatic updates**:
 
-- For all collections, turn off **Refresh automatically** on the
+- For all collections, turn off **Update scripts automatically** on the
   Options page.
 - For one collection, turn it off in the collection list under **Show
   collections** on the Options page, or in the collection's options.
 
-When automatic updates are off, only a Refresh button loads a new
+When automatic updates are off, only an Update button loads a new
 version. Scripts and collections with changes that haven't been loaded
-show a `REFRESH PENDING` chip on the collections page and the script
+show an `UPDATE AVAILABLE` chip on the collections page and the script
 page.
 
 The script page also shows the new version under **Version**. Use
-**DIFF** to see what changed, and **Refresh** to load it.
+**DIFF** to see what changed, and **Update** to load it.
 
 ### Updating scripts manually
 
-Refresh buttons check for updates right away, and load any new version:
+Update buttons check for updates right away, and load any new version:
 
-- **Refresh All**, on the collections page, checks all collections.
-- A collection's refresh button checks that collection.
-- A script page's refresh button checks that script.
+- **Update All**, on the collections page, checks all collections.
+- A collection's update button checks that collection.
+- A script page's update button checks that script.
 
 ### Update URLs
 
@@ -331,7 +332,7 @@ Deleted collections or scripts can be reinstalled from the history page,
 providing a way to **undo deletions**.
 
 - Open the history page with the bell on the collections page. When there
-  are new changes from background refreshes, the bell is highlighted and
+  are new changes from background updates, the bell is highlighted and
   shows the count (in red if there's an error).
 - Open the history for one collection or one script from the collection's
   **⋯** menu or the script page. A script's history includes its other
@@ -365,10 +366,10 @@ The **Options** page can be opened from the collections page or the toolbar cont
 
 Options include:
 
-- **Refresh automatically**: update scripts once per day in the
+- **Update scripts automatically**: load new versions once per day in the
   background, and when you open a page that uses them. See [Automatic
   updates](#automatic-updates).
-- **Handle .user.js links**: open SourceMonkey's
+- **Redirect .user.js links to script install page**: open SourceMonkey's
   [install page](#script-install-page) when you open a
   `.user.js` link. Turn this off to have Chrome show the file instead.
 - **Show suggested scripts**: show the box of suggested scripts and

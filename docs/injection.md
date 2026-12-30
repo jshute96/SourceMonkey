@@ -304,7 +304,7 @@ nothing: that would strand stale registrations.
 
 - **Annotation-only writes.** Two fields no spec reads are written on
   their own:
-  - `versionProbes`, an update check's result. A Refresh All writes one
+  - `versionProbes`, an update check's result. An Update All writes one
     per script, so counting those as cache changes cost a
     re-registration per probed script. See
     [Measuring](diagnostics.md#measuring-where-a-refreshs-time-goes).
@@ -548,7 +548,7 @@ rules and why it carries no location.
 - **A refresh has to force the retry.** `retryRejectedRegistrations`
   (called from every path in `script-updater.ts`) re-offers the specs
   for whichever of the scripts it just checked are rejected.
-  - Without it a rejected script is never retried by a Refresh that
+  - Without it a rejected script is never retried by an Update that
     finds no new content. The normal trigger is `onCacheChanged`, which
     rides on `chrome.storage.onChanged` — and a refresh that changes
     nothing raises no such event, by either of two routes:
@@ -573,7 +573,7 @@ rules and why it carries no location.
     sit in the reload fast-path's 500 ms window. Same reasoning as the
     version probe beside it.
 - **Everything that re-checks a script retries it**: the viewer's and
-  collections page's Refresh, refresh-collection, refresh-all, and the
+  collections page's Update, refresh-collection, refresh-all, and the
   opportunistic check a navigation to a matching page fires. That last
   one matters because the page in front of the user is where the script
   visibly didn't run.
@@ -582,7 +582,7 @@ rules and why it carries no location.
   — the reload fast-path plus an opportunistic check per commit event,
   per frame — so without a floor a single page load re-offered the spec
   ten times and wrote ten identical Log rows.
-  - A genuine Refresh click bypasses the floor: `probe === 'force'` is
+  - A genuine Update click bypasses the floor: `probe === 'force'` is
     the only signal the updater has for "the user clicked" (`mode:
     'manual'` just means "not rate-limited", and the fast-path uses it
     for every matched script on every reload). The user asked, so they
@@ -605,7 +605,7 @@ rules and why it carries no location.
 - **Every refused attempt gets a Log row**, including a re-sync that
   gets the same reason for the same content. The retry is what's being
   reported: a suppressed retry looks exactly like no retry, and a
-  "Clear log" followed by a Refresh would otherwise leave a REJECTED
+  "Clear log" followed by an Update would otherwise leave a REJECTED
   row with nothing explaining it.
   - The corollary is that **one change must not produce two attempts**.
     Duplicate rows are fixed by not offering the spec twice, never by
@@ -2291,9 +2291,9 @@ out while the check is still to come.
   opportunistic sweep passes `'defer'` too. It has to: it is queued off
   the same `onCommitted`, and `gate()` coalesces the two calls
   regardless of which arrives first, so a split rule would let the
-  opportunistic call decide for the fast path. Install, the Refresh
-  buttons, Refresh All and `sm-dev validate` all wait for the verdict.
-  - sm-dev's `script refresh` waits too, but runs in the worker, so it
+  opportunistic call decide for the fast path. Install, the Update
+  buttons, Update All and `sm-dev validate` all wait for the verdict.
+  - sm-dev's `script update` waits too, but runs in the worker, so it
     can join a navigation's deferring check already running. It then
     reports the row before the verdict lands.
 - Content that didn't move still costs nothing either way — the
@@ -2342,7 +2342,7 @@ previous version quietly continuing to run.
 - **An `invalid` row doesn't heal on its own.** It leaves the match
   index (`toEntry` admits only `ok` / `missing`), so neither the reload
   fast path nor the opportunistic check looks at that script again —
-  fixing the file on disk takes a Refresh, on the collections page or
+  fixing the file on disk takes an Update, on the collections page or
   in the viewer. Pre-existing, and more visible now that `invalid` is a
   normal step in the edit loop.
 

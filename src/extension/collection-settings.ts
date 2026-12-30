@@ -52,8 +52,8 @@ export function togglesFromBackup(entry: Record<string, unknown>): Required<Coll
 // ---------- The global setting ----------
 
 // Whether scripts are updated automatically: once a day in the
-// background, and on page loads and tab switches (Options, **Refresh
-// automatically**). Absent means on.
+// background, and on page loads and tab switches (Options, **Update
+// scripts automatically**). Absent means on.
 export const AUTO_REFRESH_KEY = 'smAutoRefresh';
 
 export function readAutoRefresh(raw: unknown): boolean {
@@ -62,7 +62,7 @@ export function readAutoRefresh(raw: unknown): boolean {
 
 // Whether checks SourceMonkey starts on its own (a page load, a tab
 // switch, the daily refresh) may load new copies into this collection:
-// Refresh automatically is on, and the collection allows it. sm-dev's
+// Update scripts automatically is on, and the collection allows it. sm-dev's
 // test collections are its own to change. See docs/updates.md.
 export async function automaticUpdatesOn(collection: { path: string } & CollectionToggles): Promise<boolean> {
   if (isSmDevCollection(collection.path)) return true;

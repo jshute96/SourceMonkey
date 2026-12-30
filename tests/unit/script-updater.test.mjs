@@ -357,7 +357,7 @@ test('replayScriptLogsAtBoot: restates a stale refresh at warning level', async 
   const log = await getScriptLog('sc-stale');
   assert.equal(log.length, 1);
   assert.equal(log[0].level, 'warning');
-  assert.equal(log[0].message, 'Refresh failed: HTTP 503');
+  assert.equal(log[0].message, 'Update failed: HTTP 503');
 });
 
 test('replayScriptLogsAtBoot: restates a load error even if a refresh already logged it', async () => {
@@ -365,14 +365,14 @@ test('replayScriptLogsAtBoot: restates a load error even if a refresh already lo
   sessionStore.clear();
   seedScript({ scriptId: 'sc-dup', status: 'invalid', errorMessage: 'missing @name' });
   await appendScriptLog('sc-dup', {
-    level: 'error', source: 'manual-refresh', message: 'missing @name',
+    level: 'error', source: 'manual-update', message: 'missing @name',
   });
   await replayScriptLogsAtBoot();
   await _flushScriptLogQueueForTests('sc-dup');
   const log = await getScriptLog('sc-dup');
   // The `source` column is what tells the two apart, which is why it
   // names who produced the row rather than which internal emitted it.
-  assert.deepEqual(log.map((e) => e.source), ['manual-refresh', 'extension-startup']);
+  assert.deepEqual(log.map((e) => e.source), ['manual-update', 'extension-startup']);
 });
 
 // ---------- emitScriptOutcomeLog: every surfaced failure lands in the Log ----------
@@ -412,7 +412,7 @@ test('emitScriptOutcomeLog: an invalid row logs its errorMessage at error level'
   const log = await emitAll([[OK_ROW, bad]]);
   assert.equal(log.length, 1);
   assert.equal(log[0].level, 'error');
-  assert.equal(log[0].source, 'manual-refresh');
+  assert.equal(log[0].source, 'manual-update');
   assert.equal(log[0].message, 'no metadata block');
 });
 
@@ -471,7 +471,7 @@ test('framing: a recovery is announced, then reported', async () => {
   const stale = { ...OK_ROW, refreshError: 'HTTP 404' };
   assert.deepEqual(
     await framing(stale, OK_ROW),
-    ['Checking for updates', 'Refresh succeeded again (collection is reachable)'],
+    ['Checking for updates', 'Update succeeded again (collection is reachable)'],
   );
 });
 
@@ -561,14 +561,14 @@ test('emitScriptOutcomeLog: a changed failure reason does append', async () => {
 
 test('emitScriptOutcomeLog: a refresh failure is a warning, on every check', async () => {
   // status stays 'ok': the cached copy is still injected, only the
-  // update failed. The badge already reads REFRESH FAILED, which
+  // update failed. The badge already reads UPDATE FAILED, which
   // outranks any log-derived level, so this can't double-count.
   const stale = { ...OK_ROW, refreshError: 'HTTP 404' };
   const log = await emitAll([[OK_ROW, stale], [stale, stale]]);
   assert.equal(log.length, 2, 'a source that is still down still says so');
   for (const entry of log) {
     assert.equal(entry.level, 'warning');
-    assert.equal(entry.message, 'Refresh failed: HTTP 404');
+    assert.equal(entry.message, 'Update failed: HTTP 404');
   }
 });
 
@@ -578,7 +578,7 @@ test('emitScriptOutcomeLog: a recovered refresh logs an info entry', async () =>
   const log = await emitAll([[OK_ROW, stale], [stale, recovered]]);
   assert.equal(log.length, 3);
   assert.equal(log[1].level, 'info');
-  assert.match(log[1].message, /Refresh succeeded again/);
+  assert.match(log[1].message, /Update succeeded again/);
   assert.match(log[2].message, /Loaded new content/);
 });
 
@@ -635,14 +635,14 @@ test('emitScriptOutcomeLog: fail → recover → fail again tells the whole stor
   const good = { ...OK_ROW, loadedAt: 200 };
   const log = await emitAll([[OK_ROW, stale], [stale, good], [good, stale]]);
   assert.deepEqual(log.map((e) => e.level), ['warning', 'info', 'info', 'warning']);
-  assert.equal(log[3].message, 'Refresh failed: HTTP 404');
+  assert.equal(log[3].message, 'Update failed: HTTP 404');
 });
 
 test('emitScriptOutcomeLog: opportunistic checks log failures but not "no change"', async () => {
   const bad = { ...OK_ROW, status: 'invalid', errorMessage: 'no metadata block' };
   const failed = await emitAll([[OK_ROW, bad]], 'opportunistic');
   assert.equal(failed.length, 1);
-  assert.equal(failed[0].source, 'background-refresh');
+  assert.equal(failed[0].source, 'background-update');
   const quiet = await emitAll([[OK_ROW, OK_ROW]], 'opportunistic');
   assert.equal(quiet.length, 0, 'background polling must not add a row per navigation');
 });
@@ -697,7 +697,7 @@ test('summarizeCollectionOutcome: a collection that stays unreadable re-logs per
   const [first] = await summarize(COLLECTION_OK, [script], { collection: brokenCollection, scripts: [script] });
   assert.equal(first.length, 1);
   // Each pass really did try to read the collection, and this path is only
-  // reachable from a Refresh / Refresh All click, so every repeat is
+  // reachable from an Update / Update All click, so every repeat is
   // one the user asked for.
   summarizeCollectionOutcome(
     'label',
@@ -724,7 +724,7 @@ test('summarizeCollectionOutcome: a readable-again collection logs the recovery'
 });
 
 test('summarizeCollectionOutcome: a broad refresh frames each script for itself', async () => {
-  // One Refresh All, two scripts, two different framings — the routine
+  // One Update All, two scripts, two different framings — the routine
   // one costs a single row, the one with news gets its preamble.
   const healthy = { ...OK_ROW, id: 'sd-ok' };
   const broken = {

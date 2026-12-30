@@ -295,13 +295,13 @@ and is memoized for the life of the page instead:
 ## Refresh policy
 
 `@require` / `@resource` bodies are normally cached by URL and only
-re-fetched on an explicit Refresh (see
+re-fetched on an explicit Update (see
 [requires.md](requires.md#refresh-policy)). Local stand-ins are the
 exception:
 
 - **A stand-in is re-read on every refresh, including opportunistic
   ones.** Otherwise editing a library wouldn't surface until you clicked
-  Refresh, which is the workflow the feature exists for.
+  Update, which is the workflow the feature exists for.
 - **Remote dependencies keep the cached-and-left-alone treatment**, so
   per-navigation cost stays bounded for a user with many requires.
 - A prior entry that carries a `localUrl` is **never** preserved on the
@@ -325,8 +325,8 @@ checks that search:
 - `ensureFetch` dedups within a pass.
 - A script with local roots also skips the whole-list `preserve`
   shortcut, so it re-runs resolution every opportunistic refresh — the
-  price of edits showing up without a Refresh click.
-- A stand-in's modified time (for the "refresh pending" chip) comes from the
+  price of edits showing up without an Update click.
+- A stand-in's modified time (for the "update available" chip) comes from the
   read's `Last-Modified`, which Chrome sets to what the folder's
   listing would report, so it costs no listing.
 
@@ -352,7 +352,7 @@ its checks are off the user's path and rate-limited.
   went from about 50 ms to about 13 ms in the test browser.
 - **What it gives up:** a stand-in that appears, or one nearer than the
   one in use, isn't seen on a page load. A searching check picks it up:
-  - Refresh, of the script or its collection;
+  - Update, of the script or its collection;
   - saving the roots in Options, or changing a collection's local-files
     option, which both resolve the affected collections' files again;
   - a focus check. Only one that runs: a focus check within 10 s of a
@@ -361,9 +361,9 @@ its checks are off the user's path and rate-limited.
 
 ### A stand-in that appears later
 
-The searching checks (focus, Refresh, a collection refresh) probe the
+The searching checks (focus, Update, a collection refresh) probe the
 candidates every pass, so creating the local file is picked up on the
-next of those, with no Refresh click needed. A page load doesn't search
+next of those, with no Update click needed. A page load doesn't search
 (see [Page-load checks](#page-load-checks)). Not true in the install
 preview or for `@icon`, both of which memoize for the life of the page;
 see the caveats under [Surfacing it](#surfacing-it) and
@@ -463,7 +463,7 @@ be silent, so several surfaces say so:
   opportunistic refreshes between edits.
 - **A stand-in that has been deleted or edited but not yet noticed** —
   the row still names it, and holds its old bytes, until the next
-  refresh. A `deleted` or `refresh pending` chip beside the path in the
+  refresh. A `deleted` or `update available` chip beside the path in the
   `Local overrides` row says so (the entry records the file's modified
   time as `fsMtime` for the comparison). See
   [file-changes.md](file-changes.md).

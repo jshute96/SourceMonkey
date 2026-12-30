@@ -227,7 +227,7 @@ test('show, print and save give a script\'s @icon and site icons', async ({ scri
   }
 });
 
-test('show, print, enable, disable and refresh, with no run', async ({ scriptsDir }) => {
+test('show, print, enable, disable and update, with no run', async ({ scriptsDir }) => {
   test.setTimeout(120_000);
   const file = scriptsDir.write({
     relativePath: 'a/one.user.js',
@@ -262,21 +262,22 @@ test('show, print, enable, disable and refresh, with no run', async ({ scriptsDi
   const enabled = JSON.parse((await cli('--json', 'script', 'E1', 'enable')).stdout);
   expect(enabled).toMatchObject({ command: 'script enable', script: { id: 'E1', enabled: true } });
 
-  expect((await cli('script', 'E1', 'refresh')).stdout).toBe('Refreshed E1: One: no change\n');
-  // Marked as the collections page does, until a refresh loads it.
+  expect((await cli('script', 'E1', 'update')).stdout).toBe('No change to E1: One\n');
+  // Marked as the collections page does, until an update loads it.
   writeFileSync(file, readFileSync(file, 'utf8').replace('// @version 1.2', '// @version 1.3.0'));
   expect((await cli('script', 'list')).stdout).toContain('  E1: One 1.2 (modified on disk)\n');
-  expect((await cli('collection', 'list')).stdout).toContain('      Refresh pending from local files: 1 script updated\n');
+  expect((await cli('collection', 'list')).stdout).toContain('      Updates available from local files: 1 script updated\n');
   expect(JSON.parse((await cli('script', 'E1', 'show', '--json')).stdout).script.onDisk).toBe('modified');
-  expect((await cli('script', 'E1', 'refresh')).stdout).toBe('Refreshed E1: One: updated\n');
+  expect((await cli('script', 'E1', 'update')).stdout).toBe('Updated E1: One\n');
   expect((await cli('script', 'list')).stdout).toContain('  E1: One 1.3.0\n');
 
   const two = scriptsDir.write({ relativePath: 'a/two.user.js', meta: { name: 'Two', match: ['https://example.com/*'] }, body: '' });
+  // The verb's old name still works.
   const refreshed = await cli('collection', 'C1', 'refresh');
-  expect(refreshed.stdout).toBe(`Refreshed C1: ${dir}: 1 updated, 1 unchanged\n  Updated E2: Two\n`);
+  expect(refreshed.stdout).toBe(`Checked C1: ${dir}: 1 updated, 1 unchanged\n  Updated E2: Two\n`);
   // A removed script keeps its number in what's said of it.
   rmSync(two);
-  expect((await cli('collection', 'C1', 'refresh')).stdout).toBe(`Refreshed C1: ${dir}: 0 updated, 1 unchanged, 1 removed\n  Removed E2: Two\n`);
+  expect((await cli('collection', 'C1', 'update')).stdout).toBe(`Checked C1: ${dir}: 0 updated, 1 unchanged, 1 removed\n  Removed E2: Two\n`);
 
   expect((await cli('collection', 'C1', 'disable')).stdout).toBe(`Disabled C1: ${dir}\n`);
   expect((await cli('script', 'E1', 'enable')).stdout)
@@ -366,11 +367,11 @@ test('in a run, its own scripts and its test collection', async ({ scriptsDir })
   expect(text).toContain('Enabled 1: Mine\n');
   expect(text).toMatch(new RegExp(`\\n\\[sm-dev\\] Could not disable D1: sm-dev test collection \\(run D1-[0-9a-f]{4}\\): ${RUN_COLLECTION_LOCKED}\\n`));
   // Re-read from disk, as update does; and on each tab, as scripts says.
-  const more = await cli('start', '--notab', file, '--', 'script', '1', 'refresh', '--', 'newtab', '--', 'script', '1', 'show', '--', 'script', '1', 'refresh', '--json');
+  const more = await cli('start', '--notab', file, '--', 'script', '1', 'update', '--', 'newtab', '--', 'script', '1', 'show', '--', 'script', '1', 'update', '--json');
   expect(more.stdout + more.stderr).toContain('Script 1 hasn\'t changed on disk, so nothing was reloaded');
   // A blank tab, which the script doesn't match.
   expect(more.stdout).toMatch(/^ {2}Tabs: +T1: Doesn't match page URL$/m);
-  const refreshJson = JSON.parse(more.stdout.split('\n').find((l) => l.startsWith('{"command":"script refresh"'))!);
+  const refreshJson = JSON.parse(more.stdout.split('\n').find((l) => l.startsWith('{"command":"script update"'))!);
   expect(refreshJson).toMatchObject({ script: { id: '1', kind: 'run' }, updated: false });
   const uninstall = await cli('start', '--notab', file, '--', 'script', '1', 'uninstall');
   const moved = await cli('start', '--notab', file, '--', 'script', '1', 'move', 'C1');

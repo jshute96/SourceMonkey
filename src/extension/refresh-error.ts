@@ -15,7 +15,7 @@
 // The motivating case is an exhausted `chrome.storage.local` quota
 // (10 MB, shared by the whole extension — see [docs/storage.md]). A
 // collection large enough to blow the budget fails at the write on
-// every refresh, and before this map the user got a Refresh button that
+// every refresh, and before this map the user got an Update button that
 // went busy, came back, and said nothing at all.
 //
 // Why `chrome.storage.session`:

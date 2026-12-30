@@ -22,7 +22,7 @@
 //     hover text;
 //   - other scripts in the same collection still register — the per-script
 //     fallback in registerWithFallback exists for exactly this;
-//   - every re-attempt says so again — a Refresh, or a "Clear log"
+//   - every re-attempt says so again — an Update, or a "Clear log"
 //     followed by one, must not leave a REJECTED row with nothing
 //     explaining it;
 //   - fixing the pattern clears the state with no further user action.
@@ -133,8 +133,8 @@ test.describe('rejected registrations', () => {
     return (await sm.getScriptLog(id)).filter((e) => e.source === 'chrome-injector');
   }
 
-  // NOTE: these must NOT call syncNow(). The whole point is that a
-  // Refresh drives the retry on its own. An explicit sync would pass
+  // NOTE: these must NOT call syncNow(). The whole point is that an
+  // Update drives the retry on its own. An explicit sync would pass
   // even with the retry hook removed — which is exactly how the first
   // version of this suite missed the bug.
   //
@@ -143,7 +143,7 @@ test.describe('rejected registrations', () => {
   const pollRows = (sm: SmForLog, id: string) =>
     expect.poll(async () => (await rejectionRows(sm, id)).length, { timeout: 5000 });
 
-  test('a Refresh that changes nothing still retries, and reports it', async ({ sm }) => {
+  test('an Update that changes nothing still retries, and reports it', async ({ sm }) => {
     // The user-visible bug this covers: a refresh with no content
     // change writes an identical row, so Chrome fires no
     // storage.onChanged, so the normal onCacheChanged → sync path never
@@ -156,7 +156,7 @@ test.describe('rejected registrations', () => {
     expect(Object.keys(await sm.getRejections())).toEqual([bad.id]);
     expect(await rejectionRows(sm, bad.id)).toHaveLength(1);
 
-    // 'force' is what a real Refresh click passes, and it bypasses the
+    // 'force' is what a real Update click passes, and it bypasses the
     // retry rate limit — so back-to-back clicks each get an answer.
     await sm.updateScript(bad.id, 'manual', 'force');
     await pollRows(sm, bad.id).toBe(2);
@@ -269,7 +269,7 @@ test.describe('rejected registrations', () => {
     await page.close();
   });
 
-  test('Clear log then Refresh puts the reason back', async ({ sm }) => {
+  test('Clear log then Update puts the reason back', async ({ sm }) => {
     // A REJECTED row whose Log is empty explains nothing, and reads as
     // though the retry stopped happening.
     writeBad();

@@ -182,7 +182,7 @@ test('the refresh limits are positive and bound their product', () => {
 });
 
 // The inner limit carries the balance deliberately: one collection is
-// the common shape, and a per-collection Refresh never engages the outer
+// the common shape, and a per-collection Update never engages the outer
 // limit at all. If these ever invert, the single-collection case — the
 // one every user hits — got slower to speed up a rare one.
 test('scripts-per-collection is the larger of the refresh pair', () => {
@@ -190,7 +190,7 @@ test('scripts-per-collection is the larger of the refresh pair', () => {
 });
 
 // Probes have their own nested pair, and the outer half is sized for the
-// callers that AWAIT the pass — a Refresh holds its spinner until the
+// callers that AWAIT the pass — an Update holds its spinner until the
 // probes land, so this cap is wall-clock the user sees. It was tuned for
 // the fire-and-forget per-script caller until measurement showed the
 // collection paths paying for it.

@@ -107,11 +107,11 @@
         <h2 class="settings-heading">Settings</h2>
         <label class="settings-row">
           <input id="auto-refresh" type="checkbox" />
-          <span>Refresh automatically</span>
+          <span>Update scripts automatically</span>
         </label>
         <p class="settings-hint">
           Scripts are updated once per day in the background, and when you open a page that uses them.<br />
-          If disabled, scripts are updated only when you click Refresh.<br />
+          If disabled, scripts are updated only when you click Update.<br />
           Collections can be excluded below, or in each collection's options.
         </p>
         <!-- auto-refresh-options.ts fills these in. The space keeps the
@@ -123,16 +123,15 @@
         </p>
         <div id="auto-refresh-collections" class="auto-refresh-collections" hidden>
           <table>
-            <thead><tr><th>Refresh</th><th>Collection</th><th>Type</th><th>Last auto-refresh</th><th>Changes</th></tr></thead>
+            <thead><tr><th>Automatic</th><th>Collection</th><th>Type</th><th>Last automatic update</th><th>Changes</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
         <label class="settings-row">
           <input id="capture-userjs" type="checkbox" />
-          <span>Handle <code>.user.js</code> links</span>
+          <span>Redirect <code>.user.js</code> links to script install page</span>
         </label>
         <p class="settings-hint">
-          Opening a <code>.user.js</code> link redirects to SourceMonkey's script install page.<br />
           If disabled, Chrome opens the URL and shows the script.
         </p>
         <label class="settings-row">

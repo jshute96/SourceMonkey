@@ -19,7 +19,7 @@ const AT = new Date(2026, 7, 5, 14, 3, 22, 17).getTime();
 const EXPECTED_CSV = [
   'Time,Status,Source,Message',
   `"2026-08-05 14:03:23.017",error,"tab 4 · script-wrapper","Boom, it ""broke"""`,
-  '"2026-08-05 14:03:22.017",info,manual-refresh,Loaded',
+  '"2026-08-05 14:03:22.017",info,manual-update,Loaded',
   '',
 ].join('\n');
 
@@ -54,7 +54,7 @@ test.describe('log export', () => {
     await sm.getScriptLog(scriptId);
     await sm.clearScriptLog(scriptId);
     await sm.appendScriptLog(scriptId, {
-      level: 'info', source: 'manual-refresh', message: 'Loaded', timestamp: AT,
+      level: 'info', source: 'manual-update', message: 'Loaded', timestamp: AT,
     });
     await sm.appendScriptLog(scriptId, {
       level: 'error', source: 'script-wrapper', tabId: 4,

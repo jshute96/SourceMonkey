@@ -85,7 +85,7 @@ This doc covers only where TM differs.
     before sm-dev's mark, so no line moves:
     `// sm-dev was: 5 // @require     lib.js`, by the line's index.
   - sm-dev puts them back as it reads the text, so `script print`,
-    `refresh` and the mark see the script as it was.
+    `script update` and the mark see the script as it was.
   - TM uses what it was handed rather than fetching, so the host that
     never resolves never matters.
 - A script from a URL has its relative dependencies rewritten to the
@@ -161,7 +161,7 @@ This doc covers only where TM differs.
 | --- | --- | --- | --- |
 | The background answers `{method, ...}` from TM's own pages, and the dashboard is at `options.html` | Every call | Nothing works | Yes |
 | `loadTree` with the referrers above gives the fields listed | Listing, printing, finding a run's scripts | Listing fails, or shows wrong fields | Yes |
-| `saveScript` installs with `new_script`, replaces by `uuid`, and moves to the trash with `code: null` | `install`, `load`, `update`, `refresh`, `uninstall` | Installing fails, or adds copies | Yes |
+| `saveScript` installs with `new_script`, replaces by `uuid`, and moves to the trash with `code: null` | `install`, `load`, `update`, `script update`, `uninstall` | Installing fails, or adds copies | Yes |
 | `editor_easySave` lets a save through without TM's install page | Every save | Saves wait on a page no one sees | Its default only |
 | `saveExternal` stores a dependency by its URL, and TM uses it rather than fetching | Scripts with local dependencies | Their dependencies are missing | Yes |
 | `modifyScriptOptions {uuid, enabled}` and `setOption {name: "enabled"}` | `enable`, `disable`, `C0 enable`, `C0 disable` | Those fail | Yes |

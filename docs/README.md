@@ -29,7 +29,7 @@ using SourceMonkey and its developer tools, see the
 | [file-access.md](file-access.md) | `file://` access, FSA rationale, directory enumeration, listing-format caveat |
 | [http-collections.md](http-collections.md) | `http(s)://` script and manifest collections, container routing, GitHub handling, conditional GETs |
 | [updates.md](updates.md) | How scripts update from their install source, the focus-triggered local check, the daily background refresh, and why `@updateURL`/`@downloadURL` are probed but never followed |
-| [file-changes.md](file-changes.md) | Files changed behind SourceMonkey's back: the drop-on-refresh rule per collection kind, the paint-time chips, the collection's "refresh pending" chip |
+| [file-changes.md](file-changes.md) | Files changed behind SourceMonkey's back: the drop-on-refresh rule per collection kind, the paint-time chips, the collection's "update available" chip |
 | [change-history.md](change-history.md) | The persistent history of collection changes: entries, how nearby changes merge, what gets recorded, storage, restoring, the history page and the bell |
 | [names-and-paths.md](names-and-paths.md) | Decode-for-display rule for names/URLs: what gets percent-decoded, what stays encoded, and why |
 

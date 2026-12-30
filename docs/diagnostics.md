@@ -425,7 +425,7 @@ names a culprit has to be reachable only when that culprit is real:
 A diagnostic for "the refresh felt slow", which nothing else answers —
 the Log tab records what a refresh *decided*, never what it cost.
 
-Turn on **Options → Debug logging**, then click Refresh. Each phase
+Turn on **Options → Debug logging**, then click Update. Each phase
 group emits one line via `src/phase-timing.ts`.
 
 ### Where to look
@@ -473,7 +473,7 @@ The other two lines cover work the refresh triggers rather than does:
   rebuilt and reconciled against Chrome's list, which is the startup
   case). A `full` line for anything other than a worker start means
   something dropped the injector's record of the registration set.
-- `all-collections check` is the Refresh All wrapper — the prior
+- `all-collections check` is the Update All wrapper — the prior
   snapshot, plus the probe and rejected-registration passes that run
   once over every script rather than per collection.
 
@@ -504,7 +504,7 @@ collection check cumulative (concurrent, sums past wall clock):
 
 ### What a healthy run looks like
 
-`registration sync` should appear **once or twice** per Refresh All, not
+`registration sync` should appear **once or twice** per Update All, not
 once per collection and never once per script. A long run of them is the
 symptom that led to `onlyAnnotationsChanged` (see
 [injection.md](injection.md#lifecycle)): probe results are written one

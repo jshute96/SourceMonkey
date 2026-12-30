@@ -2,7 +2,7 @@
 // collection (a local directory of userscripts, an http(s) directory or
 // JSON manifest, a GitHub tree, or a "scripts" collection — a folder of
 // individually installed scripts, user-created or one of the built-in
-// defaults), with Remove / Edit / Refresh buttons and a script table
+// defaults), with Remove / Edit / Update buttons and a script table
 // showing name, size, and parse status.
 //
 // The Add field routes by what was typed: a single `.user.js` goes to
@@ -10,7 +10,7 @@
 // (src/extension/collection-dialog.ts), prefilled from a location or a name. The
 // dialog probes a location before creating from it and loads every
 // script it finds as part of the create, so the user doesn't need to
-// click Refresh after add.
+// click Update after add.
 //
 // The initial `render()` runs once at load to draw banners and seed
 // every section. After that the page keeps itself current by REPAINTING
@@ -211,17 +211,17 @@ addForm.addEventListener('submit', (event) => {
   void onAddViaDialog(addInput.value, true);
 });
 
-// The per-collection Refresh, in one place: `renderCollection` builds
+// The per-collection Update, in one place: `renderCollection` builds
 // the button with the idle label and `onRefreshCollection` puts it back
 // after a refresh, so the two must not drift.
 const REFRESH_COLLECTION_LABELS = {
-  idle: 'Refresh this collection',
-  busy: 'Refreshing this collection…',
+  idle: 'Update this collection',
+  busy: 'Updating this collection…',
 };
 
 refreshAllBtn.addEventListener('click', () => void onRefreshAll(null));
 
-// The page's ⋯ menu, right of Refresh All: actions on every collection.
+// The page's ⋯ menu, right of Update All: actions on every collection.
 const pageMenuBtn = document.getElementById('page-menu') as HTMLButtonElement;
 pageMenuBtn.addEventListener('click', () => openMenu(pageMenuBtn, [
   { label: 'Import scripts\u2026', run: () => void openImportDialog() },
@@ -302,7 +302,7 @@ void readScriptsOn().then(paintScriptsSwitch);
 // own copy.
 //
 // Deliberately the RENDER, not all of `bootstrap()`. Bootstrap goes on
-// to run `?refresh` and `?add`, both of which
+// to run `?update` and `?add`, both of which
 // go through handlers that repaint — waiting for bootstrap here would
 // have those handlers waiting on themselves.
 let resolveInitialRender!: () => void;
@@ -399,7 +399,7 @@ installDebugLoggingListener();
 void loadDebugLoggingFlag();
 
 // Keep the page current with `chrome.storage.local` writes from ANY
-// origin — the viewer's Refresh, a background opportunistic refresh, an
+// origin — the viewer's Update, a background opportunistic refresh, an
 // Install captured in another tab, a second Collections tab. Before
 // this the page only ever reflected the state it wrote itself, so a
 // script that recovered elsewhere kept a stale badge until a manual
@@ -474,7 +474,7 @@ function applyStatusCellsToDom(): void {
 // and the hover text is its only consumer — the clickable form of the
 // same location lives in the viewer, which this row's link opens.
 // Fields that no longer apply are DELETED, not left behind: a stale
-// `data-script-refresh-error` used to pin the recompute to REFRESH
+// `data-script-refresh-error` used to pin the recompute to UPDATE
 // FAILED long after the refresh started succeeding again.
 function applyScriptRowDatasets(
   row: HTMLTableRowElement,
@@ -488,7 +488,7 @@ function applyScriptRowDatasets(
   else delete row.dataset.scriptError;
   if (script.refreshError) row.dataset.scriptRefreshError = script.refreshError;
   else delete row.dataset.scriptRefreshError;
-  // Counted by the collection's "refresh pending" chip.
+  // Counted by the collection's "update available" chip.
   if (script.pendingUpdate) row.dataset.scriptPendingUpdate = '';
   else delete row.dataset.scriptPendingUpdate;
   return { errorMessage };
@@ -659,7 +659,7 @@ function versionMenuModel(id: string): VersionMenuModel | null {
 
 // The menu's pill for a copy: only the statuses that say something is
 // wrong with the copy itself, worded and titled as the Status column.
-// The OUTDATED and REFRESH PENDING chips get none: they are about a
+// The OUTDATED and UPDATE AVAILABLE chips get none: they are about a
 // newer copy that isn't installed, and the copy's own row shows them.
 function versionPill(script: ScriptMeta): VersionPill | null {
   const rejection = currentRejections[script.id];
@@ -993,7 +993,7 @@ async function repaintSections(timer: PhaseTimer): Promise<void> {
 
 // What the disk says that storage doesn't yet (file-changes.ts): a
 // chip after the name of every local script whose file has gone or
-// changed, and a "refresh pending" chip on a collection a refresh would
+// changed, and an "update available" chip on a collection a refresh would
 // change, whose tooltip has the counts (`refreshPendingHint`): from the
 // disk for a local directory or manifest, and new copies found online.
 // Run after each paint and repaint: a repaint follows every
@@ -1050,7 +1050,7 @@ function syncManifestStatDataset(section: HTMLElement, collection: StoredCollect
 
 // Update one already-rendered section from its stored collection row.
 // The section element itself is never replaced — that would take the
-// Refresh button's busy state and every row's spinner with it.
+// Update button's busy state and every row's spinner with it.
 async function syncSectionFromStorage(
   section: HTMLElement,
   collection: StoredCollection,
@@ -1067,7 +1067,7 @@ async function syncSectionFromStorage(
   // can move.
   syncManifestStatDataset(section, collection);
   // Compared against what was painted, not `textContent`: the name
-  // element can also hold the "refresh pending" chip (file-changes.ts),
+  // element can also hold the "update available" chip (file-changes.ts),
   // whose text would make every repaint look like a rename.
   const nameEl = section.querySelector<HTMLElement>('.collection-display-name');
   const displayName = effectiveDisplayName(collection);
@@ -1237,7 +1237,7 @@ async function syncScriptRowsFromStorage(
 // datasets are rewritten from the stored value — and the ones that no
 // longer apply are DELETED — so a cleared `refreshError` finally reaches
 // the repaint instead of a stale `data-script-refresh-error` pinning the
-// cell to REFRESH FAILED.
+// cell to UPDATE FAILED.
 function syncScriptRow(
   row: HTMLTableRowElement,
   script: ScriptMeta,
@@ -1354,7 +1354,7 @@ const shownNames = new Map<string, string>();
 function nameCellKey(script: ScriptMeta, localFiles: LocalFileScope): string {
   return JSON.stringify([
     script.relativePath,
-    // The REFRESH PENDING or OUTDATED chip after the name, by what it
+    // The UPDATE AVAILABLE or OUTDATED chip after the name, by what it
     // shows, so a new ETag for the same copy doesn't repaint the cell.
     scriptUpdateChip(script),
     script.fileUrl,
@@ -1400,23 +1400,33 @@ function forgetScriptsExcept(keep: ReadonlySet<string>): void {
   }
 }
 
-// `?refresh` in the URL triggers a refresh-all as soon as the initial
+// The triggers' names from before the UI called a refresh an update.
+// Deprecated, and still accepted: other tools open these URLs. TODO.md
+// says when to remove them.
+const OLD_TRIGGER_NAMES = {
+  update: 'refresh',
+  auto_update: 'auto_refresh',
+  update_local: 'refresh_local',
+  update_file: 'refresh_file',
+} as const;
+
+// `?update` in the URL triggers a refresh-all as soon as the initial
 // render is done. Lets external tools poke the extension via
-//   google-chrome chrome-extension://<id>/collections.html?refresh
+//   google-chrome chrome-extension://<id>/collections.html?update
 // after they've written new userscripts.
 //
 // Two narrower triggers exist for the common "I just edited files on
 // disk" case, where a refresh-all would also re-read every http(s) and
 // GitHub collection for nothing:
-//   - `?refresh_local` — every local collection, and nothing else.
-//   - `?refresh_file=<path>` — a file or directory path (raw or
+//   - `?update_local` — every local collection, and nothing else.
+//   - `?update_file=<path>` — a file or directory path (raw or
 //     `file://`). Refreshes the local collections whose scanned
 //     directory overlaps it (so an added / renamed / deleted file is
 //     noticed) plus any individually-added local script it names.
 // See src/extension/refresh-targets.ts for the selection rules.
 //
-// `?auto_refresh` does what the daily background refresh would do now,
-// which is nothing if automatic refresh is off.
+// `?auto_update` does what the daily background refresh would do now,
+// which is nothing if automatic updates are off.
 //
 // `?add=<path-or-url>` does the equivalent of typing the value
 // into the Add field and clicking Add. Validates the input;
@@ -1427,7 +1437,7 @@ async function bootstrap(): Promise<void> {
   // Released even if anything above the render throws: every repaint
   // waits on this, and the flow handlers await a repaint inside a `try`
   // whose `finally` resets their button — so a deferred left unresolved
-  // would hang the Add form and the Refresh buttons with no way back
+  // would hang the Add form and the Update buttons with no way back
   // short of a reload. A repaint is the recovery from a half-built page,
   // so it must never be the thing left waiting.
   try {
@@ -1454,30 +1464,34 @@ async function bootstrap(): Promise<void> {
   scrollToHashCollectionIfPresent();
   if (location.hash.startsWith(`#${EDIT_COLLECTION_HASH_PREFIX}`)) void focusHashTarget(location.hash.slice(1));
   const params = new URLSearchParams(location.search);
-  if (params.has('refresh')) {
-    await onRefreshAll('refresh');
-    scrubQueryParams(['refresh']);
+  // Each trigger under the name the URL gave it, which may be the old one.
+  const given = (name: keyof typeof OLD_TRIGGER_NAMES): string | undefined =>
+    [name, OLD_TRIGGER_NAMES[name]].find((n) => params.has(n));
+  const updateAll = given('update');
+  if (updateAll) {
+    await onRefreshAll(updateAll);
+    scrubQueryParams([updateAll]);
   }
   // The daily background refresh, run now: for trying it out, and tests.
-  if (params.has('auto_refresh')) {
+  const autoUpdate = given('auto_update');
+  if (autoUpdate) {
     await onAutoRefresh();
-    scrubQueryParams(['auto_refresh']);
+    scrubQueryParams([autoUpdate]);
   }
   const addArg = params.get('add');
   if (addArg !== null) {
     await handleAddParam(addArg);
   }
   // After `?add`, so a collection added by the same URL is included —
-  // and so a rejected `?refresh_file` message is the one left standing
+  // and so a rejected `?update_file` message is the one left standing
   // on the page's single error line.
-  if (params.has('refresh_local')) {
-    await onRefreshSubset(localRefreshTargets(await readCollectionScripts()), 'refresh_local');
-    scrubQueryParams(['refresh_local']);
+  const updateLocal = given('update_local');
+  if (updateLocal) {
+    await onRefreshSubset(localRefreshTargets(await readCollectionScripts()), updateLocal);
+    scrubQueryParams([updateLocal]);
   }
-  const refreshFileArg = params.get('refresh_file');
-  if (refreshFileArg !== null) {
-    if (await handleRefreshFileParam(refreshFileArg)) scrubQueryParams(['refresh_file']);
-  }
+  const updateFile = given('update_file');
+  if (updateFile && await handleRefreshFileParam(params.get(updateFile)!, updateFile)) scrubQueryParams([updateFile]);
 }
 
 // Show what an incoming link asked for, in a tab that is already open
@@ -1551,12 +1565,12 @@ async function readCollectionScripts(): Promise<CollectionScripts[]> {
   }));
 }
 
-// Drive a targeted refresh from a `?refresh_file=` query param.
+// Drive a targeted refresh from a `?update_file=` query param.
 // Returns whether the param was consumed: a value we couldn't act on —
 // wrong shape, or naming somewhere no local collection or script covers
 // — stays in the URL (like a rejected `?add`) with the reason on the
 // page, so the caller can see what it asked for and fix it.
-async function handleRefreshFileParam(raw: string): Promise<boolean> {
+async function handleRefreshFileParam(raw: string, urlParam: string): Promise<boolean> {
   const path = raw.trim();
   const problem = refreshPathProblem(path);
   if (problem !== null) {
@@ -1569,7 +1583,7 @@ async function handleRefreshFileParam(raw: string): Promise<boolean> {
     return false;
   }
   showPageError(null);
-  await onRefreshSubset(targets, 'refresh_file');
+  await onRefreshSubset(targets, urlParam);
   return true;
 }
 
@@ -1920,7 +1934,7 @@ async function renderCollectionSection(collection: StoredCollection): Promise<HT
     buttons.appendChild(editBtn);
   }
 
-  // Rightmost, matching Refresh All at the top of the page: the same
+  // Rightmost, matching Update All at the top of the page: the same
   // action in the same place, whichever row of the page you are on.
   const refreshBtn = document.createElement('button');
   refreshBtn.className = 'refresh-collection';
@@ -1992,7 +2006,7 @@ function scanErrorText(collection: StoredCollection): string {
 // A failed first refresh leaves it at 0 only when the failure came
 // after the scan (a failed scan records `scanError`). The save failure
 // records a refresh error, checked here too. A worker stopping mid-add
-// still leaves "Loading" until the next Refresh.
+// still leaves "Loading" until the next Update.
 function emptyCollectionText(collection: StoredCollection): string {
   if (isContainerCollection(collection.path)) return 'No scripts added yet';
   const neverRefreshed = collection.lastRefreshedAt === 0
@@ -2263,7 +2277,7 @@ function fillNameCell(
   const tag = scriptFileTag(script, collectionPath);
   if (tag) tagLocalFile(a, { ...tag, modifiedHref: viewerUrl(script.id) });
   nameCell.appendChild(a);
-  // A newer copy it hasn't loaded: REFRESH PENDING for one found at an
+  // A newer copy it hasn't loaded: UPDATE AVAILABLE for one found at an
   // http(s) script's URL (the same chip as a local file's edit), or
   // OUTDATED for one at an `@updateURL` / `@downloadURL`. Either links
   // to the script page, which shows both versions.
@@ -2419,7 +2433,7 @@ async function addSuggestedCollection(rawPath: string, name: string): Promise<vo
     //
     // The repaint is what makes it recoverable. Re-adding won't work —
     // the row exists, so a second attempt is a duplicate — but painting
-    // the section puts its Refresh button on screen, next to the
+    // the section puts its Update button on screen, next to the
     // could-not-be-saved message explaining what to fix first.
     let result;
     try {
@@ -2516,7 +2530,7 @@ function looksLikeLocation(value: string): boolean {
 
 // Show or clear the page's error line, which sits below the Add form.
 // Pass null to hide it; pass a string to surface a validation failure.
-// Shared by the Add flow, the `?refresh_file=` rejections, and what a
+// Shared by the Add flow, the `?update_file=` rejections, and what a
 // local-copy deletion could not finish — one line, so the page never
 // has two competing error slots.
 function showPageError(message: string | null): void {
@@ -2874,7 +2888,7 @@ async function onAutoRefresh(): Promise<void> {
 
 // Refresh every registered directory in parallel, then re-render each
 // section in place and flash any rows that changed. Triggered by the
-// header "Refresh All" button and by ?refresh in the URL.
+// header "Update All" button and by ?update in the URL.
 //
 // `urlParam` is the query parameter that started it, which the change
 // history records as a URL launch; null for a click.
@@ -2902,7 +2916,7 @@ async function onRefreshAll(urlParam: string | null): Promise<void> {
   }
 }
 
-// Refresh a chosen subset — the `?refresh_local` / `?refresh_file=`
+// Refresh a chosen subset — the `?update_local` / `?update_file=`
 // triggers. Collections refresh whole (a re-scan is what notices added,
 // renamed, and deleted files); individually-selected scripts refresh on
 // their own, which is the only option for a local script in a scripts
@@ -2911,7 +2925,7 @@ async function onRefreshAll(urlParam: string | null): Promise<void> {
 // Bounded like the store's own fan-out so a wide target (a tree holding
 // many collections) doesn't open every collection's fetch set at once.
 //
-// Unlike Refresh All this is a plain loop over `updateCollection`, so
+// Unlike Update All this is a plain loop over `updateCollection`, so
 // the targets don't share one file-fetch cache and each runs its own
 // update-probe pass. Fine for a subset (usually one collection); don't
 // assume parity with `refreshAllCollections` here.
@@ -3209,9 +3223,9 @@ function renderTombstoneRow(
 }
 
 const TOMBSTONE_TITLE =
-  'This script is no longer in the collection, so the last refresh removed it '
+  'This script is no longer in the collection, so the last update removed it '
   + 'along with its log and its stored values. This row is only a reminder: it '
-  + 'goes away on the next refresh, or when you reload the page.';
+  + 'goes away on the next update, or when you reload the page.';
 
 // The rows a stored script stands behind, in DOM order. Every walk over
 // the table goes through one of these two: `data-script-id` is what
@@ -3508,8 +3522,8 @@ function setBulkBusy(btn: HTMLButtonElement, busy: boolean): void {
 function setRefreshAllBusy(busy: boolean): void {
   setGlyphButtonBusy(refreshAllBtn, busy, {
     // The button's title in collections.html, which must match.
-    idle: 'Refresh all collections',
-    busy: 'Refreshing all collections…',
+    idle: 'Update all collections',
+    busy: 'Updating all collections…',
   });
 }
 

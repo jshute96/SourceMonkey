@@ -88,9 +88,9 @@ test('the collection and script commands, with no run', async () => {
   expect((await tm('collection', 'list')).stdout).toBe('Collections in Tampermonkey:\n  C0: Tampermonkey (container): 1 script, disabled\n');
   expect((await tm('collection', 'C0', 'enable')).stdout).toBe('Enabled C0: Tampermonkey\n');
 
-  expect((await tm('script', id, 'refresh')).stdout).toBe(`Refreshed ${id}: Hello: no change\n`);
+  expect((await tm('script', id, 'update')).stdout).toBe(`No change to ${id}: Hello\n`);
   writeFileSync(path.join(dir, 'hello.user.js'), script('Hello', 'https://example.com/*', "console.log('changed');"));
-  expect((await tm('script', id, 'refresh')).stdout).toBe(`Refreshed ${id}: Hello: updated\n`);
+  expect((await tm('script', id, 'update')).stdout).toBe(`Updated ${id}: Hello\n`);
 
   // Installing another copy replaces it: the person's own, so only with --force.
   writeFileSync(path.join(dir, 'hello.user.js'), script('Hello', 'https://example.com/*', "console.log('again');"));

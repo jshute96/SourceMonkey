@@ -12,8 +12,8 @@ const run = (...outcomes) => ({
 test('a run adds up its collections', () => {
   assert.equal(runSummary(run({}, {})), 'No changes.');
   assert.equal(runSummary(run({ updated: 1 }, { updated: 1, failed: 1 })), '2 scripts updated, 1 failed.');
-  assert.equal(runSummary(run({ added: 1 }, { error: 'Not found' })), '1 script added. Refresh failed for 1 collection.');
-  assert.equal(runSummary({ ...run(), error: 'Out of space.' }), 'Refresh failed: Out of space.');
+  assert.equal(runSummary(run({ added: 1 }, { error: 'Not found' })), '1 script added. Update failed for 1 collection.');
+  assert.equal(runSummary({ ...run(), error: 'Out of space.' }), 'Update failed: Out of space.');
 });
 
 test('scripts still failing, and collections from earlier runs, are not news', () => {

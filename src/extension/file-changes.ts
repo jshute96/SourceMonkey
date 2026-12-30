@@ -218,7 +218,7 @@ export interface LocalFileTag {
   // edits.
   missingHint: string;
   modifiedHint?: string;
-  // Where a REFRESH PENDING chip for an edit links to, on a surface
+  // Where an UPDATE AVAILABLE chip for an edit links to, on a surface
   // that links its chips (the collections page).
   modifiedHref?: string;
 }
@@ -317,7 +317,7 @@ function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTML
     let anchor: Element = el;
     if (anchor.nextElementSibling?.classList.contains('copy-btn')) anchor = anchor.nextElementSibling;
     const next = anchor.nextElementSibling as HTMLElement | null;
-    // Only a chip this pass paints: a REFRESH PENDING chip for a new
+    // Only a chip this pass paints: an UPDATE AVAILABLE chip for a new
     // copy online is the row's own.
     const prior = next?.classList.contains(`${FILE_CHIP_CLASS}-missing`)
       || next?.classList.contains(`${FILE_CHIP_CLASS}-modified`) ? next : null;
@@ -325,7 +325,7 @@ function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTML
     const hint = state === 'missing'
       ? el.dataset.missingHint
       : state === 'modified' ? el.dataset.modifiedHint : undefined;
-    // An edit's REFRESH PENDING outranks an OUTDATED chip beside it, as
+    // An edit's UPDATE AVAILABLE outranks an OUTDATED chip beside it, as
     // a stored pending copy does (`updateChip`): the edit may be the
     // newer version.
     const outdatedChip = anchor.parentElement?.querySelector<HTMLElement>(`:scope > .${FILE_CHIP_CLASS}-outdated`);
@@ -344,7 +344,7 @@ function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTML
     chip.className = `${FILE_CHIP_CLASS} ${FILE_CHIP_CLASS}-${state}`;
     // An edit reads as the same chip as the collection's: a refresh
     // loads it.
-    chip.textContent = state === 'missing' ? 'deleted' : 'refresh pending';
+    chip.textContent = state === 'missing' ? 'deleted' : 'update available';
     chip.title = hint;
     anchor.after(chip);
   }
@@ -364,7 +364,7 @@ function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTML
 //   remove it (the trash can on its row).
 export function scriptFileMissingHint(collectionPath: string): string {
   if (isLocalDirectoryCollection(collectionPath)) {
-    return 'This file has been deleted. The next refresh will remove this script.';
+    return 'This file has been deleted. The next update will remove this script.';
   }
   if (isManifestCollection(collectionPath)) {
     return 'This file has been deleted. The last copy of the script keeps running '
@@ -376,14 +376,14 @@ export function scriptFileMissingHint(collectionPath: string): string {
 // An edited script file: the same for every collection kind, since a
 // refresh re-reads it wherever it sits.
 export const SCRIPT_FILE_MODIFIED_HINT =
-  'This file has changed on disk. The next refresh will load the new version.';
+  'This file has changed on disk. The next update will load the new version.';
 
 // A local stand-in for a `@require` / `@resource`. Deleted: the
 // declared URL is still there, so the next refresh loads it from
 // there instead. Edited: the next refresh (opportunistic ones
 // included — a stand-in is re-read every pass) picks it up.
 export const STAND_IN_MISSING_HINT =
-  'This file has been deleted. The next refresh will reload the remote version.';
+  'This file has been deleted. The next update will reload the remote version.';
 // The same words as for a script file: the outcome is the same.
 export const STAND_IN_MODIFIED_HINT = SCRIPT_FILE_MODIFIED_HINT;
 
@@ -452,7 +452,7 @@ export function manifestToProbe(
   return { path: locationFsPath(collection.path), size: collection.manifestSize, mtime: collection.manifestMtime };
 }
 
-// The tooltip of a collection's "refresh pending" chip: what a refresh
+// The tooltip of a collection's "update available" chip: what a refresh
 // would load, a line for each place it's from, and what to do. Empty
 // when nothing differs. `found` is the http(s) scripts with a new copy
 // found at their URL (`pendingUpdate`).
@@ -463,12 +463,12 @@ export function refreshPendingHint(counts: PendingOnDisk | null, found = 0): str
     ...(local ? [`Updates available from local files: ${local}`] : []),
     ...(online ? [`Updates available online: ${online}`] : []),
   ];
-  return lines.length > 0 ? [...lines, 'Click Refresh to load.'].join('\n') : '';
+  return lines.length > 0 ? [...lines, 'Click Update to load.'].join('\n') : '';
 }
 
 export const REFRESH_PENDING_CHIP_CLASS = `${FILE_CHIP_CLASS} ${FILE_CHIP_CLASS}-pending`;
 
-// Put a "refresh pending" chip at the end of `nameEl` (a collection's
+// Put an "update available" chip at the end of `nameEl` (a collection's
 // display name), or remove the one there, to match `hint` (empty =
 // nothing pending). Inside the name rather than after it: the heading
 // is a two-column grid (bubble, name), where a third child would start
@@ -486,18 +486,18 @@ export function syncRefreshPendingChip(nameEl: HTMLElement, hint: string): void 
   nameEl.appendChild(refreshPendingChip(hint));
 }
 
-// A REFRESH PENDING chip: something changed that a refresh would load.
+// An UPDATE AVAILABLE chip: something changed that a refresh would load.
 export function refreshPendingChip(hint: string): HTMLElement {
   return updateChipElement({ kind: 'pending', hint });
 }
 
 // The chip for a newer copy a script hasn't loaded (`updateChip`):
-// teal REFRESH PENDING, or magenta OUTDATED. With `href`, the chip is a
+// teal UPDATE AVAILABLE, or magenta OUTDATED. With `href`, the chip is a
 // link to it.
 export function updateChipElement(chip: UpdateChip, href?: string): HTMLElement {
   const el = chipElement(href);
   el.className = chip.kind === 'pending' ? REFRESH_PENDING_CHIP_CLASS : OUTDATED_CHIP_CLASS;
-  el.textContent = chip.kind === 'pending' ? 'refresh pending' : 'outdated';
+  el.textContent = chip.kind === 'pending' ? 'update available' : 'outdated';
   el.title = chip.hint;
   return el;
 }

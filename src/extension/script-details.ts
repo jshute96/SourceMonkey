@@ -132,9 +132,9 @@ export interface DetailsModel {
   // published" read together. A preview passes nothing — it hasn't been
   // probed, and inventing a row would imply we had checked.
   versionProbes?: readonly VersionProbe[];
-  // A newer copy a Refresh would load: the edited file on disk, or a
+  // A newer copy an Update would load: the edited file on disk, or a
   // copy found at the script's URL while automatic updates are off.
-  // Rendered under the Version row, with DIFF and Refresh buttons.
+  // Rendered under the Version row, with DIFF and Update buttons.
   pendingVersion?: PendingVersion;
   // The buttons on the version rows above. Without them, the rows show
   // only their values.
@@ -145,7 +145,7 @@ export interface DetailsModel {
   connect?: ConnectAnswersRow;
 }
 
-// A copy a Refresh would load, for the `Version on disk` or
+// A copy an Update would load, for the `Version on disk` or
 // `Version at URL` row.
 export interface PendingVersion {
   where: 'disk' | 'online';
@@ -212,7 +212,7 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     const probes = probesWorthShowing(version, model.versionProbes,
       model.pendingVersion?.where === 'online' ? model.pendingVersion.version : undefined);
     // A script with no `@version` normally gets no Version row at all.
-    // It gets one reading `<none>` when a probe or a copy a Refresh
+    // It gets one reading `<none>` when a probe or a copy an Update
     // would load DID find a version: that absence is one half of the
     // comparison, and the rows below are meaningless without it.
     // Marked so `paintPendingVersion` can find it after the render, or
@@ -369,13 +369,13 @@ export function paintPendingVersion(container: HTMLElement, pending: PendingVers
   else dl.prepend(dt, dd, ...pendingVersionRow(pending));
 }
 
-// The row for a copy a Refresh would load: its version, relative to
-// ours, with DIFF and Refresh.
+// The row for a copy an Update would load: its version, relative to
+// ours, with DIFF and Update.
 function pendingVersionRow(pending: PendingVersion): [HTMLElement, HTMLElement] {
   const { version, actions } = versionContext;
   const relation = versionRelation(version, pending.version);
   const value = versionValue(pending.version, relation);
-  // Tinted like the REFRESH PENDING chip: this is the copy it means.
+  // Tinted like the UPDATE AVAILABLE chip: this is the copy it means.
   value.classList.add('version-pending');
   const [dt, dd] = makeRow(PREVIEW_SIDE_LABELS[pending.where], value);
   // `Version at URL` is also the label under a probed URL, whose
@@ -385,7 +385,7 @@ function pendingVersionRow(pending: PendingVersion): [HTMLElement, HTMLElement] 
     dd.append(
       diffButton(actions.diffHref(pending.location, pending.where),
         pending.where === 'disk' ? 'Show the differences in the file on disk' : 'Show the differences in the version at the location URL'),
-      rowButton('Refresh',
+      rowButton('Update',
         pending.where === 'disk' ? 'Update to this version from disk' : 'Update to this version from the location URL',
         actions.refresh),
     );

@@ -91,11 +91,11 @@ test.describe('file-access banner', () => {
     await page.close();
   });
 
-  test('a Refresh that fails on an installed local script says so', async ({
+  test('an Update that fails on an installed local script says so', async ({
     extensionContext, extensionId, sm,
   }) => {
     // Same question from the other mode: the script is installed and
-    // running off its cached body, and the user clicks Refresh to pick
+    // running off its cached body, and the user clicks Update to pick
     // up an edit that can no longer be read.
     const filePath = dir.write({
       relativePath: 'hello.user.js',
@@ -121,7 +121,7 @@ test.describe('file-access banner', () => {
     dir.remove('hello.user.js');
     await page.locator('#refresh-btn').click();
 
-    await expect(page.locator('.meta-status')).toContainText('REFRESH FAILED: ');
+    await expect(page.locator('.meta-status')).toContainText('UPDATE FAILED: ');
     await expect(page.locator('#banner-slot')).toContainText(BANNER);
 
     // And it goes away again once the read works, which is what the

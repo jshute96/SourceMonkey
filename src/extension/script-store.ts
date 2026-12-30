@@ -254,7 +254,7 @@ export function loadStateLogEntry(
     };
   }
   if (script.refreshError) {
-    return { level: 'warning', state: 'refresh-failed', message: `Refresh failed: ${script.refreshError}` };
+    return { level: 'warning', state: 'refresh-failed', message: `Update failed: ${script.refreshError}` };
   }
   return null;
 }
@@ -764,13 +764,13 @@ interface RebuildArgs {
   newId?: () => string;
   // `@require` + `@resource` recheck policy:
   //   - 'all'     : refetch every declared dep regardless of whether
-  //                 the script body changed. Used by explicit Refresh
+  //                 the script body changed. Used by explicit Update
   //                 so users can pick up remote updates even when the
   //                 main script body is unchanged.
   //   - 'preserve': reuse cached priors verbatim; only fetch refs the
   //                 script newly declares. Used by opportunistic
   //                 (background) refresh to keep page-load cost
-  //                 bounded — the user can always click Refresh to
+  //                 bounded — the user can always click Update to
   //                 pick up remote dep updates.
   // Defaults to 'all' so the conservative behavior is the fallback.
   recheckFiles?: 'all' | 'preserve';
@@ -948,7 +948,7 @@ export async function rebuildCollection(args: RebuildArgs): Promise<StoredScript
           // The server has our copy, so no other is waiting.
           delete next.pendingUpdate;
         }
-        // Even when the body is unchanged, explicit Refresh still
+        // Even when the body is unchanged, explicit Update still
         // rechecks @require + @resource bodies (the user may want to
         // pick up remote dep updates without touching the main
         // script). The opportunistic path passes 'preserve' which
@@ -1353,7 +1353,7 @@ export type NewCollectionSpec = CollectionToggles & (
 //     default container for its scheme (created on demand). The script
 //     is added to the container's `scriptIds` and its initial fetch
 //     runs immediately so the table populates without a manual
-//     Refresh.
+//     Update.
 //   - everything else (directory, manifest, github-dir URL) → a new
 //     location-backed collection, as `createCollection` would make.
 //
@@ -2447,7 +2447,7 @@ export async function moveScript(
   } catch (err) {
     // The move itself landed and is what the caller asked for; only the
     // re-resolve of the declared files failed. Reporting it as a failed
-    // move would be wrong, and the user can click Refresh.
+    // move would be wrong, and the user can click Update.
     dlog(`[SourceMonkey] refresh after move failed: ${describeError(err)}`);
     return moved.script;
   }
@@ -2850,14 +2850,14 @@ export async function reconcileScriptMembership(): Promise<number> {
 // Optimization: skip the fetch and reuse the prior entry verbatim when
 // the collection can prove a file is unchanged — file:// uses Chrome's
 // directory-listing size+mtime; http(s):// uses a conditional GET
-// (304 from the server). This keeps "Refresh All" cheap when most
+// (304 from the server). This keeps "Update All" cheap when most
 // scripts are unchanged.
 export interface RefreshOptions {
-  // Refresh All only: the ids of the collections to refresh. All of
+  // Update All only: the ids of the collections to refresh. All of
   // them when left out.
   only?: ReadonlySet<string>;
   // `@require` + `@resource` recheck policy. Defaults to 'all'
-  // (explicit-Refresh semantics) so callers that don't care get the
+  // (explicit-Update semantics) so callers that don't care get the
   // conservative behavior. The script-updater passes 'preserve' on
   // the opportunistic path so background checks don't redownload
   // every dep on every navigation.
@@ -3371,7 +3371,7 @@ export interface RefreshBatch {
   // stand-ins its last check found are read at their known paths, with
   // no folder listed while they still read. A listing costs more than
   // the rest of such a check, and the reload fast path has 500 ms. The
-  // searching checks (a focus check past the rate limit, Refresh) find
+  // searching checks (a focus check past the rate limit, Update) find
   // a stand-in that appeared since. See
   // docs/local-file-overrides.md#page-load-checks and, for the budget,
   // docs/injection.md#reload-fast-path.
@@ -3468,8 +3468,8 @@ export interface ScriptRefreshOptions extends RefreshOptions {
   // Don't read the script: keep its stored copy and resolve its
   // `@require` / `@resource` files again. See `RefreshOptions.readOnly`.
   filesOnly?: boolean;
-  // Started by SourceMonkey itself (a page load or tab switch), not a
-  // Refresh. With automatic updates off for the collection it loads
+  // Started by SourceMonkey itself (a page load or tab switch), not an
+  // Update. With automatic updates off for the collection it loads
   // nothing: an http(s) script is only checked for a new copy
   // (`pendingUpdate`), and a local one isn't read at all.
   automatic?: boolean;
@@ -3478,7 +3478,7 @@ export interface ScriptRefreshOptions extends RefreshOptions {
 }
 
 // Refetch a single script. Goes through the same per-file pipeline as
-// the directory-level Refresh (fetchOrSkipInParallel →
+// the directory-level Update (fetchOrSkipInParallel →
 // rebuildCollection) so the two paths can't drift — same skip rules,
 // same fsMtime handling, same enabled-preservation, same error shape.
 // The single-file path additionally gets the size+mtime the skip check
@@ -3488,7 +3488,7 @@ export interface ScriptRefreshOptions extends RefreshOptions {
 //
 // A local-directory script whose file the parent listing no longer
 // shows, and whose read then fails, is dropped here, the same as the
-// directory-level Refresh would drop it: the listing is the directory
+// directory-level Update would drop it: the listing is the directory
 // saying what it holds now, and this path lists it for the size+mtime
 // skip (a page-load check only once its direct read has failed). Only a
 // listing that was read — a failed listing leaves the scan bare and the
@@ -4444,7 +4444,7 @@ export interface CollectionOptions extends CollectionToggles {
   displayName?: string;
   // For the toggles, writing the field only — nothing is refetched
   // here. `localFiles` changes what the NEXT refresh resolves to, and
-  // the collections page follows a change with its own Refresh so the
+  // the collections page follows a change with its own Update so the
   // user sees the effect immediately.
 }
 

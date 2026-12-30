@@ -161,7 +161,7 @@ test a script under VM or TM:
 ### Changing what's installed
 
 The script or collection comes before the verb: `script E4 disable`,
-`collection C3 refresh`; quote a name of several words. In a run, a
+`collection C3 update`; quote a name of several words. In a run, a
 script left out is the selected one, except for `uninstall`.
 
 These change SourceMonkey's real collections and scripts, as its pages
@@ -172,18 +172,18 @@ asked to.
 | Command | What it does |
 | --- | --- |
 | `script [script] enable` / `disable` | Turn one on or off. In a run, one of its own too |
-| `script [script] refresh` | Re-read it from its location; a run's own from disk, as `update` does |
+| `script [script] update` | Re-read it from its location; a run's own from disk, as `update` does |
 | `script install <file\|url>` | Install for every tab, to stay (`load` is for the run only). `--collection <C>`. Under VM, replacing the person's script of the same name needs `--force`: ask first |
 | `script <script> uninstall`, `script [script] move <C>` | Remove one from, or move it between, container collections |
-| `collection <C> enable` / `disable` / `refresh`, `collection <C> rename <name>` | The same for a whole collection |
+| `collection <C> enable` / `disable` / `update`, `collection <C> rename <name>` | The same for a whole collection |
 
 - `script uninstall` needs `--force` outside a temp browser.
 - A run's test collection and other runs' scripts are refused, as is
   uninstalling or moving a script that a directory or manifest
   collection lists.
 - The listings mark a local file changed since it loaded: `(modified
-  on disk)`, and a collection's `Refresh pending from local files: ...`.
-  `script refresh` / `collection refresh` load it.
+  on disk)`, and a collection's `Updates available from local files: ...`.
+  `script update` / `collection update` load it.
 - Adding or enabling a script disables its other copies, as
   SourceMonkey does, and lists the ones it disabled.
 

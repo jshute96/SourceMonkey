@@ -194,7 +194,7 @@ function draw(m: OpenMenu): void {
 
 // One width for all the menu's pills, so the locations line up: the
 // widest pill's own, or a floor that the short labels share. Only a
-// wide label (`REFRESH FAILED`) widens the column. Measured once the
+// wide label (`UPDATE FAILED`) widens the column. Measured once the
 // pills are laid out at their natural widths.
 const PILL_MIN_WIDTH = 72;
 function sizePillColumn(el: HTMLElement): void {

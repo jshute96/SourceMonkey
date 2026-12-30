@@ -22,10 +22,10 @@ SourceMonkey), [local-file-overrides.md](local-file-overrides.md)
 
 | File | Between refreshes | On refresh |
 | --- | --- | --- |
-| Script in a directory collection | `deleted` / `refresh pending` chip | Deleted: row dropped, by the collection refresh or the per-script one. Modified: re-read |
-| Script added on its own, or a manifest entry | `deleted` / `refresh pending` chip | Deleted: `REFRESH FAILED`, keeps running from its last copy. Modified: re-read |
-| Local stand-in for a `@require` / `@resource` | `deleted` / `refresh pending` chip on the Local overrides row | Deleted: remote copy loaded. Modified: re-read. An `info` Log line says so either way |
-| http(s) script or dependency | nothing, or a `refresh pending` chip for a new copy found while automatic updates are off ([updates.md](updates.md#when-automatic-updates-are-off)) | `REFRESH FAILED` (a 404 is not proof the file is gone) |
+| Script in a directory collection | `deleted` / `update available` chip | Deleted: row dropped, by the collection refresh or the per-script one. Modified: re-read |
+| Script added on its own, or a manifest entry | `deleted` / `update available` chip | Deleted: `UPDATE FAILED`, keeps running from its last copy. Modified: re-read |
+| Local stand-in for a `@require` / `@resource` | `deleted` / `update available` chip on the Local overrides row | Deleted: remote copy loaded. Modified: re-read. An `info` Log line says so either way |
+| http(s) script or dependency | nothing, or an `update available` chip for a new copy found while automatic updates are off ([updates.md](updates.md#when-automatic-updates-are-off)) | `UPDATE FAILED` (a 404 is not proof the file is gone) |
 
 - A directory collection **mirrors its directory**: a file it no
   longer lists is gone from SourceMonkey too, however many went — an
@@ -37,22 +37,22 @@ SourceMonkey), [local-file-overrides.md](local-file-overrides.md)
   a `scanError` that leaves every row alone
   ([storage.md](storage.md#vanished-entries)).
 - The per-script refresh (a navigation, a tab focus, the viewer's
-  Refresh) lists the parent directory anyway, so it drops the row
+  Update) lists the parent directory anyway, so it drops the row
   itself rather than reporting a failed read for a file it can see is
   not there.
   - Only when the read that follows fails too. A file the listing
     lacked but the read found is mid-save (an editor that writes by
     unlink and rename), and this path runs often enough to land in
     that gap.
-- The viewer's Refresh — its own button, or the versions panel's
-  button on the row for the copy on screen, Refresh all included —
+- The viewer's Update — its own button, or the versions panel's
+  button on the row for the copy on screen, Update all included —
   when it is the one to drop the row, moves the page to the next copy
   in the versions table (as the panel's trash can does); with no other
   copy the [removed page](script-viewer.md#removed-page) says *This
   script has been removed because its file was deleted*
   (`refreshShownScript` in `userscript.ts`).
 
-## The `deleted` and `refresh pending` chips
+## The `deleted` and `update available` chips
 
 Every surface that shows a local path paints from storage, which only
 learns about the disk when a refresh lists a directory. Until then the
@@ -67,8 +67,8 @@ page would describe the file as it was last read, so it checks.
   each paint. It lists each distinct parent directory once
   (`probeFiles`) and puts a chip after every tagged element whose file
   is not in its listing (`deleted`) or whose listed size or mtime
-  differ from the row's (`refresh pending`, state `modified`).
-  - The edit chip reads `refresh pending`, like the collection's: it
+  differ from the row's (`update available`, state `modified`).
+  - The edit chip reads `update available`, like the collection's: it
     says a refresh would load something, not only that the file
     changed.
   - On a collections page row it links to the script page
@@ -120,15 +120,15 @@ page would describe the file as it was last read, so it checks.
     put back since the last probe can show its old chip for that
     moment.
 
-### The collection's `refresh pending` chip
+### The collection's `update available` chip
 
 A directory collection on the collections page whose directory differs
-from its rows wears a `refresh pending` chip after its name, the same
+from its rows wears an `update available` chip after its name, the same
 chip as a file's. Its tooltip has the counts (`refreshPendingHint`):
 
 ```
 Updates available from local files: 1 script updated, 2 new, 1 deleted
-Click Refresh to load.
+Click Update to load.
 ```
 
 Only the kinds with a count appear, and the chip is absent when nothing
@@ -146,7 +146,7 @@ differs.
   - No "new" count: the changed manifest hasn't been read.
   - No "deleted" count: a refresh keeps an entry whose file is gone. The
     script's own `deleted` chip reports it.
-- The Refresh button beside the header is the action; the chip only
+- The Update button beside the header is the action; the chip only
   says why.
 - Not from a listing for http(s) collections or manifests: telling
   whether those changed means fetching them. The chip does count the
@@ -166,14 +166,14 @@ which differs by surface (`scriptFileMissingHint`,
 `SCRIPT_FILE_MODIFIED_HINT`, `STAND_IN_MISSING_HINT`):
 
 - Any script file or stand-in that changed: *This file has changed on
-  disk. The next refresh will load the new version.*
+  disk. The next update will load the new version.*
 - Script in a directory collection: *This file has been deleted. The
-  next refresh will remove this script.*
+  next update will remove this script.*
 - Manifest entry: *This file has been deleted. The last copy of the
   script keeps running until the entry is removed from the manifest.*
 - Script added on its own: *This file has been deleted. The last copy
   of the script keeps running until you remove it.*
-- Stand-in: *This file has been deleted. The next refresh will reload
+- Stand-in: *This file has been deleted. The next update will reload
   the remote version.*
 
 ## The delete dialog uses the same probe

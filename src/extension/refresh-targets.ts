@@ -1,9 +1,9 @@
 // Which collections / scripts a targeted refresh should touch.
 //
-// The collections page's `?refresh` does a full Refresh All, which
+// The collections page's `?update` does a full Update All, which
 // re-reads every http(s) and GitHub collection too — slow, and pointless
 // when the thing that changed was a file on disk. The two narrower
-// triggers (`?refresh_local`, `?refresh_file=<path>`) pick their targets
+// triggers (`?update_local`, `?update_file=<path>`) pick their targets
 // with the pure helpers here, so the selection logic is testable without
 // a page.
 //
@@ -90,9 +90,9 @@ function isAtOrUnder(child: string, parent: string): boolean {
 }
 
 // True when the two paths refer to the same place or one contains the
-// other. Both directions matter: a `?refresh_file=/a/b/x.user.js` has to
+// other. Both directions matter: a `?update_file=/a/b/x.user.js` has to
 // find the `/a/b` collection that scans it, and a
-// `?refresh_file=/a` (the user pointing at a whole tree) has to find the
+// `?update_file=/a` (the user pointing at a whole tree) has to find the
 // `/a/b` collections inside it.
 export function pathsOverlap(a: string, b: string): boolean {
   return isAtOrUnder(a, b) || isAtOrUnder(b, a);
@@ -107,7 +107,7 @@ function collectionScanDir(path: string): string {
 
 // Every local collection, refreshed whole — except containers, whose
 // local rows are picked out individually so their web rows aren't
-// refetched. Used by `?refresh_local`.
+// refetched. Used by `?update_local`.
 export function localRefreshTargets(entries: readonly CollectionScripts[]): RefreshTargets {
   const collectionIds: string[] = [];
   const scripts: ScriptTarget[] = [];
@@ -125,7 +125,7 @@ export function localRefreshTargets(entries: readonly CollectionScripts[]): Refr
 }
 
 // Local collections and scripts touching `target` — a file or directory
-// path (raw or `file://`). Used by `?refresh_file=<path>`.
+// path (raw or `file://`). Used by `?update_file=<path>`.
 //
 // A scanned collection is selected when its directory overlaps the
 // target, so a rename or a brand-new file in that directory is picked
@@ -165,18 +165,18 @@ function scriptMatchesPath(script: ScriptMeta, target: string): boolean {
   return isAtOrUnder(toFsPath(script.fileUrl), target);
 }
 
-// What every `?refresh_file=` rejection leads with, so the line on the
+// What every `?update_file=` rejection leads with, so the line on the
 // page says which action didn't happen before it says why. The tail is
 // a message in its own right, hence its capital.
-export const REFRESH_FAILED_PREFIX = 'Refresh failed: ';
+export const REFRESH_FAILED_PREFIX = 'Update failed: ';
 
-// Shapes `?refresh_file=` accepts, as the tail of "Refresh path …".
+// Shapes `?update_file=` accepts, as the tail of "The path to update …".
 // Narrower than `LOCATION_SHAPES`: the trigger exists for files on
 // local disk, so an http(s) URL has nothing to refresh against.
 export const REFRESH_PATH_SHAPES =
   'must be a file:// URL or an absolute path';
 
-// Why a `?refresh_file=` value can't be used, or null when it can.
+// Why a `?update_file=` value can't be used, or null when it can.
 // Rejects the shapes `toFsPath` would mangle rather than comparing a
 // path that points somewhere other than what was asked for:
 //   - `file://` URLs naming another computer (`locationFsPath` drops
@@ -192,13 +192,13 @@ export function refreshPathProblem(input: string): string | null {
     // Every rejection echoes the value: the caller here is usually a
     // tool that built the URL, and the path it actually sent is the
     // thing that needs fixing.
-    return `Refresh path ${REFRESH_PATH_SHAPES}: ${value}`;
+    return `The path to update ${REFRESH_PATH_SHAPES}: ${value}`;
   }
   if (isFileUrl(value) && isNetworkFileUrl(value)) {
-    return `Refresh path must be a file:// URL without a host: ${value}`;
+    return `The path to update must be a file:// URL without a host: ${value}`;
   }
   if (isFilesystemRoot(toFsPath(value))) {
-    return `Refresh path must name something below the filesystem root: ${value}`;
+    return `The path to update must name something below the filesystem root: ${value}`;
   }
   return null;
 }

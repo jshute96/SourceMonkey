@@ -16,7 +16,7 @@
 // ---------- Refresh limits ----------
 //
 // These nest, so read them as a product. Refreshing one collection uses
-// only the inner limit; "Refresh All" runs the outer limit's worth of
+// only the inner limit; "Update All" runs the outer limit's worth of
 // collections, each with its own inner set:
 //
 //   worst-case fetches in flight
@@ -24,7 +24,7 @@
 //
 // The balance leans on the inner one because that's the limit the
 // common cases actually hit: most profiles have one or a few
-// collections, and a per-collection Refresh button never engages the
+// collections, and a per-collection Update button never engages the
 // outer limit at all. Making the outer limit the larger of the two
 // would only speed up a profile with many collections while capping the
 // single-collection case that everyone hits.
@@ -41,7 +41,7 @@
 // reads have no per-host limit at all.)
 export const FETCH_SCRIPTS_PER_COLLECTION_CONCURRENCY = 16;
 
-// How many collections a "Refresh All" pass works on at once.
+// How many collections an "Update All" pass works on at once.
 //
 // Deliberately the smaller of the pair — see the note above. It exists
 // to stop the product from exploding on a many-collection profile, not
@@ -88,8 +88,8 @@ export const SCAN_GITHUB_DIRS_CONCURRENCY = 4;
 //
 // It was 3, on the reasoning that a probe is an annotation nothing
 // waits on. That is true of the per-script caller, which fires and
-// forgets on the navigation path, and false of the collection ones: a
-// Refresh / Refresh All awaits the probe pass so the row is current
+// forgets on the navigation path, and false of the collection ones: an
+// Update / Update All awaits the probe pass so the row is current
 // when the spinner stops. The limit sized for the caller that doesn't
 // wait was being paid by the two that do — measured at 1772ms for 30
 // probed scripts, ten serialized rounds of a couple-KB header fetch.

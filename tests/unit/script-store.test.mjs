@@ -1162,7 +1162,7 @@ test('loadStateLogEntry reports a refreshError as a warning: the script still ru
   assert.equal(stale.status, 'ok');
   assert.deepEqual(
     loadStateLogEntry(stale),
-    { level: 'warning', state: 'refresh-failed', message: 'Refresh failed: HTTP 404' },
+    { level: 'warning', state: 'refresh-failed', message: 'Update failed: HTTP 404' },
   );
 });
 

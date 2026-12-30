@@ -202,7 +202,7 @@ From top to bottom:
   - Every "options" item is scoped by what it configures, since
     collections already have their own and scripts may get some
     later.
-- Later candidates: Refresh All, disable everything on this site.
+- Later candidates: Update All, disable everything on this site.
 
 ## Script rows
 

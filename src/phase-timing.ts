@@ -16,7 +16,7 @@
 // printed a line per step would bury the comparison the reader is
 // actually making — which phase is the big one — in a scroll.
 //
-// **Timers do not nest across contexts.** A collection Refresh runs in
+// **Timers do not nest across contexts.** A collection Update runs in
 // the collections PAGE, while the registration re-sync it triggers runs
 // in the service worker, so their lines land in two different consoles.
 // See [docs/diagnostics.md](../docs/diagnostics.md) for how to read the

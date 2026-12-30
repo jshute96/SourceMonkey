@@ -356,7 +356,7 @@ Each URL can be:
 An absolute `file://` URL isn't accepted, and neither is a
 `tampermonkey://vendor/` URL.
 
-SourceMonkey downloads these files when it loads or refreshes the
+SourceMonkey downloads these files when it loads or updates the
 script, not on each page load. Each `@require` or `@resource` file can
 be up to 2 MB, and an `@icon` up to 128 KB.
 

@@ -4,8 +4,8 @@ Status: proposal, partly built. Built so far:
 
 - `--json` on the existing commands (see [sm-dev-json.md](user-guide/sm-dev-json.md));
 - script and collection numbers;
-- for SourceMonkey: `collection list|show|enable|disable|refresh|rename`
-  and `script list|show|print|save|enable|disable|refresh|install|uninstall|move`;
+- for SourceMonkey: `collection list|show|enable|disable|update|rename`
+  and `script list|show|print|save|enable|disable|update|install|uninstall|move`;
 - `--manager`, `manager fetch|install|enable|disable`, and the
   managers in `status`;
 - under VM and TM, the `collection` and `script` commands, and runs
@@ -92,7 +92,7 @@ Violentmonkey (VM) implement them too.
 
 ## Command form
 
-- **Noun, then what it acts on, then verb:** `collection C3 refresh`,
+- **Noun, then what it acts on, then verb:** `collection C3 update`,
   `script E4 move C2`. The `manager` verbs act on `--manager`'s
   manager: `sm-dev --manager tm manager enable`. `help collection` lists
   everything you can do to a collection.
@@ -303,7 +303,7 @@ added to or removed.
 | `collection <C> drop` | Remove a collection and its scripts | yes | refused |
 | `collection <C> rename <name>` | Rename a collection | yes | refused |
 | `collection <C> enable` / `collection <C> disable` | Turn a whole collection on or off, keeping one copy of each script running ([script-enablement.md](script-enablement.md)) | yes | refused |
-| `collection <C> refresh` | Re-read a collection from its location (rescan a directory, re-fetch a manifest, re-fetch each container script). A new file whose script already has an active copy lands disabled ([script-enablement.md](script-enablement.md#new-copies)) | yes | re-reads each script with a source, listing any that fail |
+| `collection <C> update` | Re-read a collection from its location (rescan a directory, re-fetch a manifest, re-fetch each container script). A new file whose script already has an active copy lands disabled ([script-enablement.md](script-enablement.md#new-copies)) | yes | re-reads each script with a source, listing any that fail |
 
 - The location takes the same shapes as the Add dialog:
   - a local directory path or `file://` URL: a directory collection;
@@ -331,7 +331,7 @@ added to or removed.
 | `script [id] print` | Print the script's installed text, or with `--file`, one of its `@require` / `@resource` / `@icon` files or site icons; `--out` writes it to a file | yes | yes; `--file` SourceMonkey only |
 | `script [id] save <dir>` | Save the script and its `@require` / `@resource` / `@icon` files, and with `--include site-icons` its site icons, into a directory (see [Saving a script's files](#saving-a-scripts-files)) | yes | yes; the files SourceMonkey only |
 | `script [id] enable` / `script [id] disable` | Turn a script on or off | yes, in the run's tabs | yes |
-| `script [id] refresh` | Re-read it: from disk for the run's scripts (as `update` does), from its location under SourceMonkey, or an update check under TM / VM | yes | yes |
+| `script [id] update` | Re-read it: from disk for the run's scripts (as `update` does), from its location under SourceMonkey, or an update check under TM / VM | yes | yes |
 | `script install <file\|url>` | Install a script in the manager, for every tab, to stay | n/a | yes |
 | `script install --text {{` | Install from text (block, `--file`, or stdin) (not built) | n/a | see below |
 | `script <id> uninstall` | Remove a script | refused: they go when the run ends | yes, from a container collection |
@@ -448,9 +448,9 @@ What the collections page's chips show, from the same code
 - **A script's local file**, modified or deleted since it loaded:
   `(modified on disk)` in `script list` and `collection show`, in
   `script show`'s Status, and `onDisk` in JSON.
-- **A local collection's "refresh pending"**: scripts updated, new or
+- **A local collection's "update available"**: scripts updated, new or
   deleted, or its manifest updated.
-  - `Refresh pending from local files: 1 script updated` in
+  - `Updates available from local files: 1 script updated` in
     `collection list`, an `On disk` row in `collection show`, and
     `onDisk` counts in JSON.
   - `deleted` stays 0 for a manifest, since a refresh keeps an entry
@@ -539,7 +539,7 @@ What `script show` shows, where the manager has it:
    and `script` verbs, with `--json`. In slices:
    - `collection list` and `script list`, with and without a run
      (done);
-   - `show`, `print`, `enable`, `disable`, `refresh`, `rename`, and
+   - `show`, `print`, `enable`, `disable`, `update`, `rename`, and
      `script install` / `uninstall` / `move` (done);
    - `collection add` / `drop`, and `script install --text`.
 5. `ManagerControl` around those, with SourceMonkey as its first

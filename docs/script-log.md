@@ -45,7 +45,7 @@ Notes on the storage shape:
 interface LogEntry {
   timestamp: number;       // epoch ms
   level: 'info' | 'warning' | 'error';
-  source: string;          // origin label, e.g. 'manual-refresh', 'script-wrapper'
+  source: string;          // origin label, e.g. 'manual-update', 'script-wrapper'
   tabId?: number;          // present when the event originated from injected code
   message: string;         // human-readable; multiline OK
   location?: DiagnosticLocation;  // a place in the script's own files
@@ -76,7 +76,7 @@ than something the script did. Type `LoadState` (`script-display.ts`):
 `ok` for the matching recovery — `warning` / `error` are excluded
 because they are derived *from* the sentinel. It drives two things:
 
-- The Log tab's Status column shows the badge word (`REFRESH FAILED`,
+- The Log tab's Status column shows the badge word (`UPDATE FAILED`,
   `OK`) instead of the level, so the entry that put a badge there reads
   like the badge.
 - The entry never bumps `loglevel:`.
@@ -113,7 +113,7 @@ no messaging" in [injection.md](injection.md#no-decision)):
   `parser` diagnostics are appended right after and bump the sentinel
   afresh, so a fix that introduces a header warning still reads
   WARNING.
-- Not set on a recovery row (`Refresh succeeded again`, the rejection
+- Not set on a recovery row (`Update succeeded again`, the rejection
   clearing): the same code is still running there, and its errors still
   stand.
 - A tab still running the old version keeps reporting for as long as
@@ -154,8 +154,8 @@ Load pipeline (service-worker side, never carries a `tabId`):
 
 | Source | Emitted by | Means |
 | --- | --- | --- |
-| `manual-refresh` | `emitScriptOutcomeLog` | The user clicked Refresh / Refresh All. |
-| `background-refresh` | same | An opportunistic check, triggered by a page navigation, or the daily background refresh. |
+| `manual-update` | `emitScriptOutcomeLog` | The user clicked Update / Update All. |
+| `background-update` | same | An opportunistic check, triggered by a page navigation, or the daily background refresh. |
 | `add` | `emitInitialLoadLog` | The script was installed: the install line, and a failure on its first load. |
 | `extension-startup` | `ensureLoadStateInLogTab`, `ensureOutdatedInLogTab` | Restated after a browser restart — see below. |
 | `parser` | `ensureStartupLogsInLogTab`, the refresh paths, and `emitInitialLoadLog` | Parse-time diagnostics from `script.startupLogs`: at install, when new content lands, restated on a manual no-change refresh, and replayed at boot. |
@@ -191,7 +191,7 @@ Two naming notes worth keeping:
 
 - **`extension-startup`, not `startup`.** Bare "startup" would read as
   the *script's* startup, which is what `parser` already covers.
-- **`background-refresh`, not `refresh-opportunistic`.** Both refresh
+- **`background-update`, not `refresh-opportunistic`.** Both refresh
   labels are spelled out per mode rather than composed as
   `refresh-${mode}`: "opportunistic" names our scheduling policy, not
   anything the user did or would recognize.
@@ -269,7 +269,7 @@ a row's persisted state to the entry it warrants:
 | Row state | `state` | Level | Message |
 | --- | --- | --- | --- |
 | `status: 'invalid'` | `invalid` | error | the row's `errorMessage` |
-| `refreshError` (status still `ok`) | `refresh-failed` | warning | `Refresh failed: <reason>` |
+| `refreshError` (status still `ok`) | `refresh-failed` | warning | `Update failed: <reason>` |
 | otherwise | — | — | nothing to say |
 
 Why those levels:
@@ -280,7 +280,7 @@ Why those levels:
   last-known-good copy; only the update failed. Warning, not error.
 - The level never reaches the badge: these entries carry a `state`, so
   they leave the `loglevel:` sentinel alone. The badge is INVALID /
-  REFRESH FAILED straight from the row while the failure lasts, and OK the moment the row recovers.
+  UPDATE FAILED straight from the row while the failure lasts, and OK the moment the row recovers.
 
 Every caller shares that mapping, so the same failure reads the same
 way whichever path reported it:
@@ -333,7 +333,7 @@ What gets fanned out:
   picks the wording from the recorded map rather than from the caught
   error, so each collection names its own reason and the two paths
   cannot word the same failure differently.
-- **A throw with nothing recorded** — `Could not refresh this
+- **A throw with nothing recorded** — `Could not update this
   collection: <reason>`. `refreshCollection` records only when its write
   fails, so an unrecorded throw came from earlier in the pipeline and
   must not claim the read succeeded. Same fallback in both paths.
@@ -360,18 +360,18 @@ refused attempt writes a row, including a re-sync that gets the same
 reason for the same content:
 
 - The retry is the thing being reported. A suppressed retry looks
-  exactly like no retry, and "Clear log" followed by a Refresh left a
+  exactly like no retry, and "Clear log" followed by an Update left a
   REJECTED row with an empty Log explaining it.
 - Every path that re-checks a script also **re-attempts the
   registration** (`retryRejectedRegistrations`), so each row records a
   real attempt rather than a replayed memory. Without that forcing
-  step a Refresh finding no new content wouldn't reach Chrome at all —
+  step an Update finding no new content wouldn't reach Chrome at all —
   see [injection.md](injection.md#rejected-registrations).
 - **Volume is controlled by attempting less, not by logging less.** One
   navigation fans out into many checks of the same script, so the retry
-  itself is rate-limited to one automatic attempt per 10 s (a Refresh
+  itself is rate-limited to one automatic attempt per 10 s (an Update
   click bypasses that). A page load produces one row, not ten.
-  - Not literally one row per action: a Refresh that **changes the
+  - Not literally one row per action: an Update that **changes the
     script's content** also triggers a full sync through
     `onCacheChanged`, and that sync makes its own attempt. Two real
     attempts, two rows.
@@ -391,7 +391,7 @@ Everything else emits, including:
   already logged. Worst case is a duplicate pair of rows, once per
   script per Chrome session; the `source` column tells them apart.
 - A collection that stays unreadable, once per pass. That path is only
-  reachable from a Refresh / Refresh All click, so each repeat is one
+  reachable from an Update / Update All click, so each repeat is one
   the user asked for.
 
 Poll volume is a real cost — tracked in `TODO.md` — but the lever is
@@ -430,7 +430,7 @@ longer true. So the transition back to healthy gets an info entry
 naming what recovered:
 
 - `Loads cleanly again (was invalid)`
-- `Refresh succeeded again (collection is reachable)`
+- `Update succeeded again (collection is reachable)`
 - `This collection is readable again`
 - `Chrome accepted this script's registration, so it runs again`
   (`logRecoveries` in `src/extension/injector.ts`, source `chrome-injector`)
@@ -479,7 +479,7 @@ tracked in `TODO.md`.
     `@require` resolve or fetch failures. A `@resource` failure doesn't
     make the script invalid; it's a `parser` row
     ([resources.md](resources.md#failure-handling)).
-  - `Refresh failed: <reason>` (warning) — a script that's still
+  - `Update failed: <reason>` (warning) — a script that's still
     running from its cached copy but whose latest refresh failed
     (`status: ok` + `refreshError`; see
     [storage.md](storage.md#refresh-failures-keep-the-good-copy-running)).
@@ -487,7 +487,7 @@ tracked in `TODO.md`.
     page, and dependency fetch failures.
   - `This collection did not load: <reason>. Still running the cached
     copy.` (info), the `describeRefreshError` sentence (info), and
-    `Could not refresh this collection: <reason>` (info) — collection-level
+    `Could not update this collection: <reason>` (info) — collection-level
     failures, fanned out to every script under the collection. See
     [Collection-level failures](#collection-level-failures) for why info.
   - `Could not check for updates: <reason>` (error) — `refreshScript`
@@ -690,7 +690,7 @@ Format:
 - Columns carry the table's cells:
   - `Time` — local wall clock, `2026-08-05 14:03:22.017`.
   - `Status` — the badge word for a state-carrying entry
-    (`REFRESH FAILED`, `OK`), else the level (`info` / `warning` /
+    (`UPDATE FAILED`, `OK`), else the level (`info` / `warning` /
     `error`).
   - `Source` — `tab 17 · script-wrapper` when the entry names a tab.
   - `Message` — as rendered, not as stored:

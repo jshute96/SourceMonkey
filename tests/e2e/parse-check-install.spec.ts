@@ -401,7 +401,7 @@ test.describe('parse check at install time', () => {
     // Existing soft-failure policy, which the parse check now feeds:
     // an http 200 that doesn't parse is usually a login or error page
     // served in place of the script, not a real content change. The
-    // working copy must keep running, flagged as REFRESH FAILED.
+    // working copy must keep running, flagged as UPDATE FAILED.
     const server = await UserscriptServer.start();
     try {
       const good = [

@@ -12,7 +12,7 @@
 //
 // Nothing exotic triggers it. Any site that preloads its own bundles
 // sends the header on every page, and we fetch site HTML (the site-icon
-// probe) and arbitrary script URLs (Add / Refresh / the install
+// probe) and arbitrary script URLs (Add / Update / the install
 // preview) from pages all the time. A response that turns out to be a
 // login page — the case `fetchHttpText` already has a branch for — is
 // among the most likely of all to carry one.

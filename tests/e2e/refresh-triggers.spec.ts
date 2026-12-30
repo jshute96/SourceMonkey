@@ -1,5 +1,5 @@
-// The collections page's targeted refresh triggers: `?refresh_local`
-// (every local collection, nothing remote) and `?refresh_file=<path>`
+// The collections page's targeted refresh triggers: `?update_local`
+// (every local collection, nothing remote) and `?update_file=<path>`
 // (the local collections and scripts covering one path). Both exist so
 // a tool that just wrote files to disk can poke the extension without
 // paying for a re-read of every http(s) collection.
@@ -24,7 +24,7 @@ test.describe('targeted refresh triggers', () => {
     await server.stop();
   });
 
-  test('?refresh_local reloads local collections and leaves http ones alone', async ({
+  test('?update_local reloads local collections and leaves http ones alone', async ({
     extensionContext, extensionId, sm,
   }) => {
     dirA.write({
@@ -49,7 +49,7 @@ test.describe('targeted refresh triggers', () => {
     });
 
     const page = await extensionContext.newPage();
-    await page.goto(`chrome-extension://${extensionId}/collections.html?refresh_local`);
+    await page.goto(`chrome-extension://${extensionId}/collections.html?update_local`);
     // The trigger scrubs itself once consumed, which is also our signal
     // that the refresh finished.
     await expect(page).toHaveURL(/collections\.html$/);
@@ -65,7 +65,31 @@ test.describe('targeted refresh triggers', () => {
     await page.close();
   });
 
-  test('?refresh_file reloads the collection covering the path and no other', async ({
+  // The triggers' names from before the UI called a refresh an update.
+  test('the old ?refresh names still work', async ({ extensionContext, extensionId, sm }) => {
+    dirA.write({
+      relativePath: 'a.user.js',
+      meta: { name: 'A', match: ['https://example.com/*'] },
+      body: 'console.log("v0");',
+    });
+    const local = await sm.addCollection(dirA.path);
+    const page = await extensionContext.newPage();
+    const file = encodeURIComponent(`${dirA.path}/a.user.js`);
+    let n = 0;
+    for (const query of ['refresh', 'refresh_local', `refresh_file=${file}`, 'auto_refresh']) {
+      n++;
+      // A different length each time: edits within a second of each other
+      // have the same time in Chrome's listing, so only the size differs.
+      dirA.rewriteBody('a.user.js', `console.log("edit ${n}");${' '.repeat(n)}`);
+      await page.goto(`chrome-extension://${extensionId}/collections.html?${query}`);
+      await expect(page).toHaveURL(/collections\.html$/);
+      const after = await sm.getCollectionWithScripts(local!.id);
+      expect(after!.scripts[0].bodyText, query).toContain(`edit ${n}`);
+    }
+    await page.close();
+  });
+
+  test('?update_file reloads the collection covering the path and no other', async ({
     extensionContext, extensionId, sm,
   }) => {
     for (const dir of [dirA, dirB]) {
@@ -95,7 +119,7 @@ test.describe('targeted refresh triggers', () => {
     const target = encodeURIComponent(`${dirA.path}/a.user.js`);
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/collections.html?refresh_file=${target}`,
+      `chrome-extension://${extensionId}/collections.html?update_file=${target}`,
     );
     await expect(page).toHaveURL(/collections\.html$/);
 
@@ -112,7 +136,7 @@ test.describe('targeted refresh triggers', () => {
     await page.close();
   });
 
-  test('?refresh_file naming an individually added script refreshes just that row', async ({
+  test('?update_file naming an individually added script refreshes just that row', async ({
     extensionContext, extensionId, sm,
   }) => {
     dirA.write({
@@ -130,7 +154,7 @@ test.describe('targeted refresh triggers', () => {
     const page = await extensionContext.newPage();
     await page.goto(
       `chrome-extension://${extensionId}/collections.html`
-      + `?refresh_file=${encodeURIComponent(file)}`,
+      + `?update_file=${encodeURIComponent(file)}`,
     );
     await expect(page).toHaveURL(/collections\.html$/);
 
@@ -155,28 +179,28 @@ test.describe('targeted refresh triggers', () => {
     const page = await extensionContext.newPage();
     await page.goto(
       `chrome-extension://${extensionId}/collections.html`
-      + `?refresh_file=${encodeURIComponent(`${dirB.path}/nope.user.js`)}`,
+      + `?update_file=${encodeURIComponent(`${dirB.path}/nope.user.js`)}`,
     );
     const error = page.locator('#add-error');
     await expect(error).toBeVisible();
     await expect(error).toContainText(
-      'Refresh failed: No local collection or script covers',
+      'Update failed: No local collection or script covers',
     );
     // Left in place so the caller can see (and fix) what it asked for.
-    await expect(page).toHaveURL(/refresh_file=/);
+    await expect(page).toHaveURL(/update_file=/);
     await page.close();
   });
 
   test('a relative refresh path is rejected on shape', async ({ extensionContext, extensionId }) => {
     const page = await extensionContext.newPage();
     await page.goto(
-      `chrome-extension://${extensionId}/collections.html?refresh_file=scripts/a.user.js`,
+      `chrome-extension://${extensionId}/collections.html?update_file=scripts/a.user.js`,
     );
     const error = page.locator('#add-error');
     await expect(error).toContainText(
-      'Refresh failed: Refresh path must be a file:// URL',
+      'Update failed: The path to update must be a file:// URL',
     );
-    await expect(page).toHaveURL(/refresh_file=/);
+    await expect(page).toHaveURL(/update_file=/);
     await page.close();
   });
 
@@ -194,11 +218,11 @@ test.describe('targeted refresh triggers', () => {
     dirA.rewriteBody('a.user.js', 'console.log("v2");');
 
     const page = await extensionContext.newPage();
-    await page.goto(`chrome-extension://${extensionId}/collections.html?refresh_file=%2F`);
+    await page.goto(`chrome-extension://${extensionId}/collections.html?update_file=%2F`);
     await expect(page.locator('#add-error')).toContainText(
-      'Refresh failed: Refresh path must name something below the filesystem root',
+      'Update failed: The path to update must name something below the filesystem root',
     );
-    await expect(page).toHaveURL(/refresh_file=/);
+    await expect(page).toHaveURL(/update_file=/);
 
     const after = await sm.getCollectionWithScripts(a!.id);
     expect(after!.scripts[0].loadedAt).toBe(prior);

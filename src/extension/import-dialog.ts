@@ -160,7 +160,7 @@ function buildDialog(): DialogElements {
   // Two lines in one block, so the options' spacing doesn't come between them.
   const collectionsHint = el<HTMLElement>('div', 'dlg-hint');
   collectionsHint.append('Directory collections from the backup will be created, with scripts from the backup.',
-    el('br'), 'On refresh, the collections will be updated from their source.');
+    el('br'), 'On update, the collections will be re-read from their source.');
   const collectionsSection = section('import-collections', [collectionsHint, restore.wrap]);
 
   // Scripts not installed here.

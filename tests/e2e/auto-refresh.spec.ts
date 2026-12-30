@@ -1,5 +1,5 @@
 // The daily background refresh (docs/updates.md#daily-background-refresh),
-// started with `collections.html?auto_refresh`: which collections it
+// started with `collections.html?auto_update`: which collections it
 // takes, and the settings that control it. When it runs is in
 // tests/unit/auto-refresh.test.mjs.
 
@@ -44,12 +44,12 @@ test.describe('automatic refresh', () => {
     const url = `chrome-extension://${extensionId}/collections.html`;
     await page.goto(url);
     const dialog = page.locator('dialog.collection-dialog');
-    const allow = dialog.getByLabel('Allow automatic refresh');
+    const allow = dialog.getByLabel('Allow automatic updates');
     const note = dialog.locator('.dlg-auto-refresh');
     const edit = page.locator(`section.collection[data-collection-id="${off.id}"] button.edit-collection`);
     await edit.click();
     await expect(allow).toBeChecked();
-    await expect(note).toContainText('Automatic refresh is enabled on the global options page.');
+    await expect(note).toContainText('Automatic updates are enabled on the global options page.');
     await expect(note).toContainText('This collection will be updated automatically.');
     const height = (await dialog.boundingBox())!.height;
     await allow.uncheck();
@@ -63,7 +63,7 @@ test.describe('automatic refresh', () => {
 
     included.write('1.0.1');
     excluded.write('1.0.1');
-    await page.goto(`${url}?auto_refresh`);
+    await page.goto(`${url}?auto_update`);
     await expect(page).toHaveURL(url);
     await expect(page.locator('#open-history .bell-badge')).toHaveText('1');
 
@@ -80,7 +80,7 @@ test.describe('automatic refresh', () => {
     await page.goto(`chrome-extension://${extensionId}/options.html`);
     const last = page.locator('#auto-refresh-last');
     await expect(last).toHaveText(
-      /^Last automatic refresh: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\. 1 script updated\. See history\.$/,
+      /^Last automatic update: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\. 1 script updated\. See history\.$/,
     );
 
     // A script that starts failing is counted once, not on each run.
@@ -88,11 +88,11 @@ test.describe('automatic refresh', () => {
     const file = path.join(single.dir.path, 'Single.user.js');
     await sm.addCollection(file);
     fs.rmSync(file);
-    await page.goto(`${url}?auto_refresh`);
+    await page.goto(`${url}?auto_update`);
     await expect(page).toHaveURL(url);
     await page.goto(`chrome-extension://${extensionId}/options.html`);
     await expect(last).toContainText('1 script failed. See history.');
-    await page.goto(`${url}?auto_refresh`);
+    await page.goto(`${url}?auto_update`);
     await expect(page).toHaveURL(url);
     await page.goto(`chrome-extension://${extensionId}/options.html`);
     await expect(last).toContainText('No changes.');
@@ -113,8 +113,8 @@ test.describe('automatic refresh', () => {
     await expect(count).toHaveText('Enabled for 3 of 3 collections.');
     await expect(box).toBeFocused();
     expect((await sm.getCollections()).find((c) => c.id === off.id)).toMatchObject({ autoRefresh: true });
-    await page.getByLabel('Refresh automatically').uncheck();
-    await expect(count).toHaveText('Automatic refresh is off.');
+    await page.getByLabel('Update scripts automatically').uncheck();
+    await expect(count).toHaveText('Automatic updates are off.');
     await page.getByRole('button', { name: 'Hide collections' }).click();
     await expect(box).toBeHidden();
     await page.close();
@@ -133,19 +133,19 @@ test.describe('automatic refresh', () => {
     await page.goto(url);
     await page.locator(`section.collection[data-collection-id="${added.id}"] button.edit-collection`).click();
     const note = page.locator('dialog.collection-dialog .dlg-auto-refresh');
-    await expect(note).toContainText('Automatic refresh is enabled');
+    await expect(note).toContainText('Automatic updates are enabled');
 
     // The open dialog follows the setting.
     await options.goto(`chrome-extension://${extensionId}/options.html`);
-    const box = options.getByLabel('Refresh automatically');
+    const box = options.getByLabel('Update scripts automatically');
     await expect(box).toBeChecked();
     await box.uncheck();
-    await expect(note).toContainText('Automatic refresh is disabled');
+    await expect(note).toContainText('Automatic updates are disabled');
     await expect(note).toContainText('This collection will not be updated automatically.');
 
     write('1.0.1');
     const logged = page.waitForEvent('console', (m) => m.text().includes('automatic refresh: nothing done'));
-    await page.goto(`${url}?auto_refresh`);
+    await page.goto(`${url}?auto_update`);
     await logged;
     await expect(page).toHaveURL(url);
     await expect(page.locator('#open-history .bell-badge')).toBeHidden();
@@ -164,7 +164,7 @@ test.describe('automatic refresh', () => {
     const page = await extensionContext.newPage();
     const url = `chrome-extension://${extensionId}/collections.html`;
     const run = async (): Promise<void> => {
-      await page.goto(`${url}?auto_refresh`);
+      await page.goto(`${url}?auto_update`);
       await expect(page).toHaveURL(url);
     };
     await options.goto(`chrome-extension://${extensionId}/options.html`);
@@ -176,9 +176,9 @@ test.describe('automatic refresh', () => {
     kept.write('1.0.1');
     gone.dir.cleanup();
     await run();
-    await expect(last).toContainText('1 script updated. Refresh failed for 1 collection. See history.');
+    await expect(last).toContainText('1 script updated. Update failed for 1 collection. See history.');
     await expect(row(keptId)).toContainText('1 updated');
-    await expect(row(goneId)).toContainText('Refresh failed: ');
+    await expect(row(goneId)).toContainText('Update failed: ');
 
     // Excluding one, from here, keeps its outcome and the focus on a link.
     const link = row(goneId).locator('a[href*="#collection-"]');
@@ -187,7 +187,7 @@ test.describe('automatic refresh', () => {
     await expect(row(keptId).getByRole('checkbox')).not.toBeChecked();
     await expect(link).toBeFocused();
     await run();
-    await expect(last).toContainText('No changes. Refresh failed for 1 collection.');
+    await expect(last).toContainText('No changes. Update failed for 1 collection.');
     await expect(row(keptId)).toContainText('1 updated');
 
     // A run whose result can't be saved, and one that does nothing, leave

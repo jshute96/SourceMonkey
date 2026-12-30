@@ -1,6 +1,6 @@
 // A page load's checks read a `file://` script and its stand-ins at the
 // paths the last check found, without listing any folder; the focus
-// check and Refresh still search the roots. See
+// check and Update still search the roots. See
 // docs/local-file-overrides.md#page-load-checks and `localLookup` on
 // `RefreshBatch` in src/extension/script-store.ts.
 
@@ -125,7 +125,7 @@ test.describe('page-load checks read known paths', () => {
   });
 
   test('the modified time comes from the read, in listing units', async ({ sm }) => {
-    // The "refresh pending" chip compares the stored time with a later listing
+    // The "update available" chip compares the stored time with a later listing
     // of the folder, so a time taken from the read must equal what the
     // listing reports: whole seconds.
     const libPath = writeLib(libDir.path, 'window.__SM_LOCAL = "v1";');
@@ -136,7 +136,7 @@ test.describe('page-load checks read known paths', () => {
     expect(req?.fsMtime).toBe(Math.floor(fs.statSync(libPath).mtimeMs / 1000));
   });
 
-  test('a nearer copy that appears is taken by Refresh, not by a reload', async ({
+  test('a nearer copy that appears is taken by Update, not by a reload', async ({
     extensionContext, fixtureServer, sm,
   }) => {
     writeLib(libDir.path, 'window.__SM_LOCAL = "configured";');
@@ -172,7 +172,7 @@ test.describe('page-load checks read known paths', () => {
     await expect(page).toHaveTitle('remote');
     expect(await sm.getDirectoryListingFetches()).toBe(0);
 
-    // Refresh searches, and finds it.
+    // Update searches, and finds it.
     const scriptId = (await sm.getCollectionWithScripts(id))!.scripts[0].id;
     await sm.updateScript(scriptId, 'manual', 'force');
     await sm.syncNow();

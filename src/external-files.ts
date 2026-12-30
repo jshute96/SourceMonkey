@@ -270,7 +270,7 @@ interface SharedFileFields {
   // for blob URL creation.
   contentType?: string;
   // HTTP validators (http(s) only), sent back as `If-None-Match` /
-  // `If-Modified-Since` on the next explicit Refresh. Absent for
+  // `If-Modified-Since` on the next explicit Update. Absent for
   // file://, for a local stand-in, and for servers that offer neither.
   httpEtag?: string;
   httpLastModified?: string;
@@ -468,7 +468,7 @@ export interface AttachFilesArgs {
   priorResources: Map<string, StoredResource>;
   // The problems the last build found, by name, for 'preserve' to keep.
   priorResourceProblems?: Map<string, ResourceProblem>;
-  // 'all'      — refetch every declared file. Explicit Refresh uses
+  // 'all'      — refetch every declared file. Explicit Update uses
   //              this so users can pick up remote changes.
   // 'preserve' — reuse cached priors verbatim; only fetch refs the
   //              script newly declares. Opportunistic refresh.
@@ -851,7 +851,7 @@ function pushedBytes(pushed: PushedFile): LoadedBytes {
 //   - no stand-in last time means none is looked for: one appearing is
 //     rare, and searching would list every root on every page load.
 // Either can miss a copy that appeared since, nearer or at all; the
-// searching checks (focus, Refresh) find it.
+// searching checks (focus, Update) find it.
 //
 // Returns `null` when no stand-in was found, so the caller can take its
 // `recheck: 'preserve'` shortcut on the declared URL. That ordering is

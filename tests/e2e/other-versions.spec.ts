@@ -907,7 +907,7 @@ test.describe('other-versions panel', () => {
     await page.close();
   });
 
-  test('Refresh all appears only when more than one row can be refreshed', async ({
+  test('Update all appears only when more than one row can be refreshed', async ({
     extensionContext, extensionId, sm,
   }) => {
     const path = write('hello.user.js', 'Shared Script');
@@ -925,12 +925,12 @@ test.describe('other-versions panel', () => {
     scripts = await allScripts(sm);
     await page.goto(`chrome-extension://${extensionId}/${viewer(scripts[0].id)}`);
     await expect(page.locator(ROWS)).toHaveCount(2);
-    // The viewer calls this operation Refresh, so the panel does too.
-    await expect(page.locator(`${PANEL} th.col-actions button`)).toHaveText('Refresh all');
+    // The viewer calls this operation Update, so the panel does too.
+    await expect(page.locator(`${PANEL} th.col-actions button`)).toHaveText('Update all');
     // Icon-only rows: the verb that used to be the label is now the
-    // accessible name, and it is still Refresh rather than Update.
+    // accessible name, and it is still Update.
     await expect(page.locator(`${PANEL} td.col-actions button`).first())
-      .toHaveAttribute('aria-label', /^Refresh /);
+      .toHaveAttribute('aria-label', /^Update /);
     // Every row in this section carries its own button, the current
     // one included.
     await expect(page.locator(`${PANEL} td.col-actions button`)).toHaveCount(2);
@@ -1095,9 +1095,9 @@ test.describe('other-versions panel', () => {
 
   // The refetch is per row — each copy re-reads from its own
   // collection — so a different-URL copy gets the button too, and
-  // Refresh all covers both sections. (Not in a preview, which offers
+  // Update all covers both sections. (Not in a preview, which offers
   // Update on same-URL rows only.)
-  test('a different-URL copy gets a refresh button, and Refresh all reaches it', async ({
+  test('a different-URL copy gets a refresh button, and Update all reaches it', async ({
     extensionContext, extensionId, sm,
   }) => {
     const ns = 'https://example.com/ns';
@@ -1112,18 +1112,18 @@ test.describe('other-versions panel', () => {
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/${viewer(standalone.id)}`);
 
-    // Two tables; the different-URL row in the second carries Refresh
+    // Two tables; the different-URL row in the second carries Update
     // like the rows in the first.
     const tables = page.locator(`${PANEL} table`);
     await expect(tables).toHaveCount(2);
     await expect(tables.nth(1).locator('tbody tr')).toHaveCount(1);
     await expect(tables.nth(1).locator('td.col-actions button'))
-      .toHaveAttribute('aria-label', 'Refresh this copy from its collection');
-    // Two refreshable rows across the two sections, so Refresh all
+      .toHaveAttribute('aria-label', 'Update this copy from its collection');
+    // Two refreshable rows across the two sections, so Update all
     // appears, scoped to the whole panel.
     const all = page.locator(`${PANEL} th.col-actions button`);
-    await expect(all).toHaveText('Refresh all');
-    await expect(all).toHaveAttribute('title', 'Refresh all copies of this script');
+    await expect(all).toHaveText('Update all');
+    await expect(all).toHaveAttribute('title', 'Update all copies of this script');
 
     // It really does refresh the different-URL row: bump its file and
     // watch the stored version follow. A longer version, so the file's

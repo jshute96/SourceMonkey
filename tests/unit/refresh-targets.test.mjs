@@ -1,7 +1,7 @@
 // Tests for src/extension/refresh-targets.ts (compiled to dist/extension/refresh-targets.js).
 //
-// Pure target selection behind the collections page's `?refresh_local`
-// and `?refresh_file=<path>` triggers.
+// Pure target selection behind the collections page's `?update_local`
+// and `?update_file=<path>` triggers.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,7 +67,7 @@ test('pathsOverlap: either containment direction, on `/` boundaries', () => {
   assert.equal(pathsOverlap('/a/b', '/other'), false);
 });
 
-// ---------- refresh_local ----------
+// ---------- update_local ----------
 
 test('localRefreshTargets: scanned local collections whole, container rows one by one, nothing remote', () => {
   assert.deepEqual(localRefreshTargets(ALL), {
@@ -79,7 +79,7 @@ test('localRefreshTargets: scanned local collections whole, container rows one b
   });
 });
 
-// ---------- refresh_file ----------
+// ---------- update_file ----------
 
 test('pathRefreshTargets: a file picks the scanning collection, not the script', () => {
   // Whole-collection so a sibling file added or renamed in the same
@@ -158,7 +158,7 @@ test('pathRefreshTargets: an http collection is never selected, even for a file:
   });
 });
 
-// ---------- refresh_file validation ----------
+// ---------- update_file validation ----------
 
 test('refreshPathProblem: accepts absolute paths and file:// URLs', () => {
   assert.equal(refreshPathProblem('C:\\scripts\\a.user.js'), null);
@@ -170,7 +170,7 @@ test('refreshPathProblem: accepts absolute paths and file:// URLs', () => {
 
 test('refreshPathProblem: rejects relative paths and http URLs on shape', () => {
   for (const bad of ['scripts/a.user.js', 'a.user.js', 'https://example.com/a.user.js']) {
-    assert.match(refreshPathProblem(bad), /^Refresh path must be a file:\/\/ URL/);
+    assert.match(refreshPathProblem(bad), /^The path to update must be a file:\/\/ URL/);
     assert.ok(refreshPathProblem(bad).endsWith(bad), 'message echoes the offending value');
   }
 });

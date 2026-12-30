@@ -24,7 +24,7 @@ What a page writing for itself cost, and what moving the writes bought:
   memory, updated as it writes. Finding related copies on an enable
   click needs no storage read (it was a read of every row, about 70 ms
   on a 326-script profile).
-- **Long work survives the tab.** Refresh All, adding a collection and
+- **Long work survives the tab.** Update All, adding a collection and
   installing ran in the page that started them, and closing it stopped
   them part-way.
 - **One registration path.** A page's rejected-script retry built
@@ -126,7 +126,7 @@ log labels keep tables derived from them.
   - A load that a write overlaps tries again, up to three times, then
     gives up: the caller reads storage itself, and the next read tries
     to load again.
-  - So under constant writes (a Refresh All) each full read may cost a
+  - So under constant writes (an Update All) each full read may cost a
     scan until the writes pause.
 - **Read** by:
   - the store's row reads (`getRows`) for those keys; other keys in the
@@ -182,7 +182,7 @@ production writes those rows, so it needs no change-event safety net
 | Collection options | collection dialog (name, local files) | Request |
 | Connect grants | viewer revoke / forget | Request |
 | Settings | Options booleans, history retention, local roots, GitHub token, downloads folder | Request; low risk, moved for one rule |
-| Refresh | collections Refresh, Refresh All, subsets, `?refresh_file`; viewer Refresh and versions update; Options local-roots Save | Port. Includes version probes and the rejection retry |
+| Update | collections Update, Update All, subsets, `?update_file`; the script page's and its versions panel's Update buttons; Options local-roots Save | Port. Includes version probes and the rejection retry |
 | Add / install | collections Add field, the suggestion box, `?add=`, collection dialog; viewer preview Install | Port. Without the rejection retry; a single-script install probes, a whole-collection add doesn't (see [Open](#open)) |
 | Local copy | viewer Make a copy | Page does the downloads (blob URLs), then `registerLocalCopy`: create or find the collection, refresh, enable |
 | Change history | the history page, when its tab is in view; Options delete buttons | Request (`markHistorySeen`, `deleteHistory`). The worker writes the entries itself, as part of the other operations |
@@ -260,7 +260,7 @@ worker is still asynchronous to the page's repaint.
    location collection from the dialog (which adds and refreshes it).
    - The collections page's highlights still come from its own reads
      before and after: no result needs sending.
-   - The viewer's Refresh is told whether the row is still there, and
+   - The viewer's Update is told whether the row is still there, and
      reads it itself.
    - Pages no longer install a parse checker for the store; the install
      preview keeps its own.
@@ -271,7 +271,7 @@ worker is still asynchronous to the page's repaint.
 
 ## Open
 
-- **Add and install skip the rejection retry** a Refresh runs. A
+- **Add and install skip the rejection retry** an Update runs. A
   single-script install does run the version check, without waiting
   (`probeInstalledScript`); a whole-collection add leaves it to its
-  first Refresh.
+  first Update.

@@ -240,7 +240,7 @@ The agent then works in a test browser:
    [`userscript-collections`](#userscript-collections) skill suggests a
    layout.
 3. It runs the script on the page with `sm-dev`, and checks the result.
-4. It refreshes the collection in SourceMonkey, so you can try the
+4. It updates the collection in SourceMonkey, so you can try the
    script in your browser.
 
 **For pages that require a login**, or other complex setup:
@@ -276,7 +276,7 @@ To change a script, ask the agent for the change. After the agent edits
 the script, switch back to your browser and reload the page. SourceMonkey
 picks up edited versions of local scripts automatically.
 
-When the agent adds, renames or removes a script file, it also refreshes
+When the agent adds, renames or removes a script file, it also updates
 the collection in SourceMonkey.
 
 **When a script stops working**, usually because the site changed, tell
@@ -479,7 +479,7 @@ for it. To see exactly what a skill tells the agent, open its
   working script, and fixes for things sites do that break scripts
   (single-page apps, React, sandboxed pages and more).
 - [`install-in-SourceMonkey`](#skills-for-installing-scripts-in-managers): How to install and
-  refresh scripts in SourceMonkey in your own browser.
+  update scripts in SourceMonkey in your own browser.
 - [`userscript-collections`](#userscript-collections): How to organize a
   directory of scripts, with a manifest, a doc for each script, and a
   `README.md` listing them.
@@ -588,7 +588,7 @@ The agent uses `install-in-SourceMonkey` when it finishes building a
 script, and the others when you ask.
 
 [`install-in-SourceMonkey`](../../skills/install-in-SourceMonkey/SKILL.md)
-adds a script file or a directory to SourceMonkey, and refreshes a
+adds a script file or a directory to SourceMonkey, and updates a
 collection after scripts are added, renamed or removed.
 
 [`install-in-Tampermonkey`](../../skills/install-in-Tampermonkey/SKILL.md)

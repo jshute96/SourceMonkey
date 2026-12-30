@@ -72,7 +72,7 @@ Per-entry fields:
 The refresh path takes a `recheckFiles: 'all' | 'preserve'` option
 (same policy now covers both `@require` and `@resource`):
 
-- **Explicit Refresh** (manual button click) → `'all'`: refetch every
+- **Explicit Update** (manual button click) → `'all'`: refetch every
   declared dep so the user can pick up remote updates even when the
   main script body hasn't changed.
   - **Conditionally.** The stored `httpEtag` / `httpLastModified` go
@@ -96,7 +96,7 @@ The refresh path takes a `recheckFiles: 'all' | 'preserve'` option
 - **Opportunistic refresh** (background check on navigation) →
   `'preserve'`: reuse every cached entry verbatim; only fetch refs
   the script newly declares. Keeps per-navigation cost bounded — the
-  user can always click Refresh to surface remote updates.
+  user can always click Update to surface remote updates.
 
 If both the `@require` and `@resource` lists on a script are
 unchanged across an opportunistic refresh, the work short-circuits
@@ -105,7 +105,7 @@ entirely — no resolution, no fetching.
 Consequence for a require reached by its declared URL: editing it
 (without touching the host script) does **not** surface on the next
 navigation. The opportunistic path treats requires as opaque-by-URL
-and only the explicit Refresh button rechecks those bodies. Mirrors how
+and only the explicit Update button rechecks those bodies. Mirrors how
 TM/VM treat requires — they're fetched on install, not on every page
 load — and keeps per-navigation cost bounded for users with many
 requires.
@@ -215,7 +215,7 @@ Depends on whether we already had a good copy:
   headless.
 - **Prior `ok` copy** → the script keeps running on its cached deps;
   `status` stays `ok` and the reason is recorded in `refreshError`
-  (REFRESH FAILED). A flaky dep host must not disable a working
+  (UPDATE FAILED). A flaky dep host must not disable a working
   script. See [storage.md](storage.md#refresh-failures-keep-the-good-copy-running).
 - Either way the reason is copied into the script's Log — error for
   the `invalid` case, warning for the still-running one. See

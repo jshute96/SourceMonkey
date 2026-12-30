@@ -8,7 +8,7 @@
 //
 // Nothing exotic triggers it: sites that preload their bundles send the
 // header on every page, and we fetch site HTML (the site-icon probe)
-// and arbitrary script URLs (Add / Refresh / the install preview) from
+// and arbitrary script URLs (Add / Update / the install preview) from
 // pages.
 //
 // The fix is to make those reads from the service worker, which has no
@@ -26,7 +26,7 @@ const PRELOADED_SCRIPT = 'https://web-assets.example.com/preloaded.js';
 // A server that answers with a preload hint on every response —
 // exactly the shape a site with a bundled front end sends. `/page.html`
 // is HTML (what the icon probe reads); `/main.user.js` is a real
-// userscript (what Add / Refresh reads).
+// userscript (what Add / Update reads).
 async function startHintingServer(): Promise<{ base: string; stop: () => Promise<void> }> {
   const script = [
     '// ==UserScript==',
@@ -96,7 +96,7 @@ test.describe('preload hints on fetched responses', () => {
     }
   });
 
-  test('a page-side script read (Add / Refresh) acts on no preload hint', async ({
+  test('a page-side script read (Add / Update) acts on no preload hint', async ({
     extensionContext, extensionId,
   }) => {
     // The other page-side reader, and the likelier one in practice: a

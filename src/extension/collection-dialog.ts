@@ -246,7 +246,7 @@ function buildDialog(): DialogElements {
   const autoRefresh = el<HTMLInputElement>('input');
   autoRefresh.type = 'checkbox';
   autoRefresh.id = 'collection-dialog-auto-refresh';
-  autoRefreshLabel.append(autoRefresh, el('span', undefined, 'Allow automatic refresh'));
+  autoRefreshLabel.append(autoRefresh, el('span', undefined, 'Allow automatic updates'));
   // Both settings decide whether it is refreshed, so this shows the
   // other one and the result. Outside the label, since it has a link.
   const autoRefreshNote = el<HTMLElement>('div', 'dlg-hint dlg-auto-refresh');
@@ -261,7 +261,7 @@ function buildDialog(): DialogElements {
   const willLine = el<HTMLElement>('div');
   willLine.append('This collection ', autoRefreshWill, '.');
   const globalLine = el<HTMLElement>('div');
-  globalLine.append('Automatic refresh is ', autoRefreshGlobal, ' on the ', optionsLink, '.');
+  globalLine.append('Automatic updates are ', autoRefreshGlobal, ' on the ', optionsLink, '.');
   autoRefreshNote.append(globalLine, willLine);
   const options = el<HTMLElement>('div', 'dlg-collection-options');
   form.appendChild(options);

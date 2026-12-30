@@ -479,7 +479,7 @@ path those differ.
 
 ## The option
 
-- Options page: **Handle `.user.js` links**, on by default
+- Options page: **Redirect `.user.js` links to script install page**, on by default
   (`smCaptureUserJsLinks` in `chrome.storage.local`; absent means on).
 - Turning it off leaves the URL to Chrome, which renders it as source
   text.

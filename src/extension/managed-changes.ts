@@ -171,7 +171,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
     },
 
     /**
-     * Re-reads a script from its location, as its Refresh button does.
+     * Re-reads a script from its location, as its Update button does.
      * A run's script too: from its stored text, which only its run
      * changes.
      */
@@ -182,7 +182,7 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
       return { script: await shownScript(after), updated: after.contentHash !== before.contentHash };
     },
 
-    /** Re-reads a collection from its location, as its Refresh button does. */
+    /** Re-reads a collection from its location, as its Update button does. */
     async refreshCollection(id: string): Promise<CollectionRefresh> {
       await changeableCollection(id);
       const before = await getCollectionWithScriptMeta(id);

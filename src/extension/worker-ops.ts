@@ -127,7 +127,7 @@ const WORKER_OPS = {
     await syncRegistrations();
   },
 
-  // ---------- Refresh, add, install ----------
+  // ---------- Update, add, install ----------
   // The page reads storage for what changed, so these answer with no
   // rows: a refresh's carry every body it loaded.
   //
@@ -156,7 +156,7 @@ const WORKER_OPS = {
   ): Promise<void> {
     await updateAllCollections(mode, probe, trigger, triggerDetail);
   },
-  // What the daily refresh does, now, for `collections.html?auto_refresh`.
+  // What the daily refresh does, now, for `collections.html?auto_update`.
   // Answers with what it did, to log.
   autoRefresh: runAutoRefresh,
   // A single script installed (or a `.user.js` added) is checked for a

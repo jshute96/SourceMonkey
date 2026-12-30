@@ -48,7 +48,7 @@ test.describe('@resource that does not load', () => {
     };
   }
 
-  test('a background refresh keeps a lasting problem without fetching or logging it again; Refresh looks again', async ({ sm }) => {
+  test('a background refresh keeps a lasting problem without fetching or logging it again; Update looks again', async ({ sm }) => {
     const server = resourceServer();
     await server.ready;
     try {

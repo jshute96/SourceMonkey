@@ -470,7 +470,7 @@ sm-dev --existing-browser manager disable          # turn SourceMonkey off there
     relative paths, and local copies of remote URLs under the
     collection root or a `--local` directory. The extension fetches the
     other remote files.
-    - The pushed files are snapshots: a refresh in SourceMonkey
+    - The pushed files are snapshots: an update in SourceMonkey
       doesn't reread them, and the script's page marks a `@require`
       tab `snapshot`. `update` (or a `--watch` save) pushes new
       versions.
@@ -1182,7 +1182,7 @@ These change SourceMonkey's own collections and scripts, as its pages
 do. Like the listings, they work with no run too, against `--browser`.
 
 - **The script or collection comes first**, then the verb:
-  `script E4 enable`, `collection C3 refresh`.
+  `script E4 enable`, `collection C3 update`.
   - In a run, a command given no script acts on the selected one,
     except for `uninstall`.
   - Quote a name of multiple words: `script "Dark mode" enable`.
@@ -1191,12 +1191,12 @@ do. Like the listings, they work with no run too, against `--browser`.
 | --- | --- |
 | `collection <collection> show` | Shows one collection's kind, location and status, and its scripts |
 | `collection <collection> enable` / `disable` | Turns a whole collection on or off |
-| `collection <collection> refresh` | Re-reads it from its location, and reports which scripts it updated |
+| `collection <collection> update` | Re-reads it from its location, and reports which scripts it updated |
 | `collection <collection> rename <name>` | Renames it |
 | `script [script] show` | Shows one script in full: header rules, status, files, values count, and in a run, what it does on each tab |
 | `script [script] print` | Prints its installed text |
 | `script [script] enable` / `disable` | Turns a script on or off; in a run, one of its own too |
-| `script [script] refresh` | Re-reads it from its location; one of the run's own from disk, as `update` does |
+| `script [script] update` | Re-reads it from its location; one of the run's own from disk, as `update` does |
 | `script install <file\|url>` | Installs a `.user.js` file or URL for every tab, to stay. `--collection <collection>` picks the container collection. Under Violentmonkey, replacing your script with the same name and namespace needs `--force` |
 | `script <script> uninstall` | Removes a script from its container collection |
 | `script [script] move <collection>` | Moves a script to another container collection |
@@ -1215,8 +1215,8 @@ do. Like the listings, they work with no run too, against `--browser`.
   copies, as SourceMonkey does, and prints a line for each one it
   disabled.
 - **Changed on disk.** A local script file modified or deleted since
-  it loaded, and a local collection a refresh would change, are marked
-  as on the collections page: `(modified on disk)`, `Refresh pending
+  it loaded, and a local collection an update would change, are marked
+  as on the collections page: `(modified on disk)`, `Updates available
   from local files: 1 script updated`.
 - **A disabled collection** keeps an enabled script from running. The
   script gets a line for that too: `E4: Dark mode is enabled, but won't

@@ -27,12 +27,12 @@ const FIXED: Readonly<Record<string, string>> = {
   'Version at URL': 'The version published at the URL above',
   'Update URL': "The script's @updateURL",
   'Download URL': "The script's @downloadURL",
-  'Version on disk': 'The @version of the changed file on disk, which a refresh loads',
+  'Version on disk': 'The @version of the changed file on disk, which an update loads',
 
   Collection:
     'The collection this script was added from.\n'
     + 'Click through to manage it on the Collections page.',
-  Location: 'Where this script file lives, and where a refresh re-reads it from',
+  Location: 'Where this script file lives, and where an update re-reads it from',
   Homepage: "The script's @homepage",
   'Log ID':
     'How SourceMonkey labels this script in the Chrome console and in stack traces.\n'
@@ -85,4 +85,4 @@ export function rowTooltip(label: string, mode: DetailsMode): string | undefined
 // The `Version at URL` row for a new copy found at the script's own
 // location. It shares its label with the row under a probed URL, so the
 // tooltip can't be keyed by the label.
-export const PENDING_ONLINE_TOOLTIP = "The @version of a new copy found at the script's location, which a refresh loads";
+export const PENDING_ONLINE_TOOLTIP = "The @version of a new copy found at the script's location, which an update loads";

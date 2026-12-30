@@ -85,9 +85,9 @@ test('the collection and script commands, with no run', async () => {
   expect((await vm('collection', 'list')).stdout).toBe('Collections in Violentmonkey:\n  C0: Violentmonkey (container): 1 script, disabled\n');
   expect((await vm('collection', 'C0', 'enable')).stdout).toBe('Enabled C0: Violentmonkey\n');
 
-  expect((await vm('script', id, 'refresh')).stdout).toBe(`Refreshed ${id}: Hello: no change\n`);
+  expect((await vm('script', id, 'update')).stdout).toBe(`No change to ${id}: Hello\n`);
   writeFileSync(path.join(dir, 'hello.user.js'), script('Hello', 'https://example.com/*', "console.log('changed');"));
-  expect((await vm('script', id, 'refresh')).stdout).toBe(`Refreshed ${id}: Hello: updated\n`);
+  expect((await vm('script', id, 'update')).stdout).toBe(`Updated ${id}: Hello\n`);
 
   // Installing another copy replaces it: the person's own, so only with --force.
   writeFileSync(path.join(dir, 'hello.user.js'), script('Hello', 'https://example.com/*', "console.log('again');"));
@@ -99,8 +99,8 @@ test('the collection and script commands, with no run', async () => {
   writeFileSync(path.join(dir, 'gone.user.js'), script('Gone', 'https://example.com/*', "console.log('gone');"));
   const gone = /E\d+/.exec((await vm('script', 'install', 'gone.user.js')).stdout)![0];
   rmSync(path.join(dir, 'gone.user.js'));
-  const refresh = await vm('collection', 'C0', 'refresh');
-  expect(refresh.stdout).toMatch(new RegExp(`^Refreshed C0: Violentmonkey: 0 updated, 1 unchanged, 1 failed\n  Failed to refresh ${gone}: Gone: .+\n$`));
+  const refresh = await vm('collection', 'C0', 'update');
+  expect(refresh.stdout).toMatch(new RegExp(`^Checked C0: Violentmonkey: 0 updated, 1 unchanged, 1 failed\n  Failed to update ${gone}: Gone: .+\n$`));
   expect((await vm('script', gone, 'uninstall', '--force')).code).toBe(0);
 
   const unforced = await vm('script', id, 'uninstall');

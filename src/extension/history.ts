@@ -43,7 +43,7 @@ installScriptLinkHandler();
 // ---------- Labels ----------
 
 const ACTION_LABELS: Record<HistoryAction, string> = {
-  'background-refresh': 'Background refresh',
+  'background-refresh': 'Background update',
   'add-collection': 'Collection added',
   'remove-collection': 'Collection removed',
   import: 'Import',
@@ -62,7 +62,7 @@ const CHANGE_LABELS: Record<ScriptChangeKind, string> = {
 // How a change was made, for the change badge's tooltip. An operation
 // the change itself describes has no text of its own.
 const OPERATION_TEXT: Record<HistoryOperation, string> = {
-  refresh: 'by a refresh',
+  refresh: 'in an update',
   'add-collection': 'with its collection',
   'remove-collection': 'with its collection',
   'install-script': 'by an install',
@@ -655,11 +655,13 @@ function collectionCell(collection: CollectionRef): HTMLElement {
   return d;
 }
 
-// `Updated by a refresh on page load`, and when.
+// `Updated on page load`, `Removed in an update`, and when. An update is
+// left out where the change or what started it already implies one.
 function changeTooltip(s: ScriptChange): string {
+  const impliesUpdate = s.operation === 'refresh' && (s.change === 'updated' || TRIGGER_TEXT[s.trigger] !== '');
   const how = [
     s.count ? 'Last updated' : CHANGE_LABELS[s.change],
-    OPERATION_TEXT[s.operation], TRIGGER_TEXT[s.trigger],
+    impliesUpdate ? '' : OPERATION_TEXT[s.operation], TRIGGER_TEXT[s.trigger],
   ].filter(Boolean).join(' ');
   const detail = s.trigger === 'url' && s.triggerDetail ? ` (collections.html?${s.triggerDetail})` : '';
   return `${how}${detail}\n${formatTime(s.time)}`;

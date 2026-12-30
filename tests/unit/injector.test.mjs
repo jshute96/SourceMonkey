@@ -2298,7 +2298,7 @@ test('registerWithFallback: every rejected attempt adds a row', async () => {
 
 test('registerWithFallback: a cleared log refills on the next attempt', async () => {
   // The case that motivated dropping the old transition guard: with it,
-  // "Clear log" then Refresh left the row flagged REJECTED with an
+  // "Clear log" then Update left the row flagged REJECTED with an
   // empty Log, which reads as though nothing is being retried.
   sessionStore.clear();
   await syncOnce([SPEC_A], new Set(['a']));
@@ -2483,7 +2483,7 @@ test('retryRejectedRegistrations: rate-limits automatic retries, not clicks', as
   await _flushScriptLogQueueForTests('a');
   assert.equal(await rejectionRows(), 3);
 
-  // A Refresh click ignores the window entirely: the user asked.
+  // An Update click ignores the window entirely: the user asked.
   await retryRejectedRegistrations(['a'], { userInitiated: true });
   await retryRejectedRegistrations(['a'], { userInitiated: true });
   await _flushScriptLogQueueForTests('a');
@@ -2508,9 +2508,9 @@ test('retryRejectedRegistrations: a script nobody is refusing is a no-op', async
 
 test('retryRejectedRegistrations: a caller is never dropped for arriving late', async () => {
   // The coalescing bug: `if (retryInFlight) return retryInFlight` used
-  // to ignore the caller's ids, so a Refresh click on script B landing
+  // to ignore the caller's ids, so an Update click on script B landing
   // while a background retry of A was running rode A's promise and B
-  // was never re-offered — the exact "I clicked Refresh and got
+  // was never re-offered — the exact "I clicked Update and got
   // nothing" symptom, just narrower.
   sessionStore.clear();
   localStore.clear();
@@ -2529,7 +2529,7 @@ test('retryRejectedRegistrations: a caller is never dropped for arriving late', 
   await registerWithFallback([SPEC_A, SPEC_B]);
   offered.length = 0;
 
-  // Background check for `a` and a Refresh click on `b`, concurrently.
+  // Background check for `a` and an Update click on `b`, concurrently.
   await Promise.all([
     retryRejectedRegistrations(['a']),
     retryRejectedRegistrations(['b'], { userInitiated: true }),

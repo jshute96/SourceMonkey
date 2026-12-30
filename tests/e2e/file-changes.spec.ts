@@ -1,7 +1,7 @@
-// The "deleted" and "refresh pending" chips: a local file a page names that
+// The "deleted" and "update available" chips: a local file a page names that
 // is no longer on disk, or differs from what was read, noticed at
 // paint time rather than on the next refresh — and the collections
-// page's per-collection "refresh pending" chip. Covers the
+// page's per-collection "update available" chip. Covers the
 // viewer's Location and Local overrides rows, its versions table, and
 // the collections page. See docs/file-changes.md.
 
@@ -67,9 +67,9 @@ test.describe('file-change chips', () => {
     // the old bytes, but the chip says the file has moved on.
     fs.appendFileSync(path.join(scriptsDir.path, 'util.js'), '// edited\n');
     await page.reload();
-    await expect(override.locator(CHIP)).toHaveText('refresh pending');
+    await expect(override.locator(CHIP)).toHaveText('update available');
     await expect(override.locator(CHIP)).toHaveAttribute(
-      'title', 'This file has changed on disk. The next refresh will load the new version.',
+      'title', 'This file has changed on disk. The next update will load the new version.',
     );
 
     // Then it goes. The row still says the script loads it, but the
@@ -79,7 +79,7 @@ test.describe('file-change chips', () => {
     await page.reload();
     await expect(override.locator(CHIP)).toHaveText('deleted');
     await expect(override.locator(CHIP)).toHaveAttribute(
-      'title', 'This file has been deleted. The next refresh will reload the remote version.',
+      'title', 'This file has been deleted. The next update will reload the remote version.',
     );
     await expect(location.locator(CHIP)).toHaveCount(0);
 
@@ -87,8 +87,8 @@ test.describe('file-change chips', () => {
     // listing can't agree with the row.
     fs.appendFileSync(path.join(scriptsDir.path, 'main.user.js'), '// edited\n');
     await page.reload();
-    await expect(location.locator(CHIP)).toHaveText('refresh pending');
-    await expect(page.locator('#other-versions td.col-location ' + CHIP)).toHaveText('refresh pending');
+    await expect(location.locator(CHIP)).toHaveText('update available');
+    await expect(page.locator('#other-versions td.col-location ' + CHIP)).toHaveText('update available');
 
     // Then deleted. This is a directory collection, so the hint says
     // the row will go.
@@ -96,14 +96,14 @@ test.describe('file-change chips', () => {
     await page.reload();
     await expect(location.locator(CHIP)).toHaveText('deleted');
     await expect(location.locator(CHIP)).toHaveAttribute(
-      'title', 'This file has been deleted. The next refresh will remove this script.',
+      'title', 'This file has been deleted. The next update will remove this script.',
     );
     // The versions table names the same file, and marks it too — and
     // only it: the http copy's row has no file to be missing.
     await expect(page.locator('#other-versions td.col-location ' + CHIP)).toHaveText('deleted');
     await expect(page.locator('#other-versions ' + CHIP)).toHaveCount(1);
 
-    // Refresh does what the tooltip promised — and, with another copy
+    // Update does what the tooltip promised — and, with another copy
     // in the versions table, moves the page onto it rather than
     // stranding it on a not-found line, the way the panel's trash can
     // does.
@@ -114,7 +114,7 @@ test.describe('file-change chips', () => {
     await page.close();
   });
 
-  test('the viewer shows a changed file\'s version on disk, with DIFF and Refresh', async ({
+  test('the viewer shows a changed file\'s version on disk, with DIFF and Update', async ({
     extensionContext, extensionId, sm,
   }) => {
     const file = path.join(scriptsDir.path, 'main.user.js');
@@ -142,12 +142,12 @@ test.describe('file-change chips', () => {
     // A different size, so the listing can't agree with the row.
     fs.writeFileSync(file, text('1.10'));
     await page.reload();
-    await expect(page.locator('.filename-cell ' + CHIP)).toHaveText('refresh pending');
+    await expect(page.locator('.filename-cell ' + CHIP)).toHaveText('update available');
     // Right under the Version row.
     await expect(versionDt.locator('+ dd + dt')).toHaveText('Version on disk');
     const row = onDisk.locator('+ dd');
     await expect(row.locator('.version-value')).toHaveText('1.10 (Newer)');
-    // Tinted like the REFRESH PENDING chip.
+    // Tinted like the UPDATE AVAILABLE chip.
     await expect(row.locator('.version-value')).toHaveClass(/version-pending/);
     const diff = row.locator('button.version-diff');
     await expect(diff).toHaveAttribute(
@@ -158,8 +158,8 @@ test.describe('file-change chips', () => {
     await expect(compare.locator('.side-preview')).toHaveText('Version on disk');
     await compare.close();
 
-    // Refresh loads it, and the row goes.
-    await row.getByRole('button', { name: 'Refresh' }).click();
+    // Update loads it, and the row goes.
+    await row.getByRole('button', { name: 'Update' }).click();
     await expect(versionDt.locator('+ dd')).toHaveText('1.10');
     await expect(onDisk).toHaveCount(0);
     await expect(page.locator('.filename-cell ' + CHIP)).toHaveCount(0);
@@ -218,7 +218,7 @@ test.describe('file-change chips', () => {
     await page.close();
   });
 
-  test('the collections page marks deleted, modified and new files until a refresh applies them', async ({
+  test('the collections page marks deleted, modified and new files until an update applies them', async ({
     extensionContext, extensionId, sm,
   }) => {
     for (const name of ['a.user.js', 'b.user.js', 'c.user.js']) {
@@ -252,13 +252,13 @@ test.describe('file-change chips', () => {
     const rowA = section.locator('tbody tr', { hasText: 'a.user.js' });
     const rowB = section.locator('tbody tr', { hasText: 'b.user.js' });
     await expect(rowA.locator('td.name-cell ' + CHIP)).toHaveText('deleted');
-    await expect(rowB.locator('td.name-cell ' + CHIP)).toHaveText('refresh pending');
+    await expect(rowB.locator('td.name-cell ' + CHIP)).toHaveText('update available');
     await expect(rowB.locator('td.name-cell ' + CHIP)).toHaveAttribute(
-      'title', 'This file has changed on disk. The next refresh will load the new version.',
+      'title', 'This file has changed on disk. The next update will load the new version.',
     );
-    await expect(section.locator(PENDING)).toHaveText('refresh pending');
+    await expect(section.locator(PENDING)).toHaveText('update available');
     await expect(section.locator(PENDING)).toHaveAttribute(
-      'title', 'Updates available from local files: 1 script updated, 1 new, 1 deleted\nClick Refresh to load.',
+      'title', 'Updates available from local files: 1 script updated, 1 new, 1 deleted\nClick Update to load.',
     );
     // The heading chip is the third; the two rows carry the others.
     await expect(section.locator(CHIP)).toHaveCount(3);
@@ -308,9 +308,9 @@ test.describe('file-change chips', () => {
     // An entry edited: its row is marked, and the collection with it.
     fs.appendFileSync(path.join(scriptsDir.path, 'a.user.js'), '// edited\n');
     await page.reload();
-    await expect(section.locator('tbody tr', { hasText: 'a.user.js' }).locator(CHIP)).toHaveText('refresh pending');
+    await expect(section.locator('tbody tr', { hasText: 'a.user.js' }).locator(CHIP)).toHaveText('update available');
     await expect(section.locator(PENDING)).toHaveAttribute(
-      'title', 'Updates available from local files: 1 script updated\nClick Refresh to load.',
+      'title', 'Updates available from local files: 1 script updated\nClick Update to load.',
     );
 
     // The manifest edited too (its new entry exists, so nothing else
@@ -323,7 +323,7 @@ test.describe('file-change chips', () => {
     fs.writeFileSync(manifestPath, JSON.stringify(['a.user.js', 'b.user.js', 'c.user.js']));
     await page.reload();
     await expect(section.locator(PENDING)).toHaveAttribute(
-      'title', 'Updates available from local files: Manifest updated, 1 script updated\nClick Refresh to load.',
+      'title', 'Updates available from local files: Manifest updated, 1 script updated\nClick Update to load.',
     );
 
     // An entry whose file is gone is marked, but a refresh keeps it
@@ -342,7 +342,7 @@ test.describe('file-change chips', () => {
     fs.appendFileSync(path.join(scriptsDir.path, 'a.user.js'), '// edited again\n');
     await page.reload();
     await expect(section.locator(PENDING)).toHaveAttribute(
-      'title', 'Updates available from local files: 1 script updated\nClick Refresh to load.',
+      'title', 'Updates available from local files: 1 script updated\nClick Update to load.',
     );
     await sm.updateCollection(collection!.id, 'manual');
     await expect(section.locator('tbody tr', { hasText: 'b.user.js' })).toHaveCount(1);
@@ -369,7 +369,7 @@ test.describe('file-change chips', () => {
 
     fs.appendFileSync(file, '// edited\n');
     await page.reload();
-    await expect(section.locator('tbody tr').locator(CHIP)).toHaveText('refresh pending');
+    await expect(section.locator('tbody tr').locator(CHIP)).toHaveText('update available');
     // A container is the user's list, not a directory: no collection
     // chip, and the row stays through a refresh with the file gone.
     await expect(section.locator(PENDING)).toHaveCount(0);
@@ -407,19 +407,19 @@ test.describe('file-change chips', () => {
     await page.goto(`chrome-extension://${extensionId}/collections.html`);
     const dirRow = page.locator(`section.collection[data-collection-id="${dir!.id}"] tbody tr`);
     const manRow = page.locator(`section.collection[data-collection-id="${man!.id}"] tbody tr`);
-    await expect(dirRow.locator(CHIP)).toHaveText('refresh pending');
-    await expect(manRow.locator(CHIP)).toHaveText('refresh pending');
+    await expect(dirRow.locator(CHIP)).toHaveText('update available');
+    await expect(manRow.locator(CHIP)).toHaveText('update available');
 
     await sm.updateCollection(dir!.id, 'manual');
     await expect(dirRow.locator(CHIP)).toHaveCount(0);
-    await expect(manRow.locator(CHIP)).toHaveText('refresh pending');
+    await expect(manRow.locator(CHIP)).toHaveText('update available');
     await page.close();
   });
   test('toggling a copy in the versions panel repaints without dropping the chips or the trash can', async ({
     extensionContext, extensionId, sm,
   }) => {
     // Two copies of one edited file: the page's own Location row and
-    // both panel rows carry a REFRESH PENDING chip.
+    // both panel rows carry an UPDATE AVAILABLE chip.
     scriptsDir.write({
       relativePath: 'shared.user.js',
       meta: { name: 'Shared', match: ['https://example.com/*'] },
@@ -467,7 +467,7 @@ test.describe('file-change chips', () => {
     await page.close();
   });
 
-  test('Refresh on the only copy of a deleted file says why the page emptied', async ({
+  test('Update on the only copy of a deleted file says why the page emptied', async ({
     extensionContext, extensionId, sm,
   }) => {
     scriptsDir.write({
@@ -495,10 +495,10 @@ test.describe('file-change chips', () => {
   });
 
   // The versions panel's own buttons — the row for the copy on screen,
-  // and Refresh all — take the same path as the page's Refresh when
+  // and Update all — take the same path as the page's Update when
   // the check drops that row: on to the next copy, not the not-found
   // line.
-  for (const control of ['row button', 'Refresh all'] as const) {
+  for (const control of ['row button', 'Update all'] as const) {
     test(`the panel's ${control} on a deleted copy moves the page to the next copy`, async ({
       extensionContext, extensionId, sm,
     }) => {

@@ -333,10 +333,10 @@ test.describe('versions menu', () => {
       await (self as unknown as { SourceMonkey: { seedStorage(items: Record<string, unknown>): Promise<void> } })
         .SourceMonkey.seedStorage({ [key]: { ...row, refreshError: 'The file could not be read' } });
     }, two);
-    await expect(page.locator(`tr[data-script-id="${two}"]`)).toContainText('REFRESH FAILED');
+    await expect(page.locator(`tr[data-script-id="${two}"]`)).toContainText('UPDATE FAILED');
     await page.locator(`tr[data-script-id="${one}"] button.versions-btn`).click();
     const pill = menu.locator(`.vm-row[data-script-id="${two}"] .vm-pill`);
-    await expect(pill).toHaveText('REFRESH FAILED');
+    await expect(pill).toHaveText('UPDATE FAILED');
     await expect(menu.locator('.vm-pill-slot')).toHaveCount(2);
     await expectPillsFit(page);
     await page.close();

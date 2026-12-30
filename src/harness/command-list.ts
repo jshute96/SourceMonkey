@@ -850,11 +850,11 @@ export const HELP_SECTIONS: HelpSection[] = [
         commands: [
           {
             usage: 'collection list',
-            summary: 'List, show, enable, disable, refresh or rename collections.',
+            summary: 'List, show, enable, disable, update or rename collections.',
             syntax: NONE,
             about: [
               'List the collections, with their kind, location, script count, and whether they are enabled.',
-              'A local collection with files changed on disk since it loaded shows `Refresh pending`, as the collections page does.',
+              'A local collection with files changed on disk since it loaded shows `Updates available`, as the collections page does.',
               '`collection`, `collections` and `collections list` do the same.',
             ],
           },
@@ -862,7 +862,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           { usage: 'collection <collection> enable', syntax: NONE, about: 'Turn a collection back on: its scripts run again, except ones turned off on their own.' },
           { usage: 'collection <collection> disable', syntax: NONE, about: 'Turn all of a collection\'s scripts off.' },
           {
-            usage: 'collection <collection> refresh',
+            usage: 'collection <collection> update',
             syntax: NONE,
             about: 'Re-read a collection from its location: rescan a directory, re-read a manifest, or re-read each script of a container collection.',
           },
@@ -881,7 +881,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         commands: [
           {
             usage: 'script list [collection]',
-            summary: 'List, show, print, enable, disable, refresh, install, uninstall or move installed scripts.',
+            summary: 'List, show, print, enable, disable, update, install, uninstall or move installed scripts.',
             syntax: { args: 'words', max: 1 },
             about: ['List the installed scripts, under their collections, or one collection\'s. `scripts list` does the same.', 'A run\'s own scripts show as `1`, `2`, ..., and another run\'s by name only. Under Tampermonkey or Violentmonkey, a run\'s show by their `E` IDs, marked as the run\'s. The selected script is marked `*`.', 'A local file changed or deleted since it loaded shows as modified or deleted on disk.'],
             args: [COLLECTION_ARG],
@@ -926,9 +926,9 @@ export const HELP_SECTIONS: HelpSection[] = [
           { usage: 'script [script] enable', syntax: NONE, about: 'Turn a script on. In a run, one of its own scripts too, in the run\'s tabs.' },
           { usage: 'script [script] disable', syntax: NONE, about: 'Turn a script off. In a run, one of its own scripts too, in the run\'s tabs.' },
           {
-            usage: 'script [script] refresh',
+            usage: 'script [script] update',
             syntax: NONE,
-            about: ['Re-read a script from its location, as its `Refresh` button does.', 'One of the run\'s own scripts is re-read from disk, as `update` does.'],
+            about: ['Re-read a script from its location, as its `Update` button does.', 'One of the run\'s own scripts is re-read from disk, as `update` does.'],
           },
           {
             usage: 'script install <file|url>',
@@ -1393,8 +1393,9 @@ export function helpTarget(words: readonly string[]): HelpTarget | null | { erro
     if (topic === 'all' || topic === 'commands' || sectionTopic(topic)) return { error: takes };
     return { error: `${quoted(first)} is not a command. Use ${quoted('sm-dev help commands')} to list the commands.` };
   }
-  const missing = noSuchSubcommand(command, second);
-  return missing ? { error: missing } : { command, subcommand: second };
+  const subcommand = currentKeyword(command === 'scripts' ? 'script' : command, second);
+  const missing = noSuchSubcommand(command, subcommand);
+  return missing ? { error: missing } : { command, subcommand };
 }
 
 /** `sm-dev help`'s text for `target` (the index for null), in color for a terminal that has it. */
@@ -1520,6 +1521,19 @@ function keywordOf(command: HelpCommand): string {
 // its singular (`scripts` with `script`).
 function namesOf(name: string): string[] {
   return [name, ...Object.keys(SAME_COMMANDS).filter((single) => SAME_COMMANDS[single] === name)];
+}
+
+// Subcommands' names from before `refresh` became `update`. Deprecated,
+// so help doesn't list them. TODO.md says when to remove them.
+const OLD_KEYWORDS: Record<string, Record<string, string>> = {
+  collection: { refresh: 'update' },
+  script: { refresh: 'update' },
+};
+
+/** A subcommand's current name, for a word that may be its old one (`script E4 refresh`). */
+export function currentKeyword(command: string, word: string): string {
+  const old = OLD_KEYWORDS[command];
+  return old && Object.hasOwn(old, word) ? old[word] : word;
 }
 
 /** A command's subcommands (`list`, `show`, ... for `script`), in its help's order. */

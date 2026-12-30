@@ -95,7 +95,7 @@ export interface SmApi {
     id: string, mode: Mode, probe?: 'force' | 'if-stale',
     trigger?: 'ui' | 'background' | 'tab-focus' | 'page-load' | 'url',
   ): Promise<unknown>;
-  // `probe: 'force'` is what a genuine Refresh click passes. Pass it
+  // `probe: 'force'` is what a genuine Update click passes. Pass it
   // when a test is modeling a click rather than a background check —
   // it is what bypasses the refused-registration retry rate limit.
   updateScript(id: string, mode: Mode, probe?: 'force' | 'if-stale'): Promise<unknown>;

@@ -210,10 +210,10 @@ export class CodeTabsView {
 
   // Hydrate the view from `location.hash`. Called on initial load,
   // when the user manually edits the URL, on Back/Forward, and after
-  // any re-render path that wipes the flash overlay (Refresh / enable
+  // any re-render path that wipes the flash overlay (Update / enable
   // toggle / storage-change rehydrate). `scroll` defaults to true so
-  // navigation jumps to the line; the re-render paths pass false so a
-  // Refresh doesn't yank the user's scroll position.
+  // navigation jumps to the line; the re-render paths pass false so an
+  // Update doesn't yank the user's scroll position.
   applyHash(scroll = true): void {
     if (this.tabList.length === 0) return;
     const target = this.resolveHashTarget(location.hash);

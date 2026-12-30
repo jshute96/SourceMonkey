@@ -519,7 +519,7 @@ interface SourceMonkeyApi {
     trigger?: HistoryTrigger | null,
   ) => Promise<unknown>;
   // `probe` mirrors the production signature: `'force'` is what a real
-  // Refresh click passes, and several behaviors key off it (upstream
+  // Update click passes, and several behaviors key off it (upstream
   // version probes, and retrying a refused registration immediately
   // rather than under the rate limit). Tests modeling a click have to
   // be able to say so.
@@ -1811,7 +1811,7 @@ async function updateTabMatches(
   const nextRecord = setCurrentDoc(record, docId, state);
   await setTabRecord(tabId, nextRecord);
   if (incoming.length > 0 && trigger === 'navigation') {
-    // Logged only on the navigation path. Refresh-triggered
+    // Logged only on the navigation path. Update-triggered
     // re-evaluations (driven by `onCacheChanged` after a script-set
     // change) walk every open tab to update their badges; logging the
     // match list on every tab on every script change is noisy and
@@ -3355,7 +3355,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   }
 });
 
-// When the script set itself changes (user clicked Refresh, added a
+// When the script set itself changes (user clicked Update, added a
 // directory, etc.) the matches for every open tab may have shifted —
 // recompute and re-badge them all, and re-sync chrome.userScripts so
 // Chrome's injection set reflects the new state.

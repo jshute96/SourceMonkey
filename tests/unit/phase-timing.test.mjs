@@ -96,7 +96,7 @@ test('timePhase records a throwing call and rethrows the original error', async 
 test('a report from a concurrent pass cannot break an in-flight timePhase', async () => {
   // The regression this file exists for. `reportPhaseTotals` clears the
   // module-global accumulator, and two refreshes can overlap in one JS
-  // context — `gate()` keys per collection, and Refresh All has its own
+  // context — `gate()` keys per collection, and Update All has its own
   // slot. If `timePhase` re-read the global in its `finally` instead of
   // capturing it, this would reject with a TypeError thrown out of the
   // finally, discarding a result the caller had already computed.

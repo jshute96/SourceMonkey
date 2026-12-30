@@ -211,7 +211,7 @@ Lifecycle:
   re-evaluate every script under it in O(1).
 - **Subscribers**: `onCacheChanged(fn)` lets the background SW re-badge
   every open tab when the script set itself changes (e.g. after a
-  directory Refresh on the collections page or a per-collection / per-script
+  directory Update on the collections page or a per-collection / per-script
   enabled toggle).
 
 Per-navigation cost is one `Map` iteration + the pattern checks for
@@ -230,7 +230,7 @@ each cached script. No I/O.
 - **`chrome.tabs.onRemoved`** — drop the tab's row from session
   storage.
 - **Cache-changed callback** — when the script set itself changes
-  (Refresh, toggles), recompute expected for every open tab without
+  (Update, toggles), recompute expected for every open tab without
   bumping `documentId`, so running-script reports survive.
 
 A fallback `chrome.tabs.onUpdated` listener kicks in only if
@@ -588,7 +588,7 @@ update.
 ## Stale-tab notification
 
 When a script's on-disk content changes — whether from a manual
-Refresh, a Refresh All, or a background opportunistic check (see
+Update, an Update All, or a background opportunistic check (see
 [storage.md](storage.md#updater)) — every open tab whose current
 document is running the OLD version flips to PURPLE/RELOAD.
 

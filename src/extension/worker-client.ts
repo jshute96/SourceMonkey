@@ -101,7 +101,7 @@ export const writeSetting = op('writeSetting');
 export const reconcileScriptMembership = op('reconcileScriptMembership');
 export const syncAfterUserScriptsAllowed = op('syncAfterUserScriptsAllowed');
 
-// ---------- Refresh, add, install ----------
+// ---------- Update, add, install ----------
 export const updateScript = op('updateScript');
 export const updateCollection = op('updateCollection');
 export const resolveCollectionFiles = op('resolveCollectionFiles');

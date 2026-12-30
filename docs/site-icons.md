@@ -110,7 +110,7 @@ is reported when the script loads instead (`checkScriptIcon` in
     checked.
 - Downloaded on the same terms as `@require`, never when the script
   runs:
-  - An explicit Refresh looks again.
+  - An explicit Update looks again.
   - A background refresh keeps the stored answer (`iconCheck` on the
     script row) unless the `@icon` line or the URL it resolves to
     changed.

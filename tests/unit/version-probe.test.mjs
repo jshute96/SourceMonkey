@@ -150,7 +150,7 @@ test('withoutRepeatedUpdateProbe: keeps both when they differ or a check failed'
   }
 });
 
-test('withoutRepeatedUpdateProbe: drops an update URL that agrees with the copy a Refresh would load', () => {
+test('withoutRepeatedUpdateProbe: drops an update URL that agrees with the copy an Update would load', () => {
   const update = probe('2.0');
   const failed = { ...update, error: 'could not fetch' };
   assert.deepEqual(withoutRepeatedUpdateProbe([update], '2.0'), []);

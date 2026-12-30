@@ -272,7 +272,7 @@ export function externalControl(manager: ExternalManager): ManagerControl {
   // place when its text changed. Its comment is kept.
   const refresh = async (listed: Listed): Promise<boolean> => {
     const source = sourceOf(listed);
-    if (!source) throw new Error(`${shown(listed.script)} has no file or URL to refresh from`);
+    if (!source) throw new Error(`${shown(listed.script)} has no file or URL to update from`);
     const read = await readSource(source);
     const before = (await manager.texts([listed.script.id])).get(listed.script.id) ?? '';
     if (sameScript(before, read.text)) return false;

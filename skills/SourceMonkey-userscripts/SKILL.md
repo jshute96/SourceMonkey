@@ -75,7 +75,7 @@ Links to `references/...` below are relative to this skill's directory
 - The install skills describe how an edit reaches the person's browser
   in each manager. In SourceMonkey, a reload is enough for any edit to a
   local script, header included (`@grant`, `@require`, ...), on a page
-  the script already runs on. A refresh is needed for a new, removed or
+  the script already runs on. An update is needed for a new, removed or
   renamed file, or a script that should now run on a page it doesn't
   run on yet. See "Picking up edits to a script" in
   `install-in-SourceMonkey`.

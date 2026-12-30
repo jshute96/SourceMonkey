@@ -507,7 +507,7 @@ export async function recordHistory(
 }
 
 // The last change recorded for each script, by collection and script id.
-// Two checks of one script that overlap (a page load during a Refresh
+// Two checks of one script that overlap (a page load during an Update
 // All) each see the same update; the second is left out. Kept in memory,
 // since overlapping checks share a worker.
 const lastRecorded = new Map<string, string>();

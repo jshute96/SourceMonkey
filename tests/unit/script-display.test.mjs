@@ -87,12 +87,12 @@ test('formatScriptSize: error with known size still renders the bytes', () => {
 
 test('formatScriptStatusLabel: distinct labels per display status', () => {
   // OK is the calm state; INVALID is the persisted load failure;
-  // REFRESH FAILED means the script still runs from its cached
+  // UPDATE FAILED means the script still runs from its cached
   // copy but the last update attempt failed; WARNING and ERROR come from
   // the per-script Log carrying entries at that level.
   assert.equal(formatScriptStatusLabel('ok'), 'OK');
   assert.equal(formatScriptStatusLabel('invalid'), 'INVALID');
-  assert.equal(formatScriptStatusLabel('refresh-failed'), 'REFRESH FAILED');
+  assert.equal(formatScriptStatusLabel('refresh-failed'), 'UPDATE FAILED');
   assert.equal(formatScriptStatusLabel('warning'), 'WARNING');
   assert.equal(formatScriptStatusLabel('error'), 'ERROR');
 });
@@ -119,7 +119,7 @@ test('effectiveScriptStatus: ok script reflects highest log level', () => {
 
 test('effectiveScriptStatus: refreshError surfaces as refresh-failed', () => {
   // A row that's still `ok` (running from its cached copy) but carries a
-  // refreshError shows REFRESH FAILED. It ranks above the log-derived
+  // refreshError shows UPDATE FAILED. It ranks above the log-derived
   // levels — the staleness is a distinct, specific signal — but below
   // invalid/missing, which mean the script can't run at all.
   assert.equal(
@@ -138,7 +138,7 @@ test('effectiveScriptStatus: refreshError surfaces as refresh-failed', () => {
 });
 
 test('pendingUpdateHint names the version found', () => {
-  assert.match(pendingUpdateHint({ version: '2' }), /^Version 2 is available at the script's URL\. Use Refresh/);
+  assert.match(pendingUpdateHint({ version: '2' }), /^Version 2 is available at the script's URL\. Use Update/);
   assert.match(pendingUpdateHint({}), /^A new copy is available/);
 });
 
@@ -161,7 +161,7 @@ test('effectiveScriptStatus: a rejected registration ranks just under invalid', 
 test('formatScriptStatusLabel: every display status has a label', () => {
   assert.equal(formatScriptStatusLabel('rejected'), 'REJECTED');
   assert.equal(formatScriptStatusLabel('invalid'), 'INVALID');
-  assert.equal(formatScriptStatusLabel('refresh-failed'), 'REFRESH FAILED');
+  assert.equal(formatScriptStatusLabel('refresh-failed'), 'UPDATE FAILED');
 });
 
 // ---------- scriptOutdatedProbe ----------
@@ -191,7 +191,7 @@ test('scriptOutdatedProbe: an unversioned or unprobed script is never outdated',
   assert.equal(scriptOutdatedProbe({ header: headerWithVersion('1.0') }), null);
 });
 
-test('updateChip: REFRESH PENDING over OUTDATED, and only on a running script', () => {
+test('updateChip: UPDATE AVAILABLE over OUTDATED, and only on a running script', () => {
   const outdated = {
     status: 'ok', header: headerWithVersion('1.0'), versionProbes: [{ ...upstream('2.0'), url: 'https://a.example/my%20x.meta.js' }],
     fileUrl: 'file:///home/me/my%20scripts/x.user.js',

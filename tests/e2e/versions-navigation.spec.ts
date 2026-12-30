@@ -183,7 +183,7 @@ test.describe('switching copies from the versions panel', () => {
     await page.close();
   });
 
-  test('the Refresh button in a same-URL row does not select it', async ({
+  test('the Update button in a same-URL row does not select it', async ({
     extensionContext, extensionId, sm,
   }) => {
     // Two rows at ONE URL — the only rows that carry a refetch button,

@@ -39,7 +39,7 @@ For installing and running scripts in general, see
 ## Picking up edits automatically
 
 For scripts on local disk, SourceMonkey finds and runs the latest
-version automatically. You don't need to refresh anything after editing
+version automatically. You don't need to update anything after editing
 a script.
 
 - **Each time you load or reload a page**, SourceMonkey checks its
@@ -50,28 +50,28 @@ a script.
   icon turns purple. Reload the page to run the latest version.
 - SourceMonkey checks each script at most once every 10 seconds. A
   second edit soon after the first can take a moment to show up.
-- If you turn off **Refresh automatically**, for the collection,
+- If you turn off automatic updates, for all collections or for one,
   SourceMonkey doesn't pick up edits this way. Use the collection's
-  Refresh button after editing. See
+  Update button after editing. See
   [Automatic updates](using-sourcemonkey.md#automatic-updates).
 
 ### New, renamed and deleted scripts
 
-To pick up newly added script files, refresh the
-collection on the collections page, or use **Refresh All**. Edits to
-existing files don't need a refresh.
+To pick up newly added script files, update the
+collection on the collections page, or use **Update All**. Edits to
+existing files don't need an update.
 
-### Refreshing from other tools
+### Updating from other tools
 
-Other tools (such as an editor command or a build script) can start a
-refresh by opening one of these URLs:
+Other tools (such as an editor command or a build script) can start an
+update by opening one of these URLs:
 
-- `chrome-extension://<id>/collections.html?refresh` refreshes all
+- `chrome-extension://<id>/collections.html?update` updates all
   collections.
-- `chrome-extension://<id>/collections.html?refresh_local` refreshes
+- `chrome-extension://<id>/collections.html?update_local` updates
   only collections on local disk.
-- `chrome-extension://<id>/collections.html?refresh_file=<path>`
-  refreshes the collections and scripts that cover that file or
+- `chrome-extension://<id>/collections.html?update_file=<path>`
+  updates the collections and scripts that cover that file or
   directory. This also finds a
   file you added, renamed or deleted.
 

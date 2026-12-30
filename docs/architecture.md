@@ -108,7 +108,7 @@ details live in the topic-specific docs linked below.
     [storage.md](storage.md#content-blobs)). Readers that need only
     the rows (`ScriptMeta`) don't read them.
 - **Script updater** (`src/extension/script-updater.ts`) — the single entry
-  point every refresh path goes through. Manual Refresh buttons call
+  point every refresh path goes through. Manual Update buttons call
   it synchronously; the background SW calls it opportunistically when
   a tab uses some scripts. Also runs the post-refresh update probe.
   See [storage.md](storage.md#updater) and [updates.md](updates.md).
@@ -379,7 +379,7 @@ Using one control shouldn't move the rest of the page. Opening something
   `src/styles.css`): the extension icon, the
   `SourceMonkey | <page>` heading, and that page's cross-page
   navigation pushed to the right edge.
-  - Collections carries the global switch, the history bell, Help, Options, Refresh All and
+  - Collections carries the global switch, the history bell, Help, Options, Update All and
     a ⋯ menu; Options carries Help and Collections; the toolbar popup
     carries Open and a ⋯ menu; the viewer carries none.
   - Collections has these controls in its HTML in finished form, glyph
@@ -716,7 +716,7 @@ the extension, and `pnpm run build` is what produces the package.
     back to being inferred.
 - A button whose action takes a while spins its own glyph
   (`setGlyphButtonBusy`) rather than swapping its label to
-  "Refreshing…" — an icon-only button has no label to swap, and
+  "Updating…" — an icon-only button has no label to swap, and
   spinning in place doesn't shift the buttons beside it.
 - It has to be *inlined per page*: a `<use>` pointing at another
   document doesn't inherit `currentColor`, and would be a second fetch.

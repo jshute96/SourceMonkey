@@ -142,8 +142,8 @@ export function outdatedProbe(
 //   - the download URL's, when both checks succeeded. The usual case is
 //     a local copy of a Greasy Fork script, which names both URLs and
 //     loads from neither.
-//   - `refreshVersion`, the new copy at the script's own URL that a
-//     Refresh would load. A download URL that is the script's own
+//   - `refreshVersion`, the new copy at the script's own URL that an
+//     Update would load. A download URL that is the script's own
 //     location has no probe, so this row stands in for it.
 //
 // Display only: the update URL is still checked. It stays when its

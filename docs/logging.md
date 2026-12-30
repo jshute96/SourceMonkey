@@ -187,7 +187,7 @@ console call at all, and each has its own countermeasure:
   the document that asked, then refuses the preload under the page's
   `script-src 'self'`. Any site that preloads its bundles sends one, and
   we fetch site HTML (the site-icon probe) and arbitrary script URLs
-  (Add / Refresh / the install preview) from pages. So a page hands its
+  (Add / Update / the install preview) from pages. So a page hands its
   http(s) reads to the service worker, which has no document for the
   hint to apply to — `src/http-read.ts`, used by both `fetchHttpText`
   and `fetchResourceBytes`. See `tests/e2e/preload-hints.spec.ts`.
@@ -319,7 +319,7 @@ would show a badge or an OUTDATED chip over an empty Log. See
   ordering: whichever path runs second states the fact again. Bounded
   to one duplicate per affected script per Chrome session, and the
   `source` column tells them apart (`extension-startup` vs a
-  `*-refresh`).
+  `*-update`).
   - For the load-state leg, only reachable when the content changed on
     disk between shutdown and the user's first navigation after
     restart.

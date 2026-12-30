@@ -1,5 +1,5 @@
 // Tests for `refreshPendingHint` (src/extension/file-changes.ts): the
-// tooltip of a collection's "refresh pending" chip, from what's on disk
+// tooltip of a collection's "update available" chip, from what's on disk
 // and the http(s) scripts with a new copy found online.
 
 import { test } from 'node:test';
@@ -15,10 +15,10 @@ test('nothing pending', () => {
 });
 
 test('on disk, online, or both', () => {
-  assert.equal(refreshPendingHint(disk), 'Updates available from local files: 1 script updated\nClick Refresh to load.');
-  assert.equal(refreshPendingHint(null, 2), 'Updates available online: 2 scripts updated\nClick Refresh to load.');
+  assert.equal(refreshPendingHint(disk), 'Updates available from local files: 1 script updated\nClick Update to load.');
+  assert.equal(refreshPendingHint(null, 2), 'Updates available online: 2 scripts updated\nClick Update to load.');
   assert.equal(refreshPendingHint(disk, 1),
-    'Updates available from local files: 1 script updated\nUpdates available online: 1 script updated\nClick Refresh to load.');
+    'Updates available from local files: 1 script updated\nUpdates available online: 1 script updated\nClick Update to load.');
 });
 
 test('the counts, the first naming what is counted', () => {
