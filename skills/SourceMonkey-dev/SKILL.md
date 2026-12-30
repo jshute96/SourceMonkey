@@ -849,8 +849,9 @@ $R stop                  # also removes the run's test collection
 A `GM_xmlhttpRequest` to a site the script's `@connect` lines don't
 cover waits on SourceMonkey's permission prompt, as it would for a
 user. Any script that uses `GM_xmlhttpRequest` can hit one, and one
-with no `@connect` lines likely will. Until it's answered, that request
-and whatever the script does with its response wait.
+with no `@connect` lines, or only `@connect *` (which SourceMonkey
+ignores), likely will. Until it's answered, that request and whatever
+the script does with its response wait.
 
 - The run shows a `*DIALOG* T1.1  Connection permission` block naming
   the script and host, with the command for each button:

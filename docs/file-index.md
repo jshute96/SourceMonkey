@@ -123,7 +123,7 @@ and `lib/`.
 | `src/gm-api-catalog.ts` | Catalog of supported `GM_*` / `GM.*` APIs: name, async/sync kind, subsystem; helpers for resolving `@grant` lines |
 | `src/source-map.ts` | Source Map v3 generator for the concatenated injection entry, plus the reverse lookup the Log tab maps stack refs with |
 | `src/gm-xhr-types.ts` | The `GM_xmlhttpRequest` request and event types passed between page and service worker |
-| `src/gm-connect.ts` | `@connect` URL-gating helpers — parse rules, extract self hosts, decide allow/ask/deny for a URL, phrase `GM_xmlhttpRequest`'s errors |
+| `src/gm-connect.ts` | `@connect` URL-gating helpers — parse rules, extract self hosts, decide whether a URL is allowed, asked about or refused, phrase `GM_xmlhttpRequest`'s errors |
 | `src/sm-dev-protocol.ts` | What the extension and sm-dev share: the protocol version, the event line tag, page marker names, the sm-dev skip reason |
 
 ### Pages and assets (`src/`)
@@ -258,7 +258,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/worker-client.ts` | Page side of the worker's operations: each page write, sent to the worker over a port |
 | `src/extension/worker-ops.ts` | Worker side of those operations: the table of what pages may ask it to run, and the port listener |
 | `src/extension/concurrency.ts` | Bounded fan-out helper plus the nested per-collection / per-script, probe, and directory-scan limits |
-| `src/extension/connect-grants.ts` | The user's answers about a script's undeclared `@connect` hosts: allowed (local storage) and denied (session) |
+| `src/extension/connect-grants.ts` | The user's answers about a script's undeclared `@connect` hosts, allowed or denied, kept in local storage |
 | `src/extension/connect-prompt.ts` | Connection prompt, worker side: opens the window, holds requests on its answer, saves it, reports to sm-dev |
 | `src/extension/connect-prompt-page.ts` | Connection prompt window controller: fills it from the query string and sends the answer to the worker |
 | `src/extension/refresh-error.ts` | Session-storage map of collections whose last refresh was read but could not be saved, plus its shared message |
@@ -647,7 +647,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/gm-xhr-binary.spec.ts` | E2E tests for `GM_xmlhttpRequest` binary path — arraybuffer/blob/document via base64 wire reconstruction |
 | `tests/e2e/gm-xhr-options.spec.ts` | E2E tests for `GM_xmlhttpRequest` request bodies, charsets, `context`, `GM.xmlHttpRequest`'s Promise, `redirect`, callback errors |
 | `tests/e2e/gm-connect.spec.ts` | E2E tests for `@connect` gating — the connection prompt and its answers, own-origin and relative URLs, rules, redirects, local files, revoking |
-| `tests/unit/gm-connect.test.mjs` | Unit tests for `@connect` parsing/matching and `decideConnect` — wildcard, self, bare host, subdomain, own origin, host-less and `file:` URLs |
+| `tests/unit/gm-connect.test.mjs` | Unit tests for `@connect` parsing/matching and `decideConnect` — wildcard, self, bare host, subdomain, own origin, `data:`, `file:` and unsupported URLs |
 | `tests/unit/gm-download.test.mjs` | Unit tests for the `GM_download` SW dispatcher (URL/name validation, terminal events, timeout, abort, progress polling) |
 | `tests/unit/gm-xhr-headers.test.mjs` | Unit tests for XHR header classification, DNR rule building, and per-request URL tagging |
 | `tests/unit/gm-tab.test.mjs` | Unit tests for the `GM_openInTab` SW dispatcher (mapping, close routing, originator cleanup) |

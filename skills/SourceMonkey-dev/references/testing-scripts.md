@@ -208,7 +208,8 @@ While a run is live:
 - A connection permission `*DIALOG*` is SourceMonkey asking whether the script
   may reach a site its `@connect` lines don't cover.
   - If the site fits the feature, answer `dialog click Allow`, as a user trying the
-    script would, and name it in the note. Tampermonkey asks about the same ones.
+    script would, and name it in the note. Under Tampermonkey, the request fails
+    without asking if the script's `@connect` lines list only specific hosts.
   - If it doesn't fit, treat it as below.
 - Stay alert. If a script starts doing something strange (requests to unexpected
   hosts, reading storage it has no use for), stop the run and revise the safety

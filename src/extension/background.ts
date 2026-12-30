@@ -282,7 +282,6 @@ import {
 import type { GmXhrEvent, GmXhrRequestPayload, GmXhrStreamEvent } from '../gm-xhr-types.js';
 import { clearStaleHeaderRules, installOriginRule } from './gm-xhr-headers.js';
 import {
-  connectBlockedMessage,
   connectCanceledMessage,
   connectDeniedMessage,
   connectPromptFailedMessage,
@@ -293,6 +292,7 @@ import {
   gmXhrError,
   localFileRefusedMessage,
   parseConnectRules,
+  unsupportedUrlMessage,
 } from '../gm-connect.js';
 import { getValue } from '../userscript-header.js';
 import {
@@ -4381,8 +4381,6 @@ async function handleXhrStart(
   // on every path that doesn't reach `runXhr`.
   try {
     const policy = await loadConnectPolicy(payload.scriptId, sender, tabId);
-    // Not `connectBlockedMessage` for a `reason`: we never got as far as
-    // reading the script's rules, so blaming them would be wrong.
     if ('reason' in policy) {
       refusal = gmXhrError(policy.reason);
     } else {
@@ -4514,8 +4512,8 @@ async function loadConnectPolicy(
           return null;
         case 'invalid':
           return gmXhrError(decision.reason);
-        case 'deny':
-          return connectBlockedMessage(decision.reason);
+        case 'unsupported':
+          return unsupportedUrlMessage(decision.scheme);
         case 'local-file':
           return localFileRefusedMessage();
         case 'ask': {

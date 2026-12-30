@@ -56,19 +56,18 @@ test.describe('examples / xmlhttp-connect', () => {
     // The page's own site needs no @connect.
     await expect(await send(page, 'connect-none', 'self')).toHaveAttribute('data-outcome', 'onload');
 
-    // Undeclared sites ask, and the spec denies them: nothing is sent.
-    for (const [script, host] of [['connect-none', 'example.org'], ['connect-example-com', 'example.net']]) {
+    // Undeclared sites ask, `@connect *` or not, and the spec denies
+    // them: nothing is sent.
+    for (const [script, host] of [['connect-none', 'example.org'], ['connect-example-com', 'example.net'], ['connect-any', 'example.org']]) {
       const entry = await send(page, script, host);
       await expect(entry).toHaveAttribute('data-outcome', 'onerror');
       await expect(entry).toContainText(connectDeniedMessage(host));
     }
     expect(sent).toEqual([]);
 
-    // A declared site, and any site under `@connect *`, goes without
-    // asking.
+    // A declared site goes without asking.
     await expect(await send(page, 'connect-example-com', 'example.com')).toHaveAttribute('data-outcome', 'onload');
-    await expect(await send(page, 'connect-any', 'example.org')).toHaveAttribute('data-outcome', 'onload');
-    expect(sent).toEqual(['example.com', 'example.org']);
+    expect(sent).toEqual(['example.com']);
 
     await page.close();
   });

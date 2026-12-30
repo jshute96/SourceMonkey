@@ -1,8 +1,8 @@
 // End-to-end tests for `@connect` gating on GM_xmlhttpRequest.
 //
-// A request goes when a `@connect` rule covers its host (`*`,
-// `*.subdomain`, `self`, a bare host) or it goes to the page's own
-// origin. Any other http(s) host gets SourceMonkey's prompt, whose
+// A request goes when a `@connect` rule covers its host
+// (`*.subdomain`, `self`, a bare host; `*` is ignored) or it goes to the
+// page's own origin. Any other http(s) host gets SourceMonkey's prompt, whose
 // answer is kept per script (connect-prompt.ts, connect-grants.ts).
 // The tests answer it in its window, by closing the window, or through
 // the worker as sm-dev does.
@@ -329,11 +329,13 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await page.close();
   });
 
-  test('@connect * allows any host', async ({ extensionContext, fixtureServer, sm }) => {
+  test('@connect * is ignored, so the host still asks', async ({ extensionContext, fixtureServer, sm }) => {
     dataServer.setRoute('/anywhere', 'wild', { contentType: 'text/plain' });
     await install(sm, fixtureServer.baseUrl, requestBody(`${dataServer.baseUrl}/anywhere`), ['*']);
+    const prompted = promptWindow(extensionContext);
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await choose(await prompted, 'once');
     await expect(page.locator('body')).toHaveAttribute('data-sm-text', 'wild');
     await page.close();
   });
@@ -358,12 +360,19 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await page.close();
   });
 
-  test('a URL with no host is refused unless @connect * allows it', async ({ extensionContext, fixtureServer, sm }) => {
-    await install(sm, fixtureServer.baseUrl, requestBody('data:text/plain,hi'), ['example.com']);
+  test('a data: URL loads with no @connect and no prompt', async ({ extensionContext, fixtureServer, sm }) => {
+    await install(sm, fixtureServer.baseUrl, requestBody('data:text/plain,hi'));
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
-    await expect(page.locator('body')).toHaveAttribute(
-      'data-sm-err', /This script's @connect rules don't allow this request\. A data: URL has no host to allow/);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-text', 'hi');
+    await page.close();
+  });
+
+  test('another kind of URL is refused, even with @connect *', async ({ extensionContext, fixtureServer, sm }) => {
+    await install(sm, fixtureServer.baseUrl, requestBody('ftp://example.com/x'), ['*']);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /Requests to ftp: URLs are not supported/);
     await page.close();
   });
 
@@ -377,6 +386,28 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await expect(page.locator('body')).toHaveAttribute('data-sm-err', /Scripts are not allowed to read local files/);
     expect(await page.locator('body').getAttribute('data-sm-text')).toBeNull();
     await page.close();
+  });
+
+  test('the script page shows @connect * as ignored, then as allowed once the user allows all sites', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    await install(sm, 'https://example.com', '', ['api.example.com', '*']);
+    const scriptId = (await allScripts(sm))[0].id;
+    const viewer = await extensionContext.newPage();
+    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
+    const row = viewer.locator('#header-summary dt:text-is("Network access") + dd');
+    await expect(row.locator('li')).toHaveText(['api.example.com', 'All sites:Ignored']);
+
+    await extensionContext.serviceWorkers()[0].evaluate(async ({ id }) => {
+      await chrome.storage.local.set({ [`connectGrants:${id}`]: { hosts: ['127.0.0.1'], allHosts: true } });
+    }, { id: scriptId });
+    // On the declared line only. The single host is still undeclared.
+    await expect(row.locator('li')).toHaveText(
+      ['api.example.com', 'All sites:AllowedReset', '127.0.0.1:AllowedReset']);
+    await expect(row.locator('.list-heading')).toHaveText(['Declared in @connect:', 'Undeclared in @connect:']);
+    await row.locator('.connect-answer', { hasText: 'All sites' }).getByRole('button', { name: 'Reset' }).click();
+    await expect(row.locator('li')).toHaveText(['api.example.com', 'All sites:Ignored', '127.0.0.1:AllowedReset']);
+    await viewer.close();
   });
 
   test('the script page lists an allowed host under Network access, and can take it back', async ({

@@ -382,7 +382,7 @@ constant, so the copies can't drift:
 | Helper | Covers |
 |--------|--------|
 | `gmXhrError` (`gm-connect.ts`) | every failure `GM_xmlhttpRequest` hands back to a script |
-| `connectBlockedMessage`, `connectDeniedMessage`, `connectCanceledMessage`, `connectUnansweredMessage`, `connectPromptFailedMessage`, `localFileRefusedMessage` (`gm-connect.ts`) | the pre-flight and post-redirect refusals |
+| `unsupportedUrlMessage`, `connectDeniedMessage`, `connectCanceledMessage`, `connectUnansweredMessage`, `connectPromptFailedMessage`, `localFileRefusedMessage` (`gm-connect.ts`) | the pre-flight and post-redirect refusals |
 | `NO_ORIGINATOR_TAB` (`background.ts`) | the GM handlers that reply when the calling tab can't be identified |
 | `NOTIFICATIONS_UNAVAILABLE` (`gm-notification.ts`) | both guards on `chrome.notifications` |
 | `LOCATION_SHAPES` (`file-locations.ts`) | the Add-field and preview validators' description of a valid location |
@@ -403,9 +403,8 @@ Sharper wording makes a wrong attribution worse, so a message that
 names a culprit has to be reachable only when that culprit is real:
 
 - `decideConnect` answers `invalid` for a URL that wouldn't parse,
-  apart from `deny`. The header refused nothing there, so only `deny`
-  goes through `connectBlockedMessage`. Otherwise a script with
-  `@connect *` would be told its own rules blocked a malformed URL.
+  apart from `unsupported` for a kind of URL we don't request. Neither
+  message mentions the `@connect` rules, which refused nothing.
 - A host the user denied says so (`connectDeniedMessage`), not that
   the rules blocked it: the rules asked, and the user answered.
 - `loadConnectPolicy` splits "this script is gone" (a race the user

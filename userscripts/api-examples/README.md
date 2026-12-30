@@ -226,7 +226,7 @@ All the example userscripts, by directory.
 | [SourceMonkey example: use-strict: top-level 'use strict' in the page world](use-strict/strict-page.user.js) | Reports whether a 'use strict' at the very top of the script puts it in strict mode. |
 | [SourceMonkey example: window-close-focus: window.close / window.focus](window-close-focus/window-close-focus.user.js) | Close the current tab and raise the browser window through the manager's window.* grants. |
 | [SourceMonkey example: window-onurlchange: window.onurlchange](window-onurlchange/window-onurlchange.user.js) | Watch SPA navigations (pushState / replaceState / hash / back) through the urlchange event. |
-| [SourceMonkey example: xmlhttp-connect: GM_xmlhttpRequest with @connect *](xmlhttp-connect/connect-any.user.js) | Declares @connect *, so requests to any site go without asking. |
+| [SourceMonkey example: xmlhttp-connect: GM_xmlhttpRequest with @connect *](xmlhttp-connect/connect-any.user.js) | Declares @connect *, which SourceMonkey ignores, so requests to other sites ask first. |
 | [SourceMonkey example: xmlhttp-connect: GM_xmlhttpRequest with @connect example.com](xmlhttp-connect/connect-example-com.user.js) | Declares @connect example.com, so requests there go without asking, and SourceMonkey asks before the others. |
 | [SourceMonkey example: xmlhttp-connect: GM_xmlhttpRequest with no @connect lines](xmlhttp-connect/connect-none.user.js) | Declares no @connect lines, so SourceMonkey asks before each request to another site. |
 

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name        SourceMonkey example: xmlhttp-connect: GM_xmlhttpRequest with @connect *
 // @namespace   https://github.com/jshute96/SourceMonkey
-// @version     2.0.5
-// @description Declares @connect *, so requests to any site go without asking.
+// @version     2.0.6
+// @description Declares @connect *, which SourceMonkey ignores, so requests to other sites ask first.
 // @icon        https://jshute96.github.io/SourceMonkey/src/icons/icon-48.png
 // @match       https://jshute96.github.io/SourceMonkey/userscripts/api-examples/xmlhttp-connect/xmlhttp-connect.html
 // @match       *://*/*xmlhttp-connect/xmlhttp-connect.html
@@ -12,8 +12,8 @@
 // @connect     *
 // ==/UserScript==
 
-// Shows the `@connect *` wildcard: every site is covered, so no
-// request asks first.
+// Shows the `@connect *` wildcard: SourceMonkey ignores it, so a
+// request to any other site asks first.
 //
 // Adds a row of buttons to xmlhttp-connect.html, one per target
 // site, and logs each request's outcome there.

@@ -243,10 +243,10 @@ details live in the topic-specific docs linked below.
   short-lived `declarativeNetRequest` session rule around the fetch.
   See [xhr-header-surgery.md](xhr-header-surgery.md).
 - **@connect URL gating** (`src/gm-connect.ts`) — parses `@connect`
-  lines into rules (`*`, `self`, host-and-subdomains), resolves `self`
+  lines into rules (`self`, host-and-subdomains; `*` is ignored), resolves `self`
   against the script's `@match`/`@include` hosts and the page, and
-  gates `GM_xmlhttpRequest` URLs before fetch. The page's own origin is
-  always allowed.
+  gates `GM_xmlhttpRequest` URLs before fetch. The page's own origin and
+  `data:` URLs are always allowed.
 - **Connection prompt** (`src/extension/connect-prompt.ts`,
   `connect-grants.ts`, `connect-prompt.html`) — asks the user, in a
   popup window, about a host no rule covers, and keeps the answer per

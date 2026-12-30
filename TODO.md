@@ -995,8 +995,9 @@ Adding any of these is a catalog entry + a body — nothing structural.
   - A global strictness setting (ask / allow / deny undeclared hosts),
     with care: TM's per-request prompting is a known annoyance.
 - **Several prompts at once.** A script that reaches several new hosts
-  together opens a window per host. One window listing them would be
-  kinder.
+  together opens a window per host, and requests past the third fail
+  until the user answers. One window listing them would be kinder,
+  above all for scripts written for `@connect *`.
 - **An answer covers one exact host.** "Allow cdn.example.com" doesn't
   cover `img.cdn.example.com`. Consider offering the parent domain.
 - **`self` subdomain handling.** TM/VM treat `self` as "the
@@ -1028,12 +1029,6 @@ Adding any of these is a catalog entry + a body — nothing structural.
   `*.example.com:8443` treats the port as part of the host string,
   so the wildcard branch's `endsWith` check never finds the port.
   Same root cause as the bare-host port issue above.
-- **`@connect *` install-time warning.** A wildcard `@connect`
-  effectively asks for cross-origin fetch reach against any host.
-  TM prompts the user at request time; VM doesn't enforce `@connect`
-  at all, it just lists the declared hosts on its install-confirm
-  page. Surface a "this script wants to talk to any host" signal in
-  the collections-page row at install / refresh time.
 
 ## Development harness
 
@@ -1212,9 +1207,10 @@ Known limits:
   - In headless Chrome without that, a picker never returns.
   - In a visible browser, Chrome should show its real picker (not
     tried), but catching file choosers takes that away.
-- **Under Tampermonkey**, a request to a site the script's `@connect`
-  lines don't name opens TM's own page, which sm-dev doesn't see. With
-  no answer, TM refuses the request after about 20 seconds.
+- **Under Tampermonkey**, a request to an undeclared site opens TM's
+  own page if the script has no `@connect` or includes `@connect *`,
+  and sm-dev doesn't see that page. With no answer, TM refuses the
+  request after about 20 seconds.
 - **A file chooser in a cross-site iframe** isn't caught. That iframe
   is a target of its own, which the tab's session doesn't reach.
 

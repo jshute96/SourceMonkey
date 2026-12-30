@@ -53,8 +53,8 @@ test('parseConnectRules: parses every @connect from header, drops empties', () =
   assert.equal(rules[2].kind, 'subdomain');
 });
 
-test('hostMatchesRule: wildcard matches anything', () => {
-  assert.equal(hostMatchesRule('foo.com', { kind: 'wildcard' }, new Set()), true);
+test('hostMatchesRule: wildcard matches nothing', () => {
+  assert.equal(hostMatchesRule('foo.com', { kind: 'wildcard' }, new Set()), false);
 });
 
 test('hostMatchesRule: self matches the script\'s own hosts only', () => {
@@ -129,9 +129,15 @@ test('decideConnect: no @connect asks about any http(s) host', () => {
   assert.deepEqual(decideConnect('http://API.Example.com:8080/x', [], new Set()), ask('api.example.com'));
 });
 
-test('decideConnect: wildcard allows any host, and host-less URLs like data:', () => {
-  assert.deepEqual(decideConnect('https://anything.com/x', [{ kind: 'wildcard' }], new Set()), ALLOW);
-  assert.deepEqual(decideConnect('data:text/plain,hi', [{ kind: 'wildcard' }], new Set()), ALLOW);
+test('decideConnect: wildcard is ignored, and the rules beside it still apply', () => {
+  const rules = [{ kind: 'wildcard' }, { kind: 'host', host: 'example.com' }];
+  assert.deepEqual(decideConnect('https://anything.com/x', rules, new Set()), ask('anything.com'));
+  assert.deepEqual(decideConnect('https://example.com/x', rules, new Set()), ALLOW);
+});
+
+test('decideConnect: a data: URL is allowed whatever the rules', () => {
+  assert.deepEqual(decideConnect('data:text/plain,hi', [], new Set()), ALLOW);
+  assert.deepEqual(decideConnect('DATA:text/plain,hi', [{ kind: 'host', host: 'example.com' }], new Set()), ALLOW);
 });
 
 test('decideConnect: bare host matches it and its subdomains, and asks about others', () => {
@@ -147,12 +153,6 @@ test('decideConnect: an unparseable URL is invalid, not a denial', () => {
   assert.match(r.reason, /not a valid URL/);
 });
 
-test('decideConnect: a host-less URL is denied without a wildcard', () => {
-  const r = decideConnect('data:text/plain,hi', [{ kind: 'host', host: 'example.com' }], new Set());
-  assert.equal(r.verdict, 'deny');
-  assert.equal(r.reason, 'A data: URL has no host to allow, so only @connect * covers it.');
-});
-
 test('decideConnect: a file: URL is refused whatever the rules', () => {
   const refused = { verdict: 'local-file' };
   const wildcard = [{ kind: 'wildcard' }];
@@ -166,10 +166,12 @@ test('decideConnect: a file: URL is refused whatever the rules', () => {
   assert.deepEqual(decideConnect('file:///home/me/secret.txt', wildcard, new Set(), 'file://'), refused);
 });
 
-test('decideConnect: a non-http(s) URL with a host is denied, not asked about', () => {
-  const r = decideConnect('ws://example.com/socket', [], new Set());
-  assert.equal(r.verdict, 'deny');
-  assert.equal(r.reason, 'Only http(s) sites can be allowed, so only @connect * covers a ws: URL.');
+test('decideConnect: another kind of URL is unsupported, whatever the rules', () => {
+  const rules = [{ kind: 'wildcard' }, { kind: 'host', host: 'example.com' }];
+  assert.deepEqual(decideConnect('ws://example.com/socket', rules, new Set()), { verdict: 'unsupported', scheme: 'ws:' });
+  assert.deepEqual(
+    decideConnect('blob:https://example.com/123', rules, new Set(), 'https://example.com'),
+    { verdict: 'unsupported', scheme: 'blob:' });
 });
 
 test('decideConnect: self covers the script\'s own hosts and the page\'s host', () => {

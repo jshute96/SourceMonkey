@@ -600,17 +600,14 @@ re-check say the same thing:
 - `connectCanceledMessage`: the user canceled (or closed) the prompt.
 - `connectUnansweredMessage`: the prompt had no answer in time.
 - `connectPromptFailedMessage`: the prompt couldn't be opened.
-- `connectBlockedMessage`: the header can't cover it, only for a URL
-  with no host (`data:`) or not http(s) (`ws:`), under rules other than
-  `@connect *`.
-- `localFileRefusedMessage`: a `file:` URL. It doesn't mention the
-  rules, since none would allow it.
+- `unsupportedUrlMessage`: a kind of URL we don't request (`ws:`,
+  `blob:`).
+- `localFileRefusedMessage`: a `file:` URL.
 
-Two near neighbors deliberately name no rule, because the script's
-header isn't what refused the call:
+None of them blames the `@connect` rules, which never refuse a request
+themselves. Two other failures have messages of their own:
 
-- A URL that won't parse. The request fails for a script with
-  `@connect *` too.
+- A URL that won't parse.
 - A failure to evaluate the rules at all, which carries `Internal
   error:`.
 

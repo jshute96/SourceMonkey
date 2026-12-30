@@ -1,8 +1,9 @@
 // `@connect` URL gating for `GM_xmlhttpRequest`.
 //
 // @connect grammar (following Tampermonkey's docs):
-//   - `*` — wildcard, allow any host. Not local files: no rule covers
-//     a `file:` URL.
+//   - `*` — ignored: it covers no host, so the extension asks about
+//     each one. Reach to every site comes from the user ("Allow all
+//     sites"), not from a line an update could add.
 //   - `self` — allow same-origin requests (matched against the
 //     script's @match / @include hosts).
 //   - `example.com` — that host OR any subdomain of it
@@ -19,9 +20,9 @@
 // any of them.
 //
 // A host no rule covers isn't refused outright: the extension asks the
-// user, as Tampermonkey does, and remembers the answer per script (see
-// `decideConnect` and docs/connect-permissions.md). Violentmonkey doesn't enforce
-// @connect at all.
+// user, and remembers the answer per script (see `decideConnect` and
+// docs/connect-permissions.md). Violentmonkey doesn't enforce @connect
+// at all.
 
 import { getValues, type ParsedHeader } from './userscript-header.js';
 
@@ -44,6 +45,7 @@ export interface ConnectRule {
   // `host` is a bare host (`example.com`) and `subdomain` a
   // `*.example.com` form. Both match the host and its subdomains,
   // except that a bare IP or single-label `host` matches only exactly.
+  // `wildcard` (`*`) matches nothing: see the top of this file.
   kind: 'wildcard' | 'self' | 'host' | 'subdomain';
   // For `host` and `subdomain`, the host (lowercased). Missing
   // otherwise.
@@ -97,7 +99,7 @@ export function hostMatchesRule(
   const h = host.toLowerCase();
   switch (rule.kind) {
     case 'wildcard':
-      return true;
+      return false;
     case 'self':
       // TM/VM both treat `self` as "the script's own origins or
       // their subdomains". We're conservative: exact match only.
@@ -128,12 +130,20 @@ function isExactOnlyHost(host: string): boolean {
   return /^[\d.]+$/.test(host) || host.includes(':') || !host.includes('.');
 }
 
-// True when the header has no usable `@connect` rule, so all its
-// `GM_xmlhttpRequest` calls to other sites need the user's say-so. The
-// same parse enforcement uses, so a header whose `@connect` lines are
-// all malformed counts.
-export function hasNoConnectRules(header: ParsedHeader): boolean {
-  return parseConnectRules(header).length === 0;
+// True for the `*` value, which declares every site and grants none.
+export function isConnectAll(raw: string): boolean {
+  return parseConnectEntry(raw)?.kind === 'wildcard';
+}
+
+// Why all of a header's `GM_xmlhttpRequest` calls to other sites need
+// the user's say-so: it has no usable `@connect` rule (`none`), or only
+// `@connect *`, which is ignored (`only-all`). Null when a rule covers
+// some host. The same parse enforcement uses, so a header whose
+// `@connect` lines are all malformed is `none`.
+export function missingConnectRules(header: ParsedHeader): 'none' | 'only-all' | null {
+  const rules = parseConnectRules(header);
+  if (rules.length === 0) return 'none';
+  return rules.every((r) => r.kind === 'wildcard') ? 'only-all' : null;
 }
 
 // Extract the set of "self" hosts from a script header's match/
@@ -169,18 +179,18 @@ function extractHostFromPattern(pat: string): string | null {
 // What to do with a request to `url`, before any choice the user has
 // made about this script's hosts (those live in the extension, see
 // `connect-grants.ts`):
-//   - `allow`: a `@connect` rule covers the host, or the request goes to
-//     the requesting page's own origin.
+//   - `allow`: a `@connect` rule covers the host, the request goes to
+//     the requesting page's own origin, or it is a `data:` URL, which
+//     holds its own content and contacts no site.
 //   - `ask`: an http(s) host nothing covers. The caller looks up the
 //     user's earlier answer for it, or asks.
-//   - `deny`: a URL with no host to ask about (`data:`), or not http(s)
-//     (`ws:`, `ftp:`), which only `@connect *` covers.
+//   - `unsupported`: any other kind of URL (`ws:`, `ftp:`, `blob:`),
+//     refused whatever the rules say.
 //   - `local-file`: a `file:` URL, refused whatever the rules say. With
-//     file access on, the extension can read the whole disk, and authors
-//     write `@connect *` to mean any website. See "Local files" in
-//     docs/connect-permissions.md, which also compares TM and VM.
-//   - `invalid`: the URL didn't parse. Not a denial: no rule was even
-//     consulted, so `connectBlockedMessage` must not blame the rules.
+//     file access on, the extension can read the whole disk. See "Local
+//     files" in docs/connect-permissions.md, which also compares TM and
+//     VM.
+//   - `invalid`: the URL didn't parse.
 //
 // The page's own origin is allowed whatever the rules say, as
 // Tampermonkey 4 does: the page could already `fetch` it, so refusing
@@ -193,7 +203,7 @@ function extractHostFromPattern(pat: string): string | null {
 export type ConnectDecision =
   | { verdict: 'allow' }
   | { verdict: 'ask'; host: string }
-  | { verdict: 'deny'; reason: string }
+  | { verdict: 'unsupported'; scheme: string }
   | { verdict: 'local-file' }
   | { verdict: 'invalid'; reason: string };
 
@@ -209,27 +219,21 @@ export function decideConnect(
   } catch {
     return { verdict: 'invalid', reason: `${url} is not a valid URL` };
   }
-  // Before the rules, so neither `*` nor a host rule (`file://server/x`
-  // has a host) can cover it.
+  // The kind of URL comes before the rules, so a host rule can't cover
+  // `file://server/x` or `ws://example.com/`, which have hosts.
   if (parsed.protocol === 'file:') return { verdict: 'local-file' };
-  const web = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  if (parsed.protocol === 'data:') return { verdict: 'allow' };
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { verdict: 'unsupported', scheme: parsed.protocol };
+  }
   const page = webOrigin(pageOrigin);
-  if (web && page && parsed.origin === page.origin) return { verdict: 'allow' };
+  if (page && parsed.origin === page.origin) return { verdict: 'allow' };
   const host = parsed.hostname.toLowerCase();
   const selfs = page ? new Set([...selfHosts, page.hostname]) : selfHosts;
   for (const rule of rules) {
-    // A host-less URL (`data:`) has nothing for a host rule to match,
-    // but `*` covers it.
-    if (!host && rule.kind !== 'wildcard') continue;
     if (hostMatchesRule(host, rule, selfs)) return { verdict: 'allow' };
   }
-  if (web && host) return { verdict: 'ask', host };
-  return {
-    verdict: 'deny',
-    reason: host
-      ? `Only http(s) sites can be allowed, so only @connect * covers a ${parsed.protocol} URL.`
-      : `A ${parsed.protocol} URL has no host to allow, so only @connect * covers it.`,
-  };
+  return { verdict: 'ask', host };
 }
 
 // The page's origin when it is an http(s) one, else null.
@@ -302,15 +306,11 @@ export function unreachableMessage(host: string): string {
   );
 }
 
-// The one phrasing for a request the script's own header forbids: it
-// names whose rules blocked the call rather than a "policy" object the
-// reader can't see. `reason` is a sentence of its own.
-//
-// Only for a real denial. A URL we couldn't parse, or a failure to
-// *evaluate* the rules, is not the header's doing and goes through
-// `gmXhrError` directly.
-export function connectBlockedMessage(reason: string): string {
-  return gmXhrError(`This script's @connect rules don't allow this request. ${reason}`);
+// The one phrasing for a URL of a kind we don't request (`ws:`).
+// Doesn't mention the `@connect` rules, since no rule would allow it.
+// `scheme` includes its colon.
+export function unsupportedUrlMessage(scheme: string): string {
+  return gmXhrError(`Requests to ${scheme} URLs are not supported. Use an http:, https: or data: URL.`);
 }
 
 // The one phrasing for a request to a `file:` URL. Doesn't mention the
@@ -325,7 +325,7 @@ export function localFileRefusedMessage(): string {
 export function connectDeniedMessage(host: string): string {
   return gmXhrError(
     `Connecting to ${host} was denied for this script. `
-    + 'Manage permissions on the script\'s page in SourceMonkey.',
+    + 'Manage connect permissions on the script\'s page in SourceMonkey.',
   );
 }
 

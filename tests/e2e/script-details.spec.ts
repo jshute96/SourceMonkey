@@ -85,14 +85,15 @@ test.describe('userscript viewer details panel', () => {
     const row = page.locator('#header-summary dt', { hasText: 'Network access' })
       .locator('+ dd');
     await expect(row.locator('li')).toHaveText([
-      'api.example.org', '*.cdn.example.net', 'self', 'All sites', 'foo*.com',
+      'api.example.org', '*.cdn.example.net', 'self', 'All sites:Ignored', 'foo*.com',
     ]);
     await expect(row.locator('li b')).toHaveText('All sites');
-    await expect(row.locator('li b')).toHaveAttribute('title', 'The script can access any site and act as you.');
+    await expect(row.locator('.connect-answer')).toHaveAttribute('title',
+      'SourceMonkey ignores `@connect *` and asks before each new site instead. You can allow all sites from that prompt.');
     // No prompt answers yet, so only the declared list has a heading.
     await expect(row.locator('.list-heading')).toHaveText(['Declared in @connect:']);
     // Each host links to its site, like a Match pattern, with an icon
-    // beside it. `*` reads "All sites", with no icon. The rest name no
+    // beside it. `*` reads "All sites: Ignored", with no icon. The rest name no
     // single site, so they stay plain text, and the globe's tooltip says
     // what `self` covers.
     await expect(row.locator('.pattern-icon')).toHaveCount(4);

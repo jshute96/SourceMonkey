@@ -270,7 +270,7 @@ test('extractStartupLogs notes when GM_xmlhttpRequest is granted with no @connec
   assert.equal(
     noConnectInfo('GM_xmlhttpRequest'),
     'This script has no @connect lines, so SourceMonkey asks before its GM_xmlhttpRequest requests reach another site. '
-      + 'Add @connect for each host it contacts, or @connect * to allow any host.',
+      + 'Add @connect for each host it contacts.',
   );
 });
 
@@ -287,6 +287,24 @@ test('extractStartupLogs notes when no @connect line is usable', () => {
   assert.deepEqual(extractStartupLogs(header, 'x.user.js').map((l) => l.message), [
     noConnectInfo('GM_xmlhttpRequest'),
   ]);
+});
+
+test('extractStartupLogs notes when @connect * is the only @connect', () => {
+  const header = (...connect) => parseHeader(`// ==UserScript==
+// @name X
+// @match https://e/*
+// @grant GM_xmlhttpRequest
+${connect.map((c) => `// @connect ${c}`).join('\n')}
+// ==/UserScript==
+`);
+  assert.deepEqual(extractStartupLogs(header('*'), 'x.user.js'), [{
+    level: 'info',
+    message: 'SourceMonkey ignores @connect * and asks before this script\'s GM_xmlhttpRequest requests reach another site. '
+      + 'Add @connect for each host it contacts.',
+    location: { file: 'x.user.js', line: 5 },
+  }]);
+  // A host beside it covers something, so there's no note.
+  assert.deepEqual(extractStartupLogs(header('*', 'example.com'), 'x.user.js'), []);
 });
 
 test('extractStartupLogs says nothing about @connect when it is declared or not needed', () => {

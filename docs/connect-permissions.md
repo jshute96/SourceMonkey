@@ -22,23 +22,44 @@ A request goes ahead when:
 
 - a `@connect` rule in the script's header covers its host (grammar
   below), or
-- it goes to the requesting page's own origin, whatever the rules say.
+- it goes to the requesting page's own origin, whatever the rules say,
+  or
+- it is a `data:` URL, which holds its own content and contacts no
+  site.
 
 Any other http(s) host gets the **connection prompt**: the user is
 asked, and the answer is kept for the script (or not, for the one-time
-choices). A URL with no host (`data:`), or one that isn't http(s)
-(`ws:`), is refused unless `@connect *` covers it. A `file:` URL is
-always refused (see [Local files](#local-files)).
+choices). Any other kind of URL (`ws:`, `blob:`) is refused, and so is
+a `file:` URL (see [Local files](#local-files)).
+
+## `@connect *` is ignored
+
+- `*` covers no host. A script that declares it gets the prompt for
+  each site its other `@connect` lines don't cover.
+- Honoring it would give a script every site the user is signed in to,
+  and an update could add it with nobody noticing.
+- **Allow all sites** in the prompt gives the same reach (close to
+  what VM allows every script), but only the user can choose it.
+- The script's page shows the line as `All sites: Ignored`, or
+  `All sites: Allowed` with a Reset button after that answer.
+- An update that adds a specific host is still accepted silently (see
+  [Known limitations](#known-limitations)).
 
 ## Compared with the reference managers
 
-- TM also prompts for a host the script didn't declare, and since TM
-  4.0 the page's own origin needs no `@connect`.
+- TM, in its default mode, prompts for an undeclared host only when
+  the script has no `@connect` or includes `*`. With only specific
+  hosts declared, it refuses other hosts without asking. SourceMonkey
+  asks in both cases.
+- TM doesn't treat `*` as a grant either. It adds an "Always allow all
+  domains" button to the prompt.
+- TM allows `data:` URLs without checking, and since TM 4.0 the page's
+  own origin needs no `@connect`.
 - VM doesn't enforce `@connect` at all. Its install-confirm page lists
   the declared hosts, and nothing checks them at request time.
-- A script that grants `GM_xmlhttpRequest` with no `@connect` gets a
-  parse-time info note (`extractStartupLogs` in `script-build.ts`),
-  saying SourceMonkey will ask.
+- A script that grants `GM_xmlhttpRequest` with no `@connect`, or only
+  `@connect *`, gets a parse-time info note (`extractStartupLogs` in
+  `script-build.ts`), saying SourceMonkey will ask.
 
 ## Local files
 
@@ -46,8 +67,6 @@ A request to a `file:` URL is refused whatever the rules say.
 
 - SourceMonkey needs Chrome's "Allow access to file URLs" to load local
   scripts, so for many users a request could read any file on disk.
-- Authors write `@connect *` to mean any website, and the same rule
-  would let the script send what it read anywhere.
 - VM refuses these by default too. So does TM, except for files the
   script lists in its own `@require` or `@resource`.
   - SourceMonkey has no such exception, since the script can read a
@@ -130,8 +149,8 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
     each page the script runs on (keyed by the page's document), so a
     retrying script doesn't fill the log.
 - The script's page lists the answers under Network access (as
-  `Undeclared in @connect:`), each with
-  a Reset button that clears it (see
+  `Undeclared in @connect:`, except Allow all sites for a script that
+  declares `*`), each with a Reset button that clears it (see
   [script-viewer.md](script-viewer.md)).
 - sm-dev shows each prompt as a dialog and answers it with `dialog`
   commands (see [sm-dev-dialogs.md](sm-dev-dialogs.md)).
@@ -140,7 +159,7 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
 
 Grammar (lower-case before matching):
 
-- `*` — wildcard, allow any host (but not `file:` URLs).
+- `*` — [ignored](#connect--is-ignored): it matches no host.
 - `self` — allow the script's own `@match`/`@include` hosts (and
   `*.host` subdomains in those globs contribute `host`).
 - `example.com` — that host **and** any subdomain, as TM documents
@@ -159,7 +178,7 @@ Grammar (lower-case before matching):
 
 - In `handleXhrStart`, before `fetch`. The SW reads the script's
   stored header once (`loadConnectPolicy`), and `decideConnect`
-  answers `allow`, `ask`, `deny`, `local-file` or `invalid` for a
+  answers `allow`, `ask`, `unsupported`, `local-file` or `invalid` for a
   URL. An `ask` goes to the user's standing answer or the prompt.
 - A refused request ships an `error` event back to the page, so the
   userscript's `onerror` catches it.

@@ -24,9 +24,15 @@ page-context `fetch`, and then every API call from the script returned
 ## `@connect`
 
 List each host the script requests from with `@connect`. A request to
-an unlisted host waits on the manager's permission prompt (see
+an unlisted host waits on SourceMonkey's permission prompt (see
 "Permission prompts" in `SourceMonkey-dev`), and a person may deny it.
 Handle the denial: log it, and say on the page what didn't load.
+
+- Tampermonkey refuses an unlisted host without asking when the script
+  lists only specific hosts.
+- `@connect *` doesn't avoid the prompt in either one. Use it only when
+  the hosts can't be known ahead, such as sites the person enters, and
+  list the known ones beside it.
 
 A redirect to another host is checked too, so list the host a request
 ends up at as well as the one it starts from.

@@ -151,7 +151,7 @@ function logStandingDenial(info: ConnectRequestInfo): void {
     source: 'gm-xhr',
     tabId: info.tabId,
     message: `Blocked a request to ${info.host}, which was denied for this script. `
-      + "Manage permissions on the script's page. Later requests to it from the same page are blocked without a log entry.",
+      + "Manage connect permissions on the script's page. Later requests to it from the same page are blocked without a log entry.",
   }).catch(() => undefined);
 }
 
@@ -258,11 +258,11 @@ export async function answerConnect(
       tabId: settled.tabId, host: settled.host, answer: choice,
     });
   }
-  const where = how === 'sm-dev' ? ' from sm-dev' : '';
+  const where = how === 'sm-dev' ? ' (answered from sm-dev)' : '';
   const message = choice === 'allow-all' ? `Allowed this script to connect to all sites${where}`
     : choice === 'allow' ? `Allowed this script to connect to ${host}${where}`
       : choice === 'once' ? `Allowed this script to connect to ${host} once${where}. The requests waiting on the permission prompt were sent, and the next one asks again.`
-        : choice === 'deny' ? `Denied this script connecting to ${host}${where}. Manage permissions on the script's page.`
+        : choice === 'deny' ? `Blocked this script from connecting to ${host}${where}. Manage connect permissions on the script's page.`
           : how === 'closed' ? `The permission prompt about connecting to ${host} was closed, which cancels it. The requests waiting on it were blocked, and the next one asks again.`
             : `Canceled the permission prompt about connecting to ${host}${where}. The requests waiting on it were blocked, and the next one asks again.`;
   await appendScriptLog(scriptId, {

@@ -293,7 +293,8 @@ two worlds.
 
 **Examples:** [`@connect`](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/xmlhttp-connect/xmlhttp-connect.html), [Dialog boxes](https://jshute96.github.io/SourceMonkey/userscripts/api-examples/dialogs/dialogs.html).
 
-- `*`: any host.
+- `*`: ignored. SourceMonkey asks before each new site instead, and
+  you can choose **Allow all sites** in that prompt.
 - `self`: the hosts in the script's own `@match` and `@include`
   patterns, and the page's host.
   - It matches those hosts exactly, not their subdomains.
@@ -311,15 +312,14 @@ How requests are checked:
   - SourceMonkey remembers **Allow**, **Allow all sites** and **Deny**
     for that script. **Allow once** and **Cancel** apply only to the
     requests waiting.
-- A request to a local file (a `file:` URL) is always refused, even
-  with `@connect *`.
-- A request to another kind of URL is refused, unless the script has
-  `@connect *`.
+- A `data:` URL never needs `@connect`, since it contacts no site.
+- A request to a local file (a `file:` URL) or any other kind of URL
+  is always refused.
 - `@connect` doesn't apply to `GM_download`, which can reach any host.
   See [supported-GM-APIs.md](supported-GM-APIs.md#connect-does-not-gate-downloads).
-- A script that grants `GM_xmlhttpRequest` but has no `@connect` gets
-  a note on its Log tab, since its requests to other sites will open
-  the prompt.
+- A script that grants `GM_xmlhttpRequest` but has no `@connect`, or
+  only `@connect *`, gets a note on its Log tab, since its requests to
+  other sites will open the prompt.
 
 See [connect-permissions.md](../connect-permissions.md) for details.
 
@@ -327,8 +327,10 @@ See [connect-permissions.md](../connect-permissions.md) for details.
 
 - In TM and VM, `@connect self` also allows subdomains of the script's
   `@match` and `@include` hosts and the page's host.
-- Like SourceMonkey, TM asks in a prompt for a host `@connect` doesn't
-  list, and doesn't check `@connect` for `GM_download`.
+- TM asks in a prompt for a host `@connect` doesn't list only if the
+  script has no `@connect` or includes `@connect *`. Otherwise, it
+  refuses the request without asking.
+- TM doesn't check `@connect` for `GM_download` either.
 - VM doesn't enforce `@connect` at all.
 
 ---

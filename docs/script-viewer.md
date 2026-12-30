@@ -417,8 +417,11 @@ Both name the script the same way, pivoted for where they're read.
        - Rendered like Match: always bullets, each value with its
          site's icon and a link to it (`connectLinkUrl`, see Link
          rendering).
-       - `*` shows as **All sites**, like the prompt answer, with no
-         icon.
+       - `*` shows as `**All sites**: Ignored`, with no icon, since it
+         grants nothing (see
+         [connect-permissions.md](connect-permissions.md#connect--is-ignored)).
+         After an "Allow all sites" answer it shows that answer
+         instead, with its Reset button.
        - `self` and other values that name no single site stay plain
          text beside the globe. For `self` its tooltip says what it
          covers.
@@ -427,7 +430,8 @@ Both name the script the same way, pivoted for where they're read.
          values, `Undeclared in @connect:` for the prompt answers.
        - The prompt answers (installed scripts only) read
          `<host>: **Allowed**` or `<host>: **Denied**`, with "Allow all sites"
-         shown as `**All sites**: **Allowed**`.
+         shown as `**All sites**: **Allowed**` (here only when the
+         header has no `*`).
        - Each answer's host is linked like a header value. An allowed
          host gets its favicon; a denied one keeps the globe, so
          opening the page never contacts a site the user refused.

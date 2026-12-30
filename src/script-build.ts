@@ -35,7 +35,7 @@ import {
 import { localSearchRoots, localRootsReady, type LocalFileScope, type LocalLookup } from './local-file-overrides.js';
 import { iconDeclFromHeader } from './script-icon.js';
 import { canonicalizeGrant, findApi, resolveGrants } from './gm-api-catalog.js';
-import { hasNoConnectRules } from './gm-connect.js';
+import { missingConnectRules } from './gm-connect.js';
 import { sourceUsesUnsafeWindow } from './unsafe-window-use.js';
 import { resolveWorld } from './script-world.js';
 import {
@@ -312,13 +312,15 @@ function isolatingHeader(header: ParsedHeader): string | undefined {
 }
 
 // Said when a script grants an API that `@connect` gates (today only
-// `GM_xmlhttpRequest`) but declares no `@connect` line: each other site
-// it contacts needs the user's answer to a prompt (see gm-connect.ts).
-// `grant` is the name as the script wrote it (`GM.xmlHttpRequest` or the
-// legacy form).
-export function noConnectInfo(grant: string): string {
-  return `This script has no @connect lines, so SourceMonkey asks before its ${grant} requests reach another site. `
-    + 'Add @connect for each host it contacts, or @connect * to allow any host.';
+// `GM_xmlhttpRequest`) but declares no `@connect` host, or only
+// `@connect *`, which is ignored: each other site it contacts needs the
+// user's answer to a prompt (see gm-connect.ts). `grant` is the name as
+// the script wrote it (`GM.xmlHttpRequest` or the legacy form).
+export function noConnectInfo(grant: string, missing: 'none' | 'only-all' = 'none'): string {
+  const why = missing === 'only-all'
+    ? `SourceMonkey ignores @connect * and asks before this script's ${grant} requests reach another site. `
+    : `This script has no @connect lines, so SourceMonkey asks before its ${grant} requests reach another site. `;
+  return why + 'Add @connect for each host it contacts.';
 }
 
 // A manual script (`@run-at context-menu`): it matches pages like any
@@ -395,9 +397,10 @@ export function extractStartupLogs(
   if (wantsUnsafeWindow && isolatedBy) {
     logs.push({ level: 'warn', message: isolatedUnsafeWindowWarning(isolatedBy) });
   }
-  // A granted API that needs `@connect`, with none declared. One row
+  // A granted API that needs `@connect`, with no host declared. One row
   // even when both spellings are granted: they are one API.
-  if (hasNoConnectRules(header)) {
+  const missingConnect = missingConnectRules(header);
+  if (missingConnect) {
     const needsConnect = grants
       .map((g) => g.trim())
       .find((g) => {
@@ -406,8 +409,10 @@ export function extractStartupLogs(
           && (findApi(name)?.requires ?? []).includes('connect');
       });
     if (needsConnect) {
-      const log: StartupLog = { level: 'info', message: noConnectInfo(needsConnect) };
-      const line = headerTagLine(header, 'grant', needsConnect);
+      const log: StartupLog = { level: 'info', message: noConnectInfo(needsConnect, missingConnect) };
+      const line = missingConnect === 'only-all'
+        ? headerTagLine(header, 'connect', '*')
+        : headerTagLine(header, 'grant', needsConnect);
       if (line !== undefined) log.location = { file: relativePath, line };
       logs.push(log);
     }

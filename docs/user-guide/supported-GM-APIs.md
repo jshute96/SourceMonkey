@@ -900,17 +900,20 @@ a prompt. The prompt's answers:
 
 Requests to other kinds of URL never open the prompt:
 
-- A local file (a `file:` URL) is always refused, even with
-  `@connect *`. To use a file that comes with the script, list it as a
+- A `data:` URL is always allowed, since it contacts no site.
+- A local file (a `file:` URL) is always refused. To use a file that
+  comes with the script, list it as a
   [`@resource`](supported-headers.md#resource).
-- Any other kind, such as `data:`, is refused unless the script has
-  `@connect *`.
+- Any other kind, such as `ws:` or `blob:`, is refused.
 
 A refused request calls `onerror`, with an error that explains why.
 
-A script that grants `GM_xmlhttpRequest` but has no `@connect` gets a
-note on its Log tab, since its requests to other sites will open the
-prompt.
+`@connect *` is ignored, so a script that has it still asks about each
+new site.
+
+A script that grants `GM_xmlhttpRequest` but has no `@connect`, or only
+`@connect *`, gets a note on its Log tab, since its requests to other
+sites will open the prompt.
 
 See [connect-permissions.md](../connect-permissions.md) for details.
 
@@ -963,8 +966,8 @@ how SourceMonkey sets these headers, and its limits.
 
 - `@connect <host>` lets the script act as the signed-in user on that
   host, not just read pages from it. Answering the prompt with
-  **Allow** gives the same for that host. `@connect *`, or answering
-  with **Allow all sites**, gives it for every host. The prompt and
+  **Allow** gives the same for that host, and answering with
+  **Allow all sites** gives it for every host. The prompt and
   the **Network access** tooltip on the script's page both explain
   this.
 - A redirect to a host `@connect` doesn't allow still sends that
@@ -1001,8 +1004,10 @@ how SourceMonkey sets these headers, and its limits.
   so a script can't tell a redirect from a network failure there.
 - TM has `cookie`, `fetch`, `proxy`, `cookiePartition`, `user`,
   `password` and `upload`, and VM has `user`, `password` and `upload`.
-- Like SourceMonkey, TM asks in a prompt for a host `@connect`
-  doesn't list. VM doesn't check `@connect` at all.
+- TM asks in a prompt for a host `@connect` doesn't list only if the
+  script has no `@connect` or includes `@connect *`. Otherwise, it
+  refuses the request without asking.
+- VM doesn't check `@connect` at all.
 
 ---
 

@@ -40,6 +40,7 @@ import { standInTag, tagLocalFile } from './file-changes.js';
 import { locationCell, type LocationRow } from './location-cell.js';
 import { PENDING_ONLINE_TOOLTIP, rowTooltip, type DetailsMode } from './details-tooltips.js';
 import { matchTargetInfo, sameDirLinkUrl, type MatchTarget } from '../match-targets.js';
+import { isConnectAll } from '../gm-connect.js';
 import { connectLinkUrl } from '../script-links.js';
 import { renderPatternIconInto } from './site-icon.js';
 import type { StoredCollection } from './script-store.js';
@@ -605,8 +606,14 @@ function addConnect(dl: HTMLDListElement, values: string[], answers?: ConnectAns
   // since it is a category rather than a host.
   type Answer = { host: string | null; allowed: boolean; reset: () => void };
   const items: Answer[] = [];
+  const allSites: Answer | undefined = answers?.grants.allHosts
+    ? { host: null, allowed: true, reset: () => answers.revoke(null) }
+    : undefined;
+  // `@connect *` grants nothing, but it is the line that asks for all
+  // sites, so an "Allow all sites" answer shows there, not a second time.
+  const declaresAll = values.some(isConnectAll);
   if (answers) {
-    if (answers.grants.allHosts) items.push({ host: null, allowed: true, reset: () => answers.revoke(null) });
+    if (allSites && !declaresAll) items.push(allSites);
     for (const host of answers.grants.hosts) items.push({ host, allowed: true, reset: () => answers.revoke(host) });
     for (const host of answers.grants.denied ?? []) items.push({ host, allowed: false, reset: () => answers.forgetDenied(host) });
   }
@@ -614,6 +621,8 @@ function addConnect(dl: HTMLDListElement, values: string[], answers?: ConnectAns
   // Two lists, each under a heading and present only when non-empty:
   // what the header declares, then what the user answered at the
   // prompt (which only asks about hosts `@connect` doesn't cover).
+  // `@connect *` covers none, so answers about single hosts are listed
+  // as undeclared even beside it.
   const cell = document.createElement('div');
   const addGroup = <T>(heading: string, list: readonly T[], make: (v: T) => Node): void => {
     if (list.length === 0) return;
@@ -622,13 +631,7 @@ function addConnect(dl: HTMLDListElement, values: string[], answers?: ConnectAns
     h.textContent = heading;
     cell.append(h, bulletList(list, make));
   };
-  addGroup('Declared in @connect:', values, (v) => {
-    if (v.trim() !== '*') return connectValueNode(v);
-    // Worded like the "All sites" prompt answer below, rather than a
-    // bare `*` beside a globe.
-    return allSitesNode();
-  });
-  addGroup('Undeclared in @connect:', items, (item) => {
+  const answerNode = (item: Answer): Node => {
     const span = document.createElement('span');
     span.className = 'connect-answer';
     // One element for the label and its colon: the span is a flex row,
@@ -656,12 +659,32 @@ function addConnect(dl: HTMLDListElement, values: string[], answers?: ConnectAns
     });
     span.append(verdict, btn);
     return span;
+  };
+  addGroup('Declared in @connect:', values, (v) => {
+    if (!isConnectAll(v)) return connectValueNode(v);
+    return allSites ? answerNode(allSites) : ignoredAllSitesNode();
   });
+  addGroup('Undeclared in @connect:', items, answerNode);
   appendRow(dl, 'Network access', cell);
 }
 
-// The bold "All sites" both lists use: for `@connect *`, and for the
-// "Allow all sites" prompt answer.
+// A `@connect *` line the user hasn't answered with "Allow all sites".
+function ignoredAllSitesNode(): HTMLElement {
+  const span = document.createElement('span');
+  span.className = 'connect-answer';
+  const all = document.createElement('b');
+  all.textContent = 'All sites';
+  const label = document.createElement('span');
+  label.append(all, ':');
+  const verdict = document.createElement('span');
+  verdict.textContent = 'Ignored';
+  span.append(label, verdict);
+  span.title = 'SourceMonkey ignores `@connect *` and asks before each new site instead. '
+    + 'You can allow all sites from that prompt.';
+  return span;
+}
+
+// The bold "All sites" of an "Allow all sites" prompt answer.
 function allSitesNode(): HTMLElement {
   const all = document.createElement('b');
   all.textContent = 'All sites';
