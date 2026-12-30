@@ -52,7 +52,7 @@
       </thead>
       <tbody>
         <tr>
-          <td><a href="connect-none.user.js">connect-none</a></td><td>No <code>@connect</code></td>
+          <td><a href="connect-any.user.js">connect-any</a></td><td><code>@connect *</code></td>
           <td>Sent</td><td class="asks">Asks</td><td class="asks">Asks</td><td class="asks">Asks</td>
         </tr>
         <tr>
@@ -60,7 +60,7 @@
           <td>Sent</td><td>Sent</td><td class="asks">Asks</td><td class="asks">Asks</td>
         </tr>
         <tr>
-          <td><a href="connect-any.user.js">connect-any</a></td><td><code>@connect *</code></td>
+          <td><a href="connect-none.user.js">connect-none</a></td><td>No <code>@connect</code></td>
           <td>Sent</td><td class="asks">Asks</td><td class="asks">Asks</td><td class="asks">Asks</td>
         </tr>
       </tbody>
@@ -87,6 +87,20 @@
     <div id="scripts">
       <p id="waiting" class="status">Waiting for userscripts&hellip;</p>
     </div>
+    <script>
+      // Keeps the scripts' sections sorted by name, since the scripts run
+      // in no fixed order. Moving sections calls the observer again, which
+      // stops once they're in order.
+      (function () {
+        var list = document.getElementById('scripts');
+        new MutationObserver(function () {
+          var items = Array.prototype.slice.call(list.querySelectorAll('section'));
+          var sorted = items.slice().sort(function (a, b) { return a.dataset.script.localeCompare(b.dataset.script); });
+          if (sorted.every(function (item, i) { return item === items[i]; })) return;
+          sorted.forEach(function (item) { list.appendChild(item); });
+        }).observe(list, { childList: true });
+      })();
+    </script>
 
     <h2>Log</h2>
     <ul id="log"></ul>
@@ -94,11 +108,11 @@
   <footer>
     <a href="../index.html">&larr; all examples</a>
     &nbsp;|&nbsp;
-    <a href="connect-none.user.js">connect-none.user.js</a>
+    <a href="connect-any.user.js">connect-any.user.js</a>
     &nbsp;|&nbsp;
     <a href="connect-example-com.user.js">connect-example-com.user.js</a>
     &nbsp;|&nbsp;
-    <a href="connect-any.user.js">connect-any.user.js</a>
+    <a href="connect-none.user.js">connect-none.user.js</a>
   </footer>
 </body>
 </html>

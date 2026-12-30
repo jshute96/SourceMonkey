@@ -51,7 +51,15 @@ test.describe('examples / xmlhttp-connect', () => {
     });
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/xmlhttp-connect/xmlhttp-connect.html`);
-    await expect(page.locator('#scripts section')).toHaveCount(3);
+    // Sorted by script, whatever order they ran in.
+    const names = () => page.locator('#scripts section').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.script));
+    const sorted = ['connect-any', 'connect-example-com', 'connect-none'];
+    await expect.poll(names).toEqual(sorted);
+    await page.evaluate(() => {
+      const list = document.getElementById('scripts')!;
+      list.prepend(...[...list.children].reverse());
+    });
+    await expect.poll(names).toEqual(sorted);
 
     // The page's own site needs no @connect.
     await expect(await send(page, 'connect-none', 'self')).toHaveAttribute('data-outcome', 'onload');
