@@ -332,9 +332,11 @@ Both name the script the same way, pivoted for where they're read.
        OUTDATED chip's magenta, the URL with it. A URL serving a whole
        script gets `DIFF`, and a newer one `Install…`, which opens its
        install preview.
-       - **Only for a probe that has something to say** — the one
-         dropped case is a version matching ours whose latest check
-         also succeeded.
+       - **Only for a probe that has something to say.** A probe whose
+         latest check succeeded gets no row when its version matches
+         ours. An update URL gets none when it repeats the version at
+         the download URL (if that check succeeded too), or the version
+         a Refresh would load from the script's URL.
        - **Any probe carrying an error keeps its row**, whatever its
          version says — that row is the failure's only surface anywhere
          in the UI.

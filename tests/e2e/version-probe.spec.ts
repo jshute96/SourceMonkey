@@ -272,6 +272,9 @@ test.describe('update probes', () => {
       const edited = page.locator('.script-table .file-change-chip-modified');
       await expect(edited).toHaveText('refresh pending');
       await expect(outdated).toBeHidden();
+      // It opens the script page, as the OUTDATED chip does.
+      const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
+      await expect(edited).toHaveAttribute('href', `userscript.html?script=${scriptId}`);
       // A Refresh loads the edit, which is still behind the probe.
       await sm.updateCollection(collection!.id, 'manual');
       await page.reload();
@@ -430,8 +433,13 @@ test.describe('update probes', () => {
     await expect(chip).toHaveAttribute('title', new RegExp(
       `^This script's @updateURL has a newer version\\.\\n.*\\n\\nInstalled version: 1\\.0 from ${server.baseUrl}/thing\\.user\\.js\\nUpdate URL version: 2\\.5 at `));
 
-    // And the viewer's details panel carries the comparison.
+    // Clicking the chip opens the script page.
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
+    const [opened] = await Promise.all([extensionContext.waitForEvent('page'), chip.click()]);
+    await expect(opened).toHaveURL(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
+    await opened.close();
+
+    // And the viewer's details panel carries the comparison.
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
     await expect(page.locator('#header-summary')).toContainText('Version at URL');
     await expect(page.locator('#header-summary .version-value.version-newer')).toHaveText('2.5 (Newer)');
@@ -444,7 +452,8 @@ test.describe('update probes', () => {
   }) => {
     const updateUrl = `${server.baseUrl}/thing.meta.js`;
     const downloadUrl = `${server.baseUrl}/new.user.js`;
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    // Different versions, so both URLs get rows.
+    server.setRoute('/thing.meta.js', metaBlock('2.1'));
     server.setRoute('/new.user.js', versionedScript({ version: '2.0', body: "console.log('new');" }));
     server.setRoute('/thing.user.js', versionedScript({ version: '1.0', updateUrl, downloadUrl }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
@@ -465,7 +474,7 @@ test.describe('update probes', () => {
     await expect(dd('Download URL')).toHaveText(downloadUrl);
     // The update URL serves only the metadata block, so there is
     // nothing there to compare or install.
-    await expect(version('Update URL').locator('.version-value')).toHaveText('2.0 (Newer)');
+    await expect(version('Update URL').locator('.version-value')).toHaveText('2.1 (Newer)');
     await expect(version('Update URL').locator('button')).toHaveCount(0);
     // A newer copy there is what OUTDATED means, so its URL is tinted
     // too. Each URL has a copy button.
@@ -490,6 +499,16 @@ test.describe('update probes', () => {
     await expect(preview).toHaveURL(
       `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(downloadUrl)}`);
     await preview.close();
+
+    // Once both URLs have the same version, only the download URL shows.
+    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    await sm.updateCollection(collection!.id, 'manual');
+    await page.reload();
+    await expect(version('Download URL').locator('.version-value')).toHaveText('2.0 (Newer)');
+    await expect(dt('Update URL')).toHaveCount(0);
+    // The OUTDATED chip names the download URL too.
+    await expect(page.locator('#header-summary .filename-cell .file-change-chip-outdated'))
+      .toHaveAttribute('title', new RegExp(`@downloadURL has a newer version[^]*Download URL version: 2\\.0 at ${downloadUrl}`));
     await page.close();
   });
 

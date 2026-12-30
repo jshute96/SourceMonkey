@@ -2261,13 +2261,14 @@ function fillNameCell(
   // the name, painted by `markDiskChanges` once the section is on
   // screen.
   const tag = scriptFileTag(script, collectionPath);
-  if (tag) tagLocalFile(a, tag);
+  if (tag) tagLocalFile(a, { ...tag, modifiedHref: viewerUrl(script.id) });
   nameCell.appendChild(a);
   // A newer copy it hasn't loaded: REFRESH PENDING for one found at an
   // http(s) script's URL (the same chip as a local file's edit), or
-  // OUTDATED for one at an `@updateURL` / `@downloadURL`.
+  // OUTDATED for one at an `@updateURL` / `@downloadURL`. Either links
+  // to the script page, which shows both versions.
   const chip = scriptUpdateChip(script);
-  if (chip) nameCell.appendChild(updateChipElement(chip));
+  if (chip) nameCell.appendChild(updateChipElement(chip, viewerUrl(script.id)));
   // Record what this cell was drawn from, so the next repaint can skip
   // it unless one of those inputs moved.
   nameCellKeys.set(script.id, nameCellKey(script, localFiles));

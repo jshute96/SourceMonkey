@@ -136,6 +136,7 @@ test.describe('automatic updates off', () => {
       await expect(status).toHaveText('OK');
       await expect(chip).toHaveText('refresh pending');
       await expect(chip).toHaveAttribute('title', /^Version 2 is available at the script's URL\./);
+      await expect(chip).toHaveAttribute('href', /^userscript\.html\?script=/);
       await expect(collections.locator('.collection-display-name .file-change-chip-pending'))
         .toHaveAttribute('title', '1 new version found online. Refresh to load.');
       const viewer = await extensionContext.newPage();
@@ -183,6 +184,53 @@ test.describe('automatic updates off', () => {
       for (const p of [page, collections, viewer]) await p.close();
     } finally {
       await settings.close();
+      await server.stop();
+    }
+  });
+
+  test('the update URL is not shown when it repeats the version a Refresh would load', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const server = await UserscriptServer.start();
+    const viewer = await extensionContext.newPage();
+    try {
+      // Installed from its download URL, as Greasy Fork scripts are.
+      const serve = (version: string, updateVersion: string) => {
+        const text = (v: string) => scriptText('https://example.com/*', v).replace('// @run-at', [
+          `// @downloadURL ${server.baseUrl}/live.user.js`,
+          `// @updateURL   ${server.baseUrl}/live.meta.js`,
+          '// @run-at'].join('\n'));
+        server.setRoute('/live.user.js', text(version), { etag: `"${version}"` });
+        server.setRoute('/live.meta.js', text(updateVersion));
+      };
+      serve('1', '1');
+      const added = (await sm.addCollection(`${server.baseUrl}/live.user.js`))!;
+      await sm.setCollectionOptions(added.id, { autoRefresh: false });
+      const row = async () => (await sm.getCollectionWithScripts(added.id))!.scripts[0] as {
+        id: string; pendingUpdate?: { version?: string }; versionProbes?: { version?: string }[];
+      };
+      const id = (await row()).id;
+      const urlVersions = viewer.locator('#header-summary dt', { hasText: 'Version at URL' }).locator('+ dd .version-value');
+      const updateUrl = viewer.locator('#header-summary dt', { hasText: 'Update URL' });
+      const check = async () => {
+        await sm.clearUpdateRateLimit();
+        await sm.updateScript(id, 'opportunistic', 'force');
+      };
+
+      serve('2', '2');
+      await check();
+      await expect.poll(row).toMatchObject({ pendingUpdate: { version: '2' }, versionProbes: [{ version: '2' }] });
+      await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
+      await expect(urlVersions).toHaveText(['2 (Newer)']);
+      await expect(updateUrl).toHaveCount(0);
+
+      // A later version there is worth showing.
+      serve('2', '3');
+      await check();
+      await expect(urlVersions).toHaveText(['2 (Newer)', '3 (Newer)']);
+      await expect(updateUrl).toHaveCount(1);
+    } finally {
+      await viewer.close();
       await server.stop();
     }
   });

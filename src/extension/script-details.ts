@@ -62,7 +62,7 @@ import {
 import { openExtensionTab, wireNamedTabLink } from './page-links.js';
 import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../userscript-header.js';
 import { versionRelation, type VersionRelation } from '../version-compare.js';
-import { probeLabel, type VersionProbe } from '../version-probe.js';
+import { probeLabel, withoutRepeatedUpdateProbe, type VersionProbe } from '../version-probe.js';
 
 // What an install preview calls its download: the line over its
 // details panel here, and its side's Collection value on the compare
@@ -209,7 +209,8 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     }
     beforeVersion = addText(dl, 'Description', getValue(h, 'description')) ?? beforeVersion;
     const version = getValue(h, 'version');
-    const probes = probesWorthShowing(version, model.versionProbes);
+    const probes = probesWorthShowing(version, model.versionProbes,
+      model.pendingVersion?.where === 'online' ? model.pendingVersion.version : undefined);
     // A script with no `@version` normally gets no Version row at all.
     // It gets one reading `<none>` when a probe or a copy a Refresh
     // would load DID find a version: that absence is one half of the
@@ -317,17 +318,22 @@ export const NO_VERSION = '<none>';
 //     broken `@updateURL` go silent, and the script would read as up to
 //     date when it had never once been checked.
 //
-// Only one case is dropped: the version matches ours AND the check
-// succeeded — the expected state of an up-to-date script, and a line
-// the reader would learn nothing from.
+// These cases are dropped, as rows the reader would learn nothing from:
+//
+//   - the version matches ours AND the check succeeded, the expected
+//     state of an up-to-date script;
+//   - an update URL that found the same version as the download URL,
+//     or as `refreshVersion`, the new copy at the script's own URL
+//     (see `withoutRepeatedUpdateProbe`).
 //
 // Exported so the caller can ask "will any probe render?" before
 // deciding how to draw the Version row above them.
 export function probesWorthShowing(
   loadedVersion: string | undefined,
   probes: readonly VersionProbe[] | undefined,
+  refreshVersion?: string,
 ): readonly VersionProbe[] {
-  return (probes ?? []).filter((probe) => {
+  return withoutRepeatedUpdateProbe(probes ?? [], refreshVersion).filter((probe) => {
     if (probe.error) return true;
     if (probe.version === undefined) return true;
     return versionRelation(loadedVersion, probe.version) !== 'same';

@@ -125,21 +125,37 @@ export function probesAreFresh(
 }
 
 // The probe that says our copy is behind, or null when none does.
-// Picks the highest version among those ahead of us, so a script whose
-// update and download URLs disagree is judged against the further-ahead
-// one — being told about the smaller gap would understate it.
+// The download URL takes precedence whenever its copy is newer than
+// ours, even if the update URL claims a later version: it serves the
+// script itself, so it is the copy Install would get.
 export function outdatedProbe(
   loadedVersion: string | undefined,
   probes: readonly VersionProbe[] | undefined,
 ): VersionProbe | null {
-  let furthestAhead: VersionProbe | null = null;
-  for (const probe of probes ?? []) {
-    if (versionRelation(loadedVersion, probe.version) !== 'newer') continue;
-    if (!furthestAhead || versionRelation(furthestAhead.version, probe.version) === 'newer') {
-      furthestAhead = probe;
-    }
-  }
-  return furthestAhead;
+  const newer = (probes ?? []).filter((p) => versionRelation(loadedVersion, p.version) === 'newer');
+  return newer.find((p) => p.kinds.includes('download')) ?? newer[0] ?? null;
+}
+
+// The probes minus an update URL that only repeats a version shown for
+// the script itself, whose row can offer DIFF and a way to load it:
+//
+//   - the download URL's, when both checks succeeded. The usual case is
+//     a local copy of a Greasy Fork script, which names both URLs and
+//     loads from neither.
+//   - `refreshVersion`, the new copy at the script's own URL that a
+//     Refresh would load. A download URL that is the script's own
+//     location has no probe, so this row stands in for it.
+//
+// Display only: the update URL is still checked. It stays when its
+// version differs or its check failed.
+export function withoutRepeatedUpdateProbe(
+  probes: readonly VersionProbe[],
+  refreshVersion?: string,
+): readonly VersionProbe[] {
+  const download = probes.find((p) => p.kinds.includes('download') && !p.error);
+  return probes.filter((p) => p.kinds.includes('download') || p.error
+    || (versionRelation(download?.version, p.version) !== 'same'
+      && versionRelation(refreshVersion, p.version) !== 'same'));
 }
 
 // Row label for a probe: "update URL" or "download URL".

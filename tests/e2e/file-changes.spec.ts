@@ -263,6 +263,15 @@ test.describe('file-change chips', () => {
     // The heading chip is the third; the two rows carry the others.
     await expect(section.locator(CHIP)).toHaveCount(3);
 
+    // A repaint leaves the edit's chip in place, so the link keeps focus.
+    const link = rowB.locator('td.name-cell ' + CHIP);
+    await link.focus();
+    const rowC = section.locator('tbody tr', { hasText: 'c.user.js' });
+    const idC = await rowC.getAttribute('data-script-id');
+    await sm.setScriptEnabled(idC!, false);
+    await expect(rowC.locator('input[type="checkbox"]')).not.toBeChecked();
+    await expect(link).toBeFocused();
+
     // The refresh applies all three; chips and line go with it.
     await sm.updateCollection(collection!.id, 'manual');
     await expect(section.locator('tbody tr')).toHaveCount(3);

@@ -71,6 +71,9 @@ page would describe the file as it was last read, so it checks.
   - The edit chip reads `refresh pending`, like the collection's: it
     says a refresh would load something, not only that the file
     changed.
+  - On a collections page row it links to the script page
+    (`modifiedHref` on the tag), like the row's
+    [OUTDATED chip](updates.md#collections-page).
 - **The edit chip is the refresh's own test.** The comparison is the one
   `canSkip` makes before re-reading a file, so the chip predicts
   exactly what a refresh will re-read — and shares its blind spot: a
@@ -102,9 +105,10 @@ page would describe the file as it was last read, so it checks.
     toggle included — so it passes a `maxAgeMs` and a listing read in
     the last few seconds is reused rather than re-read. The viewer
     and versions table read fresh on each render.
-- **Re-run on every repaint**, removing an earlier chip first, so a
-  file put back loses it and a file the refresh drops or re-reads
-  takes its chip with it. (The collections page's name cell is only
+- **Re-run on every repaint**, removing a chip that no longer applies,
+  so a file put back loses it and a file the refresh drops or re-reads
+  takes its chip with it. A chip that is still right stays in place, so
+  one that is a link keeps focus. (The collections page's name cell is only
   rebuilt when its inputs move, so the row's size and mtime are part
   of that key — otherwise the tag would keep the pre-refresh stat.)
 - **A repaint keeps the chips it already knows.** Before the probe,

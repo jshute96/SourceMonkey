@@ -898,6 +898,8 @@ a.filename-text:hover { text-decoration: underline; }
   overflow-wrap: normal;
   word-break: normal;
 }
+/* A chip that links to the script page (the collections page's rows). */
+a.file-change-chip { cursor: pointer; text-decoration: none; }
 .file-change-chip-missing { background: #b91c1c; }
 /* Teal for "differs from what is loaded": a modified file, a new copy
    found online, and the collection whose refresh would pick such

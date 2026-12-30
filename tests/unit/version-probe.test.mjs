@@ -8,6 +8,7 @@ import {
   probeLabel,
   probeTargets,
   probesAreFresh,
+  withoutRepeatedUpdateProbe,
 } from '../../dist/version-probe.js';
 
 // Build a parsed header from `@tag value` lines, so each test names
@@ -114,13 +115,58 @@ test('outdatedProbe: nothing to compare against is not outdated', () => {
   assert.equal(outdatedProbe('1.0', []), null);
 });
 
-test('outdatedProbe: disagreeing upstreams report the furthest ahead', () => {
-  const chosen = outdatedProbe('1.0', [
-    { kinds: ['update'], url: 'https://a.example/x', version: '1.1', checkedAt: 0 },
-    { kinds: ['download'], url: 'https://b.example/x', version: '2.0', checkedAt: 0 },
-  ]);
-  assert.equal(chosen?.version, '2.0');
-  assert.equal(chosen?.url, 'https://b.example/x');
+test('outdatedProbe: a newer copy at the download URL takes precedence', () => {
+  const update = (version) => ({ kinds: ['update'], url: 'https://a.example/x', version, checkedAt: 0 });
+  const download = (version) => ({ kinds: ['download'], url: 'https://b.example/x', version, checkedAt: 0 });
+  for (const updateVersion of ['1.1', '2.0', '2.1']) {
+    assert.deepEqual(outdatedProbe('1.0', [update(updateVersion), download('2.0')]), download('2.0'));
+  }
+  // The update URL is reported when only its copy is newer.
+  assert.deepEqual(outdatedProbe('1.0', [update('2.0'), download('1.0')]), update('2.0'));
+});
+
+// ---------- withoutRepeatedUpdateProbe ----------
+
+test('withoutRepeatedUpdateProbe: drops an update URL that agrees with the download URL', () => {
+  const update = probe('2.0');
+  const download = probe('2.0', { kinds: ['download'], url: 'https://a.example/y.user.js' });
+  assert.deepEqual(withoutRepeatedUpdateProbe([update, download]), [download]);
+  // Whatever the update URL's file is called.
+  const script = { ...update, url: 'https://b.example/x.user.js' };
+  assert.deepEqual(withoutRepeatedUpdateProbe([script, download]), [download]);
+});
+
+test('withoutRepeatedUpdateProbe: keeps both when they differ or a check failed', () => {
+  const update = probe('2.0');
+  const download = probe('2.0', { kinds: ['download'], url: 'https://a.example/y.user.js' });
+  const error = 'could not fetch';
+  for (const pair of [
+    [{ ...update, version: '2.1' }, download],
+    [{ ...update, version: undefined }, download],
+    [{ ...update, error }, download],
+    [update, { ...download, error }],
+  ]) {
+    assert.deepEqual(withoutRepeatedUpdateProbe(pair), pair);
+  }
+});
+
+test('withoutRepeatedUpdateProbe: drops an update URL that agrees with the copy a Refresh would load', () => {
+  const update = probe('2.0');
+  const failed = { ...update, error: 'could not fetch' };
+  assert.deepEqual(withoutRepeatedUpdateProbe([update], '2.0'), []);
+  assert.deepEqual(withoutRepeatedUpdateProbe([update], '1.9'), [update]);
+  assert.deepEqual(withoutRepeatedUpdateProbe([failed], '2.0'), [failed]);
+  // A download URL elsewhere is a copy of its own.
+  const download = probe('2.0', { kinds: ['download'], url: 'https://a.example/y.user.js' });
+  assert.deepEqual(withoutRepeatedUpdateProbe([update, download], '2.0'), [download]);
+});
+
+test('withoutRepeatedUpdateProbe: keeps a probe with nothing to repeat', () => {
+  const update = probe('2.0');
+  const both = probe('2.0', { kinds: ['update', 'download'] });
+  assert.deepEqual(withoutRepeatedUpdateProbe([update]), [update]);
+  assert.deepEqual(withoutRepeatedUpdateProbe([both]), [both]);
+  assert.deepEqual(withoutRepeatedUpdateProbe([]), []);
 });
 
 // ---------- probesAreFresh ----------

@@ -436,6 +436,10 @@ A magenta **OUTDATED** chip after the script's name shows when a probe
 found a newer version; hovering gives the version and the URL
 (`updateChip`, `outdatedHint` in `script-display.ts`).
 
+- **On a script's row, it links to the script page**, in a new tab as
+  the script's name does. So does the row's `REFRESH PENDING` chip. The
+  page shows both versions, and offers `DIFF` and `Install…` or
+  `Refresh` where there is a whole script to load.
 - **A chip, not a status**: the Status cell still shows how the script
   runs, so an outdated script logging errors still shows `ERROR`.
 - **The same place as `REFRESH PENDING`**, the teal chip for a newer
@@ -449,6 +453,10 @@ found a newer version; hovering gives the version and the URL
 - **Also shown** after the Location on the script page, after the
   location in the other-versions table, and as the versions menu's
   pill.
+- **The download URL takes precedence** in the tooltip and the Log entry
+  (`outdatedProbe`): when its copy is newer than ours, it is the one
+  named, even if the update URL claims a later version. It serves the
+  script itself, so it is the copy `Install…` would get.
 - **The Log entries** are plain `info`, with no `state`.
 - Running *ahead* of the published version is normal for a local edit,
   so it gets no chip — only a details row.
@@ -468,10 +476,23 @@ URL` under it.
   so it names what we did, and the combined form would be a long label
   for a distinction nobody can act on.
 - **A probe only gets a row when it has something to say**, so any row
-  present is one to act on. Exactly one case is dropped: its version
-  matches ours **and** the latest check succeeded — the expected state
-  of an up-to-date script.
-- Three things each earn a row:
+  present is one to act on. These cases are dropped:
+  - Its version matches ours **and** the latest check succeeded — the
+    expected state of an up-to-date script.
+  - It is an update URL that found the same version as the download
+    URL, and both checks succeeded (`withoutRepeatedUpdateProbe`).
+    - The download URL's rows stay, since they can offer `DIFF` and
+      `Install…`.
+    - The usual case is a local copy of a Greasy Fork script: it names
+      both URLs and loads from neither.
+    - Both URLs are still checked, and both show when their versions
+      differ or either check failed.
+  - It is an update URL that found the same version as the new copy at
+    the script's own URL, shown in the `Version at URL` row with
+    `Refresh` (automatic updates are off).
+    - The usual case is a script installed from its download URL, which
+      isn't probed.
+- Otherwise, each of these earns a row:
   - **The versions differ** (`newer` / `older`).
   - **Ours is a local edit of theirs** (`edited`): our `@version` is
     theirs plus a `-local` tail, the mark a local copy gets (see

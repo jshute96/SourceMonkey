@@ -218,6 +218,9 @@ export interface LocalFileTag {
   // edits.
   missingHint: string;
   modifiedHint?: string;
+  // Where a REFRESH PENDING chip for an edit links to, on a surface
+  // that links its chips (the collections page).
+  modifiedHref?: string;
 }
 
 // The tag for a script's own file, or null when the script isn't a
@@ -251,6 +254,7 @@ export function tagLocalFile(el: HTMLElement, tag: LocalFileTag): void {
   if (tag.mtime !== undefined) el.dataset.fsMtime = String(tag.mtime);
   el.dataset.missingHint = tag.missingHint;
   if (tag.modifiedHint) el.dataset.modifiedHint = tag.modifiedHint;
+  if (tag.modifiedHref) el.dataset.modifiedHref = tag.modifiedHref;
 }
 
 export const FILE_CHIP_CLASS = 'file-change-chip';
@@ -303,7 +307,8 @@ function fileStateKey(el: HTMLElement): string {
 }
 
 // Put each tagged path's chip beside it, replacing a chip an earlier
-// pass painted.
+// pass painted. A chip that is still right stays in place: it can be a
+// link, and a new element would lose the focus or a click under way.
 function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTMLElement, FileState>): void {
   for (const el of tagged) {
     // The chip follows the path — and a copy button that directly
@@ -311,11 +316,11 @@ function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTML
     // copies (the viewer's Location and Local overrides rows).
     let anchor: Element = el;
     if (anchor.nextElementSibling?.classList.contains('copy-btn')) anchor = anchor.nextElementSibling;
-    const prior = anchor.nextElementSibling;
+    const next = anchor.nextElementSibling as HTMLElement | null;
     // Only a chip this pass paints: a REFRESH PENDING chip for a new
     // copy online is the row's own.
-    if (prior?.classList.contains(`${FILE_CHIP_CLASS}-missing`)
-      || prior?.classList.contains(`${FILE_CHIP_CLASS}-modified`)) prior.remove();
+    const prior = next?.classList.contains(`${FILE_CHIP_CLASS}-missing`)
+      || next?.classList.contains(`${FILE_CHIP_CLASS}-modified`) ? next : null;
     const state = states.get(el);
     const hint = state === 'missing'
       ? el.dataset.missingHint
@@ -327,8 +332,15 @@ function paintFileChips(tagged: readonly HTMLElement[], states: ReadonlyMap<HTML
     if (outdatedChip) outdatedChip.hidden = state === 'modified' && el.dataset.modifiedHint !== undefined;
     // A modified file with no hint is one this surface doesn't report
     // edits for.
-    if (!hint) continue;
-    const chip = document.createElement('span');
+    if (!hint) {
+      prior?.remove();
+      continue;
+    }
+    const href = state === 'modified' ? el.dataset.modifiedHref : undefined;
+    if (prior?.classList.contains(`${FILE_CHIP_CLASS}-${state}`) && prior.title === hint
+      && prior.getAttribute('href') === (href ?? null)) continue;
+    prior?.remove();
+    const chip = chipElement(href);
     chip.className = `${FILE_CHIP_CLASS} ${FILE_CHIP_CLASS}-${state}`;
     // An edit reads as the same chip as the collection's: a refresh
     // loads it.
@@ -470,18 +482,30 @@ export function syncRefreshPendingChip(nameEl: HTMLElement, hint: string): void 
 }
 
 // A REFRESH PENDING chip: something changed that a refresh would load.
-export function refreshPendingChip(hint: string): HTMLSpanElement {
+export function refreshPendingChip(hint: string): HTMLElement {
   return updateChipElement({ kind: 'pending', hint });
 }
 
 // The chip for a newer copy a script hasn't loaded (`updateChip`):
-// teal REFRESH PENDING, or magenta OUTDATED.
-export function updateChipElement(chip: UpdateChip): HTMLSpanElement {
-  const el = document.createElement('span');
+// teal REFRESH PENDING, or magenta OUTDATED. With `href`, the chip is a
+// link to it.
+export function updateChipElement(chip: UpdateChip, href?: string): HTMLElement {
+  const el = chipElement(href);
   el.className = chip.kind === 'pending' ? REFRESH_PENDING_CHIP_CLASS : OUTDATED_CHIP_CLASS;
   el.textContent = chip.kind === 'pending' ? 'refresh pending' : 'outdated';
   el.title = chip.hint;
   return el;
+}
+
+// A chip's empty element: a link opening `href` in a new tab, as the
+// collections page's script names do, or plain text without one.
+function chipElement(href: string | undefined): HTMLElement {
+  if (!href) return document.createElement('span');
+  const a = document.createElement('a');
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
 }
 
 // `updateChip` for a script on a page: what every surface showing one
