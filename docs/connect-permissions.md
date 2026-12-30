@@ -121,6 +121,25 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
   wait on the same answer. Cancel (or closing) keeps nothing, so a
   script that retries at once reopens it; Deny is the answer that
   stops that.
+- A request sent just after the user clicks or presses Enter reopens
+  the window it waits on: a new one opens over the page's window, and
+  the old one closes.
+  - The old window may be hidden or on another desktop, and the click
+    would seem to do nothing. Raising it isn't as sure: a window manager
+    may only flash it in the taskbar.
+  - The page reports a click, Enter or a use of a script's menu command
+    in the last 5 seconds (`noteUserAction` in `wrapper-gm-runtime.js`).
+    Other requests, such as a timer's, wait without reopening.
+  - Other keys don't count, so a script that polls a site can't take the
+    keyboard while the user types. (`navigator.userActivation` counts
+    typing, so it isn't used.) After a click or Enter, a loop's requests
+    count for those 5 seconds.
+  - Within 5 seconds of its opening (`RESHOW_AFTER_MS`), the window is
+    raised and focused instead. So is an older one when Chrome can't
+    open a new window.
+  - Nothing happens while the prompt has focus.
+  - It stays the same prompt: the waiting requests carry over, their
+    4-minute limits keep running, and sm-dev isn't told.
 - Each request waits up to 4 minutes (`CONNECT_PROMPT_WAIT_MS`), under
   the page's own 5-minute give-up, then fails with a message saying
   the prompt had no answer.
@@ -129,7 +148,9 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
   or keep the worker running.
 - A script gets at most 3 prompt windows at once
   (`MAX_PROMPTS_PER_SCRIPT`). A request for a fourth site fails at once,
-  so a script looping over hosts can't bury the user in windows.
+  so a script looping over hosts can't bury the user in windows. If
+  the user just clicked, the newest of the 3 reopens or is raised in
+  the same way, so there is one to answer.
 - The window sends a message every 20 seconds, so the worker isn't
   stopped for being idle while requests wait on it.
 - The answer carries the script id and host, so it is saved even if

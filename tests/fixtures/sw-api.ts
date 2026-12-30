@@ -213,6 +213,8 @@ export interface SmApi {
   // Answers a connection prompt by the id it was shown with. False when
   // it isn't waiting.
   answerConnectPrompt(promptId: string, choice: 'once' | 'cancel' | 'allow' | 'allow-all' | 'deny'): Promise<boolean>;
+  // Makes the prompts waiting look `ms` older.
+  ageConnectPromptsForTests(ms: number): Promise<void>;
   // The connection prompts waiting for an answer.
   pendingConnectPrompts(): Promise<{ promptId: string; scriptId: string; tabId: number; host: string }[]>;
   // Stands in for a click on the popup's run link: runs a manual

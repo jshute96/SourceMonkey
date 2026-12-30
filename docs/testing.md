@@ -559,9 +559,9 @@ fetch via the SW). Highlights:
   abort, timeout, binary types.
 - `tests/e2e/gm-connect.spec.ts` — `@connect` URL gating: the
   connection prompt (each answer, closing it, one prompt per host,
-  abort while it waits, its Log entries), the page's own origin and
-  relative URLs, redirects, and the Network access row's Reset
-  buttons.
+  bringing it back on a click, abort while it waits, its Log
+  entries), the page's own origin and relative URLs, redirects, and
+  the Network access row's Reset buttons.
 - `tests/e2e/gm-log.spec.ts` — `GM_log` prefixes log lines with the
   per-script id and forwards the rest verbatim; ungranted access is
   gated.

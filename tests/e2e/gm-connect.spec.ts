@@ -291,6 +291,220 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await page.close();
   });
 
+  // Buttons that each send two requests to a host when clicked. With
+  // `poll`, requests to the first host also go out on a timer, until a
+  // click: ones no user action caused.
+  const buttonsBody = (hosts: string[], poll = false): string => `
+    let timer;
+    const send = (host) => GM_xmlhttpRequest({
+      url: 'http://' + host + '.invalid/x',
+      onerror: (e) => {
+        document.body.dataset.smErrors = (document.body.dataset.smErrors || '') + host + ': ' + String(e && e.error || '') + '|';
+      },
+    });
+    if (${poll}) timer = setInterval(() => send(${JSON.stringify(hosts[0])}), 100);
+    for (const host of ${JSON.stringify(hosts)}) {
+      const button = document.createElement('button');
+      button.id = 'send-' + host;
+      button.textContent = host;
+      button.addEventListener('click', () => { clearInterval(timer); send(host); send(host); });
+      document.body.append(button);
+    }
+  `;
+  // Headless Chrome reports all windows as focused, so say which are.
+  const setWindowsFocused = (context: BrowserContext, focused: boolean): Promise<void> =>
+    context.serviceWorkers()[0].evaluate((value) => {
+      const scope = globalThis as unknown as { realWindowsGet?: (id: number) => Promise<chrome.windows.Window> };
+      scope.realWindowsGet ??= chrome.windows.get.bind(chrome.windows) as (id: number) => Promise<chrome.windows.Window>;
+      const real = scope.realWindowsGet;
+      (chrome.windows as { get: unknown }).get = async (id: number) => ({ ...await real(id), focused: value });
+    }, focused);
+  // Count the windows raised since the last call. The first call starts
+  // the count.
+  const windowsRaised = (context: BrowserContext): Promise<number> =>
+    context.serviceWorkers()[0].evaluate(() => {
+      const scope = globalThis as unknown as { realWindowsUpdate?: typeof chrome.windows.update; raised?: number };
+      if (!scope.realWindowsUpdate) {
+        const real = scope.realWindowsUpdate = chrome.windows.update.bind(chrome.windows) as typeof chrome.windows.update;
+        (chrome.windows as { update: unknown }).update = (id: number, info: chrome.windows.UpdateInfo) => {
+          if (info.focused) scope.raised = (scope.raised ?? 0) + 1;
+          return real(id, info);
+        };
+      }
+      const raised = scope.raised ?? 0;
+      scope.raised = 0;
+      return raised;
+    });
+  const prompts = (context: BrowserContext): Page[] =>
+    context.pages().filter((p) => p.url().includes('connect-prompt.html'));
+
+  // The browser is shared with later tests, so put back what
+  // `setWindowsFocused`, `windowsRaised` and `setPromptsOpenable`
+  // replaced.
+  test.afterEach(async ({ extensionContext }) => {
+    await extensionContext.serviceWorkers()[0].evaluate(() => {
+      const scope = globalThis as unknown as {
+        realWindowsGet?: unknown; realWindowsCreate?: unknown; realWindowsUpdate?: unknown;
+      };
+      if (scope.realWindowsGet) (chrome.windows as { get: unknown }).get = scope.realWindowsGet;
+      if (scope.realWindowsUpdate) (chrome.windows as { update: unknown }).update = scope.realWindowsUpdate;
+      delete scope.realWindowsUpdate;
+      if (scope.realWindowsCreate) (chrome.windows as { create: unknown }).create = scope.realWindowsCreate;
+    });
+  });
+  const setPromptsOpenable = (context: BrowserContext, openable: boolean): Promise<void> =>
+    context.serviceWorkers()[0].evaluate((value) => {
+      const scope = globalThis as unknown as { realWindowsCreate?: unknown };
+      scope.realWindowsCreate ??= chrome.windows.create.bind(chrome.windows);
+      (chrome.windows as { create: unknown }).create = value
+        ? scope.realWindowsCreate
+        : async () => { throw new Error('no window today'); };
+    }, openable);
+
+  test('a prompt window that cannot open fails the request', async ({ extensionContext, fixtureServer, sm }) => {
+    await install(sm, fixtureServer.baseUrl, requestBody('http://a.invalid/x'));
+    await setPromptsOpenable(extensionContext, false);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /could not open its permission prompt .*: No window today/);
+    expect(await sm.pendingConnectPrompts()).toEqual([]);
+    await page.close();
+  });
+
+  test('a click reopens a prompt left waiting, and a request no click caused does not', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    await install(sm, fixtureServer.baseUrl, buttonsBody(['a'], true));
+    await setWindowsFocused(extensionContext, false);
+    let prompted = promptWindow(extensionContext);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    const first = await prompted;
+    await first.waitForLoadState();
+    const [waiting] = await sm.pendingConnectPrompts();
+    await windowsRaised(extensionContext);
+    // The timer's requests leave a prompt this old alone, even while
+    // the user types.
+    await sm.ageConnectPromptsForTests(60_000);
+    await page.bringToFront();
+    await page.keyboard.type('two words');
+    await page.waitForTimeout(500);
+    expect(prompts(extensionContext)).toEqual([first]);
+    expect(await windowsRaised(extensionContext)).toBe(0);
+    // Enter or a click while the prompt is new raises it. A click while
+    // it has focus does nothing.
+    // More than its age, so a slow run doesn't make it old again.
+    await sm.ageConnectPromptsForTests(-120_000);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => windowsRaised(extensionContext)).toBeGreaterThan(0);
+    await page.locator('#send-a').click();
+    await page.waitForTimeout(300);
+    await windowsRaised(extensionContext);
+    await page.locator('#send-a').click();
+    await expect.poll(() => windowsRaised(extensionContext)).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    await windowsRaised(extensionContext);
+    await sm.ageConnectPromptsForTests(120_000);
+    await setWindowsFocused(extensionContext, true);
+    await page.locator('#send-a').click();
+    await page.waitForTimeout(300);
+    expect(prompts(extensionContext)).toEqual([first]);
+    expect(await windowsRaised(extensionContext)).toBe(0);
+
+    await setWindowsFocused(extensionContext, false);
+    // When a new window can't open, the old one stays, and is raised.
+    await setPromptsOpenable(extensionContext, false);
+    await page.locator('#send-a').click();
+    await page.waitForTimeout(300);
+    expect(prompts(extensionContext)).toEqual([first]);
+    expect(await windowsRaised(extensionContext)).toBeGreaterThan(0);
+    expect(await page.locator('body').getAttribute('data-sm-errors')).toBeNull();
+    await setPromptsOpenable(extensionContext, true);
+    await sm.ageConnectPromptsForTests(60_000);
+
+    prompted = promptWindow(extensionContext);
+    const closed = first.waitForEvent('close');
+    await page.locator('#send-a').click();
+    const second = await prompted;
+    await closed;
+    // One new window for the click's two requests, for the same prompt,
+    // and closing the old one canceled nothing.
+    expect(prompts(extensionContext)).toEqual([second]);
+    // The second request didn't raise the old window meanwhile.
+    expect(await windowsRaised(extensionContext)).toBe(0);
+    expect((await sm.pendingConnectPrompts()).map((p) => p.promptId)).toEqual([waiting.promptId]);
+    expect(await page.locator('body').getAttribute('data-sm-errors')).toBeNull();
+    // Closing the new one does cancel, and settles the requests from
+    // before it opened too.
+    await second.close();
+    await expect.poll(async () => (await page.locator('body').getAttribute('data-sm-errors'))?.match(/was canceled/g)?.length ?? 0)
+      .toBeGreaterThan(8);
+    await page.close();
+  });
+
+  test('a menu command brings a waiting prompt back', async ({ extensionContext, fixtureServer, sm }) => {
+    scriptsDir.write({
+      relativePath: 'menu.user.js',
+      meta: {
+        name: 'MenuConnect',
+        match: [`${fixtureServer.baseUrl}/*`],
+        runAt: 'document-end',
+        grant: ['GM_xmlhttpRequest', 'GM_registerMenuCommand'],
+      },
+      body: `
+        const send = () => GM_xmlhttpRequest({ url: 'http://a.invalid/x' });
+        GM_registerMenuCommand('Send', send);
+        send();
+      `,
+    });
+    await sm.addCollection(scriptsDir.path);
+    await sm.syncNow();
+    await setWindowsFocused(extensionContext, false);
+    let prompted = promptWindow(extensionContext);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    const first = await prompted;
+    await first.waitForLoadState();
+    const [{ tabId }] = await sm.pendingConnectPrompts();
+    await expect.poll(async () => (await sm.getActionContextMenu(tabId)).length).toBe(1);
+    const [group] = await sm.getActionContextMenu(tabId);
+    await sm.ageConnectPromptsForTests(60_000);
+
+    prompted = promptWindow(extensionContext);
+    const closed = first.waitForEvent('close');
+    await sm.fireActionContextMenuItem(tabId, group.scriptId, group.commands[0].commandId);
+    await prompted;
+    await closed;
+    await page.close();
+  });
+
+  test('with three prompts waiting, a click for a fourth site reopens the newest', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    await install(sm, fixtureServer.baseUrl, buttonsBody(['a', 'b', 'c', 'd']));
+    await setWindowsFocused(extensionContext, false);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    let newest!: Page;
+    for (const host of ['a', 'b', 'c']) {
+      const prompted = promptWindow(extensionContext);
+      await page.locator(`#send-${host}`).click();
+      newest = await prompted;
+      await newest.waitForLoadState();
+      await page.bringToFront();
+    }
+    await sm.ageConnectPromptsForTests(60_000);
+    const prompted = promptWindow(extensionContext);
+    const closed = newest.waitForEvent('close');
+    await page.locator('#send-d').click();
+    const reopened = await prompted;
+    await closed;
+    await expect(reopened.locator('#site')).toHaveText('c.invalid');
+    await expect(page.locator('body')).toHaveAttribute('data-sm-errors', /d: .*already asking about 3 other sites/);
+    expect(prompts(extensionContext)).toHaveLength(3);
+    await page.close();
+  });
+
   test('the page\'s own origin needs no @connect, and a relative URL resolves against the page', async ({
     extensionContext, fixtureServer, sm,
   }) => {

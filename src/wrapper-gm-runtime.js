@@ -2102,6 +2102,28 @@
     } catch (_rE) {}
   })();
 
+  /* When the user last acted on this page: a click, Enter, or one of
+     our menu commands. A request sent within `USER_ACTION_MS` of it lets
+     the worker bring back a permission prompt that is waiting out of
+     sight (connect-prompt.ts).
+
+     Not `navigator.userActivation`, which typing sets too: a script
+     polling a site while the user types would then have the prompt take
+     the keyboard mid-word. A button pressed with the Space key still
+     counts, as Chrome sends it a click. */
+  var USER_ACTION_MS = 5000;
+  var _userActedAt = 0;
+  function noteUserAction(ev) {
+    if (!ev.isTrusted || (ev.type === "keydown" && ev.key !== "Enter")) return;
+    _userActedAt = _now();
+  }
+  try {
+    /* pointerdown too, for a script that acts before the click. */
+    window.addEventListener("pointerdown", noteUserAction, true);
+    window.addEventListener("click", noteUserAction, true);
+    window.addEventListener("keydown", noteUserAction, true);
+  } catch (_uaE) {}
+
   /* Define `o[k]` as an own data property, so no setter on a prototype
      (a page's `Object.prototype` one) sees the value. The descriptor has
      no prototype either, as `defineProperty` reads `get` / `set` off it. */
@@ -2750,6 +2772,8 @@
       request.nocache = details.nocache ? true : undefined;
       request.revalidate = details.revalidate ? true : undefined;
       request.redirect = typeof details.redirect === "string" ? details.redirect : undefined;
+      /* Read before a body takes time to encode. */
+      var userAction = _now() - _userActedAt < USER_ACTION_MS;
       var send = function (body) {
         /* Aborted while a Blob was read: nothing to send. */
         if (activeRequests[id] !== entry) return;
@@ -2765,6 +2789,7 @@
         startMsg.id = id;
         startMsg.scriptId = scriptId;
         startMsg.request = request;
+        startMsg.userAction = userAction;
         api.sendAsync(startMsg).then(function (reply) {
           /* Anything but an explicit ack is a refusal — the SW's bridge
              gate replies `{ok:false, error}`, and the bridge's own
@@ -3935,6 +3960,7 @@
     } else if (msg.type === "sm:gm-notification-event" && typeof msg.requestId === "string" && typeof msg.event === "string") {
       dispatchNotificationEvent(msg.requestId, msg.event);
     } else if (msg.type === "sm:gm-menu-fire" && typeof msg.scriptId === "string" && typeof msg.commandId === "string") {
+      _userActedAt = _now();
       dispatchMenuFire(msg.scriptId, msg.commandId);
     } else if (msg.type === "sm:gm-download-event" && typeof msg.requestId === "string" && msg.event) {
       dispatchDownloadEvent(msg.requestId, msg.event);

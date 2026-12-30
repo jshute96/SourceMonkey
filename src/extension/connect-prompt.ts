@@ -8,6 +8,10 @@
 //   click it.
 // - One window per (script, host). Requests that arrive while it is up
 //   wait on the same answer, rather than each opening another.
+// - A request sent just after a click or Enter reopens a window
+//   that has been up a while and isn't focused: it may be hidden, or on
+//   another desktop, and the click would seem to do nothing
+//   (`reshowPrompt`). A newer window is raised instead.
 // - Each request waits `CONNECT_PROMPT_WAIT_MS` at most, then fails.
 //   The limit sits under the page's own 5-minute give-up
 //   (`XHR_PAGE_SIDE_TTL_MS`), so the request fails with a message that
@@ -32,6 +36,11 @@ import { emitSmDevEvent } from './sm-dev-link.js';
 
 export const CONNECT_PROMPT_WAIT_MS = 4 * 60 * 1000;
 
+// How long a prompt window stays put before a request sent just after a
+// click or Enter may reopen it. Keeps a click that sends many requests,
+// or a loop on a page in use, from opening window after window.
+const RESHOW_AFTER_MS = 5000;
+
 export interface ConnectRequestInfo {
   scriptId: string;
   scriptName: string;
@@ -44,6 +53,10 @@ export interface ConnectRequestInfo {
   // page the script runs on.
   tabId: number;
   documentId?: string;
+  // The user had just clicked, pressed Enter or used a menu command when
+  // the script sent this. Only the page's word for it, which is fine for
+  // what it decides: whether a waiting prompt is reopened.
+  userAction?: boolean;
   // The request's abort: the script's `abort()`, or its tab closing.
   signal?: AbortSignal;
 }
@@ -54,6 +67,12 @@ interface Pending {
   host: string;
   tabId: number;
   windowId: number | null;
+  // When its window was last opened.
+  openedAt: number;
+  // It is being brought back (`reshowPrompt`).
+  reshowing: boolean;
+  // The request the window shows.
+  info: ConnectRequestInfo;
   waiters: Set<(outcome: ConnectOutcome) => void>;
 }
 
@@ -83,25 +102,39 @@ export async function askConnect(info: ConnectRequestInfo): Promise<ConnectOutco
   const key = pendingKey(info.scriptId, info.host);
   let entry = pending.get(key);
   if (!entry) {
-    const open = [...pending.values()].filter((p) => p.scriptId === info.scriptId).length;
-    if (open >= MAX_PROMPTS_PER_SCRIPT) return 'too-many';
+    const open = [...pending.values()].filter((p) => p.scriptId === info.scriptId);
+    if (open.length >= MAX_PROMPTS_PER_SCRIPT) {
+      // This request fails, but if the open prompts are all hidden, the
+      // user needs to see one to get any further.
+      if (info.userAction) {
+        const newest = open.reduce((a, b) => (b.openedAt > a.openedAt ? b : a));
+        void reshowPrompt(newest, newest.info, info.tabId);
+      }
+      return 'too-many';
+    }
     entry = {
       promptId: `cp${nextPromptId++}-${Math.random().toString(36).slice(2, 8)}`,
       scriptId: info.scriptId,
       host: info.host,
       tabId: info.tabId,
       windowId: null,
+      openedAt: Date.now(),
+      reshowing: false,
+      info,
       waiters: new Set(),
     };
     pending.set(key, entry);
     const opened = entry;
-    void openPromptWindow(opened, info).then((windowId) => {
+    void openPromptWindow(opened, info, info.tabId).then((windowId) => {
       // Answered (by sm-dev) before the window was even up.
-      if (pending.get(key) !== opened) {
-        if (windowId !== null) void chrome.windows.remove(windowId).catch(() => undefined);
-        return;
-      }
-      opened.windowId = windowId;
+      if (pending.get(key) !== opened) closeWindow(windowId);
+      else opened.windowId = windowId;
+    }, (err) => {
+      // No window means no answer can come: fail the requests waiting,
+      // and leave nothing behind for the next one to join.
+      dropPrompt(opened);
+      const failed = err instanceof Error ? err.message : String(err);
+      for (const waiter of [...opened.waiters]) waiter({ failed });
     });
     emitSmDevEvent({
       kind: 'connect-prompt', op: 'shown', promptId: entry.promptId, scriptId: info.scriptId,
@@ -116,6 +149,8 @@ export async function askConnect(info: ConnectRequestInfo): Promise<ConnectOutco
       // to answer it.
       fromReport: true,
     }).catch(() => undefined);
+  } else if (info.userAction) {
+    void reshowPrompt(entry, info, info.tabId);
   }
   const waiting = entry;
   return new Promise((resolve) => {
@@ -132,6 +167,59 @@ export async function askConnect(info: ConnectRequestInfo): Promise<ConnectOutco
     const timer = setTimeout(() => done('unanswered'), CONNECT_PROMPT_WAIT_MS);
     waiting.waiters.add(done);
   });
+}
+
+// Show a waiting prompt again, by opening a new window for it over
+// `tabId`'s and closing the old one. That is surer than raising it: a
+// window manager may only flash a window that asks for focus, or leave
+// it on another desktop. A window opened too recently for that is
+// raised. The requests waiting stay, and to sm-dev it is the same
+// prompt.
+async function reshowPrompt(entry: Pending, info: ConnectRequestInfo, tabId: number): Promise<void> {
+  // Still opening, or another request (from the same click, say) is
+  // bringing it back already.
+  if (entry.windowId === null || entry.reshowing) return;
+  entry.reshowing = true;
+  try {
+    const old = entry.windowId;
+    const window = await chrome.windows.get(old).catch(() => null);
+    const stillPending = (): boolean => pending.get(pendingKey(entry.scriptId, entry.host)) === entry;
+    if (window?.focused || !stillPending()) return;
+    let opened: number | null = null;
+    if (Date.now() - entry.openedAt >= RESHOW_AFTER_MS) {
+      // Opening it can fail, which leaves the old window to answer.
+      opened = await openPromptWindow(entry, info, tabId).catch(() => null);
+      // Answered or given up on meanwhile, which closed the old window.
+      if (!stillPending()) {
+        closeWindow(opened);
+        return;
+      }
+    }
+    if (opened === null) {
+      await raiseWindow(old, window?.state);
+      return;
+    }
+    // Swapped before the old one closes, so its closing doesn't count as
+    // Cancel (`onConnectPromptWindowRemoved`).
+    entry.windowId = opened;
+    entry.openedAt = Date.now();
+    entry.info = info;
+    closeWindow(old);
+  } finally {
+    entry.reshowing = false;
+  }
+}
+
+// Focusing a minimized window doesn't restore it, so ask for that too.
+async function raiseWindow(windowId: number, state: chrome.windows.Window['state']): Promise<void> {
+  await chrome.windows.update(windowId, {
+    focused: true,
+    ...(state === 'minimized' ? { state: 'normal' as const } : {}),
+  }).catch(() => undefined);
+}
+
+function closeWindow(windowId: number | null): void {
+  if (windowId !== null) void chrome.windows.remove(windowId).catch(() => undefined);
 }
 
 // Script, document and host of each request a standing denial has
@@ -171,7 +259,7 @@ function dropPrompt(entry: Pending): void {
   const key = pendingKey(entry.scriptId, entry.host);
   if (pending.get(key) !== entry) return;
   pending.delete(key);
-  if (entry.windowId !== null) void chrome.windows.remove(entry.windowId).catch(() => undefined);
+  closeWindow(entry.windowId);
   emitSmDevEvent({
     kind: 'connect-prompt', op: 'closed', promptId: entry.promptId, scriptId: entry.scriptId,
     tabId: entry.tabId, host: entry.host,
@@ -184,7 +272,15 @@ export function resetConnectPromptsForTests(): void {
   loggedDenials.clear();
 }
 
-async function openPromptWindow(entry: Pending, info: ConnectRequestInfo): Promise<number | null> {
+// For tests: make the prompts waiting look `ms` older, rather than wait
+// out `RESHOW_AFTER_MS`.
+export function ageConnectPromptsForTests(ms: number): void {
+  for (const entry of pending.values()) entry.openedAt -= ms;
+}
+
+// Open a window for a prompt, over the window `tabId` is in. Rejects
+// when Chrome can't.
+async function openPromptWindow(entry: Pending, info: ConnectRequestInfo, tabId: number): Promise<number | null> {
   const params = new URLSearchParams({
     prompt: entry.promptId,
     script: info.scriptId,
@@ -195,11 +291,9 @@ async function openPromptWindow(entry: Pending, info: ConnectRequestInfo): Promi
   });
   const width = 520;
   const height = 350;
-  // Over the window the request came from, when there is one to place
-  // it by.
   let place: { left?: number; top?: number } = {};
   try {
-    const tab = await chrome.tabs.get(info.tabId);
+    const tab = await chrome.tabs.get(tabId);
     const win = await chrome.windows.get(tab.windowId);
     if (win.left !== undefined && win.top !== undefined && win.width !== undefined) {
       // Not clamped at 0: a screen left of the primary one has negative
@@ -209,24 +303,15 @@ async function openPromptWindow(entry: Pending, info: ConnectRequestInfo): Promi
   } catch {
     // Placed where Chrome likes.
   }
-  try {
-    const win = await chrome.windows.create({
-      url: chrome.runtime.getURL(`${CONNECT_PROMPT_PAGE}?${params}`),
-      type: 'popup',
-      width,
-      height,
-      focused: true,
-      ...place,
-    });
-    return win?.id ?? null;
-  } catch (err) {
-    // No window means no answer can come: fail the requests waiting,
-    // and leave nothing behind for the next one to join.
-    dropPrompt(entry);
-    const failed = err instanceof Error ? err.message : String(err);
-    for (const waiter of [...entry.waiters]) waiter({ failed });
-    return null;
-  }
+  const win = await chrome.windows.create({
+    url: chrome.runtime.getURL(`${CONNECT_PROMPT_PAGE}?${params}`),
+    type: 'popup',
+    width,
+    height,
+    focused: true,
+    ...place,
+  });
+  return win?.id ?? null;
 }
 
 // Record the user's answer and let the waiting requests go (or fail).
@@ -250,9 +335,7 @@ export async function answerConnect(
     const outcome: ConnectOutcome = choice === 'deny' ? 'deny' : choice === 'cancel' ? 'canceled' : 'allow';
     // "All sites" settles this script's other prompts too; "once" only this one.
     for (const waiter of [...settled.waiters]) waiter(outcome);
-    if (how !== 'closed' && settled.windowId !== null) {
-      void chrome.windows.remove(settled.windowId).catch(() => undefined);
-    }
+    if (how !== 'closed') closeWindow(settled.windowId);
     emitSmDevEvent({
       kind: 'connect-prompt', op: 'answered', promptId: settled.promptId, scriptId,
       tabId: settled.tabId, host: settled.host, answer: choice,

@@ -296,6 +296,7 @@ import {
 } from '../gm-connect.js';
 import { getValue } from '../userscript-header.js';
 import {
+  ageConnectPromptsForTests,
   answerConnect,
   answerConnectPrompt,
   askConnect,
@@ -476,6 +477,8 @@ interface SourceMonkeyApi {
   // carried), as the person would in its window. False when it isn't
   // waiting. sm-dev's `dialog` commands answer this way.
   answerConnectPrompt: (promptId: string, choice: ConnectChoice) => Promise<boolean>;
+  // Makes the prompts waiting look `ms` older.
+  ageConnectPromptsForTests: (ms: number) => void;
   // The connection prompts waiting for an answer.
   pendingConnectPrompts: () => { promptId: string; scriptId: string; tabId: number; host: string }[];
   // Which document a tab's top frame shows: its URL and
@@ -989,6 +992,7 @@ const api: SourceMonkeyApi = {
   setTabScriptsOff,
   clickNotification: (notificationId) => deliverNotificationEvent(notificationId, 'clicked'),
   answerConnectPrompt,
+  ageConnectPromptsForTests,
   pendingConnectPrompts,
   scriptsOnTab: async (tabId) => {
     const state = getCurrentState(await getTabRecord(tabId));
@@ -4345,6 +4349,8 @@ interface XhrStartPayload {
   id: string;
   scriptId: string;
   request: GmXhrRequestPayload;
+  // The user had just clicked, pressed Enter or used a menu command.
+  userAction?: boolean;
 }
 
 async function handleXhrStart(
@@ -4380,7 +4386,7 @@ async function handleXhrStart(
   // Caught here, not left to throw: the reserved entry must be released
   // on every path that doesn't reach `runXhr`.
   try {
-    const policy = await loadConnectPolicy(payload.scriptId, sender, tabId);
+    const policy = await loadConnectPolicy(payload.scriptId, sender, tabId, payload.userAction === true);
     if ('reason' in policy) {
       refusal = gmXhrError(policy.reason);
     } else {
@@ -4476,6 +4482,11 @@ function senderFrameOptions(
 // `signal` ends a wait on the connection prompt.
 type ConnectCheck = (url: string, method: string, signal?: AbortSignal) => Promise<string | null>;
 
+// How long after a request starts its redirect still counts as following
+// the user's click. As long as the page's own limit (`USER_ACTION_MS` in
+// wrapper-gm-runtime.js).
+const USER_ACTION_MS = 5000;
+
 // Load a script's `@connect` policy once and return a reusable check.
 // The check is run against both the initial URL and (inside runXhr) the
 // post-redirect URL, so a single header read covers every hop. It
@@ -4486,6 +4497,7 @@ async function loadConnectPolicy(
   scriptId: string,
   sender: chrome.runtime.MessageSender,
   tabId: number,
+  userAction: boolean,
 ): Promise<{ reason: string } | { check: ConnectCheck }> {
   try {
     const script = await getScriptMeta(scriptId);
@@ -4505,6 +4517,7 @@ async function loadConnectPolicy(
     // `origin` over `url`: an about:blank or srcdoc frame has the
     // origin of the page that made it, but no URL of its own.
     const pageOrigin = sender.origin ?? originOf(sender.url);
+    const startedAt = Date.now();
     const check: ConnectCheck = async (url, method, signal) => {
       const decision = decideConnect(url, rules, selfHosts, pageOrigin);
       switch (decision.verdict) {
@@ -4524,6 +4537,8 @@ async function loadConnectPolicy(
             url,
             method,
             tabId,
+            // A redirect can come long after the click.
+            userAction: userAction && Date.now() - startedAt < USER_ACTION_MS,
             ...(sender.documentId ? { documentId: sender.documentId } : {}),
             ...(signal ? { signal } : {}),
           });
