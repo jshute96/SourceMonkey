@@ -427,7 +427,9 @@ export async function pendingOnDisk(
   if (!isDirectory && !(isManifestCollection(collectionPath) && manifest)) return null;
   const counts: PendingOnDisk = { modified: 0, deleted: 0, added: 0 };
   for (const f of files) {
-    if (f.state === 'missing') counts.deleted += 1;
+    // A manifest still lists its deleted file, so a refresh keeps that
+    // script. Its row's DELETED chip reports it.
+    if (f.state === 'missing' && isDirectory) counts.deleted += 1;
     else if (f.state === 'modified') counts.modified += 1;
   }
   if (isDirectory) {
@@ -450,15 +452,18 @@ export function manifestToProbe(
   return { path: locationFsPath(collection.path), size: collection.manifestSize, mtime: collection.manifestMtime };
 }
 
-// The tooltip of a collection's "refresh pending" chip: the summary, and
-// what to do. Empty when nothing differs. `found` is the http(s)
-// scripts with a new copy found at their URL (`pendingUpdate`).
+// The tooltip of a collection's "refresh pending" chip: what a refresh
+// would load, a line for each place it's from, and what to do. Empty
+// when nothing differs. `found` is the http(s) scripts with a new copy
+// found at their URL (`pendingUpdate`).
 export function refreshPendingHint(counts: PendingOnDisk | null, found = 0): string {
-  const parts: string[] = [];
-  const summary = counts ? pendingSummary(counts) : '';
-  if (summary) parts.push(`${summary} on disk.`);
-  if (found > 0) parts.push(`${found} new ${found === 1 ? 'version' : 'versions'} found online.`);
-  return parts.length > 0 ? `${parts.join(' ')} Refresh to load.` : '';
+  const local = counts ? pendingSummary(counts) : '';
+  const online = pendingSummary({ modified: found, deleted: 0, added: 0 });
+  const lines = [
+    ...(local ? [`Updates available from local files: ${local}`] : []),
+    ...(online ? [`Updates available online: ${online}`] : []),
+  ];
+  return lines.length > 0 ? [...lines, 'Click Refresh to load.'].join('\n') : '';
 }
 
 export const REFRESH_PENDING_CHIP_CLASS = `${FILE_CHIP_CLASS} ${FILE_CHIP_CLASS}-pending`;

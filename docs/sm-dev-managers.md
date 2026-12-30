@@ -448,10 +448,13 @@ What the collections page's chips show, from the same code
 - **A script's local file**, modified or deleted since it loaded:
   `(modified on disk)` in `script list` and `collection show`, in
   `script show`'s Status, and `onDisk` in JSON.
-- **A local collection's "refresh pending"**: files modified, deleted
-  or new, or its manifest changed. `Refresh pending: 1 file modified on
-  disk` in `collection list`, an `On disk` row in `collection show`, and
-  `onDisk` counts in JSON.
+- **A local collection's "refresh pending"**: scripts updated, new or
+  deleted, or its manifest updated.
+  - `Refresh pending from local files: 1 script updated` in
+    `collection list`, an `On disk` row in `collection show`, and
+    `onDisk` counts in JSON.
+  - `deleted` stays 0 for a manifest, since a refresh keeps an entry
+    whose file is gone.
 - With an extension older than 1.5 the listings leave it out.
 
 ### Script details

@@ -266,7 +266,7 @@ test('show, print, enable, disable and refresh, with no run', async ({ scriptsDi
   // Marked as the collections page does, until a refresh loads it.
   writeFileSync(file, readFileSync(file, 'utf8').replace('// @version 1.2', '// @version 1.3.0'));
   expect((await cli('script', 'list')).stdout).toContain('  E1: One 1.2 (modified on disk)\n');
-  expect((await cli('collection', 'list')).stdout).toContain('      Refresh pending: 1 file modified on disk\n');
+  expect((await cli('collection', 'list')).stdout).toContain('      Refresh pending from local files: 1 script updated\n');
   expect(JSON.parse((await cli('script', 'E1', 'show', '--json')).stdout).script.onDisk).toBe('modified');
   expect((await cli('script', 'E1', 'refresh')).stdout).toBe('Refreshed E1: One: updated\n');
   expect((await cli('script', 'list')).stdout).toContain('  E1: One 1.3.0\n');

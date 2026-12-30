@@ -141,7 +141,8 @@ interface Collection {
   error?: string;        // why it failed to load
   scriptCount: number;
   // collection list and show: a local collection's files that differ
-  // from what it loaded, as the collections page's "refresh pending" chip
+  // from what it loaded, as the collections page's "refresh pending" chip.
+  // A manifest's deleted files aren't counted: see each script's onDisk
   onDisk?: { modified: number; deleted: number; added: number; manifest?: true };
 }
 

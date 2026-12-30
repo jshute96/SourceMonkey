@@ -258,7 +258,7 @@ test.describe('file-change chips', () => {
     );
     await expect(section.locator(PENDING)).toHaveText('refresh pending');
     await expect(section.locator(PENDING)).toHaveAttribute(
-      'title', '1 file modified, 1 file deleted, 1 new file on disk. Refresh to load.',
+      'title', 'Updates available from local files: 1 script updated, 1 new, 1 deleted\nClick Refresh to load.',
     );
     // The heading chip is the third; the two rows carry the others.
     await expect(section.locator(CHIP)).toHaveCount(3);
@@ -309,7 +309,9 @@ test.describe('file-change chips', () => {
     fs.appendFileSync(path.join(scriptsDir.path, 'a.user.js'), '// edited\n');
     await page.reload();
     await expect(section.locator('tbody tr', { hasText: 'a.user.js' }).locator(CHIP)).toHaveText('refresh pending');
-    await expect(section.locator(PENDING)).toHaveAttribute('title', '1 file modified on disk. Refresh to load.');
+    await expect(section.locator(PENDING)).toHaveAttribute(
+      'title', 'Updates available from local files: 1 script updated\nClick Refresh to load.',
+    );
 
     // The manifest edited too (its new entry exists, so nothing else
     // will read as deleted after the refresh).
@@ -321,7 +323,7 @@ test.describe('file-change chips', () => {
     fs.writeFileSync(manifestPath, JSON.stringify(['a.user.js', 'b.user.js', 'c.user.js']));
     await page.reload();
     await expect(section.locator(PENDING)).toHaveAttribute(
-      'title', 'The manifest changed, 1 file modified on disk. Refresh to load.',
+      'title', 'Updates available from local files: Manifest updated, 1 script updated\nClick Refresh to load.',
     );
 
     // An entry whose file is gone is marked, but a refresh keeps it
@@ -334,6 +336,13 @@ test.describe('file-change chips', () => {
     await expect(section.locator('tbody tr', { hasText: 'b.user.js' }).locator(CHIP)).toHaveAttribute(
       'title',
       'This file has been deleted. The last copy of the script keeps running until the entry is removed from the manifest.',
+    );
+    // The collection's counts leave it out, as a refresh won't change
+    // it: only an edit to the other entry is counted.
+    fs.appendFileSync(path.join(scriptsDir.path, 'a.user.js'), '// edited again\n');
+    await page.reload();
+    await expect(section.locator(PENDING)).toHaveAttribute(
+      'title', 'Updates available from local files: 1 script updated\nClick Refresh to load.',
     );
     await sm.updateCollection(collection!.id, 'manual');
     await expect(section.locator('tbody tr', { hasText: 'b.user.js' })).toHaveCount(1);

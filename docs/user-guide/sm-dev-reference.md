@@ -1216,8 +1216,8 @@ do. Like the listings, they work with no run too, against `--browser`.
   disabled.
 - **Changed on disk.** A local script file modified or deleted since
   it loaded, and a local collection a refresh would change, are marked
-  as on the collections page: `(modified on disk)`, `Refresh pending:
-  1 file modified on disk`.
+  as on the collections page: `(modified on disk)`, `Refresh pending
+  from local files: 1 script updated`.
 - **A disabled collection** keeps an enabled script from running. The
   script gets a line for that too: `E4: Dark mode is enabled, but won't
   run because it's inside disabled collection C3: Mine`.

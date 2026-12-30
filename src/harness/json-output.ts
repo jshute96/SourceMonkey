@@ -110,7 +110,8 @@ export interface Collection {
   /**
    * In `collection list` and `show`: a local collection's files that
    * differ from what it loaded, so a refresh would load them. Absent
-   * when none do.
+   * when none do. `deleted` is 0 for a manifest: a refresh keeps an
+   * entry whose file is gone.
    */
   onDisk?: { modified: number; deleted: number; added: number; manifest?: true };
 }

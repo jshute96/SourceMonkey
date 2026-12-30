@@ -574,20 +574,17 @@ export interface PendingOnDisk {
   modified: number;
   deleted: number;
   added: number;
-  // The collection's manifest file itself has changed.
+  // The collection's manifest file itself has changed. It hasn't been
+  // read, so what it adds or drops isn't counted.
   manifest?: true;
 }
 
-// The counts in words, per kind, since each is a different thing to go
-// and check: `1 file modified, 2 new files`. Empty when nothing differs.
+// The counts in words, per kind, the first one naming what is counted:
+// `Manifest updated, 1 script updated, 2 new`. Empty when nothing
+// differs.
 export function pendingSummary(counts: PendingOnDisk): string {
-  const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
-  const parts: string[] = [];
-  if (counts.manifest) parts.push('the manifest changed');
-  if (counts.modified > 0) parts.push(`${files(counts.modified)} modified`);
-  if (counts.deleted > 0) parts.push(`${files(counts.deleted)} deleted`);
-  if (counts.added > 0) parts.push(`${counts.added} new ${counts.added === 1 ? 'file' : 'files'}`);
-  if (parts.length === 0) return '';
-  const text = parts.join(', ');
-  return `${text[0].toUpperCase()}${text.slice(1)}`;
+  const scripts = ([[counts.modified, 'updated'], [counts.added, 'new'], [counts.deleted, 'deleted']] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, what], i) => (i === 0 ? `${n} ${n === 1 ? 'script' : 'scripts'} ${what}` : `${n} ${what}`));
+  return [...(counts.manifest ? ['Manifest updated'] : []), ...scripts].join(', ');
 }

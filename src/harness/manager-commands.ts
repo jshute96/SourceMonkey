@@ -206,10 +206,11 @@ export async function collectionList(manager: ManagerControl, out: (line: string
   }
 }
 
-// `Refresh pending: 1 file modified on disk`, as the collections page's chip says.
+// `Refresh pending from local files: 1 script updated`, with the same
+// counts as the tooltip of the collections page's chip.
 function pendingText(c: ManagedCollection, disk: ManagedOnDisk | null): string | undefined {
   const counts = disk?.collections[c.id];
-  return counts ? `Refresh pending: ${pendingSummary(counts)} on disk` : undefined;
+  return counts ? `Refresh pending from local files: ${pendingSummary(counts)}` : undefined;
 }
 
 // A script's line in `script list` and `collection show`: `* E3: Name 1.2 (disabled): INVALID`.

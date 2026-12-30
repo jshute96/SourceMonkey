@@ -993,10 +993,10 @@ async function repaintSections(timer: PhaseTimer): Promise<void> {
 
 // What the disk says that storage doesn't yet (file-changes.ts): a
 // chip after the name of every local script whose file has gone or
-// changed, and a "refresh pending" chip on a directory collection
-// whose heading tooltip sums up what a refresh would do — deleted and
-// modified rows, plus `.user.js` files on disk that no row accounts
-// for. Run after each paint and repaint: a repaint follows every
+// changed, and a "refresh pending" chip on a collection a refresh would
+// change, whose tooltip has the counts (`refreshPendingHint`): from the
+// disk for a local directory or manifest, and new copies found online.
+// Run after each paint and repaint: a repaint follows every
 // storage write, including the refresh that applies these, so the
 // chips are short-lived by design — the gap between the disk changing
 // and SourceMonkey noticing.

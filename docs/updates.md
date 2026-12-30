@@ -67,8 +67,8 @@ Only a Refresh loads a new copy then.
 - **What shows**: a `refresh pending` chip after the script's name on
   the collections page and after its Location on the script page, the
   same chip a local file's edit gets. The status is unchanged. The
-  collection's chip counts it (*1 new version found online*), and the
-  Log has an `info` entry.
+  collection's chip counts it (*Updates available online: 1 script
+  updated*), and the Log has an `info` entry.
 - **Not covered**:
   - Scripts that are new to an http(s) manifest, or gone from it, show
     only after a Refresh. A page load doesn't fetch the manifest.

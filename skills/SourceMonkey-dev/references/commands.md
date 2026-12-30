@@ -182,8 +182,8 @@ asked to.
   uninstalling or moving a script that a directory or manifest
   collection lists.
 - The listings mark a local file changed since it loaded: `(modified
-  on disk)`, and a collection's `Refresh pending: ...`. `script
-  refresh` / `collection refresh` load it.
+  on disk)`, and a collection's `Refresh pending from local files: ...`.
+  `script refresh` / `collection refresh` load it.
 - Adding or enabling a script disables its other copies, as
   SourceMonkey does, and lists the ones it disabled.
 

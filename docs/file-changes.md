@@ -124,10 +124,15 @@ page would describe the file as it was last read, so it checks.
 
 A directory collection on the collections page whose directory differs
 from its rows wears a `refresh pending` chip after its name, the same
-chip as a file's. Its tooltip carries the counts
-(`refreshPendingHint`): *1 file modified, 1 file deleted, 2 new files
-on disk. Refresh to load.* Only the kinds with a count appear, and the
-chip is absent when nothing differs.
+chip as a file's. Its tooltip has the counts (`refreshPendingHint`):
+
+```
+Updates available from local files: 1 script updated, 2 new, 1 deleted
+Click Refresh to load.
+```
+
+Only the kinds with a count appear, and the chip is absent when nothing
+differs.
 
 - **New** files are `.user.js` names in the listing that no row
   accounts for (`newScriptFiles`). It looks in the collection root and
@@ -135,18 +140,21 @@ chip is absent when nothing differs.
   practice. A new subdirectory with nothing known in it is not seen
   until a refresh scans it.
 - A `file://` manifest collection gets the chip too: for its entries
-  (modified / deleted, from their listing stats), and for the manifest
-  file itself, whose listing size + mtime the scan records on the
-  collection row (`manifestSize` / `manifestMtime`) — *The manifest
-  changed on disk. Refresh to load.* No "new" count: what a manifest
-  lists is what it has.
+  that changed, from their listing stats, and for the manifest file
+  itself (*Manifest updated*), whose listing size + mtime the scan
+  records on the collection row (`manifestSize` / `manifestMtime`).
+  - No "new" count: the changed manifest hasn't been read.
+  - No "deleted" count: a refresh keeps an entry whose file is gone. The
+    script's own `deleted` chip reports it.
 - The Refresh button beside the header is the action; the chip only
   says why.
 - Not from a listing for http(s) collections or manifests: telling
   whether those changed means fetching them. The chip does count the
-  http(s) scripts whose `pendingUpdate` is set (*1 new version found
-  online*), which a page load's check finds while automatic updates
-  are off ([updates.md](updates.md#when-automatic-updates-are-off)).
+  http(s) scripts whose `pendingUpdate` is set, which a page load's
+  check finds while automatic updates are off
+  ([updates.md](updates.md#when-automatic-updates-are-off)). They get a
+  tooltip line of their own: *Updates available online: 1 script
+  updated*.
 - The counting is `pendingOnDisk`, and the words `pendingSummary`
   (`script-display.ts`). sm-dev's listings use both, through the
   worker's `managed.onDisk` ([sm-dev-managers.md](sm-dev-managers.md#changes-on-disk)).

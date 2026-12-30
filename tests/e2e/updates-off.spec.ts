@@ -138,7 +138,7 @@ test.describe('automatic updates off', () => {
       await expect(chip).toHaveAttribute('title', /^Version 2 is available at the script's URL\./);
       await expect(chip).toHaveAttribute('href', /^userscript\.html\?script=/);
       await expect(collections.locator('.collection-display-name .file-change-chip-pending'))
-        .toHaveAttribute('title', '1 new version found online. Refresh to load.');
+        .toHaveAttribute('title', 'Updates available online: 1 script updated\nClick Refresh to load.');
       const viewer = await extensionContext.newPage();
       await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
       const viewerChip = viewer.locator('.filename-cell .file-change-chip-pending');
