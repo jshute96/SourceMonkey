@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Greasy Fork: Fill post/update/import forms from URL parameters
 // @namespace    https://github.com/jshute96/SourceMonkey
-// @version      0.2.13
+// @version      0.2.14
 // @description  Fills Greasy Fork's new script, new version, and import script forms from URL parameters, so scripts can open them pre-filled.
 // @author       Jeff Shute <jshute@gmail.com>
 // @license      MIT
@@ -277,13 +277,38 @@
     return true;
   }
 
+  // Greasy Fork's own script adds the Write/Preview tabs once the page has
+  // fully loaded, images included. That's usually after we've filled the form,
+  // so wait for the tab. Resolves with null if it never appears.
+  const PREVIEW_TAB_TIMEOUT_MS = 5000;
+
+  function waitForPreviewTab(previewable) {
+    return new Promise((resolve) => {
+      const find = () => previewable.querySelector('a.preview-tab');
+      if (find()) {
+        resolve(find());
+        return;
+      }
+      const finish = () => {
+        observer.disconnect();
+        clearTimeout(timer);
+        // The site adds the tab's click listener right after the tab itself.
+        // Observers run after that code finishes, so a click works by now.
+        resolve(find());
+      };
+      const observer = new MutationObserver(() => { if (find()) finish(); });
+      const timer = setTimeout(finish, PREVIEW_TAB_TIMEOUT_MS);
+      observer.observe(previewable, { childList: true, subtree: true });
+    });
+  }
+
   // The additional-info and changelog fields each live in a .previewable
   // wrapper holding Write/Preview tabs and the textarea. Clicking the Preview
   // tab makes Greasy Fork render the text we just typed.
-  function showPreview(textareaSelector) {
+  async function showPreview(textareaSelector) {
     const textarea = document.querySelector(textareaSelector);
     const previewable = textarea && textarea.closest('.previewable');
-    const tab = previewable && previewable.querySelector('a.preview-tab');
+    const tab = previewable && await waitForPreviewTab(previewable);
     if (!tab) {
       console.error(`${TAG} preview tab not found for ${textareaSelector}`);
       return;
@@ -703,7 +728,7 @@
       history.replaceState(null, '', location.pathname + location.search);
     }
 
-    for (const target of previewTargets) showPreview(target);
+    await Promise.all(previewTargets.map(showPreview));
     console.log(`${TAG} done: form filled, ready for you to review and submit`);
   }
 

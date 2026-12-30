@@ -56,7 +56,7 @@
   <a target="markup_choice" href="/en/help/allowed-markup">(See allowed code.)</a>
   <label class="radio-label"><input type="radio" name="script_version[additional_info][0][value_markup]" id="script_version_additional_info_0_value_markup_html" value="html" required="required" checked="checked">HTML</label><label class="radio-label"><input type="radio" name="script_version[additional_info][0][value_markup]" id="script_version_additional_info_0_value_markup_markdown" value="markdown" required="required"><a target="markup_choice" href="http://daringfireball.net/projects/markdown/basics">Markdown</a></label>
 </span><br>
-<div class="previewable" data-markup-option-name="script_version[additional_info][0][value_markup]" data-preview-label="Preview" data-write-label="Write"><div class="tabs"><span class="current"><a class="write-tab"><span>Write</span></a></span> <span><a class="preview-tab"><span>Preview</span></a></span></div>
+<div class="previewable" data-markup-option-name="script_version[additional_info][0][value_markup]" data-preview-label="Preview" data-write-label="Write">
   <textarea name="script_version[additional_info][0][attribute_value]" id="script-version-additional-info-0"></textarea>
 <div class="preview-results user-content" style="display: none;"></div></div>
 
@@ -348,10 +348,19 @@ Maximum of 5 PNG, GIF, JPEG, or WebP images, smaller than 1 MB each.
 <script>
   // Stands in for Greasy Fork's own tab script, which isn't served here:
   // a clicked tab's <span> becomes the current one.
-  for (const tab of document.querySelectorAll('.previewable .tabs a')) {
-    tab.addEventListener('click', () => {
-      for (const span of tab.closest('.tabs').children) span.classList.toggle('current', span === tab.parentElement);
-    });
-  }
+  // Like Greasy Fork's script, this adds the tabs only after the page loads.
+  window.addEventListener('load', () => setTimeout(() => {
+    for (const pane of document.querySelectorAll('.previewable')) {
+      const tabs = document.createElement('div');
+      tabs.className = 'tabs';
+      tabs.innerHTML = '<span class="current"><a class="write-tab"><span>Write</span></a></span> <span><a class="preview-tab"><span>Preview</span></a></span>';
+      pane.prepend(tabs);
+      for (const tab of tabs.querySelectorAll('a')) {
+        tab.addEventListener('click', () => {
+          for (const span of tabs.children) span.classList.toggle('current', span === tab.parentElement);
+        });
+      }
+    }
+  }, 100));
 </script>
 </body></html>

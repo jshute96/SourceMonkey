@@ -348,6 +348,10 @@ with `closest('.previewable')` — there are two such wrappers on the
 new-version page, so an anchor relative to the textarea is what keeps
 them apart.
 
+Greasy Fork's script adds those tabs only once the page has fully loaded,
+images included, which is usually after the form is filled. This userscript
+waits up to 5 seconds for each tab to appear, then clicks it.
+
 ### Filling controls
 
 Text fields get `.value` assigned followed by bubbling `input` and

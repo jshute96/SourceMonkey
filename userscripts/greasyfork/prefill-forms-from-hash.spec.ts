@@ -6,7 +6,8 @@
 //   - They're the real forms, saved signed in, with the session token
 //     replaced. new-version.html is from script 591403's page.
 //   - An inline script in each stands in for Greasy Fork's Write/Preview
-//     tabs, whose own script isn't served.
+//     tabs, whose own script isn't served. Like the real one, it adds the
+//     tabs only after the page loads.
 //
 // Most URLs the script fetches (code_url, image_files, ...) are made up and
 // answered with `gm.interceptRequests`, since it fetches through
