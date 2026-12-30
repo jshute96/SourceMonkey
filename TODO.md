@@ -383,8 +383,13 @@ wasn't checked.
   - Page code can tamper with the built-ins a granted page-world
     script uses itself (docs/GM-API-strategy.md, section 3, decided
     against VM's safe-builtins when granted scripts ran isolated).
-- **`GM_cookie`** (463802) is the whole failure for a Reddit script.
+- **`GM_cookie`** (`unsupported-grant:GM_cookie`: 463802, 462804).
   See "GM_* APIs not yet in the catalog".
+  - It is the whole failure for 463802, a Reddit script.
+  - 462804 (KeepChatGPT, about 271,000 installs) calls
+    `GM_cookie.delete` first in a loop that runs every second. The call
+    throws, so the rest of the loop never runs. TM and VM both get past
+    the call (re-tested 2026-12-30).
 
 The next items were checked against Tampermonkey 5.5.0 and
 Violentmonkey 2.49.0 with a throwaway `userscripts/api-examples/` probe script
@@ -520,8 +525,11 @@ The next items came from the 2026-10-31 batch (the `top-rated` and
     DOM (`addStyle`/`addElement`). Probe others (tabs, bulk storage)
     under `--manager tm` before relying on them.
 - **`GM_download` fails on forbidden request headers**
-  (`gm-download-forbidden-header`: 610577, which has no fallback and
-  fails; 586881 and 603316 fall back to their own fetch and still save).
+  (`gm-download-forbidden-header`: 586881 and 603316, which fall back to
+  their own fetch and still save).
+  - 610577 failed because of this until its version 4.1.0, which no
+    longer depends on `GM_download`. A probe script with a `Referer`
+    header still failed on 2026-12-30, and saved the file under VM.
   - A `headers` object with `Referer`, `Origin` or `User-Agent` makes
     `chrome.downloads.download` refuse the whole download: "Unsafe
     request header name". `headerPairs` in `src/extension/gm-download.ts`
@@ -998,6 +1006,19 @@ Adding any of these is a catalog entry + a body — nothing structural.
   together opens a window per host, and requests past the third fail
   until the user answers. One window listing them would be kinder,
   above all for scripts written for `@connect *`.
+- **A request's `timeout` runs while a redirect prompt waits** (497346,
+  538825). When a request redirects to a host that needs permission, a
+  user who answers after the timeout finds the prompt closed and the
+  request failed.
+  - `runXhr` in `src/extension/gm-xhr.ts` starts the timer before the
+    fetch, and it keeps running during `checkFinalUrl`, which opens the
+    prompt. The prompt before a request is sent doesn't count against
+    the timeout.
+  - Possible fix: pause the timer while `checkFinalUrl` waits for the
+    user, then resume it with the time that was left.
+  - `docs/connect-permissions.md` describes only the prompt before the
+    request, as if the timeout never overlapped a prompt. Update it
+    along with the fix.
 - **An answer covers one exact host.** "Allow cdn.example.com" doesn't
   cover `img.cdn.example.com`. Consider offering the parent domain.
 - **`self` subdomain handling.** TM/VM treat `self` as "the
