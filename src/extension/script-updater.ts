@@ -68,8 +68,9 @@ import {
   type ProbePolicy,
   type VersionProbe,
 } from '../version-probe.js';
+import { isHttpUrl } from '../file-locations.js';
 import { versionRelation } from '../version-compare.js';
-import { isContainerCollection, isSmDevCollection } from './directories.js';
+import { isSmDevCollection } from './directories.js';
 import { runProbe } from './version-probe-fetch.js';
 import { mapWithConcurrency, PROBE_SCRIPTS_CONCURRENCY } from './concurrency.js';
 import { describeRefreshError, readRefreshErrors } from './refresh-error.js';
@@ -668,21 +669,44 @@ async function runVersionProbes(
     }));
 }
 
-// After a single-script install: check for a newer version at once, so
-// an install of an already-outdated copy says so without waiting for an
-// Update. Not awaited by the install, like the per-script refresh's:
-// the result lands on the row, and the pages repaint from it. A whole
-// collection added at once isn't probed here; its first Update does.
-export function probeInstalledScript(result: AddCollectionResult): void {
-  const id = result?.kind === 'existingContainer' ? result.scriptId
-    : result && isContainerCollection(result.collection.path) ? result.collection.scriptIds[0]
-      : undefined;
-  if (!id) return;
-  void (async () => {
-    const script = await getScriptMeta(id);
-    if (script) await runVersionProbes([script], 'force');
-  })().catch(() => {
-    // An annotation, as in `runVersionProbes`: the install stands.
+// The scripts an add or install brought in, to check for newer versions.
+export function addedScriptIds(result: AddCollectionResult): string[] {
+  if (!result) return [];
+  return result.kind === 'existingContainer' ? [result.scriptId] : result.collection.scriptIds;
+}
+
+// Check the download URLs of scripts just loaded, so one that is already
+// outdated says so without waiting for an Update. The results land on
+// the rows, and the pages repaint from them.
+export async function checkNewScripts(ids: readonly string[]): Promise<void> {
+  await mapWithConcurrency(ids, PROBE_SCRIPTS_CONCURRENCY, async (id) => {
+    // Read when its turn comes: it may have been removed or updated since.
+    const row = await getScriptMeta(id);
+    if (row) await runVersionProbes([row], 'force');
+  });
+}
+
+// Look for newer versions of scripts without loading any: at each
+// script's own http(s) location (UPDATE AVAILABLE) and at its download
+// URL (OUTDATED). For the daily run where automatic updates are off, and
+// for imported scripts, whose text came from the backup.
+//
+// Not through `updateScript`'s gate: a page load's check would join this
+// one, and get a row nothing was loaded into.
+export async function checkForNewVersions(ids: readonly string[], probe: ProbePolicy): Promise<void> {
+  await mapWithConcurrency(ids, PROBE_SCRIPTS_CONCURRENCY, async (id) => {
+    try {
+      let row: ScriptMeta | null | undefined = await getScriptMeta(id);
+      if (row?.fileUrl && isHttpUrl(row.fileUrl)) {
+        const next = await refreshScript(id, { checkOnly: true });
+        if (next) emitScriptOutcomeLog(id, row, next, 'scheduled', 'skipped');
+        row = next;
+      }
+      if (row) await runVersionProbes([row], probe);
+    } catch (err) {
+      // The script stands as it is, and the others are still checked.
+      console.info(`[SourceMonkey] could not check ${getScriptLogLabel(id)} for a newer version: ${describe(err)}`);
+    }
   });
 }
 
@@ -715,13 +739,14 @@ async function probeOneScript(
     return;
   }
   const now = nowMsImpl();
-  // Everything but an explicit Update click respects the interval —
-  // including the reload fast-path, which runs in `manual` mode on
+  // Everything but an Update click, and the check after an add or
+  // import, respects the interval, including the reload fast-path, which runs in `manual` mode on
   // every tab reload.
   if (policy === 'if-stale' && probeIsFresh(script.versionProbes, target, now)) return;
 
   const probe = await runProbe(target, now, storedProbe(script.versionProbes, target));
-  await setVersionProbes(script.id, [probe]);
+  // Removed during the check: a Log entry would be left with no script.
+  if (!(await setVersionProbes(script.id, [probe]))) return;
   // Once per failure, not per check. Plain `info`: the script itself is
   // fine, so this doesn't change its badge.
   if (probe.error && (prior?.url !== probe.url || prior.error !== probe.error || prior.checkError !== probe.checkError)) {
@@ -954,8 +979,9 @@ function dependenciesOnlyChange(prior: ScriptMeta | undefined, next: ScriptMeta)
 // - `files`: resolved `@require` / `@resource` files again after a
 //   settings change, reading no script. It reports what changed, and
 //   never that it checked for updates.
-// - `skipped`: automatic updates are off, so only a new copy found
-//   at the script's URL gets an entry.
+// - `skipped`: nothing was loaded (automatic updates are off, or the
+//   check after an import), so only a new copy found at the script's URL
+//   gets an entry.
 export function emitScriptOutcomeLog(
   scriptId: string,
   prior: ScriptMeta | undefined,

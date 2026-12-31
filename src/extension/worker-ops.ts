@@ -21,7 +21,8 @@ import { turnOffOtherCopies } from './script-identity.js';
 import { syncRegistrations } from './injector.js';
 import { writeScriptsOn } from './match-index.js';
 import {
-  probeInstalledScript, resolveCollectionFiles, updateAllCollections, updateCollection, updateScript, type UpdateMode,
+  addedScriptIds, checkForNewVersions, checkNewScripts, resolveCollectionFiles, updateAllCollections, updateCollection,
+  updateScript, type UpdateMode,
 } from './script-updater.js';
 import type { ProbePolicy } from '../version-probe.js';
 import { forgetDeniedHost, revokeConnectHost } from './connect-grants.js';
@@ -37,7 +38,7 @@ import { deleteAllCachedIcons, deleteCachedIcon, ensureCachedIcon, refreshCached
 import { startPhaseTimer } from '../phase-timing.js';
 import { WORKER_OP_PORT, type WorkerOpReply, type WorkerOpRequest } from './worker-client.js';
 import { deleteHistory, HISTORY_RETENTION_KEY, markHistorySeen, type HistoryTrigger } from './change-history.js';
-import { runAutoRefresh } from './auto-refresh.js';
+import { keepingAlive, runAutoRefresh } from './auto-refresh.js';
 import { AUTO_REFRESH_KEY } from './collection-settings.js';
 import { recorded, touchAdded } from './history-recorder.js';
 
@@ -49,6 +50,13 @@ const SETTING_KEYS: readonly string[] = [
   INSTALL_CAPTURE_KEY, DEBUG_LOGGING_KEY, LOCAL_ROOTS_KEY, GITHUB_AUTH_TOKEN_KEY, DOWNLOADS_COPIES_KEY,
   SHOW_SUGGESTIONS_KEY, HISTORY_RETENTION_KEY, AUTO_REFRESH_KEY,
 ];
+
+// Version checks an operation starts and doesn't wait for: they are
+// annotations, so a failure changes nothing about its result.
+function inBackground(check: () => Promise<void>): void {
+  keepingAlive(check).catch((err: unknown) => (
+    console.info(`[SourceMonkey] could not check for newer versions: ${describeError(err)}`)));
+}
 
 const WORKER_OPS = {
   // ---------- Enable toggles ----------
@@ -96,6 +104,7 @@ const WORKER_OPS = {
   createCollection: recorded('add-collection', async (rec, spec: NewCollectionSpec): Promise<AddCollectionResult> => {
     const result = await createCollection(spec, (id) => rec.collections.add(id));
     touchAdded(rec, result);
+    inBackground(() => checkNewScripts(addedScriptIds(result)));
     return result;
   }),
   setCollectionOptions,
@@ -159,14 +168,14 @@ const WORKER_OPS = {
   // What the daily refresh does, now, for `collections.html?auto_update`.
   // Answers with what it did, to log.
   autoRefresh: runAutoRefresh,
-  // A single script installed (or a `.user.js` added) is checked for a
-  // newer version at once, without the page waiting for it.
+  // Added scripts are checked for newer versions at once, without the
+  // page waiting for it.
   addCollection: recorded('add-collection', async (rec, rawPath: string): Promise<AddCollectionResult> => {
     const result = await addCollection(rawPath, (id) => rec.collections.add(id));
     touchAdded(rec, result);
     // A `.user.js` goes into a scripts collection, made for it if needed.
     if (result && isContainerCollection(result.collection.path)) rec.operation = 'install-script';
-    probeInstalledScript(result);
+    inBackground(() => checkNewScripts(addedScriptIds(result)));
     return result;
   }),
   installScript: recorded('install-script', async (
@@ -174,11 +183,19 @@ const WORKER_OPS = {
   ): Promise<AddCollectionResult> => {
     const result = await installScript(rawLocation, target);
     touchAdded(rec, result);
-    probeInstalledScript(result);
+    inBackground(() => checkNewScripts(addedScriptIds(result)));
     return result;
   }),
   // A backup file the page read and planned (docs/import.md).
-  importScripts: recorded('import', (rec, request: ImportRequest) => importScripts(request, rec)),
+  // Its scripts can be older than what their locations have now.
+  importScripts: recorded('import', async (rec, request: ImportRequest) => {
+    try {
+      return await importScripts(request, rec);
+    } finally {
+      // The ones written before a failure too.
+      inBackground(() => checkForNewVersions([...rec.scripts], 'force'));
+    }
+  }),
 
   // ---------- Change history ----------
   // The history page showed every entry up to this id.
@@ -197,9 +214,11 @@ const WORKER_OPS = {
 
   // ---------- Local copy and site icons ----------
   // After the page has written the files: it alone can download.
-  registerLocalCopy: recorded('local-copy', (rec, downloadsDir: string, fileName: string) => (
-    registerLocalCopy(downloadsDir, fileName, (id) => rec.collections.add(id))
-  )),
+  registerLocalCopy: recorded('local-copy', async (rec, downloadsDir: string, fileName: string) => {
+    const registered = await registerLocalCopy(downloadsDir, fileName, (id) => rec.collections.add(id));
+    inBackground(() => checkNewScripts([registered.script.id]));
+    return registered;
+  }),
   // One icon row's data URL: cached if still usable, else fetched and
   // cached. `refreshCachedIcon` always fetches (the debug icons page).
   ensureCachedIcon,

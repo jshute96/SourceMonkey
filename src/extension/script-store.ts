@@ -1952,7 +1952,7 @@ async function installImported(
   failed: ImportOutcome['failed'],
   keptAsText: string[],
   leftOff: string[],
-  touched?: { collections: Set<string> },
+  touched?: { collections: Set<string>; scripts: Set<string> },
 ): Promise<{ collectionId: string | null; installed: number }> {
   const container = 'existing' in target ? target.existing : target.create;
   const fetchCache: FileFetchCache = new Map();
@@ -2043,6 +2043,7 @@ async function installImported(
   });
   if (written.length > 0) touched?.collections.add(container.id);
   for (const b of written) {
+    touched?.scripts.add(b.script.id);
     if (b.item.enabled && !isScriptEnabled(b.script)) leftOff.push(b.item.name);
     if (b.item.values && Object.keys(b.item.values).length > 0) await replaceValues(b.script.id, b.item.values);
     await emitInitialLoadLog(b.script, true);
@@ -3473,6 +3474,9 @@ export interface ScriptRefreshOptions extends RefreshOptions {
   // nothing: an http(s) script is only checked for a new copy
   // (`pendingUpdate`), and a local one isn't read at all.
   automatic?: boolean;
+  // Only look for a new copy, as `automatic` does with automatic updates
+  // off, whatever the setting is.
+  checkOnly?: boolean;
   // Called when `automatic` found automatic updates off.
   onAutomaticOff?: () => void;
 }
@@ -3567,9 +3571,10 @@ export async function refreshScript(
   else timer.note(() => `gets: script ${formatMs(scriptReadMs)}, collection ${formatMs(collection.ownReadMs)}`);
   timer.note(meta.relativePath);
   timer.note(() => `${Math.round((meta.size ?? 0) / 1024)} KB row`);
-  if (opts.automatic && !(await automaticUpdatesOn(collectionRow))) {
-    timer.note('automatic updates are off');
-    opts.onAutomaticOff?.();
+  const automaticOff = !opts.checkOnly && opts.automatic === true && !(await automaticUpdatesOn(collectionRow));
+  if (opts.checkOnly || automaticOff) {
+    timer.note(automaticOff ? 'automatic updates are off' : 'check only');
+    if (automaticOff) opts.onAutomaticOff?.();
     const prior = await priorRead;
     const fileUrl = scriptFileUrl(collectionRow.path, meta.relativePath);
     const checked = prior && isHttpUrl(fileUrl) && prior.status === 'ok' ? await checkForNewCopy(prior, fileUrl) : prior;

@@ -78,6 +78,9 @@ Only an Update loads a new copy then.
     only after an Update. A page load doesn't fetch the manifest.
   - A failed check changes nothing. Only a refresh reports one.
   - Version probes (`OUTDATED`) run as before.
+- **The daily run and imports look for new copies the same way**, with
+  `checkOnly` in place of `automatic`: see [Checking without
+  loading](#checking-without-loading).
 
 ### Settings changes don't update scripts
 
@@ -239,7 +242,7 @@ nobody watching.
   automatic updates are off](#when-automatic-updates-are-off).
 - **What it refreshes**: the collections that allow it, including ones
   that are turned off, like Update All. sm-dev's test collections are
-  skipped.
+  skipped. The others are [only checked](#checking-without-loading).
 - **How**: the `scheduled` update mode.
   - It re-reads `@require` and `@resource` files, like Update All.
   - It makes an extension call every 20 seconds, so that Chrome doesn't
@@ -249,6 +252,24 @@ nobody watching.
 - **What it changes** is recorded in the [change
   history](change-history.md) as a background refresh, which lights the
   bell.
+
+### Checking without loading
+
+`checkForNewVersions` in `script-updater.ts` looks for newer versions of
+scripts and marks what it finds, but loads nothing.
+
+- **For each script** it checks:
+  - Its own http(s) location, for a new copy (`UPDATE AVAILABLE`).
+  - Its download URL, when that is elsewhere (`OUTDATED`).
+- **The daily run** uses it for the collections it doesn't refresh:
+  all of them when **Update scripts automatically** is off, else the ones
+  that don't allow automatic updates. Turned-off scripts are included.
+  - Scripts added to a folder, manifest or repository aren't found.
+  - Nothing is added to the change history, since nothing changed.
+- **An import** uses it for the scripts it wrote, whose text came from the
+  backup ([import.md](import.md)).
+- **It doesn't use the per-script gate.** A page load's check would join
+  it, and get a row nothing was loaded into.
 
 ### On the Options page
 
@@ -267,7 +288,7 @@ The worker saves what these show when a run ends (`smAutoRefreshResult`).
 - The counts match the history, so `failed` is scripts that started
   failing in that run. A script that was already failing is counted only
   in the table, as `still failing`.
-- A run that does nothing (automatic updates are off, no collection
+- A run that updates nothing (automatic updates are off, no collection
   allows it, or there is no network) leaves the last result in place.
 
 ### When it runs
@@ -290,9 +311,9 @@ The worker saves what these show when a run ends (`smAutoRefreshResult`).
 `collections.html?auto_update` does what the scheduled run would do at
 that moment, for debugging and tests.
 
-- It does nothing if automatic updates are off, no collection allows it,
-  or there is no network. The outcome is logged to the page's console and
-  the worker's.
+- It only checks for newer versions if automatic updates are off or no
+  collection allows it, and does nothing with no network. The outcome is
+  logged to the page's console and the worker's.
 - It doesn't change the schedule.
 
 ## Probe: what `@updateURL` / `@downloadURL` claim
@@ -341,7 +362,7 @@ So the download URL decides what a newer version means:
 
 | Download URL | A newer version is | Found by |
 |---|---|---|
-| The script's location | An update (`UPDATE AVAILABLE` when automatic updates are off) | The refresh, or its check for a new copy |
+| The script's location | An update (`UPDATE AVAILABLE` until it's loaded) | The refresh, or its check for a new copy |
 | Somewhere else | `OUTDATED` | The probe |
 
 A script loaded from its download URL is never probed, even when it has
@@ -353,14 +374,22 @@ updates.
 ### When it runs
 
 Straight after a refresh, against the rows it produced, for `ok` rows
-only. Also straight after a single script is installed
-(`probeInstalledScript`), so an install of an outdated copy says so
-without an Update; not awaited by the install. A whole collection added
-at once waits for its first Update. How hard it tries is a
-`ProbePolicy`, passed explicitly:
+only.
+
+Also straight after scripts are added, so an outdated copy says so
+without an Update:
+
+- **An install, a collection added or restored from the history, or a
+  local copy** checks its scripts' download URLs (`checkNewScripts`).
+- **An import** also checks their locations ([Checking without
+  loading](#checking-without-loading)).
+- **The add doesn't wait** (`inBackground` in `worker-ops.ts`). The chips
+  appear as the results are saved.
+
+How hard a check tries is a `ProbePolicy`, passed explicitly:
 
 - **`force`** — an actual Update or Update All click,
-  and the check after an install. Ignores the interval; the user asked.
+  and the check after an add. Ignores the interval; the user asked.
 - **`if-stale`** (the default) — everything else, including the
   opportunistic navigation check *and the reload fast path*. Probes
   only when the stored answer has aged past `PROBE_MIN_INTERVAL_MS`

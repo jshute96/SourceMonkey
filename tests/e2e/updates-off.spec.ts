@@ -237,6 +237,48 @@ test.describe('automatic updates off', () => {
     }
   });
 
+  for (const where of ['collection', 'options'] as const) test(`the daily run checks for newer versions without loading them (off in ${where})`, async ({
+    extensionContext, extensionId, fixtureServer, sm,
+  }) => {
+    const server = await UserscriptServer.start();
+    const page = await extensionContext.newPage();
+    try {
+      const match = `${fixtureServer.baseUrl}/*`;
+      const elsewhere = (version: string) => scriptText(match, version)
+        .replace('// @run-at', `// @downloadURL ${server.baseUrl}/upstream.user.js\n// @run-at`);
+      server.setRoute('/live.user.js', scriptText(match, '1'));
+      server.setRoute('/fork.user.js', elsewhere('1'));
+      server.setRoute('/upstream.user.js', scriptText(match, '3'));
+      const live = (await sm.addCollection(`${server.baseUrl}/live.user.js`))!;
+      const fork = (await sm.addCollection(`${server.baseUrl}/fork.user.js`))!;
+      const ids = [...new Set([live.id, fork.id])];
+      for (const id of ids) await setAutomatic(where, false, { page, extensionId, sm, id });
+      server.setRoute('/live.user.js', scriptText(match, '2'));
+
+      const url = `chrome-extension://${extensionId}/collections.html`;
+      await page.goto(`${url}?auto_update`);
+      await expect(page).toHaveURL(url);
+      const rows = (await Promise.all(ids.map((id) => sm.getCollectionWithScripts(id)))).flatMap((c) => c!.scripts) as {
+        relativePath: string; bodyText: string; pendingUpdate?: { version?: string }; versionProbes?: { version?: string }[];
+      }[];
+      const row = (name: string) => rows.find((r) => r.relativePath.endsWith(name))!;
+      expect(row('live.user.js').pendingUpdate?.version).toBe('2');
+      expect(row('live.user.js').bodyText).toContain('v1');
+      expect(row('fork.user.js').versionProbes?.[0].version).toBe('3');
+      expect(row('fork.user.js').pendingUpdate).toBeUndefined();
+      await expect(page.locator('tr[data-script-id] .file-change-chip-pending')).toHaveCount(1);
+      await expect(page.locator('tr[data-script-id] .file-change-chip-outdated')).toHaveCount(1);
+      // Nothing changed, so the history has no entry for it.
+      const actions = await page.evaluate(async () => Object.entries(await chrome.storage.local.get(null))
+        .filter(([key]) => key.startsWith('history:')).flatMap(([, entries]) => entries as { action?: string }[])
+        .map((e) => e.action));
+      expect(actions).not.toContain('background-refresh');
+    } finally {
+      await page.close();
+      await server.stop();
+    }
+  });
+
   test('changing the local-file settings, or moving a script, loads no edit', async ({
     extensionContext, extensionId, sm,
   }) => {

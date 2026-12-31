@@ -1436,7 +1436,7 @@ const OLD_TRIGGER_NAMES = {
 // See src/extension/refresh-targets.ts for the selection rules.
 //
 // `?auto_update` does what the daily background refresh would do now,
-// which is nothing if automatic updates are off.
+// which only checks for newer versions if automatic updates are off.
 //
 // `?add=<path-or-url>` does the equivalent of typing the value
 // into the Add field and clicking Add. Validates the input;

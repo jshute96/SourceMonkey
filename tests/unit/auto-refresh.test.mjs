@@ -120,11 +120,23 @@ test('with no network it tries again later', async () => {
   await onAutoRefreshAlarm(at(10, 3), at(10, 3));
   assert.equal(scheduled(), at(10, 3) + OFFLINE_RETRY_MS);
   assert.equal(store.has(AUTO_REFRESH_LAST_KEY), false);
+  // Also with updates off, since it still checks for newer versions.
+  alarms.clear();
+  store.set('smAutoRefresh', false);
+  await onAutoRefreshAlarm(at(10, 3), at(10, 3));
+  assert.equal(scheduled(), at(10, 3) + OFFLINE_RETRY_MS);
 });
 
-test('while it is off, a run does nothing but still counts', async () => {
+test('while it is off, a run updates nothing but still counts', async () => {
   store.set('smAutoRefresh', false);
-  assert.match(await runAutoRefresh(), /off in Options/);
+  assert.match(await runAutoRefresh(), /no collections/);
+  // sm-dev's test collections don't count.
+  store.set('collections', ['s']);
+  store.set('collection:s', { id: 's', path: 'container:sm-dev:run1', scriptIds: ['x'], enabled: true });
+  assert.match(await runAutoRefresh(), /no collections/);
+  store.set('collections', ['c']);
+  store.set('collection:c', { id: 'c', path: 'container:c', scriptIds: [], enabled: true });
+  assert.match(await runAutoRefresh(), /nothing updated.*off in Options/);
   await onAutoRefreshAlarm(at(10, 3), at(10, 3));
   assert.equal(store.get(AUTO_REFRESH_LAST_KEY), at(10, 3));
 });

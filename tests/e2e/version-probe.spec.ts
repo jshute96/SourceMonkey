@@ -103,6 +103,38 @@ test.describe('update probes', () => {
     await page.close();
   });
 
+  test('a whole collection added is checked for newer versions without an Update', async ({
+    sm, extensionContext, extensionId,
+  }) => {
+    const dir = ScriptsDir.create();
+    const page = await extensionContext.newPage();
+    try {
+      server.setRoute('/latest.user.js', metaBlock('2.0'));
+      for (const name of ['One', 'Two']) {
+        dir.write({
+          relativePath: `${name}.user.js`,
+          meta: {
+            name, match: ['https://example.com/*'],
+            extra: ['// @version 1.0', `// @downloadURL ${server.baseUrl}/latest.user.js`],
+          },
+          body: '',
+        });
+      }
+      await page.goto(`chrome-extension://${extensionId}/collections.html`);
+      await page.evaluate(async (path) => {
+        const client = await import('./extension/worker-client.js' as string);
+        await client.createCollection({ kind: 'location', path });
+      }, dir.path);
+      await expect(page.locator('tr[data-script-id] .file-change-chip-outdated')).toHaveCount(2);
+      const [collection] = await sm.getCollections();
+      const { scripts } = (await sm.getCollectionWithScripts(collection.id))!;
+      expect(scripts.map((s) => s.versionProbes?.[0].version)).toEqual(['2.0', '2.0']);
+    } finally {
+      await page.close();
+      dir.cleanup();
+    }
+  });
+
   test('the installed copy is never updated from the probed URL', async ({ sm }) => {
     // @downloadURL points at a *different* body. Honoring it would move
     // the update channel to an origin the user never approved, so the

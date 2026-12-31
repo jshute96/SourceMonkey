@@ -277,8 +277,7 @@ export function effectiveScriptStatus(
 }
 
 // The tooltip of a script's UPDATE AVAILABLE chip: a new copy found at
-// its URL, not loaded because automatic updates are off. Also its Log
-// entry. `current` is the loaded copy's `@version`.
+// its URL by a check that didn't load it. Also its Log entry. `current` is the loaded copy's `@version`.
 export function pendingUpdateHint(pending: Pick<PendingUpdate, 'version'>, current: string | undefined): string {
   let found: string;
   if (pending.version && pending.version === current) {

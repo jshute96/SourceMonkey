@@ -144,8 +144,8 @@ Chips after a script's name or location show newer versions or changes
 that haven't been loaded:
 
 - `UPDATE AVAILABLE` means an update would load a new version: the
-  local file changed on disk, or a new version was found online while
-  automatic updates are off.
+  local file changed on disk, or a new version was found online and
+  hasn't been loaded yet.
 - `OUTDATED` means a newer version is available at the script's
   `@downloadURL`, when that isn't the URL the script was installed from.
   Scripts update only from their original install location. See
@@ -292,12 +292,17 @@ Reload the page to start the new version.
   collections** on the Options page, or in the collection's options.
 
 When automatic updates are off, only an Update button loads a new
-version. Scripts and collections with changes that haven't been loaded
-show an `UPDATE AVAILABLE` chip on the collections page and the script
-page.
+version. SourceMonkey still checks if newer versions are available, once
+per day and when you load a page. Scripts and collections with changes
+that haven't been loaded show an `UPDATE AVAILABLE` chip on the
+collections page and the script page.
 
-The script page also shows the new version under **Version**. Use
-**DIFF** to see what changed, and **Update** to load it.
+A script can also show an `OUTDATED` chip, whether automatic updates are
+on or off. It means a newer version is available at a different URL. See
+[Update URLs](#update-urls).
+
+For both, the script page also shows the newer version. Use **DIFF** to
+see what changed. For an available update, use **Update** to load it.
 
 ### Updating scripts manually
 
@@ -375,8 +380,9 @@ The **Options** page can be opened from the collections page or the toolbar cont
 Options include:
 
 - **Update scripts automatically**: load new versions once per day in the
-  background, and when you open a page that uses them. See [Automatic
-  updates](#automatic-updates).
+  background, and when you open a page that uses them. When it's off,
+  scripts are marked when a newer version is available, but not updated.
+  See [Automatic updates](#automatic-updates).
 - **Redirect .user.js links to script install page**: open SourceMonkey's
   [install page](#script-install-page) when you open a
   `.user.js` link. Turn this off to have Chrome show the file instead.

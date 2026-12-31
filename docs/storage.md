@@ -350,9 +350,9 @@ The rows' `contentHash` fields stay change-detection tokens; the
   clean refresh (or a proven-unchanged refetch). See
   [Refresh failures](#refresh-failures-keep-the-good-copy-running).
 - `pendingUpdate?` — `{ hash, version?, foundAt, httpEtag?,
-  httpLastModified? }`: a new copy an automatic check found at an
-  http(s) script's URL and didn't load, because automatic updates are
-  off for it. Cleared by a refresh that loads a copy or finds ours
+  httpLastModified? }`: a new copy found at an http(s) script's URL
+  and not loaded: automatic updates are off for it, or the check after an
+  import found it. Cleared by a refresh that loads a copy or finds ours
   unchanged, or by a check that finds the server back on our copy. See [updates.md](updates.md#when-automatic-updates-are-off).
 - `size` — UTF-8 byte length of the cached content. `0` is a valid
   value (an empty file is a real file). `null` only when the entry

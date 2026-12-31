@@ -508,6 +508,8 @@ test.describe('backup import', () => {
     expect(row.relativePath).toBe(url);
     // The file's copy, not the server's, until it next refreshes.
     expect(row.header?.tags.find((t) => t.tag === 'name')?.value).toBe('From the web');
+    // The address is checked at once, without an Update.
+    await expect(page.locator(`tr[data-script-id="${row.id}"] .file-change-chip-pending`)).toHaveText('update available');
     await page.close();
   });
 

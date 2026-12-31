@@ -318,8 +318,7 @@ Both name the script the same way, pivoted for where they're read.
        `DIFF` (the compare page, with that copy as the preview side,
        labeled as this row) and `Update` buttons after it.
        - `Version at URL`: the script's `pendingUpdate`, a copy found at
-         its URL while automatic updates are off. Drawn with the
-         render.
+         its URL and not loaded yet. Drawn with the render.
        - `Version on disk`: a local file the file probe finds changed
          (`modified`; see [file-changes.md](file-changes.md)). The
          viewer reads the file for its `@version` after the probe, and
