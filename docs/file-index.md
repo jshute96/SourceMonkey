@@ -184,7 +184,8 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/script-enablement.ts` | Enable toggles that keep one copy of each script active, restore displaced copies, and run Enable all |
 | `src/extension/scripts-switch.ts` | The global switch that turns script injection off: its storage key, reader and worker-side writer |
 | `src/extension/install-pause.ts` | Turns script injection off on some installs and updates, and uninstalls the extension on a few forced installs |
-| `src/extension/install-page.ts` | Opens the install and update page from the worker, once Chrome has a window for it |
+| `src/extension/install-block.ts` | Whether this copy may run scripts, from how it was installed: policy and sideloaded copies may not |
+| `src/extension/install-page.ts` | Opens the welcome page from the worker, once Chrome has a window for it |
 | `src/extension/script-blobs.ts` | Storage format 2: splits script rows from their bodies in shared `blob:<sha256>` rows, reads them back, records the format, deletes unused blobs |
 | `src/extension/script-keys.ts` | The identity and location keys that say two rows are copies of one script, shared with the store |
 | `src/extension/version-menu.ts` | The versions button and the green menu it opens for picking which copy of a script is enabled |
@@ -193,11 +194,11 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/copy-preference.ts` | Pure order between copies of a script: within one collection, and anywhere (the popup's shown copy) |
 | `src/extension/solo-click.ts` | Enable checkbox tooltip with its multi-enable and collection-disabled hints, and the Ctrl/Cmd-click reader |
 | `src/extension/options.ts` | Options page controller — boolean setting checkboxes, history retention and deletion, local search-roots box (parse + existence checks, refresh on save), Downloads-folder field, GitHub-token controls, storage-usage table |
-| `src/extension/welcome.ts` | Controller for the install and update page: shows and changes the scripts switch, counts scripts, removes the extension |
+| `src/extension/welcome.ts` | Controller for the welcome page: shows and changes the scripts switch, counts scripts, removes the extension |
 | `src/extension/welcome-form.ts` | Picks the install or update form of that page from its URL, before the rest loads |
 | `src/extension/page-heading.ts` | Import-free module holding the viewer heading's vocabulary and DOM, and the early paint that names the header bar before the page's first paint |
 | `src/extension/page-links.ts` | Cross-page links between extension pages: the named Collections / Options tabs, viewer tab reuse, the header bar's home link and buttons |
-| `src/extension/user-scripts-access.ts` | "Allow User Scripts" probe plus the banner, heading and fix line that pages and the popup share |
+| `src/extension/user-scripts-access.ts` | "Allow User Scripts" probe, its banner and fix line, and the banner for a copy blocked from running scripts |
 | `src/extension/userscript.ts` | Userscript viewer controller — installed mode (`?script=`), preview mode (`?preview=`), in-page switching between copies, the Collection row's Move button, the controls row's Open site link, Make local copy and remove buttons, the removed-script page, live `storage` watchers, log pane |
 | `src/extension/compare.ts` | Compare page controller — loads two copies (stored, a preview's download, or an import's backup copy), the fields table with its swap, per-file tabs, unified / side-by-side diff rendering, change-block arrows |
 | `src/extension/debug/icons.ts` | Debug icons controller — lists all cached icons with scope, expiry, per-row refresh/delete, and Delete All |
@@ -452,7 +453,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/script-enablement.spec.ts` | One active copy per script: toggles, collection on / off restores, adding a collection, new copies, Enable all |
 | `tests/e2e/scripts-switch.spec.ts` | The global switch from the popup and the collections page: nothing runs, a gray badge, and back on |
 | `tests/e2e/install-pause.spec.ts` | Pauses on install and update: the switch, repeat pauses, collections turned off |
-| `tests/e2e/install-events.spec.ts` | Real install and update events: the page each opens, and a forced copy uninstalling itself or staying off |
+| `tests/e2e/install-events.spec.ts` | Real install and update events: the page each opens, and a forced copy uninstalling itself or staying blocked |
 | `tests/e2e/focus-refresh.spec.ts` | Focus-triggered refresh: a tab switch or a page's own focus report picks up a local edit; http scripts stay unfetched |
 | `tests/e2e/document-start-early.spec.ts` | A document-start script runs before the page's first inline script, a run's own one too in its claimed tab |
 | `tests/e2e/reload-fast-path.spec.ts` | Reload triggers sm:check-pending → swap to fresh body on this reload; non-reload navs, world changes, and a newly-needed runtime don't |
@@ -466,7 +467,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/refresh-highlights.spec.ts` | After a refresh: new vs updated rows, red over either when broken, and the inert ghost a dropped script leaves |
 | `tests/e2e/repaint-rows.spec.ts` | Collections page repaints only changed script rows; collection changes and renames repaint all |
 | `tests/e2e/user-scripts-banner.spec.ts` | "User scripts are not allowed." banners via the real toggle: collections page recheck and sync, popup bar, lost world settings |
-| `tests/e2e/welcome.spec.ts` | The install and update page: both forms, the switch and script count, removals Chrome refuses |
+| `tests/e2e/welcome.spec.ts` | The welcome page: both forms, the switch and script count, removals Chrome refuses |
 | `tests/e2e/worker-writes.spec.ts` | Page writes run in the worker: enable clicks from its row cache, the cache's upkeep, the settings allowlist |
 | `tests/e2e/container-collections.spec.ts` | Container-collection lifecycle: auto-create / reuse on add, duplicate rejection, refresh refetches every child |
 | `tests/e2e/collection-dialog.spec.ts` | The collection dialog from the collections page: Add-field routing, inferred type / name, readability probe, live refusals, Edit rename and options, scheme chips |
@@ -658,8 +659,8 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/markup-response.test.mjs` | Unit tests for the markup guard: content-type families, leading-`<` body test, message wording |
 | `tests/unit/install-capture.test.mjs` | Unit tests for the `.user.js` capture helpers: URL predicate, forge page-view exclusion, install-page URL, one-shot bypass |
 | `tests/unit/structural-keys.test.mjs` | `listedCollectionRows`, and that only named modules scan for collection rows themselves |
-| `tests/unit/install-pause.test.mjs` | Unit tests for which installs and updates pause script injection or uninstall the extension |
-| `tests/unit/install-page.test.mjs` | Unit tests for which events open the install and update page, and waiting for a window |
+| `tests/unit/install-pause.test.mjs` | Unit tests for which installs and updates pause script injection, are blocked, or uninstall the extension |
+| `tests/unit/install-page.test.mjs` | Unit tests for which installs and updates open the welcome page, and waiting for a window |
 | `tests/unit/popup-imports.test.mjs` | Keeps the toolbar popup's module graph small: no script store or location scanner |
 | `tests/unit/popup-view.test.mjs` | Unit tests for the popup's view: grouping, one row per script identity and the copy shown, statuses since load, tooltips, banner wording |
 | `tests/unit/copy-preference.test.mjs` | Unit tests for the order between copies of a script, within a collection and anywhere |

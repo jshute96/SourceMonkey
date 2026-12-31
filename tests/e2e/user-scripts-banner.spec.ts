@@ -125,7 +125,7 @@ test.describe('user-scripts banner', () => {
     }
   });
 
-  test('the update page shows it only with scripts, and registers them once allowed; the install page never does', async ({
+  test('the welcome page shows it only after an update, with scripts, and registers them once allowed', async ({
     extensionContext, extensionId, getServiceWorker, sm,
   }) => {
     const dir = ScriptsDir.create();

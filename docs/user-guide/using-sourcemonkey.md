@@ -26,10 +26,10 @@ SourceMonkey requires Chrome 152 or newer.
 
 1. Install the extension from the
    [Chrome Web Store](https://chromewebstore.google.com/detail/sourcemonkey/cgeoigcimmclmhiamjicgccmojfdgkkd).
-   - The Chrome Web Store version opens a page after it is installed, and
-     after each update. The page shows whether script injection is on, and
-     has a button to turn it on or off.
-   - To install a release zip or your own build, see
+   - The extension opens an intro page after it's installed, and after each update.
+   - Installing SourceMonkey with a Chrome policy or other automation isn't supported.
+     Scripts don't run in those installs.
+   - In developer mode, to install a release zip or your own build, see
      [Installing an unpacked build](../development.md#installing-an-unpacked-build).
 2. Open `chrome://extensions` and, for SourceMonkey, enable:
    - **Pin to toolbar**, so the SourceMonkey icon is visible.

@@ -6,6 +6,7 @@
 import {
   POPUP_NO_SCRIPTS,
   POPUP_NOT_INJECTABLE,
+  SCRIPTS_BLOCKED_HEADING,
   SCRIPTS_OFF_HEADING,
   type PopupRow,
   type PopupView,
@@ -76,8 +77,10 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
   const lines: string[] = [];
   // First on every page: it's why the badge is gray wherever scripts
   // would have run.
-  if (view.scriptsOff) lines.push(SCRIPTS_OFF_HEADING);
-  if (!view.injectable) lines.push(POPUP_NOT_INJECTABLE);
+  if (view.scriptsOff && !view.scriptsBlocked) lines.push(SCRIPTS_OFF_HEADING);
+  // Alone: nothing else matters until it's fixed.
+  if (view.scriptsBlocked) lines.push(SCRIPTS_BLOCKED_HEADING);
+  else if (!view.injectable) lines.push(POPUP_NOT_INJECTABLE);
   // Nothing on the page can run until they're enabled, so that is the
   // whole story: no "skipped" line, and no reload to suggest.
   else if (view.userScriptsDisabled) lines.push(USER_SCRIPTS_OFF_HEADING);
@@ -109,7 +112,8 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
   // off green for good.
   let color: string | null = null;
   if (anyBadged) {
-    if (errors + rejected + invalid > 0 || view.userScriptsDisabled || view.noMessaging) color = BADGE_RED;
+    if (view.scriptsBlocked) color = BADGE_GRAY;
+    else if (errors + rejected + invalid > 0 || view.userScriptsDisabled || view.noMessaging) color = BADGE_RED;
     else if (updated + added + removed + untracked > 0) color = BADGE_PURPLE;
     else if (missing + unexpected > 0) color = BADGE_ORANGE;
     // Gray says nothing ran: not for a tab where some scripts were kept

@@ -996,6 +996,12 @@ Banner (`#banner-slot`) states what this file is; the action row
   leaving the preview open behind it. See
   [install-capture.md](install-capture.md#view-raw-source).
 
+### In a blocked copy
+
+In a copy that [may not run scripts](script-enablement.md#blocked-copies),
+both modes show the red "Script injection is blocked." banner above
+everything else. Installing, updating and viewing still work.
+
 ### When a local file won't read
 
 - Chrome reports "the file-access toggle is off" and "no such file" as

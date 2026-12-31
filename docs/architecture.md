@@ -63,7 +63,7 @@ details live in the topic-specific docs linked below.
   (`src/extension/change-history.ts`). Opened from the bell on the
   collections page, a collection's menu and the script viewer. See
   [change-history.md](change-history.md).
-- **Install and update page** (`src/welcome.html` +
+- **Welcome page** (`src/welcome.html` +
   `src/extension/welcome.ts`): shows that SourceMonkey was installed or,
   with `?updated` in the URL, updated. Opened on each install and update,
   except in an unpacked copy. See [storage.md](storage.md#first-run).
@@ -295,7 +295,7 @@ details live in the topic-specific docs linked below.
   - The compare page does the same once it has a script to name:
     `Compare: <script> | SourceMonkey`, with the heading
     `SourceMonkey | Compare | <script>`.
-  - The install and update page is `SourceMonkey extension installed` or
+  - The welcome page is `SourceMonkey extension installed` or
     `SourceMonkey extension updated to <version>`, in both places.
   - `offscreen.html` and `parse-sandbox.html` are exempt: no user ever
     sees them.
@@ -392,7 +392,7 @@ Using one control shouldn't move the rest of the page. Opening something
   - The icon and the product name are a link home to the collections
     page on every page but Collections itself — see "Cross-page
     navigation" above.
-  - The install and update page has a large icon and heading instead.
+  - The welcome page has a large icon and heading instead.
   - `offscreen.html` and `parse-sandbox.html` have no bar — no user
     ever sees them.
 - **The heading is the page's `<h1>`, moved into the bar** rather than a

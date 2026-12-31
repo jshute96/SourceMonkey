@@ -193,6 +193,8 @@ import {
 } from '../github-auth.js';
 import { BESIDE_PARAM, CAPTURED_PARAM, markInstallBypass } from './install-capture.js';
 import { isFileSchemeAccessAllowed, renderFileAccessBanner } from './file-access.js';
+import { isInjectionBlocked } from './install-block.js';
+import { renderBlockedBanner } from './user-scripts-access.js';
 import { checkScriptParses } from './parse-check-client.js';
 import {
   describeDiagnostic,
@@ -281,6 +283,13 @@ document.getElementById('close-tab-btn')!.addEventListener('click', closeTab);
 // refresh, so the two spellings can't drift.
 const REFRESH_LABELS = { idle: 'Update', busy: 'Updating…' };
 const bannerSlotEl = document.getElementById('banner-slot')!;
+
+// Above the status box, since the banner slot's content is replaced as the
+// page changes. The rest of the page stays the same: scripts can still be
+// installed and viewed.
+void isInjectionBlocked().then((blocked) => {
+  if (blocked) document.getElementById('status-box')!.before(renderBlockedBanner());
+});
 // Wraps the banner slot and the versions panel. Carries `merged` while
 // the two are one green box — see `renderInstalledBanner`.
 const statusBoxEl = document.getElementById('status-box')!;

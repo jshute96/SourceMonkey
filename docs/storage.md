@@ -1371,12 +1371,12 @@ Limits:
 
 ## First run
 
-Each install and update opens the install and update page
+Each install and update of SourceMonkey itself opens the welcome page
 (`src/welcome.html`, `src/extension/install-page.ts`). An unpacked copy
 opens the collections page on its first run instead. Nothing is installed
 without the user asking.
 
-- **The install and update page** opens on `chrome.runtime.onInstalled`,
+- **The welcome page** opens on `chrome.runtime.onInstalled`,
   for an install or an update to another version.
   - No stored value stops it, `"firstRunComplete"` included.
   - Chrome can send the event while it has no window. `"installPage"`

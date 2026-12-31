@@ -166,10 +166,11 @@ import {
   isFileSchemeAccessAllowed,
   renderFileAccessBanner,
 } from './file-access.js';
-import { onReturnToPage, probeUserScriptsApi, renderUserScriptsBanner } from './user-scripts-access.js';
+import { onReturnToPage, probeUserScriptsApi, renderBlockedBanner, renderUserScriptsBanner } from './user-scripts-access.js';
+import { isInjectionBlocked } from './install-block.js';
 import { readScriptsOn, SCRIPTS_ON_KEY } from './scripts-switch.js';
 import {
-  POPUP_PILL_CLICK_HINT, SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE,
+  POPUP_PILL_CLICK_HINT, SCRIPTS_BLOCKED_HEADING, SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE,
 } from './popup-view.js';
 
 // The page needs its own copy of the cached GitHub token for the reads
@@ -277,7 +278,8 @@ scriptsOffBanner.querySelector('span')!.textContent = SCRIPTS_OFF_HEADING;
 
 function paintScriptsSwitch(on: boolean): void {
   scriptsSwitch.checked = on;
-  (scriptsSwitch.closest('label') as HTMLElement).title = on ? TURN_OFF_ALL_TITLE : TURN_ON_ALL_TITLE;
+  (scriptsSwitch.closest('label') as HTMLElement).title = scriptsSwitch.disabled ? SCRIPTS_BLOCKED_HEADING
+    : on ? TURN_OFF_ALL_TITLE : TURN_ON_ALL_TITLE;
   scriptsOffBanner.hidden = on;
   document.body.classList.toggle('scripts-off', !on);
 }
@@ -293,7 +295,15 @@ async function changeScriptsOn(on: boolean): Promise<void> {
 
 scriptsSwitch.addEventListener('change', () => void changeScriptsOn(scriptsSwitch.checked));
 document.getElementById('scripts-on-button')!.addEventListener('click', () => void changeScriptsOn(true));
-void readScriptsOn().then(paintScriptsSwitch);
+// The switch can't turn scripts on in a blocked copy. Its banner is the only
+// notice there: the other banners and the suggestions check for it too.
+void isInjectionBlocked().then(async (blocked) => {
+  if (blocked) {
+    scriptsSwitch.disabled = true;
+    scriptsOffBanner.replaceWith(renderBlockedBanner());
+  }
+  paintScriptsSwitch(await readScriptsOn());
+});
 
 // Resolved once the first render has finished painting, which is what
 // repaints wait for. `render()` empties the container and refills it
@@ -1648,7 +1658,7 @@ async function render(startup = false): Promise<void> {
 
   // Surface the file:// access state up-front. Without the toggle on
   // chrome://extensions, every fetch we try will fail.
-  if (!(await isFileSchemeAccessAllowed())) {
+  if (!(await isInjectionBlocked()) && !(await isFileSchemeAccessAllowed())) {
     bannerSlot.appendChild(renderFileAccessBanner());
   }
   step('file access');
@@ -1724,7 +1734,8 @@ async function paintSuggestions(): Promise<void> {
   const mine = ++suggestionsPaints;
   let on: boolean;
   try {
-    on = (await chrome.storage.local.get(SHOW_SUGGESTIONS_KEY))[SHOW_SUGGESTIONS_KEY] !== false;
+    on = !(await isInjectionBlocked())
+      && (await chrome.storage.local.get(SHOW_SUGGESTIONS_KEY))[SHOW_SUGGESTIONS_KEY] !== false;
   } catch (err) {
     console.info('[SourceMonkey] could not read the suggestion setting:', describeError(err));
     return;
@@ -3604,6 +3615,7 @@ const STORAGE_BANNER_ID = 'storage-banner';
 
 async function syncStorageBanner(liveIds: ReadonlySet<string>): Promise<void> {
   document.getElementById(STORAGE_BANNER_ID)?.remove();
+  if (await isInjectionBlocked()) return;
   const banner = await buildStorageBanner(liveIds);
   if (!banner) return;
   banner.id = STORAGE_BANNER_ID;
@@ -3673,6 +3685,7 @@ const USER_SCRIPTS_BANNER_ID = 'user-scripts-banner';
 let userScriptsUsable: boolean | null = null;
 
 async function syncUserScriptsBanner(): Promise<void> {
+  if (await isInjectionBlocked()) return;
   const state = await probeUserScriptsApi();
   const wasUsable = userScriptsUsable;
   userScriptsUsable = state.usable;

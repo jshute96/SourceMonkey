@@ -43,6 +43,8 @@
 .banner.banner-error a { color: inherit; }
 
 .banner p { margin: 4px 0; line-height: 16px; }
+/* Its text has a line break. */
+.scripts-blocked-banner p { white-space: pre-line; }
 
 /* The "extension settings" link in a banner's fix line takes the
    banner's own text color, underlined, so it looks the same in every

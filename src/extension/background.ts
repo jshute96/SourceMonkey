@@ -33,12 +33,14 @@ import {
   scriptGrantsSubsystem,
   scriptWorld,
   indexedScript,
+  isBlocked,
   isScriptsOn,
   writeScriptsOn,
   type MatchedScript,
 } from './match-index.js';
 import { installPageFor, openPendingInstallPage, showInstallPage } from './install-page.js';
-import { ownInstallType, pauseOnInstall, uninstallOnInstall, type PauseReason } from './install-pause.js';
+import { isInjectionBlocked, ownInstallType } from './install-block.js';
+import { pauseOnInstall, uninstallOnInstall, type PauseReason } from './install-pause.js';
 import { readScriptsOn } from './scripts-switch.js';
 import { BRIDGE_DENIED, STORAGE_SUBSYSTEMS, type ApiSubsystem } from '../gm-api-catalog.js';
 import {
@@ -383,6 +385,8 @@ import {
   POPUP_SET_ENABLED_MESSAGE,
   POPUP_SET_COMMANDS_OPEN_MESSAGE,
   RELOAD_NO_SCRIPTS_LABEL,
+  SCRIPTS_BLOCKED_DETAIL,
+  SCRIPTS_BLOCKED_HEADING,
   type PopupChangedMessage,
   type PopupCloseMessage,
   type PopupClosingMessage,
@@ -1481,6 +1485,8 @@ const ASKED_SKIP_REASONS = new Set([
 // prelude treats it as its own matcher saying no and reports nothing,
 // so the literal there must stay the same.
 const SKIP_REASON_NO_MATCH = 'no-match';
+// This copy may not run scripts (install-block.ts).
+const SKIP_REASON_BLOCKED = 'script injection is blocked';
 // The `skip` for a script whose decision couldn't be made: the wrapper's
 // own, when no answer came (`awaitDecision` in userscript-prelude.js),
 // and ours, when deciding threw. Its `detail` says why. The prelude
@@ -2396,6 +2402,7 @@ async function buildTabView(
     userScriptsDisabled,
     injectable,
     scriptsOff,
+    scriptsBlocked: isBlocked(),
     state,
     badgeRows,
     rejected,
@@ -2806,6 +2813,8 @@ async function dispatchMenuCommand(
   // whichever frame it is in. Each goes to the document that registered
   // it: a tab-wide send would reach every frame, and an explicit `{id}`
   // can name a command in more than one of them.
+  // For `pushWorld`, in a worker the pick started.
+  await ensureLoaded();
   const sends = (await menuCommandGroup(tabId, scriptId, entry)).map((c) => chrome.tabs.sendMessage(tabId, {
     type: 'sm:gm-menu-fire',
     smWorld: pushWorld(scriptId), smScript: scriptId,
@@ -2974,6 +2983,7 @@ async function manualScriptRefusal(scriptId: string): Promise<string | null> {
 
 async function tryManualRun(tabId: number, scriptId: string): Promise<ManualRunResult> {
   await ensureLoaded();
+  if (await isInjectionBlocked()) return { ok: false, error: `${SCRIPTS_BLOCKED_HEADING} ${SCRIPTS_BLOCKED_DETAIL}` };
   const refusal = await manualScriptRefusal(scriptId);
   if (refusal) return { ok: false, error: refusal };
   let script = (await getScript(scriptId))!;
@@ -3332,14 +3342,18 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   // the originating tab so its onclose fires. Folded into this
   // listener (rather than a second onRemoved.addListener) so we
   // don't depend on cross-listener dispatch order.
-  void takeRequestForClosedTab(tabId).then((taken) => {
+  void takeRequestForClosedTab(tabId).then(async (taken) => {
     if (!taken) return;
+    // For `pushWorld`, in a worker this event started.
+    await ensureLoaded();
     emitSmDevEvent({ kind: 'tab-closed', scriptId: taken.scriptId, requestId: taken.requestId });
     void chrome.tabs.sendMessage(taken.originatorTabId, {
       type: 'sm:gm-tab-closed',
       smWorld: pushWorld(taken.scriptId), smScript: taken.scriptId,
       requestId: taken.requestId,
     }).catch(() => undefined);
+  }).catch((err: unknown) => {
+    console.info('[SourceMonkey] could not report a closed tab:', describeError(err));
   });
   // Drop the reload flash: there's no badge left to repaint, and its
   // backstop timer would keep the SW alive for nothing.
@@ -3933,8 +3947,11 @@ async function handleCheckPending(
   // run, less the tab's own: no claim, reload skip or reload swap can
   // apply there. Every other check still does.
   const tabId = sender.tab?.id;
+  // A script registered before this copy became blocked asks here until the
+  // first sync removes it.
+  if (await isInjectionBlocked()) return { action: 'skip', reason: SKIP_REASON_BLOCKED };
   // A tab an sm-dev run controls runs only the scripts its claim
-  // allows (sm-dev-link.ts). First, and for every frame, like the skip
+  // allows (sm-dev-link.ts). Before the rest, and for every frame, like the skip
   // reload below. Waits for the claims to load, so a worker that just
   // started can't let a script through.
   trace.stage = 'loading sm-dev claims';
@@ -4644,6 +4661,8 @@ async function handleNotificationShow(
 async function deliverNotificationEvent(chromeId: string, event: 'clicked' | 'closed'): Promise<boolean> {
   const taken = await (event === 'clicked' ? takeNotificationForClicked(chromeId) : takeNotificationForClosed(chromeId));
   if (!taken) return false;
+  // The click may have started this worker, and `pushWorld` reads the index.
+  await ensureLoaded();
   emitSmDevEvent({ kind: 'notification', op: event, scriptId: taken.scriptId, tabId: taken.originatorTabId, requestId: taken.requestId });
   void chrome.tabs.sendMessage(taken.originatorTabId, {
     type: 'sm:gm-notification-event',
@@ -4659,11 +4678,14 @@ function installNotificationListeners(): void {
     console.info('[SourceMonkey] chrome.notifications not available; GM_notification will throw if called');
     return;
   }
+  const failed = (err: unknown): void => {
+    console.info('[SourceMonkey] could not report a notification event:', describeError(err));
+  };
   chrome.notifications.onClicked.addListener((chromeId) => {
-    void deliverNotificationEvent(chromeId, 'clicked');
+    deliverNotificationEvent(chromeId, 'clicked').catch(failed);
   });
   chrome.notifications.onClosed.addListener((chromeId) => {
-    void deliverNotificationEvent(chromeId, 'closed');
+    deliverNotificationEvent(chromeId, 'closed').catch(failed);
   });
   // The backstop for a timeout the worker was stopped during.
   chrome.alarms.onAlarm.addListener((alarm) => { void onNotificationCloseAlarm(alarm.name); });
@@ -5138,6 +5160,8 @@ async function broadcastValueUpdate(
 ): Promise<void> {
   if (__debugSuppressGmBroadcast) return;
   await hydrateGmOpeners();
+  // For `pushWorld`, in a worker this write started.
+  await ensureLoaded();
   const targets = gmOpeners.get(scriptId);
   const message = { type: 'sm:gm-value-update', smWorld: pushWorld(scriptId), smScript: scriptId, scriptId, writes, seq };
   let sent = 0;
@@ -6153,8 +6177,8 @@ async function recordScriptReport(
     // - No decision is an error: the script should have been decided,
     //   and wasn't, so it didn't run. Its message is a sentence, with
     //   why (`noDecisionMessage`).
-    // - Any other reason (a token, from an older wrapper's bare `skip`)
-    //   is a warning, the token in parentheses as a detail.
+    // - Any other reason (this copy is blocked, or a token from an older
+    //   wrapper's bare `skip`) is a warning, with it in parentheses.
     if (payload.reason !== SKIP_REASON_SM_DEV) {
       const message = payload.reason === SKIP_REASON_NO_DECISION
         ? noDecisionMessage(payload.detail)
