@@ -132,7 +132,8 @@ patterns):
   tested against the whole URL without anchoring.
   - Slashes inside it need no escaping.
   - A flag after the closing slash (`/.../i`) makes the pattern a
-    glob, which matches nothing.
+    glob, which matches nothing. SM warns about it in the script's Log
+    and in `sm-dev validate`.
   - See `userscripts/api-examples/headers-include-regex/`.
 - **Case** is ignored by both, as in TM and VM.
 - **`@exclude`** takes the same patterns, and always wins: if any
