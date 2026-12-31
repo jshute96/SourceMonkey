@@ -7,9 +7,9 @@ scripts and injects them into matching web pages.
 
 **SourceMonkey's collections page (showing loaded scripts)**
 
-![The collections page, with a collection from GitHub and one from a local directory](docs/chrome-web-store/screenshot1.png)
+![The collections page, listing collections of example scripts loaded from manifests](docs/chrome-web-store/screenshot1.png)
 
-**SourceMonkey's toolbar popup (showing scripts running on a page)**
+**SourceMonkey's toolbar popup (while running [example scripts](userscripts/README.md#examples-that-run-on-examplecom) on [example.com](http://example.com))**
 
 ![The Active scripts popup on example.com, listing the scripts running there](docs/chrome-web-store/screenshot2.png)
 
