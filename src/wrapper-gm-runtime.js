@@ -3512,7 +3512,7 @@
      IDs: callers can pass an `options.id` to lock a stable id (TM/VM
      treat this as an update). Otherwise we mint `mc-<n>-<rand>` so
      two scripts can't accidentally collide. Returns the commandId. */
-  var menuCommandsByScript = _ObjectCreate(null);  /* scriptId -> { commandId -> callback } */
+  var menuCommandsByScript = _ObjectCreate(null);  /* scriptId -> { commandId -> { callback, label } } */
   var _menuNextId = 1;
   function ensureMenuScript(scriptId) {
     var bucket = menuCommandsByScript[scriptId];
@@ -3532,8 +3532,8 @@
       } else {
         commandId = "mc-" + (_menuNextId++) + "-" + Math.random().toString(36).slice(2, 10);
       }
-      ensureMenuScript(scriptId)[commandId] = callback;
       var label = String(name == null ? "" : name);
+      ensureMenuScript(scriptId)[commandId] = { callback: callback, label: label };
       api.sendAsync({
         type: "sm:gm-menu-register",
         scriptId: scriptId,
@@ -3544,10 +3544,25 @@
       });
       return commandId;
     },
+    /* `commandId` can also be a caption, as VM takes: its ids are
+       normally the captions, so scripts tested there may pass one. An
+       id wins. A caption removes all this script's commands in this
+       document that have it: they show as one, and without explicit ids
+       VM keeps only the last. */
     unregister: function (scriptId, commandId) {
       var key = String(commandId);
       var bucket = menuCommandsByScript[scriptId];
-      if (bucket && _ReflectApply(_hasOwn, bucket, [key])) delete bucket[key];
+      if (bucket && !_ReflectApply(_hasOwn, bucket, [key])) {
+        var ids = _ObjectKeys(bucket);
+        var found = false;
+        for (var i = 0; i < ids.length; i++) {
+          if (bucket[ids[i]].label !== key) continue;
+          found = true;
+          menu.unregister(scriptId, ids[i]);
+        }
+        if (found) return;
+      }
+      if (bucket) delete bucket[key];
       api.sendAsync({
         type: "sm:gm-menu-unregister",
         scriptId: scriptId,
@@ -3569,8 +3584,9 @@
   function dispatchMenuFire(scriptId, commandId) {
     var bucket = menuCommandsByScript[scriptId];
     if (!bucket) return;
-    var cb = bucket[commandId];
-    if (typeof cb !== "function") return;
+    var command = bucket[commandId];
+    if (!command) return;
+    var cb = command.callback;
     try {
       cb();
     } catch (e) {

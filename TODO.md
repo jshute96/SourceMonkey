@@ -468,19 +468,6 @@ scripts, checked against Tampermonkey 5.5.1 with `sm-dev --manager tm`
   - Likely cause: the implicit `document.open()` drops the
     `unhandledrejection` listener the prelude adds to `window`
     (`src/userscript-prelude.js`). Diagnostics only.
-- **`GM_unregisterMenuCommand(caption)` doesn't remove the command**
-  (seen on 420475).
-  - 420475 unregisters by the caption, not the id
-    `GM_registerMenuCommand` returned, so each pause toggle adds a
-    menu entry.
-  - VM (2.48 source) keys commands by `options.id || caption` and
-    returns that key, so its id is normally the caption; its
-    unregister also falls back to a caption match. A script tested
-    under VM can't tell the two apart.
-  - TM documents only the id. What TM does with a caption isn't
-    checked: probe it before deciding.
-  - Fix, if we follow VM: when the argument matches no id, remove
-    this script's commands with that caption.
 - **Unconfirmed: a frame script skipped by the 10 s decision timeout**
   (seen on 446887, Nitro Type).
   - In a headed browser, after the script's own reloads, the race
