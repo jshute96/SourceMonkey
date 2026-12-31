@@ -12,7 +12,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { CDPSession, Frame, Locator, Page, Request } from '@playwright/test';
+import type { CDPSession, ElementHandle, Frame, Locator, Page, PageScreenshotOptions, Request } from '@playwright/test';
 
 import type { ParsedArgs } from './command-args.js';
 import { PART_LIMIT, PROBE_MAX } from './command-list.js';
@@ -479,17 +479,17 @@ export async function runPageCommand(
           if (count === null) return false;
           const picked = await firstVisible(page, selector, frame, count);
           which = picked.which;
-          await write(image, () => picked.target.screenshot({ path: file(image), timeout: actionMs() }));
+          await write(image, () => elementScreenshot(page, picked.target, file(image), actionMs()));
         } else if (frame) {
           // The frame as it shows on the page: its <iframe> element.
           if (input.flags['--full']) {
             sayMistake('The `--full` flag is for the whole page, not a frame');
             return;
           }
-          await write(image, async () => (await frame.frameElement()).screenshot({ path: file(image), timeout: actionMs() }));
+          await write(image, async () => elementScreenshot(page, await frame.frameElement(), file(image), actionMs()));
         } else {
           try {
-            await write(image, () => page.screenshot({ path: file(image), fullPage: input.flags['--full'] === true, timeout: within(SCREENSHOT_TIMEOUT_MS) }));
+            await write(image, () => pageScreenshot(page, { path: file(image), fullPage: input.flags['--full'] === true, timeout: within(SCREENSHOT_TIMEOUT_MS) }));
           } catch (err) {
             if ((err as Error).name !== 'TimeoutError' || page.isClosed()) throw err;
             say(`Screenshot failed: Browser did not capture the page within ${seconds(shownMs(given ?? SCREENSHOT_TIMEOUT_MS))}`);
@@ -1134,7 +1134,7 @@ function notReady(message: string, seconds: number): string {
       const html = covered[1].length > COVER_HTML_MAX ? `${covered[1].slice(0, COVER_HTML_MAX)}…` : covered[1];
       return `${COVERED}${within}, by ${html}`;
     }
-    if (line === 'element is not visible') return `The element stayed hidden (or zero-size) ${within}`;
+    if (line === 'element is not visible') return stayedHidden(seconds);
     if (line === 'element is not enabled') return `The element stayed disabled ${within}`;
     if (line === 'element is not stable') return `The element kept moving ${within}`;
     if (line === 'element is outside of the viewport') return `The element stayed outside the viewport ${within}, where it can't be scrolled to`;
@@ -1142,9 +1142,121 @@ function notReady(message: string, seconds: number): string {
   return notReadyGeneral(seconds);
 }
 
-/** Whether the page's tab is hidden behind another one. False when that can't be told. */
+function stayedHidden(seconds: number): string {
+  return `The element stayed hidden (or zero-size) for ${seconds} seconds`;
+}
+
+/**
+ * Whether the page's tab is hidden behind another one. False when that
+ * can't be told. Read in a world of sm-dev's own, since some scripts
+ * redefine `visibilityState` in the page's to keep it from pausing.
+ */
 async function inBackground(page: Page): Promise<boolean> {
-  return await withTimeout(page.evaluate(() => document.visibilityState === 'hidden'), 1000).catch(() => false);
+  const session = await withTimeout(page.context().newCDPSession(page), 1000).catch(() => null);
+  if (!session) return false;
+  const read = async (): Promise<boolean> => {
+    const { frameTree } = await session.send('Page.getFrameTree');
+    const world = await session.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'sm-dev' });
+    const { result } = await session.send('Runtime.evaluate', { expression: 'document.visibilityState', contextId: world.executionContextId });
+    return result.value === 'hidden';
+  };
+  try {
+    return await withTimeout(read(), 1000);
+  } catch {
+    return false;
+  } finally {
+    // Not waited for: a page that didn't answer may not let go either.
+    void session.detach().catch(() => undefined);
+  }
+}
+
+/** Screenshots the page, in a background tab too. */
+async function pageScreenshot(page: Page, options: PageScreenshotOptions): Promise<void> {
+  const capture = (): Promise<unknown> => page.screenshot(options);
+  await (await inBackground(page) ? drawing(page, capture) : capture());
+}
+
+/**
+ * Runs `capture` with a background tab's page drawing. In a headed
+ * browser it draws no frames, and a screenshot waits for one until it
+ * times out. A CDP screencast makes the tab draw. The page still sees
+ * itself as hidden, so its scripts don't see a tab switch.
+ */
+async function drawing<T>(page: Page, capture: () => Promise<T>): Promise<T> {
+  const session = await page.context().newCDPSession(page);
+  try {
+    // Chrome stops sending frames until each one is acknowledged.
+    session.on('Page.screencastFrame', ({ sessionId }) => {
+      void session.send('Page.screencastFrameAck', { sessionId }).catch(() => undefined);
+    });
+    // The frames aren't used, so they're as small as they can be.
+    await session.send('Page.startScreencast', { format: 'jpeg', quality: 1, maxWidth: 16, maxHeight: 16 });
+    return await capture();
+  } finally {
+    // Detaching ends the screencast too, when the page can't answer.
+    await session.detach().catch(() => undefined);
+  }
+}
+
+/**
+ * Screenshots one element, waiting up to `timeout` for it to show.
+ * Playwright's own element screenshot waits for animation frames, which
+ * the page in a background tab doesn't get even while it's drawing. So
+ * there, the page is captured and clipped to the element.
+ */
+async function elementScreenshot(page: Page, target: Locator | ElementHandle, to: string, timeout: number): Promise<void> {
+  if (!await inBackground(page)) {
+    await target.screenshot({ path: to, timeout });
+    return;
+  }
+  const until = Date.now() + timeout;
+  const left = (): number => Math.max(1, until - Date.now());
+  const secs = shownMs(timeout) / 1000;
+  const answer = <T>(promise: Promise<T>): Promise<T> => withTimeout(promise, left(), `The page did not answer within ${secs} seconds`);
+  while (!await answer(target.isVisible())) {
+    if (left() <= VISIBLE_POLL_MS) throw new Error(stayedHidden(secs));
+    await new Promise((r) => setTimeout(r, VISIBLE_POLL_MS));
+  }
+  // Scrolled here, since Playwright's scrolling waits for frames too.
+  await answer((target as Locator).evaluate(scrollToShow));
+  const box = await answer(target.boundingBox());
+  if (!box) throw new Error('The element was removed or hidden during the screenshot');
+  const view = await answer(page.evaluate(() => ({ width: innerWidth, height: innerHeight, x: scrollX, y: scrollY })));
+  const fits = box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height;
+  // One larger than the window is clipped from the whole page, whose
+  // clip counts from the page's top left corner.
+  const x = fits ? box.x : box.x + view.x;
+  const y = fits ? box.y : box.y + view.y;
+  // Whole pixels, outward, so a fractional edge isn't cut off.
+  const clip = { x: Math.floor(x), y: Math.floor(y), width: Math.ceil(x + box.width) - Math.floor(x), height: Math.ceil(y + box.height) - Math.floor(y) };
+  await drawing(page, () => page.screenshot({ path: to, clip, fullPage: !fits, timeout: left() }));
+}
+
+// How often a hidden element is checked again, in milliseconds.
+const VISIBLE_POLL_MS = 100;
+
+/**
+ * Scrolls an element into view, and not at all when it already is. Runs
+ * in the page, so it can use nothing outside itself.
+ *
+ * One larger than a scrolling panel (or iframe) it's in can't show
+ * whole, so it's scrolled to its top or left edge. `nearest` could leave
+ * it at the other end. The page's own scroller doesn't count, since the
+ * whole page can be captured.
+ */
+function scrollToShow(node: Element | Node): void {
+  const el = node as Element;
+  const { width, height } = el.getBoundingClientRect();
+  let block: ScrollLogicalPosition = 'nearest';
+  let inline: ScrollLogicalPosition = 'nearest';
+  for (let up = el.parentElement; up; up = up.parentElement) {
+    const style = getComputedStyle(up);
+    const root = up === document.scrollingElement;
+    if (root && window === window.top) continue;
+    if ((root || style.overflowY !== 'visible') && height > up.clientHeight) block = 'start';
+    if ((root || style.overflowX !== 'visible') && width > up.clientWidth) inline = 'start';
+  }
+  el.scrollIntoView({ block, inline, behavior: 'instant' });
 }
 
 // How `notReady` starts when the element was covered.
@@ -1187,9 +1299,9 @@ async function placeProblem(page: Page, target: Locator, position: { x: number; 
 }
 
 // `promise`, or a rejection after `ms`: a page held by a dialog never answers.
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+function withTimeout<T>(promise: Promise<T>, ms: number, message = 'timed out'): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), ms); });
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 

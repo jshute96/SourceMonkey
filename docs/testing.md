@@ -149,6 +149,8 @@ shows.
 - **Linux only:**
   - The `install-in-*` specs run against a browser that opens no windows,
     which only Linux Chrome has.
+  - `background-tab.spec.ts` uses the same kind of browser, since a
+    headless browser draws its hidden tabs.
   - The Tampermonkey tests in `backup-interop.spec.ts`. The test grants
     Tampermonkey its downloads permission by writing it into the profile,
     and Chrome ignores that on macOS and Windows.

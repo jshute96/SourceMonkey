@@ -5,7 +5,7 @@
 // `--temp-browser --browser-type chrome` (chrome-launch.ts).
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { test, expect } from '../fixtures/harness.js';
 import { playwrightBrowsersDir } from '../fixtures/playwright-browsers.js';
+import { removeDir } from '../fixtures/remove-dir.js';
 import { chromeCandidates } from '../../lib/harness/browser-launch.js';
 import { extensionArgs, prepareProfile } from '../../lib/harness/extension-launch.js';
 
@@ -148,23 +149,6 @@ test('--open-browser --browser-type picks the browser, its profile, and checks o
   }
 });
 
-// A temp Google Chrome's own temp directory, with what the runs write
-// elsewhere. Short, since Chrome's temp files go in the profile only
-// when their path fits a socket's.
-// Removes a directory a browser may still be writing in, or holding open on
-// Windows, for a moment after it's told to close.
-async function removeDir(dir: string): Promise<void> {
-  for (let tries = 50; ; tries--) {
-    try {
-      rmSync(dir, { recursive: true, force: true });
-      return;
-    } catch (err) {
-      if (tries === 0) throw err;
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  }
-}
-
 // Ends the browser `--open-browser` started, by the lock on its profile,
 // however far the test got. Windows has no such lock, so there it's asked to
 // close.
@@ -183,6 +167,9 @@ async function endBrowser(profile: string, port: number): Promise<void> {
 
 function tempChromeSetup(): { temp: string; env: NodeJS.ProcessEnv; cli: (...args: string[]) => { code: number | null; out: string }; cleanUp(): Promise<void> } {
   const home = mkdtempSync(path.join(os.tmpdir(), 'sm-dev-launch-'));
+  // A temp Google Chrome's own temp directory, with what the runs write
+  // elsewhere. Short, since Chrome's temp files go in the profile only
+  // when their path fits a socket's.
   const temp = mkdtempSync(path.join(os.tmpdir(), 'smt-'));
   const env = { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp, SM_DEV_RUNS_DIR: home, SM_DEV_LOGS_DIR: home };
   const cli = (...args: string[]): { code: number | null; out: string } => {

@@ -401,6 +401,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/fixtures/sourcemonkey-launch.ts` | Launch (through sm-dev's launcher), SW-handle and HTTP-fixture-server helpers shared by `extension.ts` and `manager.ts` |
 | `tests/fixtures/manager-launch.ts` | Launches a new browser and temp profile with TM or VM from sm-dev's cache, with its permissions granted |
 | `tests/fixtures/playwright-browsers.ts` | Finds the folder Playwright keeps its browsers in, for tests that give sm-dev their own environment |
+| `tests/fixtures/remove-dir.ts` | Deletes a test's directory, retrying while a closing browser still writes in it |
 | `tests/fixtures/skill-commands.ts` | `skillTest` for the `install-in-*` specs: runs the shell commands a `SKILL.md` gives against a test's own browser |
 | `tests/fixtures/all-managers-launch.ts` | Launches a browser with SourceMonkey plus TM, VM or both, and VM's file-access and help-page modes |
 | `tests/fixtures/slow-route.mjs` | `/__slow/?ms=N` delay route, static content-types, and the shared static-file server used by the fixture server and `scripts/serve-examples.mjs` |
@@ -736,6 +737,7 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/harness/stack-lines.spec.ts` | sm-dev's `threw` reports and console lines name the `@require` or script line a stack frame came from |
 | `tests/harness/update-note.spec.ts` | `start` announcing a newer sm-dev: first, on stderr, and not in the run's log |
 | `tests/harness/wait.spec.ts` | `wait` in its forms, the actions settling on their own, `--nowait`, and what a busy page reports |
+| `tests/harness/background-tab.spec.ts` | `screenshot` in a hidden background tab of a headed browser, which stays hidden |
 | `tests/harness/browser-launch.spec.ts` | `sm-dev --open-browser` and `--browser-type`: a lasting browser, its profile's lock, and a throwaway Chrome |
 | `tests/harness/manager-commands.spec.ts` | The `collection` and `script` verbs from the command line, with no run and in a run, text and `--json` |
 | `tests/harness/run-remote.spec.ts` | `sm-dev start` driven from other shells: `--detach`, `--run`, `--` lines, sent commands, logs, stuck tabs, `--json` |

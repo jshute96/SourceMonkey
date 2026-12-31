@@ -2206,6 +2206,21 @@ The run commands that drive and read a tab's page (`click`, `type`,
 - An action whose element never passes Playwright's checks times out.
   The error names the last check its call log says failed (hidden,
   disabled, moving, covered by which element), not the general list.
+- **`screenshot` in a background tab**: a headed browser's hidden tab
+  draws no frames, which a screenshot waits for.
+  - A small CDP screencast runs during the capture, which makes the tab
+    draw. The page still sees itself as hidden, with no
+    `visibilitychange`.
+  - Playwright's element screenshot also waits for animation frames,
+    which the page still doesn't get. So `--selector` and `--frame`
+    capture the page, clipped to the element.
+  - They wait for the element to show, as in a front tab, and scroll
+    only when it's out of view. One larger than a scrolling panel it's
+    in is captured from its top left corner, as far as the panel shows.
+  - Whether the tab is hidden is read in an isolated world, since some
+    scripts redefine `document.visibilityState` in the page's.
+  - `hover` and `click` have no such way around it, short of telling the
+    page it's visible. Their error suggests `focus`.
 - Actions then wait for the page to settle (see [Waiting](#waiting-waitts)):
   a navigation they started to reach its DOM, then a MutationObserver
   in the page quiet for 100ms, within 3 seconds.
