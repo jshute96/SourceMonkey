@@ -2164,8 +2164,8 @@ const SCRIPT_IN_PAGE: Record<'script' | 'page', Partial<LogFields>> = { script: 
 
 // What happened in tab `n`, said as an `event` line of `kind`. A dialog
 // box is streamed whatever the sources, as the page waits on an answer.
-function tabEvent(emit: (fields: LogFields) => void, n: number, kind: string): (text: string, scriptId?: string) => void {
-  return (text, scriptId) => emit({ source: 'event', kind, tab: n, text, ...(scriptId ? { scriptId } : {}), ...(kind === 'dialog' ? { always: true } : {}) });
+function tabEvent(emit: (fields: LogFields) => void, n: number, kind: string): (text: string, scriptId?: string, matchText?: string) => void {
+  return (text, scriptId, matchText) => emit({ source: 'event', kind, tab: n, text, ...(scriptId ? { scriptId } : {}), ...(matchText !== undefined ? { matchText } : {}), ...(kind === 'dialog' ? { always: true } : {}) });
 }
 
 // A tab's lines are tagged `[T<n>]`, except T1's, as the run's own are.
