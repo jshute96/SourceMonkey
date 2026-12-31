@@ -2503,6 +2503,8 @@ where each comes from.
   position kept by `commandRunner`, and not moved by a command that
   only looks or waits), or from `--since`.
 - Each line is matched in the form the stream would print it, whole.
+  - The command in a dialog's `Opened:` field is left out
+    ([sm-dev-logs.md](sm-dev-logs.md)).
 - Only the log sources go in the log: sm-dev's own replies and notices
   never do.
 

@@ -60,6 +60,8 @@ export interface LogFields {
   scriptId?: string;
   /** The line after its prefix. Can run over several lines (a stack). */
   text: string;
+  /** The text `wait log` looks in, when `text` also has the command that was running, whose own words would match. */
+  matchText?: string;
   /** The script name `text` holds, whose first place output shows as a name (in italics). */
   subject?: string;
   /** False for a line only `logs` and `wait log` see: a page load, which the stream says its own way. */
@@ -106,8 +108,10 @@ export class RunLog {
   /** Logs a line: its ID given, its text cut past a length. */
   add(fields: LogFields): LogRecord {
     this.lastId = Math.max(nowMicros(), this.lastId + 1);
-    const text = fields.text.length > LINE_CHARS ? `${cutAt(fields.text, LINE_CHARS)}…` : fields.text;
-    const record: LogRecord = { ...fields, text, id: this.lastId };
+    const cut = (text: string): string => (text.length > LINE_CHARS ? `${cutAt(text, LINE_CHARS)}…` : text);
+    const record: LogRecord = {
+      ...fields, text: cut(fields.text), ...(fields.matchText !== undefined ? { matchText: cut(fields.matchText) } : {}), id: this.lastId,
+    };
     this.records.push(record);
     if (this.records.length > KEPT_LINES) this.droppedUpTo = this.records.shift()!.id;
     for (const watcher of [...this.watchers]) watcher(record);
@@ -270,6 +274,11 @@ export function lineOrigin(record: LogFields): string {
 export function streamText(record: LogFields, whole = false): string {
   const shown = record.tab !== undefined && (record.tab > 1 || record.frame !== undefined);
   return `${shown ? `[${lineOrigin(record)}] ` : ''}${sourcePrefix(record)} ${streamBody(record, whole)}`;
+}
+
+/** What `wait log` matches: the line whole, as the stream prints it, or with its `matchText` for its text. */
+export function matchedText(record: LogFields): string {
+  return streamText(record.matchText === undefined ? record : { ...record, text: record.matchText }, true);
 }
 
 // A line's text as the stream shows it: a console line cut past a
