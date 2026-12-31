@@ -425,7 +425,8 @@ Architecture:
   of the response's Content-Type, else UTF-8, as XMLHttpRequest does.
   The decoder is made when the headers arrive.
 - Timeout: SW-side `setTimeout` that calls
-  `controller.abort()`. A shadow flag distinguishes timeout from
+  `controller.abort()`. It pauses while a prompt about a redirect's
+  target waits for the user. A shadow flag distinguishes timeout from
   user-initiated abort so the right callback fires.
 - There is no default `timeout`, so a second SW-side timer
   (`XHR_HEADER_STALL_MS`) bounds the wait for *response headers* only —

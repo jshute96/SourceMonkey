@@ -7,6 +7,8 @@
 // The tests answer it in its window, by closing the window, or through
 // the worker as sm-dev does.
 
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import type { BrowserContext, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/extension';
@@ -572,6 +574,66 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await expect(page.locator('body')).toHaveAttribute('data-sm-err', /Connecting to localhost was denied/);
     expect(await page.locator('body').getAttribute('data-sm-text')).toBeNull();
     await page.close();
+  });
+
+  test('a prompt for a redirect does not count against the request\'s timeout', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    const otherHost = dataServer.baseUrl.replace('127.0.0.1', 'localhost');
+    dataServer.setRoute('/moved', 'moved-body', { contentType: 'text/plain' });
+    dataServer.setRedirect('/redirect', `${otherHost}/moved`);
+    await install(sm, fixtureServer.baseUrl, `
+      GM_xmlhttpRequest({
+        url: ${JSON.stringify(`${dataServer.baseUrl}/redirect`)},
+        timeout: 1500,
+        onload: (r) => { document.body.dataset.smText = r.responseText; },
+        ontimeout: () => { document.body.dataset.smTimeout = '1'; },
+      });
+    `, ['127.0.0.1']);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect.poll(async () => (await sm.pendingConnectPrompts()).map((p) => p.host)).toEqual(['localhost']);
+    // Longer than the timeout: the prompt stays, and so does the request.
+    await page.waitForTimeout(2000);
+    const [waiting] = await sm.pendingConnectPrompts();
+    expect(waiting?.host).toBe('localhost');
+    await sm.answerConnectPrompt(waiting.promptId, 'allow');
+    await expect(page.locator('body')).toHaveAttribute('data-sm-text', 'moved-body');
+    expect(await page.locator('body').getAttribute('data-sm-timeout')).toBeNull();
+    await page.close();
+  });
+
+  test('the timeout runs again once a redirect\'s prompt is answered', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    // Answers with headers and part of a body, and never finishes.
+    const stuck = createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.write('part');
+    });
+    await new Promise<void>((resolve) => { stuck.listen(0, '127.0.0.1', resolve); });
+    try {
+      dataServer.setRedirect('/redirect', `http://localhost:${(stuck.address() as AddressInfo).port}/stuck`);
+      await install(sm, fixtureServer.baseUrl, `
+        GM_xmlhttpRequest({
+          url: ${JSON.stringify(`${dataServer.baseUrl}/redirect`)},
+          timeout: 1500,
+          onload: () => { document.body.dataset.smText = 'loaded'; },
+          ontimeout: () => { document.body.dataset.smTimeout = '1'; },
+        });
+      `, ['127.0.0.1']);
+      const page = await extensionContext.newPage();
+      await page.goto(`${fixtureServer.baseUrl}/target.html`);
+      await expect.poll(async () => (await sm.pendingConnectPrompts()).map((p) => p.host)).toEqual(['localhost']);
+      const [waiting] = await sm.pendingConnectPrompts();
+      await sm.answerConnectPrompt(waiting.promptId, 'allow');
+      await expect(page.locator('body')).toHaveAttribute('data-sm-timeout', '1');
+      expect(await page.locator('body').getAttribute('data-sm-text')).toBeNull();
+      await page.close();
+    } finally {
+      stuck.closeAllConnections();
+      stuck.close();
+    }
   });
 
   test('a data: URL loads with no @connect and no prompt', async ({ extensionContext, fixtureServer, sm }) => {
