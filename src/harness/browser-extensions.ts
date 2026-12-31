@@ -297,6 +297,33 @@ export async function loadUnpacked(endpoint: string, dir: string): Promise<strin
   return id;
 }
 
+/** Whether `chrome://extensions` has Developer mode on. */
+export function inDeveloperMode(endpoint: string): Promise<boolean> {
+  return withExtensionsPage(endpoint, 10_000, (evaluate) => evaluate<boolean>(DEVELOPER_MODE));
+}
+
+const DEVELOPER_MODE = 'chrome.developerPrivate.getProfileConfiguration().then((c) => c.inDeveloperMode)';
+
+/**
+ * Makes an extension that `loadUnpacked` loaded or updated last past the
+ * browser's next restart, by reloading it. Chrome marks one loaded over
+ * CDP as temporary and removes it at the next start, and a reload clears
+ * the mark. Turns on Developer mode first, since Chrome disables a
+ * lasting unpacked extension without it. Returns whether it had to.
+ *
+ * The reload also makes Chrome read the service worker from disk. When a
+ * temporary extension is removed, the profile keeps its worker's files,
+ * and the next load of the same id runs those, however old.
+ */
+export async function keepInstalled(endpoint: string, id: string): Promise<boolean> {
+  return withExtensionsPage(endpoint, 15_000, async (evaluate) => {
+    const developerMode = await evaluate<boolean>(DEVELOPER_MODE);
+    if (!developerMode) await evaluate('chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })');
+    await evaluate(`chrome.developerPrivate.reload(${JSON.stringify(id)}, { failQuietly: true })`);
+    return !developerMode;
+  });
+}
+
 /**
  * Warns of each manager enabled beside `chosen`, whose scripts run in
  * the run's tabs too, with how to turn it off. For a run's first lines,

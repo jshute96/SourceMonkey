@@ -354,7 +354,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `src/harness/extension-host.ts` | Fills a run's or fixture test's host (reports, values, menus) from the extension's events, and answers its commands |
 | `src/harness/frames.ts` | A run's iframe ids (`F3`), a tab's frame tree, and matching the extension's frames to Playwright's |
 | `src/harness/frame-sessions.ts` | A tab's CDP sessions per process, reaching cross-origin iframes, and finding a frame in them |
-| `src/harness/extension-backend.ts` | Finds SourceMonkey in a browser: its id and its service worker |
+| `src/harness/extension-backend.ts` | Finds SourceMonkey in a browser: its id, its service worker, and whether it can run scripts |
 | `src/harness/run-log.ts` | A run's log file and temp browser downloads folder: timestamped names in `/tmp/sm-dev-logs-<user>`, stamped lines, per-run links |
 | `src/harness/download-watch.ts` | Prints where a download from one of the run's tabs was saved, from Chrome's CDP download events |
 | `src/harness/dialogs.ts` | The dialogs waiting on each tab (page, Chrome and SourceMonkey ones), their ids, and how `dialog show` lays them out |
@@ -743,7 +743,7 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/harness/manager-commands.spec.ts` | The `collection` and `script` verbs from the command line, with no run and in a run, text and `--json` |
 | `tests/harness/run-remote.spec.ts` | `sm-dev start` driven from other shells: `--detach`, `--run`, `--` lines, sent commands, logs, stuck tabs, `--json` |
 | `tests/harness/temp-extension.spec.ts` | Temp browser runs: the launched extension, `--values` and local files, run commands, managed scripts (E1) kept out |
-| `tests/harness/managers.spec.ts` | Managers in a browser: `manager install`/`enable`/`disable`, the warnings, and a run under another manager |
+| `tests/harness/managers.spec.ts` | Managers in a browser: `manager install` (and restarts), `enable`, `disable`, the warnings, and a run under another manager |
 | `tests/harness/violentmonkey.spec.ts` | sm-dev under the fetched Violentmonkey: the collection and script commands, and a run's scripts in it |
 | `tests/harness/tampermonkey.spec.ts` | sm-dev under the fetched Tampermonkey: the collection and script commands, a run's scripts, and their stack lines |
 | `tests/harness/install-in-sourcemonkey.spec.ts` | The install-in-SourceMonkey skill's commands: the page each opens, and what it installs or refreshes |
@@ -752,7 +752,7 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/vm-api/vm-api.spec.ts` | `test:vm-api`: whether the fetched Violentmonkey still answers each call sm-dev makes |
 | `tests/tm-api/tm-api.spec.ts` | `test:tm-api`: whether the fetched Tampermonkey still answers each call sm-dev makes |
 | `tests/all-managers/install-capture.spec.ts` | `test:all-managers`: the capture beside TM and VM, across ways of opening, server speeds and VM file modes |
-| `tests/harness/fixture.spec.ts` | The consumer fixture from `lib/`: a script against a served page, `gm` and `reports`, the up-front URL check, the explained miss |
+| `tests/harness/fixture.spec.ts` | The consumer fixture from `lib/`: its script APIs, isolation between tests, and errors for an unusable browser |
 
 ## Greasy Fork Corpus Tooling (`greasyfork-testing/`)
 

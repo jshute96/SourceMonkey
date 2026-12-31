@@ -352,8 +352,11 @@ For a browser that keeps the extension (and your logins):
    already built it under `node_modules/sourcemonkey/dist/`.
 2. With the browser open (`sm-dev --open-browser`), run
    `sm-dev --existing-browser manager install`. That command loads
-   `dist/` as an unpacked extension, with "Allow User Scripts" on. An
-   `--open-browser` profile keeps the extension from then on.
+   `dist/` as an unpacked extension, with "Allow User Scripts" on. The
+   browser's profile keeps the extension from then on.
+   - The command also turns on Chrome's Developer mode. Without it, an
+     extension installed this way can only be temporary, and is gone
+     when the browser restarts.
 
 By hand instead: in `chrome://extensions`, turn on Developer mode, then
 "Load unpacked" and pick `dist/`. Then on SourceMonkey's details page,

@@ -2,11 +2,21 @@
 // driven here from `lib/` the way that repo would: `loadUserscript`,
 // `gm`, `reports`, and `serveHtml`.
 
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
-import { test as harnessTest, expect } from '../../lib/harness/index.js';
+import { chromium } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
+
+import { allowUserScripts, installedManagers, openHiddenPage, setExtensionEnabled } from '../../lib/harness/browser-extensions.js';
+import { launchExtensionBrowser } from '../../lib/harness/extension-launch.js';
+import { openTestLink } from '../../lib/harness/fixture.js';
+import { test as harnessTest, expect, hasSourceMonkey } from '../../lib/harness/index.js';
 
 // A repo-like directory with one script, as a consumer would have.
 const test = harnessTest.extend<{ repo: string }>({
@@ -34,6 +44,54 @@ GM_registerMenuCommand('Shout', () => {
 });
 
 test.describe('consumer fixture', () => {
+  test('a browser without the extension is reported, and so is a new context', async ({ context, browser }) => {
+    expect(await hasSourceMonkey(context)).toBe(true);
+    const fresh = await browser.newContext();
+    try {
+      expect(await hasSourceMonkey(fresh)).toBe(false);
+      await expect(openTestLink(fresh)).rejects.toThrow(/^These tests use a new browser context, .*`browser\.contexts\(\)\[0\]`/);
+    } finally {
+      await fresh.close();
+    }
+    const plain = await chromium.launch();
+    try {
+      const without = await plain.newContext();
+      expect(await hasSourceMonkey(without)).toBe(false);
+      await expect(openTestLink(without)).rejects.toThrow(/^SourceMonkey is not installed, or is turned off, .*`npx sm-dev --existing-browser manager install`.*`npx sm-dev --existing-browser manager enable`/);
+    } finally {
+      await plain.close();
+    }
+  });
+
+  // In a browser of its own, since it changes the extension's settings.
+  test('SourceMonkey turned off, or with "Allow User Scripts" off, is reported', async () => {
+    const launched = await launchExtensionBrowser({ connectedElsewhere: true });
+    try {
+      const { endpoint } = launched;
+      const browser = await chromium.connectOverCDP(endpoint);
+      const context = browser.contexts()[0];
+      const [{ id }] = await installedManagers(endpoint);
+
+      const settings = await openHiddenPage(endpoint, 'chrome://extensions/', '!!chrome.developerPrivate');
+      await settings.evaluate(`chrome.developerPrivate.updateExtensionConfiguration({ extensionId: '${id}', userScriptsAccess: false })`);
+      await settings.close();
+      expect(await hasSourceMonkey(context)).toBe(false);
+      await expect(openTestLink(context)).rejects.toThrow(/^SourceMonkey does not have "Allow User Scripts" on .*`npx sm-dev --existing-browser manager install`/);
+      await allowUserScripts(endpoint, id);
+      expect(await hasSourceMonkey(context)).toBe(true);
+
+      await setExtensionEnabled(endpoint, id, false);
+      // Checked while Chrome is still stopping the worker.
+      expect(await hasSourceMonkey(context)).toBe(false);
+      await expect(openTestLink(context)).rejects.toThrow(/^SourceMonkey is not installed, or is turned off, /);
+      await setExtensionEnabled(endpoint, id, true);
+      expect(await hasSourceMonkey(context)).toBe(true);
+      await browser.close();
+    } finally {
+      await launched.close();
+    }
+  });
+
   test('loads a script against a served page and exposes gm and reports', async ({ page, repo, loadUserscript, gm, reports, serveHtml }) => {
     await serveHtml(path.join(repo, 'snapshot.html'), 'https://example.test/items/42', { block: true });
     await loadUserscript(path.join(repo, 'greet.user.js'), {
@@ -228,4 +286,122 @@ window.addEventListener('message', (ev) => {
     await post('open');
     await expect.poll(() => gm.openedTabs().map((t) => t.url)).toEqual(['https://example.test/opened', 'https://example.test/opened']);
   });
+});
+
+// In order and in one worker, so the second test sees what the first
+// one's end left open.
+test.describe.serial('a test\'s tabs at its end', () => {
+  const FOREIGN = 'data:text/html,foreign';
+  let before = 0;
+
+  test('opens tabs of its own, while something else opens one', async ({ page, context, browser, repo, loadUserscript, gm, reports, serveHtml }) => {
+    before = context.pages().length - 1;
+    await writeFile(path.join(repo, 'opener.user.js'), `// ==UserScript==
+// @name         Opener
+// @match        https://example.test/opener
+// @grant        GM_openInTab
+// ==/UserScript==
+window.addEventListener('message', () => GM_openInTab('https://example.test/from-script'));
+`);
+    await serveHtml(path.join(repo, 'snapshot.html'), 'https://example.test/opener', { block: true });
+    await loadUserscript(path.join(repo, 'opener.user.js'), { collectionRoot: repo });
+    await page.goto('https://example.test/opener');
+    await reports.waitForStart();
+    // As another client of the browser would, not through this context.
+    const session = await browser.newBrowserCDPSession();
+    await session.send('Target.createTarget', { url: FOREIGN });
+    const popup = page.waitForEvent('popup');
+    await page.evaluate(() => { window.open('about:blank#popup'); });
+    // A tab opened from an opened tab.
+    const nested = (await popup).waitForEvent('popup');
+    await (await popup).evaluate(() => { window.open('about:blank#nested'); });
+    await nested;
+    await (await context.newPage()).goto('about:blank#new-page');
+    await page.evaluate(() => window.postMessage('open', '*'));
+    await expect.poll(() => gm.openedTabs().length).toBe(1);
+    await expect.poll(() => context.pages().length).toBe(before + 6);
+  });
+
+  test('its own are closed, and the other one is left open', async ({ page, context }) => {
+    const foreign = context.pages().filter((p) => p.url() === FOREIGN);
+    expect(foreign).toHaveLength(1);
+    // This test's page, and the other one.
+    expect(context.pages()).toContain(page);
+    expect(context.pages()).toHaveLength(before + 2);
+    await foreign[0].close();
+  });
+});
+
+test.describe.serial('what a test sets on the context', () => {
+  test('a fake clock, a route and an init script', async ({ page, context }) => {
+    await page.clock.install({ time: new Date('2001-02-03T00:00:00Z') });
+    await context.addInitScript(() => { (window as unknown as { leaked: boolean }).leaked = true; });
+    await context.route('https://example.test/**', (route) => route.fulfill({ body: 'routed' }));
+    await page.goto('https://example.test/');
+    expect(await page.evaluate(() => new Date().getFullYear())).toBe(2001);
+    expect(await page.evaluate(() => 'leaked' in window)).toBe(true);
+  });
+
+  test('is gone in the next one', async ({ page }) => {
+    await page.goto('data:text/html,next');
+    expect(await page.evaluate(() => new Date().getFullYear())).toBeGreaterThan(2001);
+    expect(await page.evaluate(() => 'leaked' in window)).toBe(false);
+    await expect(page.goto('https://example.test/')).rejects.toThrow(/ERR_/);
+  });
+
+  test('leaves dialogs and downloads to each test', async ({ page }) => {
+    await page.goto('data:text/html,<a download="a.txt" href="data:text/plain,hello">get</a>');
+    page.once('dialog', (dialog) => { void dialog.accept('typed'); });
+    expect(await page.evaluate(() => prompt('Name?'))).toBe('typed');
+    // One nobody listens for is dismissed, as Playwright does.
+    expect(await page.evaluate(() => prompt('Again?'))).toBe(null);
+    const downloading = page.waitForEvent('download');
+    await page.click('a');
+    expect(await readFile(await (await downloading).path(), 'utf8')).toBe('hello');
+  });
+});
+
+// A repo's fixture for a browser of its own can replace `page`.
+const ownPage = test.extend({
+  page: async ({ context }, use) => { await use(await context.newPage()); },
+});
+
+ownPage.describe.serial('with a page fixture of the repo\'s own', () => {
+  let before = 0;
+
+  ownPage('opens tabs', async ({ page, context }) => {
+    before = context.pages().length - 1;
+    const popup = page.waitForEvent('popup');
+    await page.evaluate(() => { window.open('about:blank#popup'); });
+    await popup;
+    await context.newPage();
+    expect(context.pages()).toHaveLength(before + 3);
+  });
+
+  ownPage('which are closed at its end', async ({ context }) => {
+    expect(context.pages()).toHaveLength(before + 1);
+  });
+});
+
+// Runs a spec of its own, since a trace is written as its test ends.
+test('a test\'s Playwright trace has its page', async ({}, testInfo) => {
+  test.setTimeout(60_000);
+  // Inside the repo, so the spec finds `@playwright/test`.
+  const dir = testInfo.outputPath('traced');
+  await mkdir(dir, { recursive: true });
+  const harness = pathToFileURL(path.resolve('lib/harness/index.js')).href;
+  await writeFile(path.join(dir, 'playwright.config.mjs'), 'export default { use: { trace: \'on\' }, outputDir: \'out\', reporter: \'line\' };\n');
+  await writeFile(path.join(dir, 'traced.spec.mjs'), `import { test } from ${JSON.stringify(harness)};
+test('traced', async ({ page }) => { await page.goto('data:text/html,<p>in the trace</p>'); await page.click('p'); });
+`);
+  // Playwright refuses to run inside a test run that it can see.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(TEST_|PLAYWRIGHT_|PW_)/.test(name)));
+  const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+  await promisify(execFile)(process.execPath, [cli, 'test', '--config', path.join(dir, 'playwright.config.mjs')], { cwd: dir, env, timeout: 50_000 });
+  const out = path.join(dir, 'out');
+  const zip = (await readdir(out, { recursive: true })).find((name) => path.basename(name) === 'trace.zip')!;
+  const files = unzipSync(await readFile(path.join(out, zip)));
+  const entries = Object.entries(files).filter(([name]) => name.endsWith('.trace')).map(([, data]) => strFromU8(data)).join('\n');
+  expect(entries).toContain('"type":"frame-snapshot"');
+  expect(entries).toContain('in the trace');
 });

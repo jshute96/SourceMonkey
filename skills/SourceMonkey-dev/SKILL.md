@@ -156,6 +156,12 @@ A line picks one browser mode:
   (or `--browser PORT`), such as the person's own. Their tabs are left
   alone, and only the run's own tabs are touched.
 
+Port 9233 is the default in all repos. When a repo keeps a browser of
+its own with its own persistent profile, such as one signed in for its
+specs, choose a unique port for that profile, to avoid connecting to the
+wrong browser accidentally. Record the port in the repo's instructions,
+and pass it with `--browser PORT`.
+
 The run needs SourceMonkey in the browser, with "Allow User Scripts" on.
 
 - A temp browser always has it. An `--open-browser` or
@@ -900,8 +906,8 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
 - Specs need the repo's `sourcemonkey` dev dependency. A global
   `sm-dev` doesn't provide the fixture.
 - [references/specs.md](references/specs.md) has the rest: mapping
-  sm-dev commands to the fixture, network requests, and pages with no
-  site behind them.
+  sm-dev commands to the fixture, network requests, pages with no
+  site behind them, and specs that need a login.
 
 ## Testing under other managers
 

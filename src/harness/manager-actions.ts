@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import {
-  allowUserScripts, installedManagers, loadUnpacked, otherManagersWarning, setExtensionEnabled, type InstalledManager,
+  allowUserScripts, inDeveloperMode, installedManagers, keepInstalled, loadUnpacked, otherManagersWarning, setExtensionEnabled, type InstalledManager,
 } from './browser-extensions.js';
 import { withTilde } from './browser-launch.js';
 import { EXTENSION_DIR } from './extension-launch.js';
@@ -27,7 +27,7 @@ export interface ManagerActionOptions {
   manager: ManagerName;
   /** The browser's CDP endpoint; not needed for `fetch`. */
   endpoint?: string;
-  /** The runs using SourceMonkey in that browser, which `disable` can't turn it off under. */
+  /** The runs using the manager in that browser, which `disable` can't turn SourceMonkey off under. */
   runsUsing?: string[];
   /** Results, for stdout. */
   out: (line: string) => void;
@@ -89,8 +89,8 @@ export async function managerAction(o: ManagerActionOptions): Promise<boolean> {
 // `manager install`: loads the manager unpacked, from sm-dev's copy of
 // SourceMonkey or the fetched copy of another, with "Allow User
 // Scripts" on. One there already is left as it is, but for turning
-// that on, and for a fetched copy, updating it to the version fetched
-// since.
+// that on, for a fetched copy, updating it to the version fetched
+// since, and for a temporary one, making it last (`keepTemporary`).
 async function install(o: ManagerActionOptions, managers: InstalledManager[], copies: InstalledManager[]): Promise<boolean> {
   const { label } = MANAGERS[o.manager];
   const endpoint = o.endpoint!;
@@ -112,12 +112,13 @@ async function install(o: ManagerActionOptions, managers: InstalledManager[], co
   const copy = ours ?? copies[0];
   if (copy) {
     if (ours && version !== null && ours.version !== version) {
-      await loadUnpacked(endpoint, dir);
+      await loadLasting(o, dir);
       o.out(ui`Updated ${copy.name} from ${copy.version} to ${version}, from ${url(withTilde(dir))}`);
     } else {
       // Where Chrome says it came from, when it says.
       const from = copy.path ? ui`, from ${url(withTilde(copy.path))}` : copy.fromStore ? ', from the Chrome Web Store' : '';
       o.out(ui`${copy.name} ${copy.version} is already installed${from}${copy.enabled ? '' : ui`, but disabled. Turn it on with ${cmd(managerFixCommand(o.manager, 'enable'))}.`}`);
+      if (ours) await keepTemporary(o, ours);
     }
     if (!copy.userScripts) {
       await allowUserScripts(endpoint, copy.id);
@@ -125,12 +126,40 @@ async function install(o: ManagerActionOptions, managers: InstalledManager[], co
     }
     return true;
   }
-  const id = await loadUnpacked(endpoint, dir);
+  const id = await loadLasting(o, dir);
   await allowUserScripts(endpoint, id);
   const loaded = (await browserManagers(endpoint)).find((m) => m.id === id);
   managers.push(...(loaded ? [loaded] : []));
   o.out(ui`Installed ${label}${loaded ? ` ${loaded.version}` : ''} from ${url(withTilde(dir))}, with Allow User Scripts on`);
   return true;
+}
+
+// Loads or updates the extension in `dir` so that it's still there after
+// the browser restarts. Returns its id.
+async function loadLasting(o: ManagerActionOptions, dir: string): Promise<string> {
+  const id = await loadUnpacked(o.endpoint!, dir);
+  await keep(o, id);
+  return id;
+}
+
+async function keep(o: ManagerActionOptions, id: string): Promise<void> {
+  if (await keepInstalled(o.endpoint!, id)) o.note('Turned on Developer mode in chrome://extensions, which Chrome needs to keep the extension');
+}
+
+// Makes a copy that's already there last, if it's a temporary one, such
+// as an older sm-dev installed.
+// - Chrome doesn't report which copies are temporary. An enabled one with
+//   Developer mode off is, since Chrome disables a lasting one then.
+// - With Developer mode on, there's no telling, so the copy is left as it
+//   is: `keepInstalled` reloads it, which would interrupt specs using it.
+async function keepTemporary(o: ManagerActionOptions, copy: InstalledManager): Promise<void> {
+  if (!copy.enabled || await inDeveloperMode(o.endpoint!)) return;
+  const runs = o.runsUsing ?? [];
+  if (runs.length > 0) {
+    o.note(ui`${copy.name} will be removed when this browser closes. To keep it, stop ${runs.length === 1 ? 'run' : 'runs'} ${runs.map((run) => idRole(run)).join(', ')} and install it again.`);
+    return;
+  }
+  await keep(o, copy.id);
 }
 
 // The managers in the browser, or a failure naming it.

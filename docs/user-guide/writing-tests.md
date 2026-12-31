@@ -90,13 +90,27 @@ Run the tests with `npx playwright test`.
   - `--headed` shows the browser window.
 - A worker's tests share the browser's own context. Cookies and
   storage carry over between them, and Playwright's context options
-  (`baseURL`, `viewport`, `locale`) don't apply. Each test's tabs are
-  closed at its end.
+  (`baseURL`, `viewport`, `locale`) don't apply.
+- The tabs a test opened are closed when the test ends. Other tabs are
+  left open.
+- Routes, init scripts and fake clocks (`page.clock`) are removed when
+  the test ends, if the test set them on its own `page` or `context`.
+  - If it set them on `browser.contexts()[0]`, they also apply to the
+    worker's later tests.
+  - With a `browser` fixture of your own, tests share one connection, so
+    they last until that connection closes.
 - A repo that drives its own browser (a logged-in one, over CDP)
   overrides `browser`, `context` and `page` in its fixture file, and
   re-exports the harness `test` extended with them. That browser needs
   SourceMonkey loaded with "Allow User Scripts" on (see
   [Setting it up](sm-dev-reference.md#setting-it-up)).
+  - For `context`, use the browser's default one,
+    `browser.contexts()[0]`. Extensions don't run in a context made with
+    `browser.newContext()`.
+  - To check the browser before the tests, use
+    `hasSourceMonkey(context)`, also exported from
+    `sourcemonkey/harness`. It returns true if SourceMonkey is installed
+    and able to run scripts.
 
 ## What the fixture provides
 

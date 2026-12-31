@@ -72,6 +72,9 @@ async function readManifest(): Promise<{ key?: unknown }> {
 /** `findExtensionWorker` finding no SourceMonkey in the browser. */
 export class ExtensionMissingError extends Error {}
 
+/** SourceMonkey is in the browser, with its "Allow User Scripts" off. */
+export class UserScriptsOffError extends Error {}
+
 const NOT_INSTALLED = managerUnusable('sourcemonkey', 'absent');
 
 // The extension's worker in this context, once its `self.SourceMonkey`
@@ -79,13 +82,80 @@ const NOT_INSTALLED = managerUnusable('sourcemonkey', 'absent');
 // that far, most likely just after the browser starts.
 export async function findExtensionWorker(ctx: BrowserContext, timeoutMs = 10000): Promise<Worker> {
   const deadline = Date.now() + timeoutMs;
-  const worker = await listedWorker(ctx, timeoutMs);
-  const ready = (): Promise<boolean> => worker.evaluate(() => typeof (self as unknown as { SourceMonkey?: unknown }).SourceMonkey !== 'undefined');
-  while (!await ready()) {
+  for (;;) {
+    // Looked up each time, since the worker can be replaced meanwhile.
+    const worker = await listedWorker(ctx, timeoutMs);
+    const ready = await unlessStopped(worker, worker.evaluate(() => typeof (self as unknown as { SourceMonkey?: unknown }).SourceMonkey !== 'undefined'));
+    if (ready) return worker;
     if (Date.now() > deadline) throw new Error(`SourceMonkey did not respond within ${Math.round(timeoutMs / 1000)} seconds`);
     await new Promise((r) => setTimeout(r, 50));
   }
-  return worker;
+}
+
+/**
+ * The answer of a call to `worker`, or undefined when the worker stops
+ * before it answers. Installing, reloading or disabling the extension
+ * stops its worker, and Playwright then either fails the call or leaves
+ * it waiting forever.
+ */
+async function unlessStopped<T>(worker: Worker, call: Promise<T>): Promise<T | undefined> {
+  let onClose = (): void => undefined;
+  const closed = new Promise<undefined>((resolve) => { onClose = () => resolve(undefined); });
+  worker.once('close', onClose);
+  try {
+    return await Promise.race([call, closed]);
+  } catch (err) {
+    if (/Service worker restarted|has been closed/.test((err as Error).message)) return undefined;
+    throw err;
+  } finally {
+    worker.off('close', onClose);
+  }
+}
+
+/**
+ * Finds the extension's worker and asks it something, starting over with
+ * the new worker when that one stops first.
+ */
+export async function askExtensionWorker<T extends object | boolean>(
+  ctx: BrowserContext, ask: (worker: Worker) => Promise<T>,
+): Promise<{ worker: Worker; answer: T }> {
+  for (;;) {
+    const worker = await findExtensionWorker(ctx);
+    const answer = await unlessStopped(worker, ask(worker));
+    if (answer !== undefined) return { worker, answer };
+  }
+}
+
+/**
+ * Whether the extension's "Allow User Scripts" is on. Chrome lists
+ * `chrome.userScripts` once the manifest asks for it, but every call
+ * fails until the user turns that on. The collections page's banner
+ * probes the same way.
+ */
+export function userScriptsAllowed(worker: Worker): Promise<boolean> {
+  return worker.evaluate(async () => {
+    try {
+      await chrome.userScripts.getScripts();
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * Whether SourceMonkey can run scripts in this context: it's installed
+ * and turned on, with "Allow User Scripts" on. For a repo whose specs
+ * connect to a browser of its own, to check it before the tests. False
+ * in a context from `browser.newContext()`, where extensions don't run.
+ */
+export async function hasSourceMonkey(ctx: BrowserContext): Promise<boolean> {
+  try {
+    return (await askExtensionWorker(ctx, userScriptsAllowed)).answer;
+  } catch (err) {
+    if (err instanceof ExtensionMissingError) return false;
+    throw err;
+  }
 }
 
 // The extension's worker, as listed. An idle worker is not listed, so

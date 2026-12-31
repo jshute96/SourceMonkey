@@ -1518,8 +1518,8 @@ async function managerVerbHere(words: string[], client: Client): Promise<number>
   else if (verb !== 'fetch') await needBrowserWithoutRun(`manager ${verb}`);
   const manager = lineManager ?? run?.manager ?? DEFAULT_MANAGER;
   const endpoint = run?.browser ?? browserSetting(lineCdp);
-  const runsUsing = verb === 'disable' && manager === 'sourcemonkey'
-    ? (await liveRuns()).filter((r) => (r.manager ?? DEFAULT_MANAGER) === 'sourcemonkey' && sameBrowser(r.browser, endpoint)).map((r) => r.id)
+  const runsUsing = verb === 'install' || (verb === 'disable' && manager === 'sourcemonkey')
+    ? (await liveRuns()).filter((r) => (r.manager ?? DEFAULT_MANAGER) === manager && sameBrowser(r.browser, endpoint)).map((r) => r.id)
     : [];
   const { ManagerUsageError, managerAction } = await import('./manager-actions.js');
   try {
