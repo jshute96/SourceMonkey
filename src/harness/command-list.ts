@@ -66,6 +66,8 @@ export interface ArgSyntax {
    *   `frames F3`).
    */
   tab?: 'flag' | 'lead' | 'word';
+  /** For a `word` tab: `--tab` can also go beside its text, as the tab it acts on (`menu M1 --tab T2`). */
+  tabWithText?: boolean;
   /** `--tab all` names all tabs: as the `all` argument, or for `flag`, as the tab. Refused elsewhere. */
   tabAll?: boolean;
   /** It takes a `{{` block of lines. */
@@ -686,12 +688,12 @@ export const HELP_SECTIONS: HelpSection[] = [
           {
             managers: SM,
             usage: 'menu [what]',
-            syntax: { args: 'text', unquote: 'none', tab: 'word', tabAll: true },
+            syntax: { args: 'text', unquote: 'none', tab: 'word', tabAll: true, tabWithText: true },
             about: 'List the tab\'s menu commands, or fire one.',
             args: [
               { term: 'T2', about: 'List a tab\'s.' },
               { term: 'all', about: 'List all tabs\'.' },
-              { term: 'M2, T2.M2', about: 'Fire one, by number.' },
+              { term: 'M2, T2.M2', about: 'Fire one, by number. `M2 --tab T2` works too.' },
               { term: '<label>', about: 'Fire one, by its label.' },
             ],
           },

@@ -635,7 +635,7 @@ $R savehtml pages/some-page.html              # the DOM, with the URL recorded
   `tab T1` switches back. Page commands take another tab with `--tab`:
   `click '.x' --tab T2`, `eval --tab T2 location.href`,
   `open <url> --tab T2`, `wait selector '.x' --tab T2`; and
-  `menu T2.M1`.
+  `menu T2.M1` or `menu M1 --tab T2`.
 - `closetab` closes the current tab; `closetab T2 T3` or `closetab all`
   close others. A page that asks first ("Leave site?") shows its
   dialog, answered with `dialog accept` (leave) or `dialog cancel`;

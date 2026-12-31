@@ -74,7 +74,7 @@ sm-dev [global options] <command> [args] [-- <command> ...]
 | Tab | `T1`, `targetId=<id>` (or 6+ chars of it) | Page commands take one as `--tab`: `click .x --tab T2` |
 | Installed script | `E1` | SourceMonkey's own number, the same in every run |
 | Collection | `C1`, its name or a unique piece, `id=<id>` | A run's test collection: its run, `D1` |
-| Menu command | `M1`, `T2.M1`, or its label | |
+| Menu command | `M1`, `T2.M1`, or its label | `menu` also takes `--tab T2` |
 | Element | CSS or Playwright selector, or a ref (`e4`, `f2e6`) | Refs from the latest `snapshot`. A selector in a frame: `--frame F2` |
 | Frame | `F2`, `T1.F2`, `frameId=<id>`; the top frame is its tab, `T1` | From `frames`; kept across the frame's reloads |
 | Page | URL, file, glob, or script number (its default page) | Scheme optional for hosts |

@@ -726,6 +726,8 @@ one rule, so a guess is usually right:
   - `word`: `--tab` is taken as the first argument, for commands whose
     argument can be a tab among other things (`closetab`, `frames`,
     `menu`, `values`).
+    - `menu` also takes `--tab` beside a command, as the tab it fires on
+      (`menu M1 --tab T2`): `tabWithText` in the syntax.
   - Giving it both ways (`reload T1 --tab T2`) is refused.
   - `--tab all` (`tabAll` in the syntax) means all tabs where a command
     takes `all` as its argument (`reload all`), and on `logs`, which
