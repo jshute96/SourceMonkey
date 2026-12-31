@@ -181,6 +181,9 @@ What happens next:
   firewall's "Access Blocked") makes the script `n/a`, reason `bot-blocked`,
   unless it can still be judged elsewhere. Don't solve captchas.
 - Headless also has overlay scrollbars and no clipboard access.
+- A script that uses WebGL can fail headless but work in a normal browser. For
+  example, a script that captures 3D models from Sketchfab captured none headless.
+  Before recording a failure, test it with `--headed`, on a machine with a GPU.
 - In the default temp browser, every tab reports `visible` and focused, even a
   background tab or a minimized window, headless or headed. To test what a
   script does when its tab is hidden:
