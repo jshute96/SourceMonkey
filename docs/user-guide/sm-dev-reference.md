@@ -1384,7 +1384,7 @@ on files only, with no run or browser.
     top frame alone: `(T1, F1, F3)` or `(F2)`. See
     [Frames](#frames).
   - A script with something amiss on the tab's current page gets a
-    short note, as in `(2 errors, 1 warning)`:
+    short note, such as `(2 errors, 1 warning)`:
     - `not expected: disabled`: turned off since the page loaded.
     - `not expected: doesn't match page URL`: still running after a
       `pushState` moved the page off its URLs.
@@ -1488,7 +1488,7 @@ A tab the run's tab opens is the run's too: it runs the run's scripts
   controlled tab's link (Ctrl-click, middle-click), which gives them
   that tab as their opener.
 - A followed tab's output lines, from its page and the run's reports
-  alike, are prefixed with its name, as in `[T2]`.
+  alike, are prefixed with its name, such as `[T2]`.
 - The scripts run there from its first load. sm-dev finds the tab once
   that load has begun, so console lines from early in it may be
   missing. The scripts' reports aren't.
@@ -2254,7 +2254,7 @@ The file records what the page and scripts do, not all the replies:
 ## Troubleshooting
 
 - **The manager isn't installed or enabled in the browser**: use `manager
-  install` (or `manager enable`), set it up yourself as in
+  install` (or `manager enable`), set it up yourself by following
   [Setting it up](#setting-it-up), or use `--temp-browser`.
 - **The manager's "Allow User Scripts" is off**: turn it on in its
   extension settings, or use `--temp-browser`.

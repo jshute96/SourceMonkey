@@ -16,8 +16,11 @@ SourceMonkey is and how to install it, see the
 
 - [Testing userscripts with sm-dev](sm-dev.md): getting `sm-dev`, and
   running scripts in a test browser.
-- [Agentic development](agentic-development.md): setting up and using
-  coding agents to build and test scripts, and what each skill does.
+- [Agentic development setup](agentic-development-setup.md): the
+  one-time setup for coding agents.
+- [Agentic development](agentic-development.md): setting up a scripts
+  directory, using coding agents to build and test scripts, and what
+  each skill does.
 - [Writing tests for userscripts](writing-tests.md): the Playwright
   test fixture.
 

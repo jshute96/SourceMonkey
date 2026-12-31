@@ -1,6 +1,6 @@
 ---
 name: SourceMonkey-dev
-description: Develop, debug and test userscripts with SourceMonkey's sm-dev tool and Playwright harness. Run a script in a real browser behind real GM_* APIs, drive and inspect the page, read the script's state, work from saved pages, go beyond sm-dev over raw CDP, and turn the result into specs. Use when writing, debugging or testing a userscript in a repo with the `sourcemonkey` dev dependency. Also use to test any script end to end, yours or someone else's, from a file, URL, directory, manifest or page of links: run it on its site and report whether it works, checking untrusted scripts for safety first.
+description: "Develop, debug and test userscripts with SourceMonkey's sm-dev tool and Playwright harness. Run a script in a real browser behind real GM_* APIs, drive and inspect the page, read the script's state, work from saved pages, go beyond sm-dev over raw CDP, and turn the result into specs. Use when writing, debugging or testing a userscript in a repo with the `sourcemonkey` dev dependency. Also use to test any script end to end, yours or someone else's, from a file, URL, directory, manifest or page of links: run it on its site and report whether it works, checking untrusted scripts for safety first."
 ---
 
 # Userscript development with SourceMonkey
@@ -941,7 +941,9 @@ When asked to test a script rather than develop it ("test this script",
 - It tests under SourceMonkey unless asked for Tampermonkey, Violentmonkey or
   multiple of them.
 
-Get the scripts and their docs with:
+Get the scripts and their docs with the command below.
+`${CLAUDE_SKILL_DIR}` in it is the directory holding this SKILL.md. If your
+agent doesn't set it, use that directory's path.
 
 ```sh
 node "${CLAUDE_SKILL_DIR}/scripts/gather-scripts.mjs" --out <temp dir> <source>...

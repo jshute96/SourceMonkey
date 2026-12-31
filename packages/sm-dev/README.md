@@ -22,8 +22,7 @@ Inside a repo that has its own `sourcemonkey` or `sm-dev` dependency, the
 global `sm-dev` runs the repo's copy instead.
 
 In a repo of userscripts, install `sourcemonkey` instead. It gives the
-same `sm-dev` command, plus the Playwright test fixture and the agent
-skills for working with them:
+same `sm-dev` command, plus the Playwright test fixture:
 
 ```sh
 npm install -D sourcemonkey     # or: pnpm add -D sourcemonkey

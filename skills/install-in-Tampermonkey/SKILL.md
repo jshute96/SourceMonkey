@@ -17,6 +17,8 @@ In the commands below, replace these placeholders:
   from the table. Only `install-paste` uses it.
 - `<script>`: the script file's absolute path. In a `file://` URL,
   write a space as `%20`, and percent-encode `%`, `#` and `?`.
+- `${CLAUDE_SKILL_DIR}`: the directory holding this SKILL.md. If your
+  agent doesn't set it, use that directory's path.
 
 | | Linux | macOS | Windows |
 |---|---|---|---|

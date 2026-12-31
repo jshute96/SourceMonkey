@@ -2,7 +2,7 @@
 
 Use this to make a new userscripts directory or repo, to give an
 existing one this layout, or to change its configuration (packages,
-linked skills, context file, header defaults).
+skills, context file, header defaults).
 
 **For an existing directory**, look at what's there first, and do only
 the steps that are missing or asked for.
@@ -34,13 +34,9 @@ Setup for `<directory>`:
 
 - [x] Create a git repo, with a `.gitignore`
 - [x] Install `sm-dev` and Playwright here, with npm
-- [x] Link the main skills for developing userscripts
 - [x] Write `CLAUDE.md`, with instructions for agents
 - [x] Create `sites/`, a script manifest and a README listing the scripts
 - [x] Add this directory to SourceMonkey in your browser
-- [ ] Add the skill for installing scripts in Tampermonkey
-- [ ] Add the skill for installing scripts in Violentmonkey
-- [ ] Add the skill for publishing scripts on Greasy Fork
 
 Header values for new scripts:
 
@@ -83,6 +79,19 @@ __pycache__/
 Use npm, or pnpm if the directory has a `pnpm-lock.yaml` or the person
 uses pnpm.
 
+With pnpm, first decline the package's own copy of the skills, which
+pnpm would otherwise prompt to install. The skills come from plugins
+instead (step 3). Add this to `pnpm-workspace.yaml`, creating it if
+needed:
+
+```yaml
+permissions:
+  sourcemonkey:
+    skills: false
+```
+
+Then install the packages:
+
 ```sh
 npm install -D sourcemonkey @playwright/test
 npx playwright install chromium
@@ -97,15 +106,10 @@ pnpm exec playwright install chromium
   the directory on one version.
 * If the person unchecks this item, skip this step, and use the global
   `sm-dev` in the later steps:
-  - In step 3, if the skills aren't linked globally, set `SM_SKILLS` to
-    the `skills_dir` that `sm-dev --json --version` shows. Those links
-    only work on this machine, so add them to `.gitignore`.
   - In step 4, write the `sm-dev` command as `sm-dev`.
   - In step 6, leave out the README's `Development` section.
 * With no global `sm-dev` either, the later steps can't run. Tell the
   person they need one or the other.
-* pnpm may report "Agent skills awaiting approval". Step 3 links the
-  skills directly, so that needs no action.
 
 If the install command created `package.json`, remove any placeholder
 fields (such as `main` and the failing `test` script), and set:
@@ -127,22 +131,15 @@ fields (such as `main` and the failing `test` script), and set:
 
 ### 3. Skills
 
-Link the skills from the package into the agent's skills directory,
-unless they're already linked globally. For Claude Code, that's
-`.claude/skills`:
+Check that the main skills are available to you: `SourceMonkey-dev`,
+`SourceMonkey-userscripts`, `install-in-SourceMonkey` and
+`userscript-collections`. They come in the `sourcemonkey` plugin,
+usually installed once for the person's whole account.
 
-```sh
-SKILLS_DIR=.claude/skills
-SM_SKILLS=../../node_modules/sourcemonkey/skills   # relative to SKILLS_DIR
-mkdir -p $SKILLS_DIR
-for skill in SourceMonkey-dev SourceMonkey-userscripts \
-    install-in-SourceMonkey userscript-collections; do
-  ln -s $SM_SKILLS/$skill $SKILLS_DIR/
-done
-```
-
-Link `install-in-Tampermonkey`, `install-in-Violentmonkey` and
-`publish-on-GreasyFork` the same way if they're checked.
+If any are missing, suggest that the person install the plugin
+globally, by following
+[Installing the skills](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development-setup.md#installing-the-skills).
+Don't install it yourself, since it changes their agent's own setup.
 
 ### 4. The context file
 

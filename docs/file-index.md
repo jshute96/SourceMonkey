@@ -56,6 +56,7 @@ One-line descriptions of every source file, grouped by directory.
 | `scripts/zip_extension.sh` | Build and zip `dist/` for distribution; release builds add a Chrome Web Store zip without `key` |
 | `scripts/pack-npm.sh` | Pack both npm packages into `.tgz` files, with `packages/sourcemonkey/README.md` as `sourcemonkey`'s README |
 | `scripts/release.sh` | Cut a `vX.Y.Z` release: checks, zips and package `.tgz`s, tag, GitHub release (draft by default), npm publish |
+| `scripts/release-skills.mjs` | Copies the skills into the SourceMonkey-skills release repo's plugins and sets their version |
 | `scripts/serve-examples.mjs` | Local HTTP server for `userscripts/api-examples/`, including the `/__slow/?ms=N` delay route the `headers-run-at` demo needs |
 | `scripts/update-public-suffixes.mjs` | Regenerates `src/public-suffixes.ts` from the ICANN section of the Public Suffix List (run by hand, output committed) |
 | `scripts/clean-stale-test-profiles.mjs` | Sweep, run before the e2e suites, of temp profiles, data dirs and old test temp files left by runs and browsers that died early |
@@ -513,6 +514,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/script-preview.spec.ts` | E2E for the viewer's preview mode: Add install, Update, invalid-header refusal, a web page reported rather than followed, `@require` tabs |
 | `tests/unit/prelude-gates.test.mjs` | Drives the minified prelude in a `node:vm` DOM stub to pin the decision / @run-at join and when `document-start` skips asking |
 | `tests/unit/gather-scripts.test.mjs` | Unit tests for the skill's `gather-scripts.mjs`: each source type, docs and dependencies saved, header fields, URL mapping |
+| `tests/unit/release-skills.test.mjs` | Skills release script: every skill placed in a plugin, version rules, the copy, strict-YAML frontmatter |
 | `tests/unit/record-results-import.test.mjs` | Unit tests for `record-results.mjs import-results`: fields recorded, new tags, whole-file refusal |
 | `tests/unit/sample.test.mjs` | Placeholder Node `--test` unit test |
 | `tests/unit/refresh-targets.test.mjs` | Unit tests for targeted-refresh selection: local-only, path overlap, manifest dirs, container rows |
@@ -781,7 +783,7 @@ Standalone tooling, not a test suite — see `docs/testing.md`.
 
 ## Agent skills (`skills/`)
 
-For userscript repos to install, so their coding agents know how to write scripts, use `sm-dev` and the harness, install scripts, keep a repo of scripts organized, publish on Greasy Fork, and report where the tools got in the way.
+Released as plugins in the SourceMonkey-skills repo by `scripts/release-skills.mjs`, so coding agents know how to write scripts, use `sm-dev` and the harness, install scripts, keep a repo of scripts organized, publish on Greasy Fork, and report where the tools got in the way.
 
 | File | Description |
 |------|-------------|

@@ -6,6 +6,9 @@ using real `GM_*` APIs and other features.
 
 Use these tools with coding agents (like Claude Code) to enable fully agentic
 userscript development.
+The agent skills that teach the agent to use them are installed
+separately, as plugins: see
+[Installing the skills](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development-setup.md#installing-the-skills).
 
 This package includes:
 
@@ -18,9 +21,6 @@ This package includes:
   - Write tests that load userscripts on a page, and check for expected results.
   - Test against live pages or snapshots.
   - Catch changes on the live page that break your scripts.
-- **Agent skills**
-  - Use with coding agents, so they can develop, test and debug
-    userscripts using `sm-dev`, against live pages or snapshots.
 
 ## Install
 
@@ -101,8 +101,10 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
   the default userscript manager these tools use.
 - [Testing userscripts with sm-dev](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev.md):
   how to get started.
+- [Agentic development setup](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development-setup.md):
+  installing `sm-dev` and the agent skills for coding agents.
 - [Agentic development](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development.md):
-  how to set up the agent skills.
+  building and testing scripts with a coding agent.
 - [sm-dev reference](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev-reference.md):
   all `sm-dev` commands and options.
 - [Writing tests for userscripts](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/writing-tests.md):

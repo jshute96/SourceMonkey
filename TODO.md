@@ -1097,6 +1097,31 @@ See [docs/harness-design.md](docs/harness-design.md).
     stop signal is dropped, but sending SIGCONT still runs readline's
     resume path.
 
+## Skills packaged in the sourcemonkey npm package
+
+The `sourcemonkey` package (and so `sm-dev`) still ships the skills, for
+linking into an agent's skills directory. That install method is
+deprecated as of 2026-12-31. The user guide now installs the skills as
+plugins, from a separate skills release repo
+([agentic-development-setup.md](docs/user-guide/agentic-development-setup.md#installing-the-skills)).
+
+Drop the packaged skills once that repo is published:
+
+- Remove `skills` from `files` in `package.json`. That also ends pnpm's
+  prompt, on install, to let the package provide agent skills.
+- Remove `skills_dir` from `sm-dev --version` (`cli.ts`, `json-output.ts`,
+  `docs/user-guide/sm-dev-json.md`, `docs/sm-dev-design.md`) and its test
+  in `tests/unit/harness/cli-args.test.mjs`.
+- Drop the mentions of the packaged skills that are left:
+  - `docs/releasing.md`, which says the `sourcemonkey` package still
+    holds them.
+  - `skills/SourceMonkey-dev/references/commands.md`, which says
+    `sm-dev --version` gives the package directory "which holds
+    `skills/`".
+  - The `pnpm-workspace.yaml` permission that declines the packaged
+    skills, in step 2 of
+    `skills/userscript-collections/references/setup.md`.
+
 ## sm-dev runs: follow-ups
 
 - **Script states the collections page shows that sm-dev doesn't.**

@@ -34,6 +34,9 @@ They're in this skill's `scripts/` directory. Run any of them with
 here. Some repos also keep symlinks to them (for example in their own
 `scripts/`), for running by hand.
 
+`${CLAUDE_SKILL_DIR}` in the commands below is the directory holding
+this SKILL.md. If your agent doesn't set it, use that directory's path.
+
 | Script | Job |
 | --- | --- |
 | `greasyfork-scripts.py` | Look up what's published; match it to local files; record IDs in the manifest; print the GitHub raw URL a local script file lands at. Read-only against Greasy Fork (a JSON API, no login). |
@@ -108,7 +111,7 @@ record wherever the repo keeps such things (or nowhere; the id is also
 in the script's Greasy Fork URL).
 
 For a manifest in a subdirectory, pass `--manifest <path>` to both
-scripts (before the command, for `greasyfork-scripts.py`), as in
+scripts (before the command, for `greasyfork-scripts.py`). For example:
 `greasyfork-scripts.py --manifest userscripts/script_manifest.json link`.
 The manifest's entries are relative to its own directory.
 
@@ -277,7 +280,7 @@ but every future version has to be posted by hand.
 
 This form *does* have a description field, so `--extract-from-doc`
 fills it here and there's no follow-up pass. Once the person has
-submitted, record the ID as in step 4 of the import.
+submitted, record the ID by following step 4 of the import.
 
 ### Update the description and screenshots
 

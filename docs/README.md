@@ -16,7 +16,7 @@ using SourceMonkey and its developer tools, see the
 | [architecture.md](architecture.md) | High-level component map and pointers to topic-specific docs |
 | [development.md](development.md) | Building and testing SourceMonkey from a checkout: setup, build, unpacked install, tests, code layout |
 | [testing.md](testing.md) | Unit + e2e test harness layout, the SW test surface, and the Chrome-flags workaround for headless user-scripts |
-| [releasing.md](releasing.md) | How to cut a release: the GitHub release, the npm packages and the Chrome Web Store upload |
+| [releasing.md](releasing.md) | How to cut a release: the GitHub release, the npm packages, the Chrome Web Store upload and the skills plugins |
 | [industry-research.md](industry-research.md) | Survey of existing userscript managers and AI-assisted "vibe-coding" tools in the same space |
 
 ## Storage, collections and updates

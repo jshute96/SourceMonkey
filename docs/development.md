@@ -232,4 +232,5 @@ tables are up to date.
 ## Releases
 
 [releasing.md](releasing.md) covers making a release: the GitHub
-release, the npm packages and the Chrome Web Store upload.
+release, the npm packages, the Chrome Web Store upload and the skills
+plugins.
