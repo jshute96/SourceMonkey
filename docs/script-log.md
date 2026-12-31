@@ -303,8 +303,9 @@ Beyond the load pipeline:
 - **Outdated** (`probeOneScript` in `src/extension/script-updater.ts`, source
   `version-probe`) — an upstream copy moved ahead of ours. Plain
   `info`, with no `state`: OUTDATED is a chip beside the script, not a
-  status. The probe going quiet again logs `Up to date again`, also
-  plain `info`. Restated at boot with source
+  status. `No longer outdated: <what changed>`, also plain `info`, follows
+  when our version changes, the upstream's does, or the script stops
+  naming that URL. Restated at boot with source
   `extension-startup`, since the probe persists while the log doesn't.
 
 ### Collection-level failures
@@ -545,7 +546,7 @@ tracked in `TODO.md`.
     persisted probe is still ahead of it — same reasoning, same wording
     as the probe's own entry.
 - **Update probes** (`src/extension/script-updater.ts`, source `version-probe`):
-  - `Newer version <v> at <update|download> URL (running <v>): <url>`
+  - `Newer version <v> (current is <v>) available at <update|download> URL: <url>`
     (info) — an `@updateURL` / `@downloadURL` declares a version
     ahead of the copy we run. Emitted only when the newer version
     *changes*, so an upstream that's been ahead for a month doesn't

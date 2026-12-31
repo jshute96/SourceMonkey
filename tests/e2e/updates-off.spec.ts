@@ -109,7 +109,7 @@ test.describe('automatic updates off', () => {
       };
       const id = (await row()).id;
       const log = async () => (await sm.getScriptLog(id)).map((e) => e.message);
-      const BACK = 'The script\'s URL has the loaded copy again. No new copy is waiting.';
+      const BACK = 'The updated script (version 3) is no longer at the script\'s URL. The URL now has the current script (version 2).';
       const page = await extensionContext.newPage();
       await page.goto(`${fixtureServer.baseUrl}/target.html`);
       await expect(page).toHaveTitle('v1');
@@ -119,7 +119,7 @@ test.describe('automatic updates off', () => {
       await page.reload();
       await expect.poll(async () => (await row()).pendingUpdate?.version).toBe('2');
       await expect(page).toHaveTitle('v1');
-      await expect.poll(log).toContain(`Version 2 is available at the script's URL. Use Update to load it.`);
+      await expect.poll(log).toContain(`Version 2 (current is 1) is available at the script's URL. Use Update to load it.`);
       expect(await log()).not.toContain(NO_CHANGE);
       // The next check asks about the copy it found, and the server
       // answers that it still has it.
@@ -135,14 +135,14 @@ test.describe('automatic updates off', () => {
       const chip = collections.locator('tr[data-script-id] .file-change-chip-pending');
       await expect(status).toHaveText('OK');
       await expect(chip).toHaveText('update available');
-      await expect(chip).toHaveAttribute('title', /^Version 2 is available at the script's URL\./);
+      await expect(chip).toHaveAttribute('title', /^Version 2 \(current is 1\) is available at the script's URL\./);
       await expect(chip).toHaveAttribute('href', /^userscript\.html\?script=/);
       await expect(collections.locator('.collection-display-name .file-change-chip-pending'))
         .toHaveAttribute('title', 'Updates available online: 1 script updated\nClick Update to load.');
       const viewer = await extensionContext.newPage();
       await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
       const viewerChip = viewer.locator('.filename-cell .file-change-chip-pending');
-      await expect(viewerChip).toHaveAttribute('title', /^Version 2 is available/);
+      await expect(viewerChip).toHaveAttribute('title', /^Version 2 \(current is 1\) is available/);
       // The row under Version shows the new copy, with DIFF and Update.
       const online = viewer.locator('#header-summary dt', { hasText: 'Version at URL' });
       await expect(online.locator('+ dd .version-value')).toHaveText('2 (Newer)');

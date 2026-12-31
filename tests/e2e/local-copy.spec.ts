@@ -22,6 +22,8 @@ const FILE_NAME = `${DIALOG} #copy-file-name`;
 const VERSION = `${DIALOG} #copy-version`;
 const DESCRIPTION = `${DIALOG} #copy-description`;
 const DEPS = `${DIALOG} #copy-deps`;
+const DOWNLOAD_URL = `${DIALOG} #copy-download-url`;
+const DOWNLOAD_ROW = `${DIALOG} .dlg-download`;
 const ERROR = `${DIALOG} .dlg-error`;
 const CONFIRM = `${DIALOG} #copy-confirm-btn`;
 
@@ -235,6 +237,63 @@ test.describe('local copy of a script', () => {
     await page.close();
   });
 
+  test('a copy links back to the location of a script with no @downloadURL', async ({
+    extensionContext, extensionId, sm, downloadsDir,
+  }) => {
+    const url = `${server.baseUrl}/hello%20there.user.js`;
+    // Shown decoded, and written to the header as it is.
+    const shownUrl = `${server.baseUrl}/hello there.user.js`;
+    const source = (version: string): string => scriptWith({
+      name: 'Hello', version, extra: [`// @updateURL ${server.baseUrl}/hello.meta.js`],
+    });
+    server.setRoute('/hello%20there.user.js', source('1.0'));
+    const def = await sm.addCollection(url);
+    const originalId = (await sm.getCollectionWithScripts(def!.id))!.scripts[0].id;
+    const read = (name: string): string =>
+      fs.readFileSync(path.posix.join(appPath(downloadsDir!), 'SourceMonkey', name), 'utf8');
+
+    const page = await extensionContext.newPage();
+    await page.goto(viewerUrl(extensionId, originalId));
+    await page.locator(COPY_BTN).click();
+    await expect(page.locator(DOWNLOAD_ROW)).toHaveText(shownUrl);
+    await expect(page.locator(DOWNLOAD_URL)).toBeChecked();
+    const copyId = await copyAndWait(page, originalId);
+    expect(read('hello there.user.js')).toBe(scriptWith({
+      name: 'Hello', version: '1.0-local', extra: [`// @downloadURL ${url}`],
+    }));
+
+    // A newer version at the original's location marks the copy OUTDATED
+    // and offers a diff.
+    server.setRoute('/hello%20there.user.js', source('1.1'));
+    await sm.updateScript(copyId, 'manual', 'force');
+    await expect(page.locator('dd .version-value', { hasText: 'Newer' })).toHaveText('1.1 (Newer)');
+    await expect(page.locator('.file-change-chip-outdated:visible').first()).toBeVisible();
+
+    // Unticked, the copy has neither URL.
+    await page.goto(viewerUrl(extensionId, originalId));
+    await page.locator(COPY_BTN).click();
+    await page.locator(FILE_NAME).fill('unlinked.user.js');
+    await page.locator(DOWNLOAD_URL).uncheck();
+    const unlinkedId = await copyAndWait(page, originalId);
+    expect(read('unlinked.user.js')).not.toMatch(/@(download|update)URL/);
+
+    // A local file with no @downloadURL has no URL to offer.
+    await page.locator(COPY_BTN).click();
+    await expect(page.locator(FILE_NAME)).toHaveValue('unlinked.user.js');
+    await expect(page.locator(DOWNLOAD_ROW)).toBeHidden();
+    await expect(page.locator(`${DIALOG} .dlg-label`, { hasText: 'Download URL' })).toBeHidden();
+
+    // A copy of the linked copy keeps its link.
+    await page.goto(viewerUrl(extensionId, copyId));
+    await page.locator(COPY_BTN).click();
+    await expect(page.locator(DOWNLOAD_ROW)).toHaveText(shownUrl);
+    await page.locator(FILE_NAME).fill('fork.user.js');
+    await copyAndWait(page, copyId);
+    expect(read('fork.user.js')).toContain(`// @downloadURL ${url}`);
+    expect(unlinkedId).not.toBe(copyId);
+    await page.close();
+  });
+
   test('a bad file name is refused before anything is written', async ({
     extensionContext, extensionId, sm,
   }) => {
@@ -269,7 +328,7 @@ test.describe('local copy of a script', () => {
     const page = await extensionContext.newPage();
     await page.goto(viewerUrl(extensionId, originalId));
     await page.locator(COPY_BTN).click();
-    await expect(page.locator(`${DIALOG} .dlg-check`)).toContainText('Also copy 1 dependency file');
+    await expect(page.locator(`${DIALOG} .dlg-deps .dlg-check`)).toContainText('Also copy 1 dependency file');
     // Not being copied yet, so where they'd land is dimmed.
     await expect(page.locator(`${DIALOG} .dlg-deps .dlg-hint`))
       .toHaveText('Local filenames in download collection');

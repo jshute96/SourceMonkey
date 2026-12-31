@@ -160,7 +160,7 @@ test.describe('update probes', () => {
     expect(server.requestLog.filter((e) => e.path === '/thing.user.js').length).toBe(before + 1);
   });
 
-  test('the Log records OUTDATED, and Up to date again once the copy catches up', async ({ sm }) => {
+  test('the Log records OUTDATED, and No longer outdated once the copy catches up', async ({ sm }) => {
     server.setRoute('/thing.meta.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
@@ -187,9 +187,9 @@ test.describe('update probes', () => {
     }));
     await sm.syncNow();
     await sm.updateCollection(collection!.id, 'manual');
-    const recovered = (await sm.getScriptLog(scriptId)).filter((e) => /Up to date again/.test(e.message));
+    const recovered = (await sm.getScriptLog(scriptId)).filter((e) => /No longer outdated/.test(e.message));
     expect(recovered).toHaveLength(1);
-    expect(recovered[0]).toMatchObject({ message: 'Up to date again (running 2.0)' });
+    expect(recovered[0]).toMatchObject({ message: 'No longer outdated: The script changed from version 1.0 to 2.0' });
   });
 
   test('a persisted OUTDATED is restated at startup, so the chip has a line', async ({ sm }) => {
@@ -213,7 +213,7 @@ test.describe('update probes', () => {
     expect(restated).toHaveLength(1);
     expect(restated[0]).toMatchObject({
       level: 'info',
-      message: `Newer version 2.0 at update URL (running 1.0): ${server.baseUrl}/thing.meta.js`,
+      message: `Newer version 2.0 (current is 1.0) available at update URL: ${server.baseUrl}/thing.meta.js`,
     });
   });
 
@@ -331,8 +331,29 @@ test.describe('update probes', () => {
       .toBeUndefined();
     // The OUTDATED chip went away, so the Log says so.
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
-    const recovered = (await sm.getScriptLog(scriptId)).filter((e) => /Up to date again/.test(e.message));
-    expect(recovered).toHaveLength(1);
+    const recovered = (await sm.getScriptLog(scriptId)).filter((e) => /No longer outdated/.test(e.message));
+    expect(recovered.map((e) => e.message)).toEqual([
+      "No longer outdated: The script's header or location changed, so the update URL that had version 2.0 "
+      + `(current is 1.0) is no longer checked: ${server.baseUrl}/thing.meta.js`,
+    ]);
+  });
+
+  test('the Log says when the upstream goes back to an older version', async ({ sm }) => {
+    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/thing.user.js', versionedScript({
+      version: '1.0',
+      updateUrl: `${server.baseUrl}/thing.meta.js`,
+    }));
+    const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
+    await sm.updateCollection(collection!.id, 'manual');
+    const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
+    server.setRoute('/thing.meta.js', metaBlock('1.0'));
+    await sm.updateScript(scriptId, 'manual', 'force');
+    // Polled: `updateScript` doesn't wait for the version check.
+    await expect.poll(async () => (await sm.getScriptLog(scriptId))
+      .map((e) => e.message).filter((m) => /No longer outdated/.test(m))).toEqual([
+      `No longer outdated: The update URL now has version 1.0 (current is 1.0) instead of 2.0: ${server.baseUrl}/thing.meta.js`,
+    ]);
   });
 
   test('dropping one of two upstreams clears just that row', async ({ sm }) => {

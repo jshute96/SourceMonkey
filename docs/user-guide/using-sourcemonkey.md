@@ -214,6 +214,10 @@ copy in any editor.
   - In the dialog, you can rename the file, change the version and
     description, and copy the script's `@require` and `@resource` files
     beside it.
+  - Leave **Download URL** checked to include a `@downloadURL` linking to
+    the original script location, so SourceMonkey can tell you when the
+    original has a newer version, and can open the diff view to compare
+    it with your copy.
   - SourceMonkey picks up your edits to the copy, as for any
     [local script](local-development.md).
 - To delete a local copy, use the trash can on the copy's script page.

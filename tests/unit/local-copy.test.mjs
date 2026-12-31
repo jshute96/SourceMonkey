@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  copyDownloadUrl,
   defaultCopyName,
   dependencyFiles,
   downloadsDirFromSaved,
@@ -19,6 +20,7 @@ import {
   COPY_NAME_REQUIRED,
   COPY_NAME_TOO_DEEP,
 } from '../../dist/extension/local-copy.js';
+import { parseHeader } from '../../dist/userscript-header.js';
 
 // A stored row with just the fields the copy logic reads.
 function script(overrides = {}) {
@@ -187,7 +189,7 @@ test('planFiles: the script first, dependencies under its own folder', () => {
   const s = script({
     requires: [{ ref: 'https://cdn.example.com/a.js', url: 'https://cdn.example.com/a.js', source: 'A', size: 1, contentHash: '', loadedAt: 0 }],
   });
-  const plan = { fileName: 'sub/hello.user.js', version: '9', description: 'D', includeDependencies: true };
+  const plan = { fileName: 'sub/hello.user.js', version: '9', description: 'D', includeDownloadUrl: true, includeDependencies: true };
   const files = planFiles(s, plan);
   assert.deepEqual(files.map((f) => f.relativePath), ['sub/hello.user.js', 'sub/cdn.example.com/a.js']);
   const without = planFiles(s, { ...plan, includeDependencies: false });
@@ -196,11 +198,58 @@ test('planFiles: the script first, dependencies under its own folder', () => {
 
 test('planFiles: the script text carries the header edits', async () => {
   const s = script();
-  const [file] = planFiles(s, { fileName: 'h.user.js', version: '1.2-local', description: 'New', includeDependencies: false });
+  const [file] = planFiles(s, { fileName: 'h.user.js', version: '1.2-local', description: 'New', includeDownloadUrl: false, includeDependencies: false });
   assert.equal(
     await file.body.text(),
     '// ==UserScript==\n// @name        Hello\n// @description New\n// @version     1.2-local\n// ==/UserScript==\nconsole.log(1);\n',
   );
+});
+
+// A row whose header block holds `lines`, and the header text a copy of
+// it is written with.
+function linked(lines, overrides = {}) {
+  const headerText = ['// ==UserScript==', '// @name Hello', ...lines, '// ==/UserScript=='].join('\n');
+  return script({ headerText, header: parseHeader(headerText), ...overrides });
+}
+async function copiedLines(s, includeDownloadUrl) {
+  const [file] = planFiles(s, {
+    fileName: 'h.user.js', version: '', description: '', includeDownloadUrl, includeDependencies: false,
+  });
+  return (await file.body.text()).split('\n').slice(2, -3);
+}
+const LOCATION = 'https://example.com/scripts/Hello%20World.user.js';
+
+test('copyDownloadUrl: the declared URL, else a web location, else none', () => {
+  assert.deepEqual(copyDownloadUrl(linked(['// @downloadURL https://x.test/a.user.js'])),
+    { url: 'https://x.test/a.user.js', declared: true });
+  assert.deepEqual(copyDownloadUrl(linked([])), { url: LOCATION, declared: false });
+  assert.deepEqual(copyDownloadUrl(linked(['// @downloadURL none'])), { url: LOCATION, declared: false });
+  assert.equal(copyDownloadUrl(linked([], { fileUrl: 'file:///home/me/a.user.js' })), null);
+  assert.equal(copyDownloadUrl(linked([], { fileUrl: 'scratch:abc/a.user.js' })), null);
+});
+
+test('planFiles: the copy links back to where the script came from', async () => {
+  const match = '// @match *://*/*';
+  const update = '// @updateURL https://x.test/a.meta.js';
+  const download = '// @downloadURL https://x.test/a.user.js';
+  const added = `// @downloadURL ${LOCATION}`;
+  // Added from the location, at the end, in place of any @updateURL.
+  assert.deepEqual(await copiedLines(linked([match]), true), [match, added]);
+  assert.deepEqual(await copiedLines(linked([update, match]), true), [match, added]);
+  assert.deepEqual(await copiedLines(linked(['// @downloadurl none', match]), true),
+    [`// @downloadurl ${LOCATION}`, match]);
+  // Already declared: both lines stay.
+  assert.deepEqual(await copiedLines(linked([update, download, match]), true), [update, download, match]);
+  // Left out: neither line is written, so nothing is checked.
+  assert.deepEqual(await copiedLines(linked([update, download, match]), false), [match]);
+  assert.deepEqual(await copiedLines(linked([update, match]), false), [match]);
+  // Repeated lines all go, so none is left to check.
+  const old = '// @downloadURL https://old.test/a.user.js';
+  assert.deepEqual(await copiedLines(linked([update, download, update, old, match]), false), [match]);
+  assert.deepEqual(await copiedLines(linked([update, update, match]), true), [match, added]);
+  // No URL to offer: the header is left alone.
+  const local = linked([update, match], { fileUrl: 'file:///home/me/a.user.js' });
+  assert.deepEqual(await copiedLines(local, false), [update, match]);
 });
 
 test('findDownloadsCollection: by id, then by path, never a moved id', () => {

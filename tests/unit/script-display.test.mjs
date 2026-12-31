@@ -18,6 +18,7 @@ import {
   leafName,
   logIdScriptNumber,
   logIdSuffix,
+  pendingGoneMessage,
   pendingUpdateHint,
   requireBasename,
   scriptBasename,
@@ -137,9 +138,23 @@ test('effectiveScriptStatus: refreshError surfaces as refresh-failed', () => {
   );
 });
 
-test('pendingUpdateHint names the version found', () => {
-  assert.match(pendingUpdateHint({ version: '2' }), /^Version 2 is available at the script's URL\. Use Update/);
-  assert.match(pendingUpdateHint({}), /^A new copy is available/);
+test('pendingUpdateHint names the version found and the current one', () => {
+  const rest = " is available at the script's URL. Use Update to load it.";
+  assert.equal(pendingUpdateHint({ version: '2' }, '1'), `Version 2 (current is 1)${rest}`);
+  assert.equal(pendingUpdateHint({ version: '2' }, undefined), `Version 2 (current has no version number)${rest}`);
+  assert.equal(pendingUpdateHint({ version: '1' }, '1'), `Updated script (with same version 1)${rest}`);
+  assert.equal(pendingUpdateHint({}, '1'), `Updated script (without a version number, current is 1)${rest}`);
+  assert.equal(pendingUpdateHint({}, undefined), `Updated script (without a version number)${rest}`);
+});
+
+test('pendingGoneMessage says what the URL had and what it has now', () => {
+  assert.equal(pendingGoneMessage({ version: '2' }, '1'),
+    "The updated script (version 2) is no longer at the script's URL. The URL now has the current script (version 1).");
+  assert.equal(pendingGoneMessage({ version: '1' }, '1'),
+    "The updated script (with same version 1) is no longer at the script's URL. The URL now has the current script.");
+  assert.equal(pendingGoneMessage({}, undefined),
+    "The updated script (without a version number) is no longer at the script's URL. "
+    + 'The URL now has the current script (without a version number).');
 });
 
 test('effectiveScriptStatus: a rejected registration ranks just under invalid', () => {

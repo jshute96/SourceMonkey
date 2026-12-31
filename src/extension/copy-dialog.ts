@@ -11,6 +11,7 @@
 import { fitLabels } from './fit-labels.js';
 import {
   checkExistingFiles,
+  copyDownloadUrl,
   COPY_OVER_ITSELF,
   defaultCopyName,
   dependencyFiles,
@@ -29,7 +30,7 @@ import {
 } from './local-copy.js';
 import { effectiveDisplayName } from './collection-display.js';
 import { isFileSchemeAccessAllowed, renderFileAccessBanner } from './file-access.js';
-import { formatBytes } from '../script-display.js';
+import { decodeForDisplay, formatBytes } from '../script-display.js';
 import {
   collectionUsesLocalFiles,
   describeError,
@@ -59,6 +60,10 @@ interface DialogElements {
   versionWas: HTMLElement;
   version: HTMLInputElement;
   description: HTMLTextAreaElement;
+  // The Download URL row's cells, hidden when there is no URL to offer.
+  downloadRow: HTMLElement[];
+  download: HTMLInputElement;
+  downloadText: HTMLElement;
   error: HTMLElement;
   cancel: HTMLButtonElement;
   ok: HTMLButtonElement;
@@ -133,7 +138,7 @@ function buildDialog(): DialogElements {
     control: HTMLElement,
     tooltip: string,
     note?: string,
-  ): void => {
+  ): HTMLElement[] => {
     const cell = el<HTMLElement>('span', 'dlg-label', label);
     // A second line under the label, for what the field accepts that
     // its name doesn't say.
@@ -142,6 +147,7 @@ function buildDialog(): DialogElements {
     control.title = tooltip;
     body.appendChild(cell);
     body.appendChild(control);
+    return [cell, control];
   };
 
   const target = el<HTMLElement>('span', 'dlg-static');
@@ -203,6 +209,19 @@ function buildDialog(): DialogElements {
   const description = growingInput('copy-description');
   row('Description', description, 'The @description for the copied script');
 
+  const downloadWrap = el<HTMLElement>('div', 'dlg-download');
+  const downloadLabel = el<HTMLLabelElement>('label', 'dlg-check');
+  const download = el<HTMLInputElement>('input');
+  download.type = 'checkbox';
+  download.id = 'copy-download-url';
+  const downloadText = el<HTMLElement>('span');
+  downloadLabel.append(download, downloadText);
+  downloadWrap.appendChild(downloadLabel);
+  const downloadRow = row('Download URL', downloadWrap,
+    'Include this @downloadURL in the local script, linking it to its original source.\n'
+    + 'The local copy will not update from this URL, but SourceMonkey can compare it '
+    + 'against the version from the URL.');
+
   dialog.appendChild(body);
 
   // In the shared error row, so the text lines up with the form's
@@ -233,7 +252,7 @@ function buildDialog(): DialogElements {
   document.body.appendChild(dialog);
   return {
     dialog, banner, target, fileName, deps, depsLabel, depsText, depsList, depsHint,
-    name, versionWas, version, description, error, cancel, ok,
+    name, versionWas, version, description, downloadRow, download, downloadText, error, cancel, ok,
   };
 }
 
@@ -327,6 +346,11 @@ function runDialog(
   ui.version.placeholder = originalVersion ? '' : 'none';
   ui.description.value = header ? getValue(header, 'description') ?? '' : '';
   ui.description.placeholder = ui.description.value ? '' : 'none';
+  const link = copyDownloadUrl(script);
+  for (const cell of ui.downloadRow) cell.hidden = !link;
+  ui.download.checked = link !== null;
+  // Decoded for reading; the copy's header gets the URL as it is.
+  ui.downloadText.textContent = link ? decodeForDisplay(link.url) : '';
   ui.fileName.value = defaultCopyName(script);
 
   const deps: DependencyFile[] = dependencyFiles(script);
@@ -347,6 +371,7 @@ function runDialog(
     fileName: ui.fileName.value.trim(),
     version: ui.version.value,
     description: ui.description.value,
+    includeDownloadUrl: ui.download.checked,
     includeDependencies: ui.deps.checked && !ui.deps.disabled,
   });
 
@@ -384,6 +409,7 @@ function runDialog(
     const copyingDeps = ui.deps.checked && !ui.deps.disabled;
     ui.depsHint.classList.toggle('dimmed', !copyingDeps);
     ui.depsList.classList.toggle('dimmed', !copyingDeps);
+    ui.downloadText.classList.toggle('dimmed', !ui.download.checked);
     ui.error.textContent = message ?? replaceWarning(scriptExists, depsExisting);
     ui.error.classList.toggle('warn', !message && willReplace);
     // Paths and marks both from the last completed check, so a name
@@ -453,6 +479,7 @@ function runDialog(
   // any other edit — otherwise a failed copy's message would sit there
   // blocking the confirm until some other field was touched.
   ui.deps.onchange = () => { report = null; sync(); };
+  ui.download.onchange = () => { report = null; sync(); };
   ui.version.oninput = () => { report = null; sync(); };
   ui.description.oninput = () => {
     sanitizeOneLine(ui.description);

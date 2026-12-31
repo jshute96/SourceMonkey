@@ -16,7 +16,7 @@
 import { readToggles, type CollectionToggles } from './collection-settings.js';
 import { assertWorkerContext } from '../run-context.js';
 import { getValue } from '../userscript-header.js';
-import { scriptDisplayName } from '../script-display.js';
+import { scriptDisplayName, scriptVersion } from '../script-display.js';
 import type { ScriptMeta } from '../script-build.js';
 import { isCollectionEnabled, isScriptEnabled } from './copy-rivals.js';
 import { isContainerCollection } from './directories.js';
@@ -187,10 +187,6 @@ function collectionSettings(collection: StoredCollection): CollectionSettings {
 
 function headerValue(script: ScriptMeta, tag: string): string | undefined {
   return (script.header && getValue(script.header, tag)?.trim()) || undefined;
-}
-
-export function scriptVersion(script: ScriptMeta): string | undefined {
-  return headerValue(script, 'version');
 }
 
 // The location a script is listed under, as described on `ScriptChange`.

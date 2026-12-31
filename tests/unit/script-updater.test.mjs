@@ -416,6 +416,19 @@ test('emitScriptOutcomeLog: an invalid row logs its errorMessage at error level'
   assert.equal(log[0].message, 'no metadata block');
 });
 
+test('emitScriptOutcomeLog: an outdated script whose version changed says from what to what', async () => {
+  const withVersion = (value, loadedAt) => ({
+    ...OK_ROW, loadedAt,
+    header: { tags: [{ tag: 'version', value }] },
+    versionProbes: [{ url: 'https://a.example/x.user.js', kinds: ['download'], version: '2.0', checkedAt: 1 }],
+  });
+  for (const [value, shown] of [['2.0', '2.0'], ['', 'one without a version number']]) {
+    const log = await emitAll([[withVersion('1.0', 100), withVersion(value, 200)]]);
+    assert.ok(log.some((e) => e.message === `No longer outdated: The script changed from version 1.0 to ${shown}`),
+      JSON.stringify(log.map((e) => e.message)));
+  }
+});
+
 test('emitScriptOutcomeLog: a repeated identical failure is logged every check', async () => {
   // Each check re-fetches and re-validates (an `invalid` row can't take
   // the size+mtime skip), so every one of them is a fresh verdict on a

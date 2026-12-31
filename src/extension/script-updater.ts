@@ -70,8 +70,7 @@ import { isContainerCollection, isSmDevCollection } from './directories.js';
 import { probeVersions } from './version-probe-fetch.js';
 import { mapWithConcurrency, PROBE_SCRIPTS_CONCURRENCY } from './concurrency.js';
 import { describeRefreshError, readRefreshErrors } from './refresh-error.js';
-import { getValue } from '../userscript-header.js';
-import { formatBytes, pendingUpdateHint, scriptOutdatedProbe } from '../script-display.js';
+import { formatBytes, pendingGoneMessage, pendingUpdateHint, scriptOutdatedProbe, scriptVersion } from '../script-display.js';
 import { dlog } from '../debug-log.js';
 import { startPhaseTimer, resetPhaseTotals, reportPhaseTotals } from '../phase-timing.js';
 import { githubTokenLogSuffix } from '../github-auth.js';
@@ -694,7 +693,7 @@ async function probeOneScript(
   // nothing stale is on screen, and a row that recovers gets its
   // annotation back without a refetch.
   if (script.status !== 'ok') return;
-  const loadedVersion = script.header ? getValue(script.header, 'version') : undefined;
+  const loadedVersion = scriptVersion(script);
   const targets = probeTargets(script.header, script.fileUrl);
   if (targets.length === 0) {
     // The script no longer names an upstream we don't already fetch
@@ -703,7 +702,7 @@ async function probeOneScript(
     if (script.versionProbes) {
       const wasOutdated = outdatedProbe(loadedVersion, script.versionProbes);
       await setVersionProbes(script.id, []);
-      if (wasOutdated) logUpToDateAgain(script.id, loadedVersion);
+      if (wasOutdated) logNoLongerOutdated(script.id, probeGoneReason(wasOutdated, undefined, loadedVersion));
     }
     return;
   }
@@ -730,7 +729,10 @@ async function probeOneScript(
   // the upstream side moving (a version rolled back).
   const after = outdatedProbe(loadedVersion, probes);
   if (!after) {
-    if (before) logUpToDateAgain(script.id, loadedVersion);
+    if (before) {
+      const latest = probes.find((p) => p.url === before.url);
+      logNoLongerOutdated(script.id, probeGoneReason(before, latest, loadedVersion));
+    }
     return;
   }
   if (after.version === before?.version) return;
@@ -753,21 +755,35 @@ function outdatedLogEntry(
   return {
     level: 'info',
     message:
-      `Newer version ${probe.version} at ${probeLabel(probe.kinds)} ` +
-      `(running ${loadedVersion}): ${probe.url}`,
+      `Newer version ${probe.version} (current is ${loadedVersion}) ` +
+      `available at ${probeLabel(probe.kinds)}: ${probe.url}`,
   };
 }
 
-// The entry for an OUTDATED chip going away. One message for every way
-// it can go:
-// our copy caught up (seen by the refresh outcome), the upstream rolled
-// back (seen by the probe), or the header stopped naming an upstream
-// (the probe's clear path).
-function logUpToDateAgain(scriptId: string, loadedVersion: string | undefined): void {
+// The entry for an OUTDATED chip going away. `reason` says what changed:
+// our copy's version (seen by the refresh outcome), or the upstream
+// (seen by the probe, see `probeGoneReason`).
+function logNoLongerOutdated(scriptId: string, reason: string): void {
   logScriptEvent(scriptId, {
     level: 'info', source: 'version-probe',
-    message: `Up to date again (running ${loadedVersion ?? '<none>'})`,
+    message: `No longer outdated: ${reason}`,
   });
+}
+
+// Why `before` stopped being ahead of a copy whose own version didn't
+// change: its URL has another version (`latest`, from the check just made),
+// or the script no longer has that URL to check.
+function probeGoneReason(
+  before: VersionProbe,
+  latest: VersionProbe | undefined,
+  loadedVersion: string | undefined,
+): string {
+  const label = probeLabel(before.kinds);
+  const current = `(current is ${loadedVersion})`;
+  return latest
+    ? `The ${label} now has version ${latest.version} ${current} instead of ${before.version}: ${before.url}`
+    : `The script's header or location changed, so the ${label} that had version ${before.version} `
+      + `${current} is no longer checked: ${before.url}`;
 }
 
 // ---------- Change history ----------
@@ -1013,7 +1029,8 @@ export function emitScriptOutcomeLog(
     // (see `preserveConcurrentEdits` in script-store.ts), so the comparison is
     // between the old and new header against the same stored answer.
     if (prior && scriptOutdatedProbe(prior) && !scriptOutdatedProbe(next)) {
-      logUpToDateAgain(scriptId, next.header ? getValue(next.header, 'version') : undefined);
+      logNoLongerOutdated(scriptId,
+        `The script changed from version ${scriptVersion(prior)} to ${scriptVersion(next) ?? 'one without a version number'}`);
     }
     // Replay parse-time diagnostics whenever a new version lands. They
     // appear AFTER the "Loaded new content" line so it's clear which
@@ -1051,11 +1068,11 @@ export type OutcomeKind = 'check' | 'files' | 'skipped';
 function emitPendingLog(scriptId: string, prior: ScriptMeta | undefined, next: StoredScript, source: string): void {
   const pending = next.pendingUpdate;
   if (pending && pending.hash !== prior?.pendingUpdate?.hash) {
-    logScriptEvent(scriptId, { level: 'info', source, message: pendingUpdateHint(pending) });
+    logScriptEvent(scriptId, { level: 'info', source, message: pendingUpdateHint(pending, scriptVersion(next)) });
   } else if (!pending && prior?.pendingUpdate && next.contentHash === prior.contentHash) {
     logScriptEvent(scriptId, {
       level: 'info', source,
-      message: 'The script\'s URL has the loaded copy again. No new copy is waiting.',
+      message: pendingGoneMessage(prior.pendingUpdate, scriptVersion(next)),
     });
   }
 }
@@ -1216,14 +1233,14 @@ async function ensureLoadStateInLogTab(script: ScriptMeta): Promise<void> {
 // as the probe's own transition row.
 //
 // `ok` rows only, mirroring `probeOneScript`: an `invalid` / `missing`
-// row keeps its stale probes but isn't running, so "(running <v>)"
+// row keeps its stale probes but isn't running, so "(current is <v>)"
 // would be false and the line would land after — and appear to
 // override — the load-state line the row actually deserves.
 async function ensureOutdatedInLogTab(script: ScriptMeta): Promise<void> {
   if (script.status !== 'ok') return;
   const probe = scriptOutdatedProbe(script);
   if (!probe) return;
-  const loadedVersion = script.header ? getValue(script.header, 'version') : undefined;
+  const loadedVersion = scriptVersion(script);
   await appendScriptLog(script.id, { ...outdatedLogEntry(probe, loadedVersion), source: 'extension-startup' });
 }
 
@@ -1231,7 +1248,7 @@ async function ensureOutdatedInLogTab(script: ScriptMeta): Promise<void> {
 async function ensurePendingInLogTab(script: ScriptMeta): Promise<void> {
   if (!script.pendingUpdate || script.status !== 'ok') return;
   await appendScriptLog(script.id, {
-    level: 'info', source: 'extension-startup', message: pendingUpdateHint(script.pendingUpdate),
+    level: 'info', source: 'extension-startup', message: pendingUpdateHint(script.pendingUpdate, scriptVersion(script)),
   });
 }
 

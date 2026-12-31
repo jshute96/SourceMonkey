@@ -276,10 +276,35 @@ export function effectiveScriptStatus(
 }
 
 // The tooltip of a script's UPDATE AVAILABLE chip: a new copy found at
-// its URL, not loaded because automatic updates are off.
-export function pendingUpdateHint(pending: Pick<PendingUpdate, 'version'>): string {
-  const found = pending.version ? `Version ${pending.version}` : 'A new copy';
+// its URL, not loaded because automatic updates are off. Also its Log
+// entry. `current` is the loaded copy's `@version`.
+export function pendingUpdateHint(pending: Pick<PendingUpdate, 'version'>, current: string | undefined): string {
+  let found: string;
+  if (pending.version && pending.version === current) {
+    found = `Updated script (with same version ${current})`;
+  } else if (pending.version) {
+    found = `Version ${pending.version} (current ${current ? `is ${current}` : 'has no version number'})`;
+  } else {
+    found = `Updated script (without a version number${current ? `, current is ${current}` : ''})`;
+  }
   return `${found} is available at the script's URL. Use Update to load it.`;
+}
+
+// The Log entry for that new copy going away without being loaded: the
+// URL serves the loaded copy, as it did before.
+export function pendingGoneMessage(pending: Pick<PendingUpdate, 'version'>, current: string | undefined): string {
+  if (pending.version && pending.version === current) {
+    return `The updated script (with same version ${current}) is no longer at the script's URL. `
+      + 'The URL now has the current script.';
+  }
+  const version = (v: string | undefined): string => (v ? `version ${v}` : 'without a version number');
+  return `The updated script (${version(pending.version)}) is no longer at the script's URL. `
+    + `The URL now has the current script (${version(current)}).`;
+}
+
+// The script's `@version`, or undefined when it has none or a blank one.
+export function scriptVersion(script: Pick<StoredScript, 'header'>): string | undefined {
+  return (script.header && getValue(script.header, 'version')?.trim()) || undefined;
 }
 
 // The tooltip of a script's OUTDATED chip: a newer `@version` at an
@@ -294,7 +319,7 @@ export function outdatedHint(
 ): string {
   const update = probe.kinds.includes('update');
   const tag = update ? '@updateURL' : '@downloadURL';
-  const installed = script.header ? getValue(script.header, 'version') : undefined;
+  const installed = scriptVersion(script);
   const from = isFileUrl(script.fileUrl) ? locationFsPath(script.fileUrl) : displayLocation(script.fileUrl);
   return [
     `This script's ${tag} has a newer version.`,
@@ -327,7 +352,7 @@ export function updateChip(
   storedText = false,
 ): UpdateChip | null {
   if (script.status !== 'ok') return null;
-  if (script.pendingUpdate) return { kind: 'pending', hint: pendingUpdateHint(script.pendingUpdate) };
+  if (script.pendingUpdate) return { kind: 'pending', hint: pendingUpdateHint(script.pendingUpdate, scriptVersion(script)) };
   const outdated = scriptOutdatedProbe(script);
   return outdated ? { kind: 'outdated', hint: outdatedHint(outdated, script, storedText) } : null;
 }
@@ -338,7 +363,7 @@ export function updateChip(
 export function scriptOutdatedProbe(
   script: Pick<StoredScript, 'header' | 'versionProbes'>,
 ): VersionProbe | null {
-  const loadedVersion = script.header ? getValue(script.header, 'version') : undefined;
+  const loadedVersion = scriptVersion(script);
   return outdatedProbe(loadedVersion, script.versionProbes);
 }
 

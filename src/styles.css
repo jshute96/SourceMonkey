@@ -385,6 +385,8 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 .sm-dialog .dlg-banner > * { margin: 0; }
 .sm-dialog .dlg-deps { min-width: 0; padding-top: 3px; }
 .sm-dialog .dlg-deps .dlg-hint { margin-top: 3px; }
+.sm-dialog .dlg-download { min-width: 0; padding-top: 5px; }
+.sm-dialog .dlg-download span { overflow-wrap: anywhere; min-width: 0; }
 /* The delete dialog's headed lists (src/extension/delete-dialog.ts): one block
    per reason, stacked, each hidden whole when it holds no files.
    Scoped to that dialog — the copy dialog builds its checkbox and list

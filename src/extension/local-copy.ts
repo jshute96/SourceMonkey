@@ -40,7 +40,7 @@ import {
   type StoredScript,
 } from './script-store.js';
 import { callWorker } from './worker-client.js';
-import { joinFullSource, splitHeaderBody } from '../userscript-header.js';
+import { getValue, joinFullSource, splitHeaderBody } from '../userscript-header.js';
 
 // ---------- The default collection and where Downloads is ----------
 
@@ -184,23 +184,26 @@ export function downloadsDirFromSaved(absolutePath: string, relativeName: string
 // ---------- Header rewriting ----------
 
 export interface HeaderEdits {
-  // A tag's new value. `''` removes the tag line; `undefined` leaves
+  // A tag's new value. `''` removes the tag's lines; `undefined` leaves
   // the header alone for that tag.
   version?: string;
   description?: string;
+  downloadURL?: string;
+  updateURL?: string;
 }
 
-// The source with `@version` / `@description` replaced, added, or
-// removed. Line-for-line otherwise: every other line, the line endings,
-// and the spacing between tag and value are kept as they were, so a
-// diff against the original shows only the edit. A source with no
-// metadata block is returned unchanged — there is nowhere to write.
+// The source with the tags in `edits` replaced, added, or removed.
+// Line-for-line otherwise: every other line, the line endings, and the
+// spacing between tag and value are kept as they were, so a diff
+// against the original shows only the edit. A source with no metadata
+// block is returned unchanged — there is nowhere to write.
 export function rewriteHeaderTags(source: string, edits: HeaderEdits): string {
   const split = splitHeaderBody(source);
   if (split.error) return source;
   const eol = split.headerText.includes('\r\n') ? '\r\n' : '\n';
   const lines = split.headerText.split(/\r\n|\r|\n/);
-  for (const [tag, value] of [['version', edits.version], ['description', edits.description]] as const) {
+  for (const tag of ['version', 'description', 'downloadURL', 'updateURL'] as const) {
+    const value = edits[tag];
     if (value === undefined) continue;
     applyTagEdit(lines, tag, value.trim());
   }
@@ -211,26 +214,28 @@ export function rewriteHeaderTags(source: string, edits: HeaderEdits): string {
 }
 
 // Plain `@tag` only — a localized `@description:de` is a different tag
-// and is left alone.
+// and is left alone. Any case, as the header parser reads tags.
 function tagLinePattern(tag: string): RegExp {
-  return new RegExp(`^([ \\t]*\\/\\/[ \\t]*@${tag})(?:([ \\t]+)(.*\\S))?[ \\t]*$`);
+  return new RegExp(`^([ \\t]*\\/\\/[ \\t]*@${tag})(?:([ \\t]+)(.*\\S))?[ \\t]*$`, 'i');
 }
 
 function applyTagEdit(lines: string[], tag: string, value: string): void {
   const re = tagLinePattern(tag);
+  if (!value) {
+    // Every line of it: a repeated one left behind would take effect.
+    for (let i = lines.length - 1; i >= 0; i--) if (re.test(lines[i])) lines.splice(i, 1);
+    return;
+  }
   const at = lines.findIndex((l) => re.test(l));
   if (at >= 0) {
-    if (!value) {
-      lines.splice(at, 1);
-      return;
-    }
     const m = re.exec(lines[at])!;
     lines[at] = `${m[1]}${m[2] ?? '  '}${value}`;
     return;
   }
-  if (!value) return;
   // New line, placed after `@name` (any locale) and aligned to it, or
-  // straight after the opening marker when there is no `@name`.
+  // straight after the opening marker when there is no `@name`. A new
+  // `@downloadURL` goes at the end of the block instead, out of the way
+  // of the lines that describe the script.
   const nameRe = /^([ \t]*\/\/[ \t]*@)name(?::[\w-]+)?(?:([ \t]+)(.*\S))?[ \t]*$/;
   const nameAt = lines.findIndex((l) => nameRe.test(l));
   let prefix = '// @';
@@ -242,7 +247,37 @@ function applyTagEdit(lines: string[], tag: string, value: string): void {
   }
   const head = `${prefix}${tag}`;
   const pad = valueColumn > head.length ? ' '.repeat(valueColumn - head.length) : ' ';
-  lines.splice(nameAt >= 0 ? nameAt + 1 : 1, 0, `${head}${pad}${value}`);
+  const insertAt = tag === 'downloadURL' ? lines.length - 1 : nameAt >= 0 ? nameAt + 1 : 1;
+  lines.splice(insertAt, 0, `${head}${pad}${value}`);
+}
+
+// ---------- The link back to the original ----------
+
+// The `@downloadURL` a copy of `script` can carry, which the version
+// probe checks to report the copy as OUTDATED and to offer a diff: the
+// script's own if it declares one, else the web location it is loaded
+// from. Null when it has neither, such as for a local file.
+//
+// Only http(s) counts as declaring one, since the probe reads nothing
+// else. `@downloadURL none`, which some scripts use to turn updates
+// off, is replaced by the location.
+export function copyDownloadUrl(script: StoredScript): { url: string; declared: boolean } | null {
+  const declared = script.header ? getValue(script.header, 'downloadURL')?.trim() : undefined;
+  if (declared && isHttpUrl(declared)) return { url: declared, declared: true };
+  return isHttpUrl(script.fileUrl) ? { url: script.fileUrl, declared: false } : null;
+}
+
+// The header edits that keep or drop that link:
+//   - Kept, already declared: both URL lines stay as they are.
+//   - Kept, from the location: `@updateURL` is removed, since the added
+//     `@downloadURL` is where the copy came from and is enough to check.
+//   - Dropped: both are removed. The probe reads `@updateURL` too, so
+//     leaving it would keep the copy linked.
+function downloadUrlEdits(script: StoredScript, include: boolean): HeaderEdits {
+  const link = copyDownloadUrl(script);
+  if (!link) return {};
+  if (!include) return { downloadURL: '', updateURL: '' };
+  return link.declared ? {} : { downloadURL: link.url, updateURL: '' };
 }
 
 // ---------- Dependencies ----------
@@ -366,6 +401,9 @@ export interface CopyPlan {
   fileName: string;
   version: string;
   description: string;
+  // Whether the copy carries `copyDownloadUrl`. Without one to carry,
+  // it changes nothing.
+  includeDownloadUrl: boolean;
   includeDependencies: boolean;
 }
 
@@ -379,7 +417,11 @@ export interface PlannedFile {
 // the script's own folder.
 export function planFiles(script: StoredScript, plan: CopyPlan): PlannedFile[] {
   const source = joinFullSource(script.leadingText ?? '', script.headerText, script.bodyText);
-  const text = rewriteHeaderTags(source, { version: plan.version, description: plan.description });
+  const text = rewriteHeaderTags(source, {
+    version: plan.version,
+    description: plan.description,
+    ...downloadUrlEdits(script, plan.includeDownloadUrl),
+  });
   const files: PlannedFile[] = [
     { relativePath: plan.fileName, body: new Blob([text], { type: 'text/javascript' }) },
   ];

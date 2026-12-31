@@ -111,7 +111,7 @@ interpolates the same `message` the Log row uses.
 | `update check: <logId>: row vanished` | no | info |
 | `update check: <logId>: invalid: <msg>` | no | info |
 | `refresh failed: <logId>: <reason>` (transition / reason change only) | no | info |
-| `<logId>: Newer version <v> at <kind> URL (running <v>): <url>` (version change only) | no | info |
+| `<logId>: Newer version <v> (current is <v>) available at <kind> URL: <url>` (version change only) | no | info |
 | `collection refresh (mode): <path>` | no | log |
 | `collection refresh: <path>: <summary>` | no | log |
 | `collection refresh failed: <path>: <err>` | no | info |

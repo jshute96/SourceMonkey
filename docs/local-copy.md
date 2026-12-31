@@ -154,6 +154,7 @@ Make a local copy of this script
   Name             YouTube Downloader                      (read-only)
   Version          13.2 → [ 13.2-local                   ]
   Description      [ …                                    ]  (grows to 4 lines)
+  Download URL     [x] https://example.com/youtube-downloader.user.js
   ⚠ Target script file already exists and will be replaced
                                             [Cancel] [Replace]
 ```
@@ -191,6 +192,12 @@ Make a local copy of this script
   - It still holds one line of *value*. Enter submits rather than
     inserting a line, and a pasted newline becomes a space — a metadata
     line can hold nothing else.
+- **Download URL** is a checkbox, ticked to begin with, beside the
+  `@downloadURL` the copy will have. The URL isn't editable.
+  - It is shown decoded, like other URLs. The header gets it with its
+    `%` escapes.
+  - The row is hidden when there is no URL to offer.
+  - See [The download URL](#the-download-url).
 - **A blank value removes the tag** rather than writing an empty one.
 - **`@name` is shown but locked.** It is half of the identity key, so
   changing it would drop the copy out of the "Other versions" panel.
@@ -282,13 +289,32 @@ Make a local copy of this script
   - The block's line endings are kept, CRLF included, so a diff against
     the original shows only the edit. A file using lone `\r` endings —
     classic Mac, which nothing writes today — is normalized to `\n`.
-  - Only the first line of a given tag is edited. A header with two
-    `@version` lines is malformed; the second would survive.
-- Plain `@version` / `@description` only; a localized `@description:de`
-  is a different tag and is left alone.
-- Everything else is byte for byte — including `@downloadURL` /
-  `@updateURL`, deliberately: the version probe uses them, so the copy
-  keeps reporting where it stands against the published version.
+  - A repeated tag has only its first line replaced, which is the one
+    that takes effect. Removing a tag removes all its lines.
+- It edits `@version`, `@description`, `@downloadURL` and `@updateURL`,
+  in any letter case. A localized `@description:de` is a different tag
+  and is left alone.
+- A new `@downloadURL` goes at the end of the block instead of after
+  `@name`.
+- Everything else is byte for byte.
+
+### The download URL
+
+The version probe ([updates.md](updates.md)) checks a copy's
+`@downloadURL`, so the copy can show OUTDATED and offer a diff.
+`copyDownloadUrl` picks the URL:
+
+- **The script's own `@downloadURL`**, when it is an http(s) URL. The
+  copy keeps it, and any `@updateURL`, as written.
+- **Otherwise the script's location**, when that is http(s). The copy
+  gets it as `@downloadURL`, replacing a value the probe can't read,
+  such as `none`. Any `@updateURL` is removed, since the download URL is
+  enough to check.
+- **Otherwise none**, such as for a local file: the probe reads only
+  http(s). The header's URL lines are left alone.
+
+Unticking **Download URL** removes both `@downloadURL` and `@updateURL`,
+because the probe checks either one.
 
 ### The `-local` suffix
 
@@ -365,7 +391,8 @@ the script's `@require` and `@resource` files beside it.
 ## The link to the original
 
 - `@namespace` + `@name` identity is what the panel and the enable
-  sweep key on, and `@downloadURL` keeps the upstream probe working.
+  sweep key on, and `@downloadURL` keeps the upstream probe working
+  (see [The download URL](#the-download-url)).
 - Provenance — which script, at what version and location, the copy
   came from — is not recorded. Directory rows are rebuilt from scan on
   every refresh and only `enabled` survives from the prior row
