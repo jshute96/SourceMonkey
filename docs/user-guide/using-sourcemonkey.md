@@ -147,7 +147,8 @@ that haven't been loaded:
   local file changed on disk, or a new version was found online while
   automatic updates are off.
 - `OUTDATED` means a newer version is available at the script's
-  `@updateURL` or `@downloadURL`, which it doesn't update from. See
+  `@downloadURL`, when that isn't the URL the script was installed from.
+  Scripts update only from their original install location. See
   [Update URLs](#update-urls).
 - `DELETED` means the local file was deleted since SourceMonkey last
   read it.
@@ -310,13 +311,16 @@ Update buttons check for updates right away, and load any new version:
 
 Each script updates only from the URL it was installed from.
 
-Some scripts also list another URL as `@updateURL` or `@downloadURL`.
+Some scripts list a different URL as their `@downloadURL`.
 
-- SourceMonkey checks the version at those URLs, and shows an
-  `OUTDATED` chip when that's newer than the installed version. Hover
+- SourceMonkey checks the version at that URL, and shows an
+  `OUTDATED` chip when it's newer than the installed version. Hover
   over the chip to see the version and URL.
-- The script page shows the URLs whose version differs from the
+- The script page shows the URL when its version differs from the
   installed one.
+- If the script also has an `@updateURL`, SourceMonkey reads the version
+  from there. It should have the same version as the `@downloadURL`.
+- A script with only an `@updateURL` uses it as the `@downloadURL` too.
 - Use **DIFF** to compare that version with the installed one, and
   **Install…** to install it from that URL as another copy.
 - SourceMonkey doesn't install the script from that location.

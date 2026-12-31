@@ -123,6 +123,7 @@ import {
   appendWithSlashBreaks,
   compareUrl,
   scriptLabel,
+  scriptProbe,
   displayLocation,
   formatBytes,
   formatScriptSize,
@@ -179,6 +180,7 @@ import {
 } from './page-heading.js';
 import { installHomeLinkHandler, onScriptTabFocus, openExtensionTab, openTabBeside, stopAutoscroll, wireOpenButton } from './page-links.js';
 import { historyUrl } from './change-history.js';
+import { NOT_A_SINGLE_SCRIPT } from '../file-locations.js';
 import { MarkupResponseError } from '../markup-response.js';
 import { resolveScriptResource } from '../file-loader.js';
 import {
@@ -1071,7 +1073,7 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
       : undefined,
     size: formatScriptSize(script),
     status: buildStatusCell(script),
-    versionProbes: script.versionProbes,
+    versionProbe: scriptProbe(script),
     pendingVersion: pendingVersionFor(script),
     versionActions: versionRowActions(script),
     ...(currentConnectAnswers ? {
@@ -2344,10 +2346,6 @@ const previewLocalFiles = new Map<string, string>();
 // byte total in the details panel's Size row. Empty until the check
 // lands, at which point the panel repaints — see `recordPreviewFiles`.
 let previewFiles: { requires: readonly StoredRequire[]; resources: readonly StoredResource[] } | undefined;
-
-// The preview's answer to a location that isn't one `.user.js` file.
-const NOT_A_SINGLE_SCRIPT =
-  'This URL is not a userscript, since its path does not end in .user.js';
 
 async function loadPreview(): Promise<void> {
   const input = previewInput ?? '';

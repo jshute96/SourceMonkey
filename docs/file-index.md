@@ -95,7 +95,7 @@ and `lib/`.
 | `src/script-display.ts` | Pure display helpers: size/status/storage-usage formatting, the shared status view + viewer / preview / compare URLs, the script label and full source, slash-aware wrapping, name/path decoding, SRI-fragment strip, enable-toggle tooltip, pending-on-disk summary |
 | `src/script-icon.ts` | A script's own `@icon`: which header tag declares it, and the size and type rules an icon file must meet |
 | `src/version-compare.ts` | Pure `@version` ordering (dotted segments, numeric-aware, prerelease tails) + the newer/older/same/edited verdict and the `-local` suffix |
-| `src/version-probe.ts` | Pure probe logic: pick the `@updateURL`/`@downloadURL` targets we don't load from, judge staleness + outdated verdict |
+| `src/version-probe.ts` | Pure probe logic: pick the download URL to check when we don't load from it, and judge staleness |
 | `src/script-links.ts` | Pure helpers for the viewer's link rendering: URL/text tokenizer, header-tag classifier sets, `// @tag value` line parser |
 | `src/stack-link.ts` | Pure stack-ref helpers: parse refs in a log message, decode our URLs for reading, map a stack's lines back to its files |
 | `src/script-source-url.ts` | Canonical `sourcemonkey://SourceMonkey/…` URL builders for every `{code}` entry — main, config, prelude, require, plus page-wide bridge / GM runtime |
@@ -240,7 +240,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/script-store.ts` | Persistent userscript store (chrome.storage.local) plus load/refresh pipeline, addCollection / createCollection / installScript / moveScript / setCollectionOptions / probeCollectionLocation, refreshAllCollections, the enable write that stamps active times, membership reconcile, first-run flag, removals that finish after an interruption |
 | `src/extension/auto-refresh.ts` | The daily background refresh: its alarm, catching up on a missed run, and which collections it covers |
 | `src/extension/script-updater.ts` | Single entry point for refresh; rate-limits opportunistic background checks, and mirrors every load/refresh outcome into the per-script Log |
-| `src/extension/version-probe-fetch.ts` | Fetching half of update probes — reads a probe URL's `@version`, with bounded size, timeout, and fan-out |
+| `src/extension/version-probe-fetch.ts` | Fetching half of update probes — reads a probe URL's `@version`, with bounded size and timeout |
 | `src/extension/collection-display.ts` | Collection-display helpers: bubble key (kind + scheme) and its tooltip, per-row scheme chip, display-name inference, name-in-use + reserved-name checks, free-name numbering, manifest flag, anchor id, disabled-collection label |
 | `src/extension/glyph.ts` | Renders a sprite glyph into a button, with the label/tooltip pair and the in-flight spin state |
 | `src/extension/script-sites.ts` | Rewrites a script's URL into the hosting site's listing page (Greasy Fork, Sleazy Fork, OpenUserJS, gists) and decides the viewer's row |
@@ -534,7 +534,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/zip-writer.test.mjs` | Unit tests for the zip writer, read back with an independent reader |
 | `tests/unit/import-backup.test.mjs` | Unit tests for the backup reader: each format, value decoding, dependency files, an SM export read back |
 | `tests/unit/import-plan.test.mjs` | Unit tests for the import planner: matching order, Here states, collection restores, the choices' actions, the request |
-| `tests/unit/version-probe.test.mjs` | Unit tests for probe target selection, the outdated verdict, hiding a repeated update URL, and the staleness gate |
+| `tests/unit/version-probe.test.mjs` | Unit tests for probe target selection, matching the stored result, and the staleness gate |
 | `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED chip + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
 | `tests/unit/auto-refresh.test.mjs` | Unit tests for when the daily refresh runs: the window, missed and late runs, no network |

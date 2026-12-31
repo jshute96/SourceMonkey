@@ -10,7 +10,8 @@
 
 import type { PendingUpdate, StoredScript } from './script-build.js';
 import { getValue, joinFullSource, type ParsedHeader } from './userscript-header.js';
-import { outdatedProbe, type VersionProbe } from './version-probe.js';
+import { versionRelation } from './version-compare.js';
+import { probeTarget, storedProbe, type VersionProbe } from './version-probe.js';
 import { describeDiagnostic, type DiagnosticLocation } from './diagnostic-location.js';
 import { isFileUrl, locationFsPath } from './file-locations.js';
 
@@ -307,17 +308,17 @@ export function scriptVersion(script: Pick<StoredScript, 'header'>): string | un
   return (script.header && getValue(script.header, 'version')?.trim()) || undefined;
 }
 
-// The tooltip of a script's OUTDATED chip: a newer `@version` at an
-// `@updateURL` / `@downloadURL` it doesn't update from. Locations are
+// The tooltip of a script's OUTDATED chip: a newer `@version` at a
+// download URL it doesn't update from. Locations are
 // shown as the viewer shows them: a local file as its path, a URL
 // decoded. `storedText` is for a script kept only as text (imported, or
 // an sm-dev scratch script), which has no location and doesn't update.
 export function outdatedHint(
-  probe: Pick<VersionProbe, 'version' | 'kinds' | 'url'>,
+  probe: Pick<VersionProbe, 'version' | 'kind' | 'url'>,
   script: Pick<StoredScript, 'header' | 'fileUrl'>,
   storedText = false,
 ): string {
-  const update = probe.kinds.includes('update');
+  const update = probe.kind === 'update';
   const tag = update ? '@updateURL' : '@downloadURL';
   const installed = scriptVersion(script);
   const from = isFileUrl(script.fileUrl) ? locationFsPath(script.fileUrl) : displayLocation(script.fileUrl);
@@ -335,7 +336,7 @@ export function outdatedHint(
 
 // The chip beside a script for a newer copy it hasn't loaded, if any:
 // UPDATE AVAILABLE for one an Update loads (`pendingUpdate`), else
-// OUTDATED for one at an `@updateURL` / `@downloadURL`. The pending one
+// OUTDATED for one at a download URL elsewhere. The pending one
 // wins: its copy may well be the newer version. Only a running script
 // gets one. A local file's edit gets its UPDATE AVAILABLE chip from the
 // page's disk check (`markFileChanges`), which hides an OUTDATED chip
@@ -357,14 +358,22 @@ export function updateChip(
   return outdated ? { kind: 'outdated', hint: outdatedHint(outdated, script, storedText) } : null;
 }
 
-// The probe (if any) saying an upstream copy is ahead of the version we
-// hold. Null whenever nothing is ahead, nothing was probed, or either
-// side has no `@version` to compare.
-export function scriptOutdatedProbe(
-  script: Pick<StoredScript, 'header' | 'versionProbes'>,
+// The last check of the script's download URL, when that isn't its own
+// location.
+export function scriptProbe(
+  script: Pick<StoredScript, 'header' | 'versionProbes' | 'fileUrl'>,
 ): VersionProbe | null {
-  const loadedVersion = scriptVersion(script);
-  return outdatedProbe(loadedVersion, script.versionProbes);
+  return storedProbe(script.versionProbes, probeTarget(script.header, script.fileUrl));
+}
+
+// The same check, when it found a version ahead of the one we hold.
+// Null whenever nothing is ahead, nothing was probed, or either side has
+// no `@version` to compare.
+export function scriptOutdatedProbe(
+  script: Pick<StoredScript, 'header' | 'versionProbes' | 'fileUrl'>,
+): VersionProbe | null {
+  const probe = scriptProbe(script);
+  return probe && versionRelation(scriptVersion(script), probe.version) === 'newer' ? probe : null;
 }
 
 // Text shown in the "Status" cell. REJECTED means the script is fine but Chrome refused to register it. UPDATE

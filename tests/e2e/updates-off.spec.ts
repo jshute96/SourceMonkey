@@ -188,7 +188,7 @@ test.describe('automatic updates off', () => {
     }
   });
 
-  test('the update URL is not shown when it repeats the version an Update would load', async ({
+  test('a script loaded from its download URL shows only the copy an Update would load', async ({
     extensionContext, extensionId, sm,
   }) => {
     const server = await UserscriptServer.start();
@@ -207,7 +207,7 @@ test.describe('automatic updates off', () => {
       const added = (await sm.addCollection(`${server.baseUrl}/live.user.js`))!;
       await sm.setCollectionOptions(added.id, { autoRefresh: false });
       const row = async () => (await sm.getCollectionWithScripts(added.id))!.scripts[0] as {
-        id: string; pendingUpdate?: { version?: string }; versionProbes?: { version?: string }[];
+        id: string; pendingUpdate?: { version?: string }; versionProbes?: unknown[];
       };
       const id = (await row()).id;
       const urlVersions = viewer.locator('#header-summary dt', { hasText: 'Version at URL' }).locator('+ dd .version-value');
@@ -219,16 +219,18 @@ test.describe('automatic updates off', () => {
 
       serve('2', '2');
       await check();
-      await expect.poll(row).toMatchObject({ pendingUpdate: { version: '2' }, versionProbes: [{ version: '2' }] });
+      await expect.poll(row).toMatchObject({ pendingUpdate: { version: '2' } });
+      expect((await row()).versionProbes).toBeUndefined();
       await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
       await expect(urlVersions).toHaveText(['2 (Newer)']);
       await expect(updateUrl).toHaveCount(0);
 
-      // A later version there is worth showing.
+      // The script's own URL decides, whatever the update URL has.
       serve('2', '3');
       await check();
-      await expect(urlVersions).toHaveText(['2 (Newer)', '3 (Newer)']);
-      await expect(updateUrl).toHaveCount(1);
+      await viewer.reload();
+      await expect(urlVersions).toHaveText(['2 (Newer)']);
+      await expect(updateUrl).toHaveCount(0);
     } finally {
       await viewer.close();
       await server.stop();

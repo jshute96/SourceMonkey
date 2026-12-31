@@ -113,10 +113,10 @@ details live in the topic-specific docs linked below.
   a tab uses some scripts. Also runs the post-refresh update probe.
   See [storage.md](storage.md#updater) and [updates.md](updates.md).
 - **Update probes** (`src/version-probe.ts` + its `-fetch` half, with
-  `src/version-compare.ts`) — read the `@version` a script's
-  `@updateURL` / `@downloadURL` declares and compare it with the copy
-  we run. Reporting only: the install source stays the update channel.
-  See [updates.md](updates.md).
+  `src/version-compare.ts`) — read the `@version` at a script's
+  download URL, when that isn't its location, and compare it with the
+  copy we run. Reporting only: the install source stays the update
+  channel. See [updates.md](updates.md).
 - **Collection I/O** (`src/extension/directories.ts` + `src/extension/github-provider.ts`):
   - recursive `*.user.js` scanner, `http(s)://` fetcher, JSON manifest
     parser

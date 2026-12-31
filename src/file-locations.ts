@@ -215,6 +215,11 @@ export function isSingleFileInput(input: string): boolean {
   return locationPathname(input).endsWith('.user.js');
 }
 
+// What to tell the user about a URL that isn't one: the install page's
+// answer, and a script's download URL's.
+export const NOT_A_SINGLE_SCRIPT =
+  'This URL is not a userscript, since its path does not end in .user.js';
+
 // True for any manifest collection — http(s):// URL, file:// URL, or an
 // absolute local path — whose pathname's basename is exactly
 // `MANIFEST_FILENAME`. The fixed-filename rule (rather than a generic

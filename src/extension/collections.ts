@@ -2290,7 +2290,7 @@ function fillNameCell(
   nameCell.appendChild(a);
   // A newer copy it hasn't loaded: UPDATE AVAILABLE for one found at an
   // http(s) script's URL (the same chip as a local file's edit), or
-  // OUTDATED for one at an `@updateURL` / `@downloadURL`. Either links
+  // OUTDATED for one at a download URL elsewhere. Either links
   // to the script page, which shows both versions.
   const chip = scriptUpdateChip(script);
   if (chip) nameCell.appendChild(updateChipElement(chip, viewerUrl(script.id)));

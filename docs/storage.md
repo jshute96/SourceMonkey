@@ -412,8 +412,9 @@ The rows' `contentHash` fields stay change-detection tokens; the
   Persisted rather than recomputed because the world decision sits on
   the per-sync spec-build path. Absent on error rows. See
   [injection.md](injection.md#unsafewindow-is-the-pages-window).
-- `versionProbes?` — what the script's `@updateURL` / `@downloadURL`
-  last claimed, as `{kinds, url, version?, error?, checkedAt}` rows.
+- `versionProbes?` — the `@version` last found at the script's download
+  URL, as at most one `{url, kind, checkUrl?, version?,
+  versionUrl?, error?, checkError?, checkedAt}` row.
   Written only by `setVersionProbes`, never by the load pipeline —
   both refresh entry points re-apply the persisted value over whatever
   they built (`preserveConcurrentEdits`). Absent when the script names
@@ -902,12 +903,10 @@ Steps 2–4 run concurrently across entries, but with a cap
   trips are `api.github.com` requests, which are throttled in bursts on
   top of an hourly quota. Parallelizing changes the concurrency, never
   the request count, which is what the quota meters.
-- **Same helper elsewhere**: the update probes (`probeVersions`,
-  `runVersionProbes`) use it too, under their own pair — a separate pair
-  because the scripts in one probe pass can span every collection, so
-  neither refresh limit describes the shape. See
-  [updates.md](updates.md#when-it-runs); only the scripts-at-once half
-  of that pair can actually bind.
+- **Same helper elsewhere**: the update probes (`runVersionProbes`) use
+  it too, under their own limit (`PROBE_SCRIPTS_CONCURRENCY`), because
+  the scripts in one probe pass can span every collection. See
+  [updates.md](updates.md#when-it-runs).
 - **Bounds the working set, not the total.** Every result is still
   retained until the write, so a large enough collection is still a
   large enough peak. A hard per-collection entry cap is still open — see

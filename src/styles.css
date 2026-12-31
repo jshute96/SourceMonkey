@@ -911,8 +911,8 @@ a.file-change-chip { cursor: pointer; text-decoration: none; }
    unlike the amber the FILE-DIR bubble wears, which sits inches away. */
 .file-change-chip-modified,
 .file-change-chip-pending { background: #0f766e; }
-/* Magenta for a newer version at an `@updateURL` / `@downloadURL` that an
-   Update doesn't load: something to act on elsewhere. No bubble or
+/* Magenta for a newer version at a download URL that an Update doesn't
+   load: something to act on elsewhere. No bubble or
    other chip uses magenta, so it stands apart from the FILE-DIR amber
    beside it. */
 .file-change-chip-outdated { background: #96003f; }

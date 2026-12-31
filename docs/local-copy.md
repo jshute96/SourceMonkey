@@ -314,7 +314,7 @@ The version probe ([updates.md](updates.md)) checks a copy's
   http(s). The header's URL lines are left alone.
 
 Unticking **Download URL** removes both `@downloadURL` and `@updateURL`,
-because the probe checks either one.
+because the probe uses either one.
 
 ### The `-local` suffix
 

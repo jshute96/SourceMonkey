@@ -1111,8 +1111,8 @@ See [docs/harness-design.md](docs/harness-design.md).
 
   It also doesn't show the chips the collections page puts beside a
   script (`scriptUpdateChip`):
-  - `OUTDATED`: an `@updateURL` / `@downloadURL` declares a newer
-    `@version` (`versionProbes` on the row).
+  - `OUTDATED`: a download URL elsewhere has a newer `@version`
+    (`versionProbes` on the row).
   - A web script's `UPDATE AVAILABLE`: a new copy found at its URL while
     automatic updates are off (`pendingUpdate`). sm-dev shows a local
     file's edit as "modified on disk", which could note it alongside.
@@ -1929,20 +1929,6 @@ they follow are in
   `{action: 'skip', reason}` branch is unused, so the only value that
   reaches it is the wrapper's own `"skip"` fallback. Either give the
   skip decision real reasons or drop the parenthetical.
-- **The version-probe rows keep their own wording.**
-  `version-probe-fetch.ts` still says `no metadata block` where the
-  viewer now says `No // ==UserScript== metadata block, so this is not a
-  userscript`. Deliberate — `probe.error` renders as a value in a
-  definition-list cell (`script-details.ts`), beside `could not fetch`
-  and `no @version`, so a full message doesn't fit. Revisit if that row
-  ever gets room, or if the split starts confusing people.
-  - Same condition covers `fetchResourceText`, which still returns
-    `string | null`: the bytes fetcher knows which failure it was, and
-    the probe is the only caller that throws that away.
-  - A probe URL that answers with a web page is the same story: nothing
-    on that path applies the markup gate (`markup-response.ts`), so a
-    login wall reads as `no @version` rather than as a page. Worth
-    folding in whenever the row's wording is revisited.
 
 ## Testing and example TODOs
 
@@ -1987,10 +1973,9 @@ they follow are in
   is what's left.)
 - `@updateURL` as a bandwidth optimization: fetch the small `.meta.js`
   first and skip the body fetch when the version hasn't moved. Probing
-  already fetches it for the OUTDATED chip, but the two paths are
-  separate — the refresh still does its own conditional GET. Worth
-  little for hosts that return ETags; worth more for a large script on
-  a host that doesn't.
+  fetches it only for a script loaded from somewhere else. The refresh
+  does its own conditional GET. Worth little for hosts that return
+  ETags; worth more for a large script on a host that doesn't.
 - show which world a script runs in ("runs in page" vs "runs
   isolated") in the viewer. The world is decided by the header
   (`@grant none` or `@grant unsafeWindow` or `@inject-into` — see

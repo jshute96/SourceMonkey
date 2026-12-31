@@ -4569,13 +4569,12 @@ async function setPendingUpdate(
   });
 }
 
-// Record what a script's upstream `@updateURL` / `@downloadURL` last
-// claimed. Separate from every refresh entry point on purpose: a probe
+// Record the last check of a script's download URL. Separate from every refresh entry point on purpose: a probe
 // annotates, it never changes what runs, so this touches exactly one
 // field and leaves `status`, `refreshError`, and the body alone.
 //
 // The caller is expected to have already decided a probe was due (see
-// `probesAreFresh` and `ProbePolicy`), so this always writes: the
+// `probeIsFresh` and `ProbePolicy`), so this always writes: the
 // refreshed `checkedAt` is what stops the next check from probing
 // again. Every write costs a storage.onChanged, and thus a userscript
 // re-registration pass in the background SW — so the only thing
@@ -4583,7 +4582,7 @@ async function setPendingUpdate(
 // caller's staleness gate. Don't hand this a probe you didn't pace.
 //
 // Passing an empty list clears the field, which is how a script that
-// dropped its `@updateURL` sheds a stale annotation.
+// dropped its download URL sheds a stale annotation.
 export async function setVersionProbes(
   id: string,
   probes: VersionProbe[],

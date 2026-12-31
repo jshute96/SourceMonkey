@@ -325,20 +325,19 @@ Both name the script the same way, pivoted for where they're read.
          viewer reads the file for its `@version` after the probe, and
          `paintPendingVersion` adds the row. The version is kept by
          script id, size and mtime, so a repaint draws the row at once.
-     - `Update URL` / `Download URL`, then `Version at URL` — two rows
-       per stored update probe, after those: the probed URL with a copy
-       button, and its version. Only `(Newer)` is highlighted, in the
-       OUTDATED chip's magenta, the URL with it. A URL serving a whole
-       script gets `DIFF`, and a newer one `Install…`, which opens its
-       install preview.
-       - **Only for a probe that has something to say.** A probe whose
-         latest check succeeded gets no row when its version matches
-         ours. An update URL gets none when it repeats the version at
-         the download URL (if that check succeeded too), or the version
-         an Update would load from the script's URL.
-       - **Any probe carrying an error keeps its row**, whatever its
-         version says — that row is the failure's only surface anywhere
-         in the UI.
+     - `Download URL` (or `Update URL`, when the script has only that),
+       then `Version at URL`, after those: the URL the update probe
+       checked, with a copy button, and its version. Only `(Newer)` is
+       highlighted, in the OUTDATED chip's magenta, the URL with it. A
+       version that differs gets `DIFF`, and a newer one `Install…`,
+       which opens its install preview. A failed check shows its error
+       in red.
+       - **Only when that isn't the script's location** and there is
+         something to say. A probe whose latest check succeeded gets no
+         row when its version matches ours.
+       - **A probe carrying an error keeps its row**, whatever its
+         version says — that row and a Log entry are all that show the
+         failure.
        - **A `@version` on only one side earns a row too.** The `Version`
          row above then reads `<none>`, putting both halves of the
          comparison on screen; the probe row shows the bare number, with

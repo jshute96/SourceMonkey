@@ -213,8 +213,10 @@ export interface StoredScript {
   // written before this existed and on error rows (which never run), and
   // reads as false there until the next refresh.
   usesUnsafeWindow?: boolean;
-  // What the script's `@updateURL` / `@downloadURL` last claimed, when
-  // those point somewhere other than where we load the script from.
+  // The `@version` last found at the script's download URL, when that is
+  // somewhere other than where we load the script from. At most one row;
+  // read it with `scriptProbe`, which skips one for a URL the script no
+  // longer names.
   // Purely an annotation: nothing here affects whether the script runs,
   // what gets injected, or the row's `status`. Written only by the
   // probe path (`setVersionProbes`), never by the load pipeline — see
