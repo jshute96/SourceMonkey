@@ -223,6 +223,8 @@ test.describe('change history', () => {
     await expect(entry.locator('.script-name.gone')).toHaveText('Alpha');
     await expect(entry.locator('.script-version')).toHaveText('1.0');
     await expect(entry.locator('.script-version')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(entry.locator('.collection-name')).toHaveCount(1);
+    await expect(entry.locator('a.collection-name')).toHaveCount(0);
 
     await entry.getByRole('button', { name: 'Re-add collection' }).click();
     await expect.poll(async () => (await sm.getCollections()).map((c) => c.path)).toEqual([dir.path]);
@@ -231,6 +233,24 @@ test.describe('change history', () => {
     await expect(history.locator('.entry')).toHaveCount(2);
     await expect(history.locator('.entry').first().locator('.summary-main')).toHaveText('Collection added');
     await expect(history.getByRole('button', { name: 'Re-add collection' })).toHaveCount(0);
+
+    // Both entries' names now link to the collection that was added back,
+    // in the collections page's open tab.
+    const [readded] = await sm.getCollections();
+    const links = history.locator('.entry a.collection-name');
+    await expect(links).toHaveCount(2);
+    for (const link of await links.all()) {
+      await expect(link).toHaveAttribute('href', new RegExp(`collections\\.html#collection-${readded.id}$`));
+    }
+    // Underlined only on hover, as on the script page.
+    await expect(links.last()).toHaveCSS('text-decoration-line', 'none');
+    await links.last().hover();
+    await expect(links.last()).toHaveCSS('text-decoration-line', 'underline');
+    const tabs = extensionContext.pages().length;
+    await links.last().click();
+    await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('visible');
+    await expect(page.locator(`#collection-${readded.id}`)).toBeInViewport();
+    expect(extensionContext.pages()).toHaveLength(tabs);
     await page.close();
     await history.close();
   });
@@ -566,6 +586,9 @@ test.describe('change history', () => {
     const moves = history.locator('.entry .script-message', { hasText: 'Moved' });
     await expect(moves.first()).toHaveText('Moved to Mine');
     await expect(moves.last()).toHaveText(/^Moved from /);
+    await expect(moves.first().locator('a.collection-name')).toHaveAttribute('href', new RegExp(`#collection-${target.id}$`));
+    // A scripts collection's internal location isn't shown.
+    await expect(moves.first().locator('.collection-name')).not.toHaveAttribute('title');
     await expect(history.locator('.entry .entry-summary').last()).toHaveText('1 script moved');
 
     // Moving it again while the page is filtered to it keeps the filter.

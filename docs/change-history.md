@@ -430,6 +430,9 @@ elsewhere.
     more than one. The tooltip has the date.
 - **The collection** shows its name, then its type bubble in the
   collections page's colors.
+  - The name links to the collection's section on the collections page
+    while the collection exists, including one removed and added back.
+    The other collection named on a move's row is linked the same way.
 - **The change** is a badge in the Log's badge colors: green for added,
   blue for updated, gray for removed, orange for failed, and purple
   for moved. Its tooltip shows how the change was made and when, such as

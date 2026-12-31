@@ -20,7 +20,7 @@ import { getAllScriptMetas, getCollections, describeError, probeCollectionLocati
 import type { ScriptMeta } from '../script-build.js';
 import { createCollection, markHistorySeen } from './worker-client.js';
 import {
-  collectionHasManifest, effectiveDisplayName, makeCollectionTypeBubble, makeSchemeChip,
+  collectionAnchorId, collectionHasManifest, effectiveDisplayName, makeCollectionTypeBubble, makeSchemeChip,
 } from './collection-display.js';
 import { isContainerCollection, isSingleFileInput } from './directories.js';
 import { markInstallBypass } from './install-capture.js';
@@ -30,7 +30,8 @@ import { locationKey } from './script-keys.js';
 import { preloadSiteIcons, readCachedIcons, renderCachedIcon, renderSiteIconInto } from './site-icon.js';
 import { compareScriptNames, displayLocation, previewUrl, scriptDisplayName, viewerUrl } from '../script-display.js';
 import {
-  HELP_URL, installHomeLinkHandler, installScriptLinkHandler, namedPageUrl, openNamedTab, openTabBeside, wireOpenButton,
+  HELP_URL, installHomeLinkHandler, installScriptLinkHandler, namedPageUrl, openNamedTab, openTabBeside, wireNamedTabLink,
+  wireOpenButton,
 } from './page-links.js';
 
 wireOpenButton(document.getElementById('open-collections')!, namedPageUrl('collections'), () => openNamedTab('collections'));
@@ -647,12 +648,22 @@ function timeCell(e: HistoryEntry): HTMLElement {
 function collectionCell(collection: CollectionRef): HTMLElement {
   const d = document.createElement('div');
   d.className = 'entry-collection';
-  const name = document.createElement('span');
+  d.append(collectionName(collection), makeCollectionTypeBubble(collection.location));
+  return d;
+}
+
+// A collection's name as recorded, linked to its section on the
+// collections page while the collection exists. One removed and added
+// back has a new id, so it is also matched by location.
+function collectionName(collection: CollectionRef): HTMLElement {
+  const live = collectionsById.get(collection.id) ?? collections.find((c) => c.path === collection.location);
+  const name = document.createElement(live ? 'a' : 'span');
+  if (live) wireNamedTabLink(name as HTMLAnchorElement, 'collections', collectionAnchorId(live.id));
   name.className = 'collection-name';
   name.textContent = collection.name;
-  name.title = displayLocation(collection.location);
-  d.append(name, makeCollectionTypeBubble(collection.location));
-  return d;
+  // A scripts collection's location is an internal id, not a place.
+  if (!isContainerCollection(collection.location)) name.title = displayLocation(collection.location);
+  return name;
 }
 
 // `Updated on page load`, `Removed in an update`, and when. An update is
@@ -741,10 +752,7 @@ function renderScript(e: HistoryEntry, s: ScriptChange): HTMLElement {
     message.textContent = s.error ?? '';
   } else if (s.otherCollection) {
     // Only scripts collections can be moved between, so no type bubble.
-    const name = document.createElement('span');
-    name.className = 'collection-name';
-    name.textContent = s.otherCollection.name;
-    message.append(s.change === 'moved-to' ? 'Moved to ' : 'Moved from ', name);
+    message.append(s.change === 'moved-to' ? 'Moved to ' : 'Moved from ', collectionName(s.otherCollection));
   } else {
     const row = locationRowFor(s.location);
     if (!row.unopenable) row.onActivate = () => openLocation(row.href, message);
@@ -889,8 +897,8 @@ buildMenuButtons();
 void load();
 
 // A change recorded while the page is open shows at once, and a
-// collection or script added or removed updates the dropdowns and the
-// struck-through names.
+// collection or script added or removed updates the dropdowns, the
+// struck-through names and the links.
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;

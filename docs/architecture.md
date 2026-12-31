@@ -334,6 +334,7 @@ How one extension page opens another — the rules live in
     Options.
   - The viewer's Collection row and every "Other versions" row's
     collection name.
+  - The collection names on the change history page.
   - The header bar's icon and product name, on every page but
     Collections itself (`a.page-home`, wired by one delegated listener
     so it survives the viewer's heading repaints).
