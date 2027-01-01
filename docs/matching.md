@@ -337,6 +337,7 @@ Click for details. Double-click for collections.
 | Status line | Shown when | Badge color |
 |---|---|---|
 | `Script injection is off.` | The [global switch](script-enablement.md#the-global-switch) is off. First, on every page. | none |
+| `Script injection is blocked.` | The only line, on every page, in a [blocked copy](script-enablement.md#blocked-copies). | gray `#757575` |
 | `SourceMonkey can't run scripts on this page.` | The scheme isn't one scripts run on. The only line, after `Script injection is off.` when that shows. | none |
 | `No scripts match this page.` | No script has a status here. The only line, after `Script injection is off.` when that shows. | none |
 | `N scripts running.` | Scripts that reported here, errored ones included | green `#2e7d32`, if no line below has a color |

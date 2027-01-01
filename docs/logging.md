@@ -283,9 +283,11 @@ once at SW startup and walks every stored script, emitting:
 
 - one `parser` row per `startupLogs` diagnostic,
 - one `extension-startup` row for a script whose row is *currently*
-  broken (`invalid` / `missing` / carrying a `refreshError`), and
+  broken (`invalid` / `missing` / carrying a `refreshError`),
 - one `extension-startup` row for a script whose persisted probe still
-  puts an upstream ahead of it (OUTDATED).
+  puts an upstream ahead of it (OUTDATED), and
+- one `extension-startup` row for a script whose last version check
+  failed.
 
 The refresh paths and the probe only log on a *change*, so without
 this a script that was already broken or outdated before the restart

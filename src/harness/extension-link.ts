@@ -29,7 +29,8 @@ import {
 import type { StackLayout } from '../composed-source.js';
 import type { PushedFile } from '../external-files.js';
 import {
-  findExtensionWorker, isSourceMonkeyWorker, sourceMonkeyExtensionId, sourceMonkeyOrigin, type LogEntry, type PushResult,
+  askExtensionWorker, findExtensionWorker, isSourceMonkeyWorker, sourceMonkeyExtensionId, sourceMonkeyOrigin, userScriptsAllowed, UserScriptsOffError,
+  type LogEntry, type PushResult,
 } from './extension-backend.js';
 import { useTempBrowser } from './manager-advice.js';
 import type { ManagerControl } from './manager-commands.js';
@@ -260,24 +261,14 @@ export class ExtensionLink {
    * run scripts. A minor that differs leaves `versionNote` set.
    */
   static async open(context: BrowserContext, runId: string): Promise<ExtensionLink> {
-    const worker = await findExtensionWorker(context);
+    const { worker, answer: { checked, allowed } } = await askExtensionWorker(context, async (w) => ({
+      checked: await checkedProtocol(w), allowed: await userScriptsAllowed(w),
+    }));
     const link = new ExtensionLink(context, runId, worker.url(), await sourceMonkeyOrigin());
-    const checked = await checkedProtocol(worker);
     link.extensionProtocol = checked.protocol;
     link.versionNote = checked.note;
-    // Chrome lists `chrome.userScripts` once the manifest asks for it,
-    // but every call fails until the user turns on "Allow User
-    // Scripts", which would leave the run's scripts silently unrun.
-    // The collections page's banner probes the same way.
-    const userScriptsOn = await worker.evaluate(async () => {
-      try {
-        await chrome.userScripts.getScripts();
-        return true;
-      } catch {
-        return false;
-      }
-    });
-    if (!userScriptsOn) throw new Error(userScriptsOff(await sourceMonkeyExtensionId()));
+    // With it off, the run's scripts would silently not run.
+    if (!allowed) throw new UserScriptsOffError(userScriptsOff(await sourceMonkeyExtensionId()));
     // Before any claim, so no claimed tab's page goes unmarked.
     await markBrowser(context);
     await link.adopt(worker);
@@ -658,8 +649,7 @@ export function firstLine(err: unknown): string {
  * - Doesn't need "Allow User Scripts", since nothing here runs a script.
  */
 export async function openManagerLink(context: BrowserContext): Promise<{ manager: ManagerControl; versionNote: string | null }> {
-  const worker = await findExtensionWorker(context);
-  const { note } = await checkedProtocol(worker);
+  const { worker, answer: { note } } = await askExtensionWorker(context, checkedProtocol);
   return {
     versionNote: note,
     // Playwright's argument types don't follow a generic through.

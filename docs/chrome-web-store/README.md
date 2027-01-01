@@ -32,60 +32,28 @@ node docs/chrome-web-store/render-promo-tile.mjs
 ## Screenshots
 
 The store takes screenshots of exactly 1280x800 (or 640x400). These
-were captured from a browser started by `sm-dev`, with the whole
-window captured, browser toolbar included.
+show the whole browser window, toolbar included.
 
 ### Sizing the window
 
-`sm-dev` has no command to resize a window, and `window.resizeTo()`
-only works on windows a script opened. The window was sized through
-the browser's DevTools protocol (CDP) instead:
+Run this command, then click the browser window within two seconds. It
+resizes the active window (on Linux with X11, using `wmctrl`):
 
-- `sm-dev --run <name> status` gives the browser's debugging address
-  (`connected to owned browser 127.0.0.1:<port>`).
-- `http://127.0.0.1:<port>/json/list` lists the tabs. Use a tab you
-  opened yourself to measure the page: sm-dev's own `about:blank` tab
-  keeps a fixed page size whatever the window's size.
-- `Browser.getWindowForTarget` gives that tab's window, and
-  `Browser.setWindowBounds` sets its size.
-
-```js
-// node resize.mjs <port> <targetId> <width> <height>
-const [port, targetId, width, height] = process.argv.slice(2);
-const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-const ws = new WebSocket(webSocketDebuggerUrl);
-await new Promise((r) => ws.addEventListener('open', r, { once: true }));
-let id = 0;
-const send = (method, params) => new Promise((resolve) => {
-  const i = ++id;
-  ws.addEventListener('message', function on(e) {
-    const m = JSON.parse(e.data);
-    if (m.id === i) { ws.removeEventListener('message', on); resolve(m.result); }
-  });
-  ws.send(JSON.stringify({ id: i, method, params }));
-});
-const { windowId } = await send('Browser.getWindowForTarget', { targetId });
-await send('Browser.setWindowBounds', { windowId, bounds: { width: +width, height: +height } });
-ws.close();
+```sh
+sleep 2 && wmctrl -r :ACTIVE: -b remove,maximized_vert,maximized_horz && wmctrl -r :ACTIVE: -e 0,-1,-1,1322,842
 ```
 
-### Getting exactly 1280x800
-
-- Window sizes are in CSS pixels, and captures are in screen pixels.
-  On a display scaled by 1.36 (`devicePixelRatio`), one unit of window
-  size is about 1.36 screen pixels, so some sizes can't be hit exactly.
-- `xwininfo` (on X11) gives the window's real size in screen pixels.
-  The capture came out about 12px narrower and 11px shorter than that
-  (the window's frame).
-- The size that worked: window bounds 950x597, an X window of
-  1292x812, and a capture of 1280x800. Check the first capture's size
-  and adjust by a unit at a time.
+- The size given is 1322x842 because it includes the window's frame,
+  which isn't in the capture. The frame's size depends on the desktop.
+- Check that the capture is exactly 1280x800 with
+  `identify <file>`, and adjust the size if it isn't.
 
 ### The popup screenshot
 
-The popup covered example.com's text, so the page's text column was
-moved to the left of it with a style added to the open page (by CDP's
-`Runtime.evaluate` on that tab, which leaves the popup open):
+The popup can cover example.com's text. One way to move the page's text
+column to the left of it is to add a style to the open page (with
+`Runtime.evaluate` on that tab, through the browser's DevTools protocol,
+which leaves the popup open):
 
 ```css
 body { margin: 0 0 0 .5em; padding-left: 1em; padding-right: 0; max-width: 24em }
@@ -97,8 +65,9 @@ Reloading the tab puts the page back as it was.
 
 The screenshots get a 1-pixel black border, so they stand out on
 GitHub's white page. It replaces the outer pixel, so the size stays
-1280x800:
+1280x800. The command also fills any transparent window edges with
+white:
 
 ```sh
-convert screenshot1.png -shave 1x1 -bordercolor black -border 1 screenshot1.png
+convert screenshot1.png -background white -alpha remove -alpha off -shave 1x1 -bordercolor black -border 1 screenshot1.png
 ```

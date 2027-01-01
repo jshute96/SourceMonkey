@@ -74,17 +74,14 @@ export const SCAN_DIRS_CONCURRENCY = 12;
 // calls goes from four round trips to two.
 export const SCAN_GITHUB_DIRS_CONCURRENCY = 4;
 
-// ---------- Update-probe limits ----------
-//
-// Their own pair rather than a reuse of the refresh limits above: the
-// scripts handed to one probe pass can span every collection, so neither
-// refresh limit describes the shape. Same nesting rule, though — read
-// them as a product.
+// ---------- Update-probe limit ----------
 
 // How many scripts are probed for updates at once.
 //
-// This is the one that binds — a script yields at most two probe URLs,
-// so the inner limit never does.
+// Its own limit rather than a reuse of the refresh limits above: the
+// scripts handed to one probe pass can span every collection, so neither
+// refresh limit describes the shape. Each script makes one request at a
+// time, so this is also the number of requests at once.
 //
 // It was 3, on the reasoning that a probe is an annotation nothing
 // waits on. That is true of the per-script caller, which fires and
@@ -95,20 +92,10 @@ export const SCAN_GITHUB_DIRS_CONCURRENCY = 4;
 // probed scripts, ten serialized rounds of a couple-KB header fetch.
 //
 // So it is sized for the awaiting caller now. Still bounded, because
-// the pass can span every collection at once and the nesting rule below
-// still applies; a probe is also cheap in the way that matters here —
+// the pass can span every collection at once; a probe is also cheap in the way that matters here —
 // it holds one small response, not a script body plus its dependency
 // payloads, which is what forces the refresh limits to stay low.
 export const PROBE_SCRIPTS_CONCURRENCY = 10;
-
-// How many of ONE script's probe URLs are fetched at once.
-//
-// A guard rather than a working limit: `probeTargets` yields at most two
-// entries per script (`@updateURL` and `@downloadURL`, deduped by URL),
-// so the list never reaches this cap. It is here so that adding a third
-// probe target kind can't quietly turn the per-script step into an
-// unbounded fan-out — the failure this whole module exists to prevent.
-export const PROBE_URLS_PER_SCRIPT_CONCURRENCY = 4;
 
 // ---------- Parse-check limit ----------
 

@@ -1326,6 +1326,8 @@ test('--browser gives a temp browser its port, which must be free', async () => 
 });
 
 test('values --out writes what --values-file seeds a later run with', async ({ fixtureServer, scriptsDir }) => {
+  // Two runs, each starting its own browser, which can take 30s on macOS.
+  test.setTimeout(60_000);
   // Stores its values only when it has none, as a cache would.
   const file = scriptsDir.write({
     relativePath: 'cache.user.js',

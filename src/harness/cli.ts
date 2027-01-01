@@ -16,9 +16,10 @@
 // never import Playwright, so they run in a repo that has not
 // installed it.
 //
-// Exit codes: 0 when every script checked out (or every URL matched,
-// no script threw, every selector was found), 1 when one didn't or the
-// command failed, 2 for a usage error (a `UsageError`).
+// Exit codes: 0 when every script checked out (or no script threw,
+// every selector was found), 1 when one didn't or the command failed,
+// 2 for a usage error (a `UsageError`). `match` gives 0 for any answer,
+// matched or not.
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -366,17 +367,17 @@ async function match(opts: Opts): Promise<number> {
       results.push({ script: source.label, name: preparedScriptName(prepared), ...matchJson(prepared, urls.map((url) => ({ url }))) });
     }
     jsonPrint(opts)(jsonResult('match', { results } satisfies MatchData));
-    return results.every((r) => r.valid && r.pages.every((p) => p.matches)) ? 0 : 1;
+    return results.every((r) => r.valid) ? 0 : 1;
   }
-  let misses = 0;
+  let valid = true;
   for (const [i, source] of sources.entries()) {
     // Headed only when there are several, so one script reads as before.
     if (sources.length > 1) print(`${i > 0 ? '\n' : ''}${source.label}`);
     const report = matchLines(await prepareSource(source, lineRoots), urls.map((url) => ({ url })), sources.length > 1 ? undefined : source.label);
-    misses += report.misses;
+    valid &&= report.valid;
     for (const line of report.lines) print(line);
   }
-  return misses === 0 ? 0 : 1;
+  return valid ? 0 : 1;
 }
 
 /**
@@ -1274,7 +1275,8 @@ const PIPED_BATCH_GAP_MS = 50;
  *   leaves the first four unrun.
  * - After that, each command runs once it is read.
  * - A mistake, or a command that fails, stops the rest, as on a line of
- *   several. A `match` or `validate` miss is an answer, and doesn't.
+ *   several. A `validate` that finds an invalid script doesn't: that
+ *   is its answer.
  */
 async function stdinCommands(client: Client): Promise<number | null> {
   const { createInterface } = await import('node:readline');
@@ -1518,8 +1520,8 @@ async function managerVerbHere(words: string[], client: Client): Promise<number>
   else if (verb !== 'fetch') await needBrowserWithoutRun(`manager ${verb}`);
   const manager = lineManager ?? run?.manager ?? DEFAULT_MANAGER;
   const endpoint = run?.browser ?? browserSetting(lineCdp);
-  const runsUsing = verb === 'disable' && manager === 'sourcemonkey'
-    ? (await liveRuns()).filter((r) => (r.manager ?? DEFAULT_MANAGER) === 'sourcemonkey' && sameBrowser(r.browser, endpoint)).map((r) => r.id)
+  const runsUsing = verb === 'install' || (verb === 'disable' && manager === 'sourcemonkey')
+    ? (await liveRuns()).filter((r) => (r.manager ?? DEFAULT_MANAGER) === manager && sameBrowser(r.browser, endpoint)).map((r) => r.id)
     : [];
   const { ManagerUsageError, managerAction } = await import('./manager-actions.js');
   try {
@@ -1998,14 +2000,9 @@ function splitCommands(argv: string[]): string[][] {
 }
 
 // Whether a command's exit code stops the commands after it: any
-// failure but a miss from match or validate, which is an answer.
+// failure but an invalid script found by validate, which is its answer.
 function stopsLine(code: number, words: string[]): boolean {
-  return code !== 0 && !(code === 1 && isVerdict(words));
-}
-
-// The commands whose exit code answers a question.
-function isVerdict(words: string[]): boolean {
-  return words[0] === 'match' || words[0] === 'validate';
+  return code !== 0 && !(code === 1 && words[0] === 'validate');
 }
 
 // A command's own words, sorted out: help, a command sent to a run, or
@@ -2322,8 +2319,8 @@ async function main(): Promise<void> {
       if (commands.length > 1) echo(echoLine('arg >', words.map(shellWord).join(' ')));
       code = await runOne(words, client);
       if (client.exiting) break;
-      // A miss from match or validate is an answer, not a failure: the
-      // line goes on, and it only sets the exit code if it is last.
+      // An invalid script from validate is its answer, not a failure:
+      // the commands go on, and it only sets the exit code if it is last.
       if (stopsLine(code, words)) {
         if (i < commands.length - 1 || stdin || flags.interactive) writeErr(LINE_STOPPED);
         stopped = true;

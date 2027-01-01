@@ -39,7 +39,7 @@ test.describe('collection dialog', () => {
 
     const dialog = page.locator(DIALOG);
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('.dlg-title')).toHaveText('New collection');
+    await expect(dialog.locator('.dlg-title')).toHaveText('Create collection');
     // Nothing typed yet: not a collection of any kind, and the Type row
     // is where that is said — the error slot stays empty.
     await expect(dialog.locator(TYPE_BUBBLE)).toHaveText('invalid');

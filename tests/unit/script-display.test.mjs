@@ -181,44 +181,48 @@ test('formatScriptStatusLabel: every display status has a label', () => {
 
 // ---------- scriptOutdatedProbe ----------
 
-function headerWithVersion(version) {
-  return { tags: [{ tag: 'version', value: version }] };
+const UPSTREAM = 'https://a.example/x.user.js';
+
+function headerWithVersion(version, downloadURL = UPSTREAM) {
+  return { tags: [{ tag: 'version', value: version }, { tag: 'downloadurl', value: downloadURL }] };
 }
 
-const upstream = (version) => ({
-  kinds: ['update'], url: 'https://a.example/x.meta.js', version, checkedAt: 0,
+const upstream = (version, url = UPSTREAM) => ({ kind: 'download', url, version, checkedAt: 0 });
+
+test('scriptOutdatedProbe: only a strictly newer version at the download URL', () => {
+  const fileUrl = 'file:///home/me/x.user.js';
+  const found = (ours, probe) => scriptOutdatedProbe(
+    { header: headerWithVersion(ours), fileUrl, versionProbes: probe && [probe] })?.version;
+  assert.equal(found('1.0', upstream('2.0')), '2.0');
+  assert.equal(found('2.0', upstream('2.0')), undefined);
+  assert.equal(found('2.0', upstream('1.0')), undefined);
+  assert.equal(found('', upstream('2.0')), undefined);
+  assert.equal(found('1.0', upstream(undefined)), undefined);
+  assert.equal(found('1.0', undefined), undefined);
+  assert.equal(scriptOutdatedProbe({ header: null, fileUrl, versionProbes: [upstream('2.0')] }), null);
 });
 
-test('scriptOutdatedProbe: reports the probe that is ahead of us', () => {
-  assert.equal(
-    scriptOutdatedProbe({ header: headerWithVersion('1.0'), versionProbes: [upstream('2.0')] })
-      ?.version,
-    '2.0',
-  );
-  assert.equal(
-    scriptOutdatedProbe({ header: headerWithVersion('2.0'), versionProbes: [upstream('1.0')] }),
-    null,
-  );
-});
-
-test('scriptOutdatedProbe: an unversioned or unprobed script is never outdated', () => {
-  assert.equal(scriptOutdatedProbe({ header: null, versionProbes: [upstream('2.0')] }), null);
-  assert.equal(scriptOutdatedProbe({ header: headerWithVersion('1.0') }), null);
+test('scriptOutdatedProbe: a script loaded from its download URL is never outdated', () => {
+  assert.equal(scriptOutdatedProbe({
+    header: headerWithVersion('1.0'), fileUrl: UPSTREAM,
+    // Stored when its update URL was checked separately.
+    versionProbes: [{ kinds: ['update'], url: 'https://a.example/x.meta.js', version: '2.0', checkedAt: 0 }],
+  }), null);
 });
 
 test('updateChip: UPDATE AVAILABLE over OUTDATED, and only on a running script', () => {
   const outdated = {
-    status: 'ok', header: headerWithVersion('1.0'), versionProbes: [{ ...upstream('2.0'), url: 'https://a.example/my%20x.meta.js' }],
+    status: 'ok', header: headerWithVersion('1.0', 'https://a.example/my%20x.user.js'), versionProbes: [upstream('2.0', 'https://a.example/my%20x.user.js')],
     fileUrl: 'file:///home/me/my%20scripts/x.user.js',
   };
   assert.deepEqual(updateChip(outdated), {
     kind: 'outdated',
     hint: [
-      "This script's @updateURL has a newer version.",
-      'Scripts update only from their install location, not from their @updateURL.',
+      "This script's @downloadURL has a newer version.",
+      'Scripts update only from their install location, not from their @downloadURL.',
       '',
       'Installed version: 1.0 from /home/me/my scripts/x.user.js',
-      'Update URL version: 2.0 at https://a.example/my x.meta.js',
+      'Download URL version: 2.0 at https://a.example/my x.user.js',
     ].join('\n'),
   });
   // A pending copy may be the newer version, so it wins.

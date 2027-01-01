@@ -159,8 +159,6 @@ T1: http://localhost:8765/frames/frames.html
   in `frames`. See [match output](sm-dev-design.md#match-output).
 - `@noframes` keeps a script out of every frame, shown as the frame's
   result (`@noframes`), with the rules that would have matched.
-- The frames don't count toward `match`'s exit code: a script isn't
-  expected in every frame.
 - It needs a run, which has the tabs. Without one, `--frames` is an
   error.
 - In JSON, each of a result's `pages` gets `frames`, with the page's

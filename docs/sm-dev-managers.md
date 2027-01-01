@@ -260,9 +260,29 @@ number (`C3`).
     `chrome.developerPrivate`, the call behind its toggle on the
     extension's details page, from a hidden `chrome://extensions`
     target.
-  - A copy already there is left as it is, but for turning that on.
-    One loaded from the fetch cache is reloaded when a newer version
-    was fetched since.
+  - Chrome marks an extension loaded over CDP as temporary. Left like
+    that, it would be gone after a browser restart.
+  - To make the install last, `keepInstalled` does two things from the
+    hidden target, right after loading the extension:
+    1. It turns on Developer mode. With that off, Chrome disables
+       unpacked extensions that aren't temporary.
+    2. It reloads the extension, which clears the temporary mark.
+  - More on that reload:
+    - It also makes Chrome read the service worker from disk. The
+      profile keeps a removed extension's worker files, and the next load
+      of the same id would run that old worker.
+    - An update over CDP marks the extension temporary again, so it's
+      reloaded too.
+  - A temporary copy that's already there, such as one an older sm-dev
+    installed, is made lasting too, unless a run is using it.
+    - Chrome doesn't report which copies are temporary. An enabled copy
+      with Developer mode off is one, since Chrome disables a lasting
+      copy then.
+    - With Developer mode on, the copy is left as it is, since a reload
+      would interrupt specs that are using it.
+  - Any other copy already there is left as it is, but for turning on
+    "Allow User Scripts". One loaded from the fetch cache is reloaded
+    when a newer version was fetched since.
 - **The temp browser** loads the chosen manager from `dist/`
   (SourceMonkey) or the fetch cache (TM, VM), and fetches it first if
   the cache is empty.

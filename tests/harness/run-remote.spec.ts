@@ -285,11 +285,11 @@ test('a background run is listed, takes sent commands, and stops', async ({ fixt
     expect(await setup.piped('eval 1+1\neval {{\n2+2\n}}\n')).toEqual(['stdin > eval 1+1', '2', 'stdin > eval {{', '... 2+2', '... }}', '4']);
     expect(await setup.piped('eval 3\n', '--stdin', 'eval', '--tab', 'T1', '0')).toEqual(['0', 'stdin > eval 3', '3']);
 
-    // match and validate take the run's scripts and tabs, and a miss
-    // is the exit code only when it comes last.
+    // match and validate take the run's scripts and tabs. A match miss
+    // is an answer, so it exits 0, and the commands after it run.
     // T2, the tab newtab picked, which runs no scripts but matches.
     expect(await setup.cliExit('match')).toEqual({ code: 0, lines: ['Where  Result  Rules  URL', `T2     match   M1     ${url}`, 'Rules:', '  M1: @match *://*/target.html'] });
-    expect(await setup.cliExit('match', '3', 'T2')).toEqual({ code: 1, lines: ['Where  Result    URL', `T2     no match  ${url}`, 'No @match or @include covers this URL'] });
+    expect(await setup.cliExit('match', '3', 'T2')).toEqual({ code: 0, lines: ['Where  Result    URL', `T2     no match  ${url}`, 'No @match or @include covers this URL'] });
     const goesOn = await setup.cliExit('match', '3', '--', 'eval', '1+1');
     expect(goesOn.code).toBe(0);
     expect(goesOn.lines.slice(-2)).toEqual(['arg > eval 1+1', '2']);

@@ -6,7 +6,6 @@ import {
   FETCH_SCRIPTS_PER_COLLECTION_CONCURRENCY,
   FETCH_COLLECTIONS_CONCURRENCY,
   PROBE_SCRIPTS_CONCURRENCY,
-  PROBE_URLS_PER_SCRIPT_CONCURRENCY,
 } from '../../dist/extension/concurrency.js';
 
 // Resolve-on-demand task: lets a test hold tasks open and observe how
@@ -189,23 +188,10 @@ test('scripts-per-collection is the larger of the refresh pair', () => {
   assert.ok(FETCH_SCRIPTS_PER_COLLECTION_CONCURRENCY > FETCH_COLLECTIONS_CONCURRENCY);
 });
 
-// Probes have their own nested pair, and the outer half is sized for the
-// callers that AWAIT the pass — an Update holds its spinner until the
-// probes land, so this cap is wall-clock the user sees. It was tuned for
-// the fire-and-forget per-script caller until measurement showed the
-// collection paths paying for it.
-//
-// The bound worth asserting is the REALISTIC peak, not the product.
-// `probeTargets` yields at most two URLs per script, so the per-script
-// cap cannot bind today — it guards a future third target kind. Policing
-// the product would police a number no run can reach, and would block a
-// change to the guard that has no effect on anything in flight.
-test('the probe limits are positive and bound their realistic peak', () => {
-  const MAX_TARGETS_PER_SCRIPT = 2; // @updateURL + @downloadURL, deduped by URL
+// Sized for the callers that AWAIT the pass: an Update holds its spinner
+// until the probes land, so this cap is wall-clock the user sees. Each
+// script has one probe, which makes one request at a time.
+test('the probe limit is positive and bounded', () => {
   assert.ok(PROBE_SCRIPTS_CONCURRENCY > 0);
-  assert.ok(PROBE_URLS_PER_SCRIPT_CONCURRENCY > 0);
-  assert.ok(PROBE_SCRIPTS_CONCURRENCY * MAX_TARGETS_PER_SCRIPT <= 24);
-  // The guard has to stay a guard: drop it below the real target count
-  // and it starts binding, silently serializing each script's probes.
-  assert.ok(PROBE_URLS_PER_SCRIPT_CONCURRENCY >= MAX_TARGETS_PER_SCRIPT);
+  assert.ok(PROBE_SCRIPTS_CONCURRENCY <= 24);
 });

@@ -57,7 +57,8 @@ test('match lists every rule that excluded or matched each URL', () => {
   const script = fileURLToPath(new URL('../../../userscripts/api-examples/headers-match-hash/exclude-hash.user.js', import.meta.url));
   const page = 'http://127.0.0.1/headers-match-hash/headers-match-hash.html';
   const r = spawnSync(process.execPath, [CLI, 'match', script, page, `${page}#part`, 'http://127.0.0.1/other.html'], { encoding: 'utf8' });
-  assert.equal(r.status, 1);
+  // A miss is an answer, not a failure.
+  assert.equal(r.status, 0);
   assert.equal(r.stdout, [
     'Result    Rules  URL',
     `match     M1     ${page}`,
@@ -70,12 +71,35 @@ test('match lists every rule that excluded or matched each URL', () => {
   ].join('\n'));
 });
 
+test('match --json exits 0 for a miss, with the answer in matches', () => {
+  const script = fileURLToPath(new URL('../../../userscripts/api-examples/headers-match-hash/exclude-hash.user.js', import.meta.url));
+  const r = spawnSync(process.execPath, [CLI, '--json=single', 'match', script, 'http://127.0.0.1/other.html'], { encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  const [result] = JSON.parse(r.stdout).results;
+  assert.equal(result.valid, true);
+  assert.equal(result.pages[0].matches, false);
+});
+
+test('match with an invalid script stops the commands after it', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'sm-match-'));
+  try {
+    const broken = path.join(dir, 'broken.user.js');
+    writeFileSync(broken, '// ==UserScript==\n// @name B\n// @match https://x/*\n// ==/UserScript==\nfunction (\n');
+    const r = spawnSync(process.execPath, [CLI, 'match', broken, 'https://x/', '--', 'list'], { encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /the commands after it were not run/);
+    assert.doesNotMatch(r.stdout, /arg > list/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('match takes several scripts and URLs in any order, a heading per script', () => {
   const dir = fileURLToPath(new URL('../../../userscripts/api-examples/headers-match-hash/', import.meta.url));
   const page = 'http://127.0.0.1/headers-match-hash/headers-match-hash.html';
   const rel = (name) => path.relative(process.cwd(), path.join(dir, name));
   const r = spawnSync(process.execPath, [CLI, 'match', `${page}#part`, path.join(dir, 'match-exact.user.js'), path.join(dir, 'include-hash.user.js'), page], { encoding: 'utf8' });
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 0);
   assert.equal(r.stdout, [
     rel('match-exact.user.js'),
     'Result  Rules  URL',
@@ -123,6 +147,7 @@ test('match gives a script that can never match its per-URL answer, and a broken
     const hash = fileURLToPath(new URL('../../../userscripts/api-examples/headers-match-hash/match-hash.user.js', import.meta.url));
     const page = 'http://127.0.0.1/headers-match-hash/headers-match-hash.html#part';
     const r = spawnSync(process.execPath, [CLI, 'match', hash, broken, page], { encoding: 'utf8' });
+    // 1 for the broken script. The miss alone would exit 0.
     assert.equal(r.status, 1);
     assert.equal(r.stdout, [
       path.relative(process.cwd(), hash),

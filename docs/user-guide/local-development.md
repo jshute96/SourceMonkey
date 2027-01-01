@@ -73,7 +73,8 @@ update by opening one of these URLs:
 - `chrome-extension://<id>/collections.html?update_file=<path>`
   updates the collections and scripts that cover that file or
   directory. This also finds a
-  file you added, renamed or deleted.
+  file you added, renamed or deleted. The page opens scrolled to what
+  changed.
 
 `<id>` is the extension's ID. SourceMonkey's default ID is
 `cgeoigcimmclmhiamjicgccmojfdgkkd`, whether it's installed from the

@@ -38,7 +38,7 @@ const ROW = {
   matching: { matches: ['https://e.com/*'], excludes: [], includes: [] },
 };
 
-const probe = (version) => [{ kinds: ['update'], url: 'https://e/x.meta.js', checkedAt: 1, version }];
+const probe = (version) => [{ kind: 'update', url: 'https://e/x.user.js', checkedAt: 1, version }];
 
 test('a write that moves only versionProbes is probe-only', () => {
   assert.equal(
