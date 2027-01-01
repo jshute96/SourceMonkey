@@ -72,13 +72,6 @@ onNamedTabFocus('options', () => {
   scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-// The boolean settings differ only in their storage key and what an
-// absent value means, so they share one binder. `defaultValue` is what
-// an unset key reads back as — capture is opt-out, debug logging is
-// opt-in.
-initBooleanSetting('auto-refresh', AUTO_REFRESH_KEY, true);
-initAutoRefreshStatus();
-initBooleanSetting('capture-userjs', INSTALL_CAPTURE_KEY, true);
 // This page both sets the flag AND reads storage through shared code
 // that logs under it (the storage-read timings in `storage-scan`), so
 // it observes the flag like any other context: each one reads it for
@@ -86,19 +79,38 @@ initBooleanSetting('capture-userjs', INSTALL_CAPTURE_KEY, true);
 installDebugLoggingListener();
 void loadDebugLoggingFlag();
 
-initBooleanSetting('debug-logging', DEBUG_LOGGING_KEY, false);
-// The same setting the collections page's suggestion box turns off.
-initBooleanSetting('show-suggestions', SHOW_SUGGESTIONS_KEY, true);
-initHistoryControls();
-initGithubTokenControls();
-initLocalRootControls();
-initDownloadsDirControls();
-initStorageUsage();
+// Each of these resolves once its controls show what is stored. The page
+// stays hidden until they all do (options.html), so it doesn't appear
+// with empty controls and then fill them in.
+void Promise.allSettled([
+  // The boolean settings differ only in their storage key and what an
+  // absent value means, so they share one binder. `defaultValue` is what
+  // an unset key reads back as — capture is opt-out, debug logging is
+  // opt-in.
+  initBooleanSetting('auto-refresh', AUTO_REFRESH_KEY, true),
+  initAutoRefreshStatus(),
+  initBooleanSetting('capture-userjs', INSTALL_CAPTURE_KEY, true),
+  initBooleanSetting('debug-logging', DEBUG_LOGGING_KEY, false),
+  // The same setting the collections page's suggestion box turns off.
+  initBooleanSetting('show-suggestions', SHOW_SUGGESTIONS_KEY, true),
+  initHistoryControls(),
+  initGithubTokenControls(),
+  initLocalRootControls(),
+  initDownloadsDirControls(),
+]).then((results) => {
+  for (const r of results) {
+    if (r.status === 'rejected') console.info('[SourceMonkey] could not read a setting:', describeError(r.reason));
+  }
+  // Started last and not waited for: it reads everything in storage,
+  // which can be slow and would hold up the reads above.
+  initStorageUsage();
+  document.documentElement.classList.remove('loading');
+});
 
 // How long the change history is kept, and deleting it now
 // (docs/change-history.md). The box saves when an edit is finished, not
 // on each keystroke: a number on the way to another could delete a lot.
-function initHistoryControls(): void {
+async function initHistoryControls(): Promise<void> {
   const box = document.getElementById('history-days') as HTMLInputElement;
   const daysStatus = document.getElementById('history-days-status') as HTMLElement;
   const deleteStatus = document.getElementById('history-delete-status') as HTMLElement;
@@ -112,7 +124,7 @@ function initHistoryControls(): void {
   const paint = (raw: unknown): void => {
     if (!box.matches(':focus')) box.value = String(readRetentionDays(raw));
   };
-  void chrome.storage.local.get(HISTORY_RETENTION_KEY).then((got) => paint(got[HISTORY_RETENTION_KEY]));
+  const loaded = chrome.storage.local.get(HISTORY_RETENTION_KEY).then((got) => paint(got[HISTORY_RETENTION_KEY]));
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === 'local' && HISTORY_RETENTION_KEY in changes) paint(changes[HISTORY_RETENTION_KEY].newValue);
   });
@@ -167,6 +179,7 @@ function initHistoryControls(): void {
     if (days !== null) void onDelete(days);
   });
   document.getElementById('history-delete-all')!.addEventListener('click', () => void onDelete(null));
+  await loaded;
 }
 
 // Read-only table of what is stored in `chrome.storage.local`, by
@@ -261,7 +274,7 @@ function usageRows(usage: Usage): HTMLTableRowElement[] {
 // detect on its own: Chrome's download location changed after the
 // first copy. Saving keeps the recorded collection id — the next copy
 // re-checks whether that collection still sits at the new path.
-function initDownloadsDirControls(): void {
+async function initDownloadsDirControls(): Promise<void> {
   const box = document.getElementById('downloads-dir') as HTMLInputElement | null;
   const saveBtn = document.getElementById('downloads-dir-save') as HTMLButtonElement | null;
   const status = document.getElementById('downloads-dir-status') as HTMLElement | null;
@@ -273,7 +286,7 @@ function initDownloadsDirControls(): void {
     if (!box.matches(':focus')) box.value = setting?.downloadsDir ?? '';
     saveBtn.disabled = box.value.trim() === (saved?.downloadsDir ?? '');
   };
-  void readDownloadsCopiesSetting().then(paint);
+  const loaded = readDownloadsCopiesSetting().then(paint);
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local') return;
     const change = changes[DOWNLOADS_COPIES_KEY];
@@ -300,16 +313,17 @@ function initDownloadsDirControls(): void {
         status.className = 'token-status err';
       });
   });
+  await loaded;
 }
 
-function initBooleanSetting(elementId: string, key: string, defaultValue: boolean): void {
+async function initBooleanSetting(elementId: string, key: string, defaultValue: boolean): Promise<void> {
   const cb = document.getElementById(elementId) as HTMLInputElement | null;
   if (!cb) return;
   const read = (raw: unknown): boolean => (typeof raw === 'boolean' ? raw : defaultValue);
   // Hydrate from storage so the box reflects the persisted state, then
   // mirror future writes (from anywhere — DevTools, another options
   // tab) so the two never drift out of sync.
-  void chrome.storage.local.get(key).then((got) => {
+  const loaded = chrome.storage.local.get(key).then((got) => {
     cb.checked = read(got[key]);
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -326,6 +340,7 @@ function initBooleanSetting(elementId: string, key: string, defaultValue: boolea
       if (cb.checked === wanted) cb.checked = !wanted;
     });
   });
+  await loaded;
 }
 
 // Local search roots: a multi-line box, one absolute path per line.
@@ -341,7 +356,7 @@ function initBooleanSetting(elementId: string, key: string, defaultValue: boolea
 //     it's a warning: a directory can appear later (a repo you haven't
 //     cloned yet), and saving a root that isn't there yet costs
 //     nothing, since resolution simply finds no candidate under it.
-function initLocalRootControls(): void {
+async function initLocalRootControls(): Promise<void> {
   const box = document.getElementById('local-roots-text') as HTMLTextAreaElement | null;
   const saveBtn = document.getElementById('local-roots-save') as HTMLButtonElement | null;
   const status = document.getElementById('local-roots-status') as HTMLElement | null;
@@ -356,12 +371,14 @@ function initLocalRootControls(): void {
   // every unchanged line.
   const exists = new Map<string, boolean>();
 
-  void chrome.storage.local.get(LOCAL_ROOTS_KEY).then((got) => {
+  const loaded = chrome.storage.local.get(LOCAL_ROOTS_KEY).then((got) => {
     savedText = textFromRoots(readRootsSetting(got[LOCAL_ROOTS_KEY]));
     // Don't overwrite a user who started typing before the read landed
     // — the same reasoning as the cross-tab guard below, for the much
     // narrower window between page load and hydration.
     if (!box.value) box.value = savedText;
+    // Not waited for: checking that the directories exist can be slow,
+    // and the page stays hidden until `loaded` resolves.
     void validate();
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -522,6 +539,7 @@ function initLocalRootControls(): void {
     status!.classList.remove('ok', 'err');
     if (cls) status!.classList.add(cls);
   }
+  await loaded;
 }
 
 // True when the URL names a readable directory. Chrome serves a
@@ -537,7 +555,7 @@ async function isReadableDir(rootUrl: string): Promise<boolean> {
   }
 }
 
-function initGithubTokenControls(): void {
+async function initGithubTokenControls(): Promise<void> {
   const input = document.getElementById('github-token') as HTMLInputElement | null;
   const revealBtn = document.getElementById('github-token-reveal') as HTMLButtonElement | null;
   const saveBtn = document.getElementById('github-token-save') as HTMLButtonElement | null;
@@ -551,7 +569,7 @@ function initGithubTokenControls(): void {
   // doesn't reveal the value. Saving an empty input is a no-op; Clear
   // is the only way to remove a stored token.
   let storedToken = '';
-  void chrome.storage.local.get(GITHUB_AUTH_TOKEN_KEY).then((got) => {
+  const loaded = chrome.storage.local.get(GITHUB_AUTH_TOKEN_KEY).then((got) => {
     const raw = got[GITHUB_AUTH_TOKEN_KEY];
     storedToken = typeof raw === 'string' ? raw : '';
     renderStatus();
@@ -627,4 +645,5 @@ function initGithubTokenControls(): void {
     status!.classList.remove('ok', 'err');
     if (cls) status!.classList.add(cls);
   }
+  await loaded;
 }

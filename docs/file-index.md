@@ -586,6 +586,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/local-known-paths.spec.ts` | Page-load checks read the script and known stand-ins without listing; Update still finds new or nearer ones |
 | `tests/e2e/options-local-roots.spec.ts` | Options-page local-file-override roots box: hydration, saving, format complaints, missing-directory warnings |
 | `tests/e2e/options-history.spec.ts` | Options-page History section (the retention setting, deleting old or all history), and the GitHub token's Show button |
+| `tests/e2e/options-first-paint.spec.ts` | The Options page stays hidden until its stored settings are filled in, for a second at most |
 | `tests/e2e/options-storage-usage.spec.ts` | Options-page storage-usage table: per-kind rows, totals against Chrome's quota, repaint on change |
 | `tests/e2e/requires.spec.ts` | End-to-end `@require` coverage: file:// / HTTP relative path prefetch, `.js` suffix + traversal rejection, cross-script dedup, manual-vs-opportunistic refresh policy |
 | `tests/e2e/log-stack-mapping.spec.ts` | Log tab maps `err.stack` lines back to the `@require`/body they came from; clicks and the CSV export follow that mapping |
