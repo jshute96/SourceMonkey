@@ -817,7 +817,7 @@ sm-dev start sites/x/y.user.js https://example.com/ --detach -- eval 'measure()'
   `&&`. Failures include an invalid command, a `click` or `hover` whose
   element never became ready, an `eval` that threw, and a `wait` that
   gave up.
-  - A `match` or `validate` that finds a miss doesn't stop them. It
+  - A `validate` that finds an invalid script doesn't stop them. It
     sets the exit code only when it comes last.
 - `start` and `attach` send the rest of the commands given to their
   run.
@@ -922,8 +922,8 @@ EOF
 - Lines that come later, from a terminal or a slow writer, run as each
   one is read. A block runs on its `}}` line.
 - A mistake or a command that fails (a `wait` that gives up) stops the
-  rest. A `match` or `validate` miss doesn't. To decide for yourself
-  after each command, use the prompt.
+  rest. A `validate` that finds an invalid script doesn't. To decide
+  for yourself after each command, use the prompt.
 - A `start` read from stdin starts a run the rest go to (or replaces
   the one sm-dev works with). If it fails, the rest aren't run.
 - A single argument of multiple lines is read as a list of commands
@@ -1126,8 +1126,10 @@ The shapes of every command's result, with examples:
 ### Exit codes
 
 - 0 on success.
-- 1 when a check fails (a script is invalid, a URL doesn't match), the
-  command fails, or an explicit `wait` gave up.
+- 1 when a check fails (a script is invalid), the command fails, or an
+  explicit `wait` gave up.
+  - `match` exits 0 whether or not the URLs match. For the answer in a
+    script, read its `--json` output.
 - 2 for an invalid command (`ERROR:`).
 - Sent to a run, these exit as above: `match`, `validate`, a `wait`
   that gives up, `menu`, `open`, and the page commands (`click`,

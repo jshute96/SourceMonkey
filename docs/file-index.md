@@ -315,7 +315,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `src/harness/saved-pages.ts` | Serving a saved page at its URL for `--from-saved` and `serveHtml`, with its `_files` folder |
 | `src/harness/checks.ts` | `match` and `validate`'s shared half: finding the scripts named, and the lines each prints |
 | `src/harness/path-args.ts` | Globs (`*`, `**`) and directory searches for sm-dev's file arguments |
-| `src/harness/playwright-chromium.ts` | Loads the repo's Playwright or sm-dev's own, and explains a missing Chromium build and the fix |
+| `src/harness/playwright-chromium.ts` | Loads the repo's Playwright or sm-dev's own, explains a missing Chromium build, and why Chromium didn't start |
 | `src/harness/command-lines.ts` | Input lines into a run's commands: multi-line `{{ ... }}` blocks (`eval`, `set`, `type`, `cdp`), comments, sent lists |
 | `src/harness/command-limit.ts` | The time limit on a run's commands, and stopping a page stuck running JavaScript |
 | `src/harness/command-list.ts` | Every sm-dev command in one list, in the help's named sections, with subcommands, their options, and the help views |
@@ -514,7 +514,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/script-preview.spec.ts` | E2E for the viewer's preview mode: Add install, Update, invalid-header refusal, a web page reported rather than followed, `@require` tabs |
 | `tests/unit/prelude-gates.test.mjs` | Drives the minified prelude in a `node:vm` DOM stub to pin the decision / @run-at join and when `document-start` skips asking |
 | `tests/unit/gather-scripts.test.mjs` | Unit tests for the skill's `gather-scripts.mjs`: each source type, docs and dependencies saved, header fields, URL mapping |
-| `tests/unit/release-skills.test.mjs` | Skills release script: every skill placed in a plugin, version rules, the copy, strict-YAML frontmatter |
+| `tests/unit/release-skills.test.mjs` | Skills release script: every skill placed in a plugin, version rules, the copy, strict-YAML frontmatter, skill names |
 | `tests/unit/record-results-import.test.mjs` | Unit tests for `record-results.mjs import-results`: fields recorded, new tags, whole-file refusal |
 | `tests/unit/sample.test.mjs` | Placeholder Node `--test` unit test |
 | `tests/unit/refresh-targets.test.mjs` | Unit tests for targeted-refresh selection: local-only, path overlap, manifest dirs, container rows |
@@ -565,7 +565,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/parse-sandbox-host.test.mjs` | Unit tests for `isParseVerdict` — only the three real statuses pass, so an odd reply can't read as `invalid` |
 | `tests/unit/parse-location.test.mjs` | Unit tests for probe selection and line mapping, driven by positions Chromium really reported |
 | `tests/unit/parse-check-node.test.mjs` | Unit tests for the Node parse checker: verdict, both probes' positions, and the two probe-selection routes |
-| `tests/unit/playwright-chromium.test.mjs` | The message for a missing Playwright Chromium build: the build wanted, those installed, the fix |
+| `tests/unit/playwright-chromium.test.mjs` | The messages for a missing Chromium build (the build wanted, those installed, the fix) and a failed launch |
 | `tests/unit/download-update.test.mjs` | Drives `download-scripts.mjs --update` and `list --stale`, `--gone` and `--not-gone` as subprocesses against a local stand-in for Greasy Fork |
 | `tests/unit/validate-corpus.test.mjs` | Drives the corpus validator as a subprocess over a hand-built offline dependency tree |
 | `tests/unit/diagnostic-location.test.mjs` | Unit tests for the diagnostic label + validator, especially what they do with a partial location |

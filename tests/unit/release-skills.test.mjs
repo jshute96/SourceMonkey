@@ -1,6 +1,7 @@
 // The skills release script: every skill is in a plugin or listed as
 // unreleased, version rules, the copy into a release repo, and SKILL.md
-// frontmatter that strict YAML parsers (such as `npx skills`) accept.
+// frontmatter that strict YAML parsers (such as `npx skills`) accept, with
+// each skill named like its directory.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -120,5 +121,16 @@ test('SKILL.md frontmatter values are valid YAML scalars', () => {
           `${skill}: quote the ${m[1]} value, since it holds YAML syntax`);
       }
     }
+  }
+});
+
+// Agents other than Claude Code show the frontmatter name, so it keeps the
+// directory's capitals (`install-in-SourceMonkey`, not all lowercase).
+test('each skill is named like its directory', () => {
+  for (const skill of readdirSync(path.join(REPO, 'skills'))) {
+    const file = path.join(REPO, 'skills', skill, 'SKILL.md');
+    if (!existsSync(file)) continue;
+    const name = /^name: (.*)$/m.exec(readFileSync(file, 'utf8'))?.[1];
+    assert.equal(name, skill, `${skill}: the name in SKILL.md matches the directory`);
   }
 });

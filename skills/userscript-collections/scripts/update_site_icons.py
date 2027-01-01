@@ -289,9 +289,12 @@ def main():
       f.unlink()
   write_entries(entries, were_strings)
   # As bytes, for `\n` line ends on Windows too.
-  text = json.dumps(manifest, indent=2, ensure_ascii=False) + '\n'
-  manifest_path.write_bytes(text.encode('utf-8'))
-  print('Manifest updated. Run update_readme.py to show the icons.')
+  data = (json.dumps(manifest, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
+  if data == manifest_path.read_bytes():
+    print('The manifest already has these icons.')
+  else:
+    manifest_path.write_bytes(data)
+    print('Manifest updated. Run update_readme.py to show the icons.')
 
 
 if __name__ == '__main__':

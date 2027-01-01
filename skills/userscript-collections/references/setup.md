@@ -27,6 +27,7 @@ request and the directory:
 * Check or uncheck items to match what the person already asked for.
 * In an existing directory, leave out what's already done, and change
   items to match what's there (such as pnpm, or an existing `AGENTS.md`).
+* Outside Claude Code, write `AGENTS.md` in place of `CLAUDE.md`.
 * Fill in the header values, as described below.
 
 ```markdown
@@ -40,24 +41,40 @@ Setup for `<directory>`:
 
 Header values for new scripts:
 
-- `@author`: Your Name <your_email@domain.com> (visible to anyone who
-  gets a script)
-- `@namespace`: https://github.com/your-name/userscripts
+- `@author`: <inferred author>
+- `@namespace`: <inferred namespace>
 - `@license`: MIT
 ```
 
+Replace each `<inferred ...>` with a value from the rules below. Where
+the rules give none, show it as `(none found: what should it be? Leave
+it blank to leave the header out)`. Never put a made-up or placeholder
+value in the checklist or in a script.
+
 For the header values, use what existing scripts have. Otherwise:
 
-* **`@author`**: get the default name and email address from
-  `git config`.
-* **`@namespace`**: use the repo's GitHub URL, or the one it will have.
-  If the scripts won't be on GitHub, use the person's email address.
-  Script managers identify a script by its `@namespace` and `@name`, so
-  changing it later makes a new script.
+* **`@author`**: the name and email address from `git config`
+  (`user.name` and `user.email`), written as `Jane Doe <jane@example.com>`,
+  or just one of them if you don't have the other.
+* **`@namespace`**: the first of these that you know:
+  * The repo's GitHub URL, from its `origin` remote.
+  * The GitHub URL the person said the repo will have.
+  * The person's email address, if they said the scripts won't be on
+    GitHub.
+
+  Don't guess a URL, such as from a GitHub login. Script managers
+  identify a script by its `@namespace` and `@name`, so changing it
+  later makes a new script.
+
+`@author` and `@namespace` are optional. If the person leaves one blank,
+leave that header out of the context file (step 4) and the scripts.
 
 Once they confirm, do the steps below for the checked items. If the
 person said to go ahead without questions, use the defaults and show the
-checklist with your final report.
+checklist with your final report. If the rules give no value for
+`@author` or `@namespace`, leave that header out, show it as
+`(left out)` in the report's checklist, and say that the person can
+still add it.
 
 ## Steps
 
@@ -147,7 +164,8 @@ Agents read standing instructions from this file. Write `CLAUDE.md` if
 you're Claude Code, or `AGENTS.md` otherwise. If the directory already
 has either one, add to that.
 
-Use this template, with the header values filled in:
+Use this template, with the header values from the checklist. Leave out
+any header the checklist leaves out:
 
 ```markdown
 # Userscripts
@@ -166,8 +184,8 @@ them from here as a local collection.
   in SourceMonkey with the `install-in-SourceMonkey` skill, so I can
   try it.
 - In new userscripts, use these header values:
-  - `@author`: Your Name <your_email@domain.com>
-  - `@namespace`: https://github.com/your-name/userscripts
+  - `@author`: <author>
+  - `@namespace`: <namespace>
   - `@license`: MIT
 ```
 

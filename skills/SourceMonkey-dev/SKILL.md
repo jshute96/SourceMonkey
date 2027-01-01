@@ -58,7 +58,7 @@ Where to look:
 - The `SourceMonkey-userscripts` skill: what to build and how, from a
   request to a working script, with tips for things sites do that break
   scripts. 
-- The`install-in-SourceMonkey` skill: installs a script in the person's
+- The `install-in-SourceMonkey` skill: installs a script in the person's
   own browser.
 - The `SourceMonkey-friction` skill, when installed: log where these
   tools got in the way once the task is done.
@@ -319,6 +319,9 @@ $R status
 
 - `match` names the rule that matched or excluded each URL. It is
   cheap: run it after any header edit.
+  - It exits with 0 whether or not the URLs match, and with 1 for an
+    invalid script. To act on the answer in a script, read `matches`
+    from its `--json` output.
 - `status` shows, for each tab, whether each script is running there
   (`T1: Running`). `Expected, Not running` means it should have started
   and didn't.
@@ -707,11 +710,13 @@ $R wait selector --frame F2 '.ready'   # Wait for an element inside F2
 
 ### Multi-step sequences
 
-Commands on one line run in order and stop at the first failure (a
-`click` with no element, an `eval` that threw, a `wait` that gives up),
-like `&&`. A `match` or `validate` miss doesn't stop them, nor does an
-`eval` or `cdp` call cut off by a navigation it set off. To check for
-an element that may not be there, use `probe`, which doesn't fail.
+Commands given to one `sm-dev` call, split by `--` or one per line with
+`--stdin`, run in order and stop at the first failure (a `click` with
+no element, an `eval` that threw, a `wait` that gives up), like `&&`.
+Within that call, a `validate` that finds an invalid script doesn't
+stop them, nor does an `eval` or `cdp` call cut off by a navigation it
+set off. To check for an element that may not be there, use `probe`,
+which doesn't fail.
 
 Keep sm-dev's stderr: that's where a mistyped command says what was
 wrong. To keep output short, filter stdout (`| tail`, `| grep`) or send

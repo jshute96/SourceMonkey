@@ -216,8 +216,11 @@ agents it supports.
   for agents working in any directory.
 - Without `-g`, the skills are installed in the current directory, for
   agents working there. Run the command in your scripts directory.
-  - The skills go in `.agents/skills/`, with links to them from each
-    agent's own skills directory, such as `.cursor/skills/`.
+  - The skills go in `.agents/skills/`, which agents such as Cursor and
+    Codex read. An agent with its own skills directory, such as Claude
+    Code's `.claude/skills/`, gets links to them there. When you install
+    for only one such agent (such as with `-a claude-code`), the skills
+    are copied into its directory instead.
   - `skills-lock.json` records where each skill came from. In a git
     repo, commit it, so others can install the same skills with
     `npx skills install`.

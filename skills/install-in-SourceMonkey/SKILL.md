@@ -1,5 +1,5 @@
 ---
-name: install-in-sourcemonkey
+name: install-in-SourceMonkey
 description: Interact with the SourceMonkey chrome extension for installing or editing userscripts.
 ---
 
