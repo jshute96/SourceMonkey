@@ -419,8 +419,8 @@ test('emitScriptOutcomeLog: an invalid row logs its errorMessage at error level'
 test('emitScriptOutcomeLog: an outdated script whose version changed says from what to what', async () => {
   const withVersion = (value, loadedAt) => ({
     ...OK_ROW, loadedAt,
-    header: { tags: [{ tag: 'version', value }] },
-    versionProbes: [{ url: 'https://a.example/x.user.js', kinds: ['download'], version: '2.0', checkedAt: 1 }],
+    header: { tags: [{ tag: 'version', value }, { tag: 'downloadurl', value: 'https://a.example/x.user.js' }] },
+    versionProbes: [{ url: 'https://a.example/x.user.js', kind: 'download', version: '2.0', checkedAt: 1 }],
   });
   for (const [value, shown] of [['2.0', '2.0'], ['', 'one without a version number']]) {
     const log = await emitAll([[withVersion('1.0', 100), withVersion(value, 200)]]);

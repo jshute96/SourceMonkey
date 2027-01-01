@@ -121,10 +121,10 @@ export interface StoredScript {
   // Cleared automatically the next time a refresh lands valid content
   // (or proves the cached content unchanged). See [docs/storage.md].
   refreshError?: string;
-  // A new copy an automatic check found at the script's http(s) URL,
-  // while automatic updates are off for it. An Update loads it; until
-  // then the row keeps its current copy. Cleared by a refresh, or by a
-  // check that finds the server back to our copy (docs/updates.md).
+  // A new copy found at the script's http(s) URL by a check that didn't
+  // load it: automatic updates are off, or it followed an import.
+  // A refresh loads it; until then the row keeps its current copy.
+  // Cleared by a refresh, or by a check that finds the server back to our copy (docs/updates.md).
   pendingUpdate?: PendingUpdate;
   // UTF-8 byte length of the cached content. `0` is a valid value for
   // an empty file. `null` only on a never-loaded-successfully initial-
@@ -214,8 +214,10 @@ export interface StoredScript {
   // written before this existed and on error rows (which never run), and
   // reads as false there until the next refresh.
   usesUnsafeWindow?: boolean;
-  // What the script's `@updateURL` / `@downloadURL` last claimed, when
-  // those point somewhere other than where we load the script from.
+  // The `@version` last found at the script's download URL, when that is
+  // somewhere other than where we load the script from. At most one row;
+  // read it with `scriptProbe`, which skips one for a URL the script no
+  // longer names.
   // Purely an annotation: nothing here affects whether the script runs,
   // what gets injected, or the row's `status`. Written only by the
   // probe path (`setVersionProbes`), never by the load pipeline — see

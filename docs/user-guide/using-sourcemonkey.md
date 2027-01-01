@@ -26,10 +26,10 @@ SourceMonkey requires Chrome 152 or newer.
 
 1. Install the extension from the
    [Chrome Web Store](https://chromewebstore.google.com/detail/sourcemonkey/cgeoigcimmclmhiamjicgccmojfdgkkd).
-   - The Chrome Web Store version opens a page after it is installed, and
-     after each update. The page shows whether script injection is on, and
-     has a button to turn it on or off.
-   - To install a release zip or your own build, see
+   - The extension opens an intro page after it's installed, and after each update.
+   - Installing SourceMonkey with a Chrome policy or other automation isn't supported.
+     Scripts don't run in those installs.
+   - In developer mode, to install a release zip or your own build, see
      [Installing an unpacked build](../development.md#installing-an-unpacked-build).
 2. Open `chrome://extensions` and, for SourceMonkey, enable:
    - **Pin to toolbar**, so the SourceMonkey icon is visible.
@@ -144,10 +144,11 @@ Chips after a script's name or location show newer versions or changes
 that haven't been loaded:
 
 - `UPDATE AVAILABLE` means an update would load a new version: the
-  local file changed on disk, or a new version was found online while
-  automatic updates are off.
+  local file changed on disk, or a new version was found online and
+  hasn't been loaded yet.
 - `OUTDATED` means a newer version is available at the script's
-  `@updateURL` or `@downloadURL`, which it doesn't update from. See
+  `@downloadURL`, when that isn't the URL the script was installed from.
+  Scripts update only from their original install location. See
   [Update URLs](#update-urls).
 - `DELETED` means the local file was deleted since SourceMonkey last
   read it.
@@ -291,12 +292,17 @@ Reload the page to start the new version.
   collections** on the Options page, or in the collection's options.
 
 When automatic updates are off, only an Update button loads a new
-version. Scripts and collections with changes that haven't been loaded
-show an `UPDATE AVAILABLE` chip on the collections page and the script
-page.
+version. SourceMonkey still checks if newer versions are available, once
+per day and when you load a page. Scripts and collections with changes
+that haven't been loaded show an `UPDATE AVAILABLE` chip on the
+collections page and the script page.
 
-The script page also shows the new version under **Version**. Use
-**DIFF** to see what changed, and **Update** to load it.
+A script can also show an `OUTDATED` chip, whether automatic updates are
+on or off. It means a newer version is available at a different URL. See
+[Update URLs](#update-urls).
+
+For both, the script page also shows the newer version. Use **DIFF** to
+see what changed. For an available update, use **Update** to load it.
 
 ### Updating scripts manually
 
@@ -310,13 +316,16 @@ Update buttons check for updates right away, and load any new version:
 
 Each script updates only from the URL it was installed from.
 
-Some scripts also list another URL as `@updateURL` or `@downloadURL`.
+Some scripts list a different URL as their `@downloadURL`.
 
-- SourceMonkey checks the version at those URLs, and shows an
-  `OUTDATED` chip when that's newer than the installed version. Hover
+- SourceMonkey checks the version at that URL, and shows an
+  `OUTDATED` chip when it's newer than the installed version. Hover
   over the chip to see the version and URL.
-- The script page shows the URLs whose version differs from the
+- The script page shows the URL when its version differs from the
   installed one.
+- If the script also has an `@updateURL`, SourceMonkey reads the version
+  from there. It should have the same version as the `@downloadURL`.
+- A script with only an `@updateURL` uses it as the `@downloadURL` too.
 - Use **DIFF** to compare that version with the installed one, and
   **Install…** to install it from that URL as another copy.
 - SourceMonkey doesn't install the script from that location.
@@ -371,8 +380,9 @@ The **Options** page can be opened from the collections page or the toolbar cont
 Options include:
 
 - **Update scripts automatically**: load new versions once per day in the
-  background, and when you open a page that uses them. See [Automatic
-  updates](#automatic-updates).
+  background, and when you open a page that uses them. When it's off,
+  scripts are marked when a newer version is available, but not updated.
+  See [Automatic updates](#automatic-updates).
 - **Redirect .user.js links to script install page**: open SourceMonkey's
   [install page](#script-install-page) when you open a
   `.user.js` link. Turn this off to have Chrome show the file instead.

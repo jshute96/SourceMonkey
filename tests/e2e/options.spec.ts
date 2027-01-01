@@ -3,6 +3,8 @@
 // the SW does, so these exercise the real add/remove pipeline without
 // any SW-side shortcut.
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import type { BrowserContext } from '@playwright/test';
@@ -158,6 +160,71 @@ test.describe('collections page', () => {
     expect(await sm.getCollections()).toHaveLength(1);
     expect((await sm.getCollections())[0].id).toBe(existing!.id);
 
+    await page.close();
+  });
+
+  test('?add on an already-registered path offers Open, which jumps to it', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    scriptsDir.write({
+      relativePath: 'a.user.js',
+      meta: { name: 'A', match: ['https://example.com/*'] },
+      body: '',
+    });
+    const existing = await sm.addCollection(scriptsDir.path);
+
+    const page = await extensionContext.newPage();
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('add', scriptsDir.path);
+    await page.goto(url.toString());
+
+    const dialog = page.locator('dialog.collection-dialog');
+    await expect(dialog.locator('.dlg-title')).toHaveText('Create collection (requested from link)');
+    await expect(dialog.locator('.dlg-error')).toContainText('already registered');
+    await dialog.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`#collection-${existing!.id}$`));
+    expect(await sm.getCollections()).toHaveLength(1);
+    await page.close();
+  });
+
+  // A tool setting up a new directory expects it to be empty, so the
+  // "no scripts found" warning would only cost a second Create click.
+  test('?add with allow_empty creates an empty directory on the first Create', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const page = await extensionContext.newPage();
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('add', scriptsDir.path);
+    url.searchParams.set('allow_empty', '');
+    await page.goto(url.toString());
+
+    const dialog = page.locator('dialog.collection-dialog');
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const collections = await sm.getCollections();
+    expect(collections).toHaveLength(1);
+    expect(collections[0].path).toBe(scriptsDir.path);
+    await expect(page).not.toHaveURL(/allow_empty/);
+    await page.close();
+  });
+
+  test('allow_empty covers only the location the link gave', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const other = path.join(scriptsDir.path, 'other');
+    fs.mkdirSync(other);
+    const page = await extensionContext.newPage();
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('add', scriptsDir.path);
+    url.searchParams.set('allow_empty', '');
+    await page.goto(url.toString());
+
+    const dialog = page.locator('dialog.collection-dialog');
+    await dialog.locator('#collection-dialog-location').fill(other);
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(dialog.locator('.dlg-error')).toContainText('No .user.js files found');
+    expect(await sm.getCollections()).toHaveLength(0);
     await page.close();
   });
 

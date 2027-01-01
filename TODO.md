@@ -1097,6 +1097,31 @@ See [docs/harness-design.md](docs/harness-design.md).
     stop signal is dropped, but sending SIGCONT still runs readline's
     resume path.
 
+## Skills packaged in the sourcemonkey npm package
+
+The `sourcemonkey` package (and so `sm-dev`) still ships the skills, for
+linking into an agent's skills directory. That install method is
+deprecated as of 2026-12-31. The user guide now installs the skills as
+plugins, from a separate skills release repo
+([agentic-development-setup.md](docs/user-guide/agentic-development-setup.md#installing-the-skills)).
+
+Drop the packaged skills once that repo is published:
+
+- Remove `skills` from `files` in `package.json`. That also ends pnpm's
+  prompt, on install, to let the package provide agent skills.
+- Remove `skills_dir` from `sm-dev --version` (`cli.ts`, `json-output.ts`,
+  `docs/user-guide/sm-dev-json.md`, `docs/sm-dev-design.md`) and its test
+  in `tests/unit/harness/cli-args.test.mjs`.
+- Drop the mentions of the packaged skills that are left:
+  - `docs/releasing.md`, which says the `sourcemonkey` package still
+    holds them.
+  - `skills/SourceMonkey-dev/references/commands.md`, which says
+    `sm-dev --version` gives the package directory "which holds
+    `skills/`".
+  - The `pnpm-workspace.yaml` permission that declines the packaged
+    skills, in step 2 of
+    `skills/userscript-collections/references/setup.md`.
+
 ## sm-dev runs: follow-ups
 
 - **Script states the collections page shows that sm-dev doesn't.**
@@ -1111,8 +1136,8 @@ See [docs/harness-design.md](docs/harness-design.md).
 
   It also doesn't show the chips the collections page puts beside a
   script (`scriptUpdateChip`):
-  - `OUTDATED`: an `@updateURL` / `@downloadURL` declares a newer
-    `@version` (`versionProbes` on the row).
+  - `OUTDATED`: a download URL elsewhere has a newer `@version`
+    (`versionProbes` on the row).
   - A web script's `UPDATE AVAILABLE`: a new copy found at its URL while
     automatic updates are off (`pendingUpdate`). sm-dev shows a local
     file's edit as "modified on disk", which could note it alongside.
@@ -1929,20 +1954,6 @@ they follow are in
   `{action: 'skip', reason}` branch is unused, so the only value that
   reaches it is the wrapper's own `"skip"` fallback. Either give the
   skip decision real reasons or drop the parenthetical.
-- **The version-probe rows keep their own wording.**
-  `version-probe-fetch.ts` still says `no metadata block` where the
-  viewer now says `No // ==UserScript== metadata block, so this is not a
-  userscript`. Deliberate — `probe.error` renders as a value in a
-  definition-list cell (`script-details.ts`), beside `could not fetch`
-  and `no @version`, so a full message doesn't fit. Revisit if that row
-  ever gets room, or if the split starts confusing people.
-  - Same condition covers `fetchResourceText`, which still returns
-    `string | null`: the bytes fetcher knows which failure it was, and
-    the probe is the only caller that throws that away.
-  - A probe URL that answers with a web page is the same story: nothing
-    on that path applies the markup gate (`markup-response.ts`), so a
-    login wall reads as `no @version` rather than as a page. Worth
-    folding in whenever the row's wording is revisited.
 
 ## Testing and example TODOs
 
@@ -1987,10 +1998,9 @@ they follow are in
   is what's left.)
 - `@updateURL` as a bandwidth optimization: fetch the small `.meta.js`
   first and skip the body fetch when the version hasn't moved. Probing
-  already fetches it for the OUTDATED chip, but the two paths are
-  separate — the refresh still does its own conditional GET. Worth
-  little for hosts that return ETags; worth more for a large script on
-  a host that doesn't.
+  fetches it only for a script loaded from somewhere else. The refresh
+  does its own conditional GET. Worth little for hosts that return
+  ETags; worth more for a large script on a host that doesn't.
 - show which world a script runs in ("runs in page" vs "runs
   isolated") in the viewer. The world is decided by the header
   (`@grant none` or `@grant unsafeWindow` or `@inject-into` — see

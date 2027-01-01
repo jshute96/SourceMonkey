@@ -9,39 +9,54 @@
 // channel, and an unreachable probe host must never disable a working
 // script.
 //
-// What gets probed: only `@updateURL` / `@downloadURL` values that
-// differ from the URL we load the script from. We already auto-update
-// from our own collection — local files via the scan's size+mtime check,
-// http(s) via a conditional GET — so probing it would be a slower way
-// to learn what the refresh that just ran already established.
+// What gets probed: the script's download URL, when that isn't the URL
+// we load the script from. We already auto-update from our own
+// location (local files via the scan's size+mtime check, http(s) via a
+// conditional GET), so probing it would be a slower way to learn what
+// the refresh that just ran already established.
 //
 // That leaves exactly the interesting case: a copy whose official home
 // is somewhere we don't fetch from. We can't update it automatically,
 // so all we can do is say so. See [docs/updates.md].
 
 import { getValue, type ParsedHeader } from './userscript-header.js';
-import { versionRelation } from './version-compare.js';
 
-// Which header named a probe URL. Both, when `@updateURL` and
-// `@downloadURL` point at the same place.
+// Which header named the download URL. `update` only when the script
+// has no `@downloadURL`, so its `@updateURL` stands in for one.
 export type ProbeKind = 'update' | 'download';
 
 export interface ProbeTarget {
+  // The script's download URL: the copy we compare ours with.
   url: string;
-  // In `update`-before-`download` order so the display label is stable.
-  kinds: ProbeKind[];
+  kind: ProbeKind;
+  // The `@updateURL`, when it is another URL: usually a small `.meta.js`
+  // with the same `@version`, read in place of the whole script. The two
+  // are assumed to describe one script, so their versions aren't
+  // compared.
+  checkUrl?: string;
 }
+
+// The `error` for a script that was read but declares no `@version`. The
+// other errors mean there was no script to read.
+export const NO_PROBED_VERSION = 'Script at URL has no @version';
 
 export interface VersionProbe extends ProbeTarget {
   // The `@version` the probed copy last declared. Survives a later
   // failed attempt (see `error`), so an upstream that goes down for an
   // afternoon doesn't retract a verdict we already established.
   version?: string;
-  // Why the most recent attempt produced nothing new: the fetch
-  // failed, the response had no metadata block, or it had one with no
-  // `@version` line. Can coexist with `version`, which then refers to
+  // Set when `version` was read from the `@updateURL` rather than from
+  // `url`. With a `checkUrl` and no `versionUrl`, the `@updateURL` gave
+  // no version and `url` was read instead.
+  versionUrl?: string;
+  // Why the most recent attempt produced nothing new: the URL isn't a
+  // `.user.js`, the fetch failed, the response had no metadata block, or
+  // it had one with no `@version` line. Can coexist with `version`, which then refers to
   // an earlier successful attempt.
   error?: string;
+  // Why the `@updateURL` gave nothing in that attempt. With no `error`,
+  // `url` was read instead.
+  checkError?: string;
   // When the most recent attempt ran, successful or not. Drives the
   // staleness gate.
   checkedAt: number;
@@ -75,102 +90,74 @@ function canonicalProbeUrl(raw: string | undefined): string | null {
   }
 }
 
-// The distinct upstream URLs worth asking about, in `update`-first
-// order. Deduped by canonical URL, so the common Greasy Fork shape
-// (`@downloadURL` = the `.user.js` we installed from, `@updateURL` =
-// the sibling `.meta.js`) yields one target, not two.
-export function probeTargets(
-  header: ParsedHeader | null,
-  fileUrl: string,
-): ProbeTarget[] {
-  if (!header) return [];
+// The download URL to check, or null when the script names none, or
+// names the location we load it from: the refresh covers that one, and
+// a new copy there is an update rather than an outdated script.
+//
+// A script with only one of the two headers uses it as both. The check
+// rejects one that isn't a `.user.js`.
+export function probeTarget(header: ParsedHeader | null, fileUrl: string): ProbeTarget | null {
+  if (!header) return null;
+  const update = canonicalProbeUrl(getValue(header, 'updateURL'));
+  const download = canonicalProbeUrl(getValue(header, 'downloadURL'));
+  const url = download ?? update;
   // A `file://` script canonicalizes to null and simply never matches
   // an http(s) target, which is the right answer.
   const own = canonicalProbeUrl(fileUrl);
-  const byUrl = new Map<string, ProbeTarget>();
-  for (const kind of ['update', 'download'] as const) {
-    const url = canonicalProbeUrl(getValue(header, `${kind}URL`));
-    if (!url || url === own) continue;
-    const existing = byUrl.get(url);
-    if (existing) existing.kinds.push(kind);
-    else byUrl.set(url, { url, kinds: [kind] });
-  }
-  return [...byUrl.values()];
+  if (!url || url === own) return null;
+  return {
+    url,
+    kind: download ? 'download' : 'update',
+    // Our own location can only repeat the version we have.
+    ...(update && update !== url && update !== own ? { checkUrl: update } : {}),
+  };
 }
 
-// Whether the stored probes still stand in for a fresh check. Stale in
-// either direction, because both mean the stored set no longer
-// describes what the script declares:
-//
-//   - a target with no row, or a row aged past the interval — the
-//     normal case, and what makes a newly-added `@updateURL` get
-//     probed on the next check rather than in six hours;
-//   - a row whose URL is no longer a target — the script dropped that
-//     header, and leaving the row would keep reporting OUTDATED
-//     against a URL it no longer names.
-export function probesAreFresh(
+// The stored result for `target`, or null when there is none. A row for
+// any other URL is left from a header or location the script no longer
+// has, until the next check replaces it. So is one with no `kind`, from
+// before each script had one URL to check: it may be for a URL that is
+// now rejected.
+export function storedProbe(
   probes: readonly VersionProbe[] | undefined,
-  targets: readonly ProbeTarget[],
+  target: ProbeTarget | null,
+): VersionProbe | null {
+  const stored = target && probes?.find((p) => p.kind && p.url === target.url);
+  return stored ? { ...stored, kind: target.kind } : null;
+}
+
+// Whether the stored result still stands in for a fresh check. A script
+// with a new download URL or `@updateURL` is checked on the next pass,
+// whatever the row's age.
+export function probeIsFresh(
+  probes: readonly VersionProbe[] | undefined,
+  target: ProbeTarget,
   now: number,
 ): boolean {
-  const stored = probes ?? [];
-  if (targets.length === 0) return stored.length === 0;
-  const targetUrls = new Set(targets.map((t) => t.url));
-  if (stored.some((p) => !targetUrls.has(p.url))) return false;
-  const byUrl = new Map(stored.map((p) => [p.url, p]));
-  return targets.every((t) => {
-    const probe = byUrl.get(t.url);
-    return probe !== undefined && now - probe.checkedAt < PROBE_MIN_INTERVAL_MS;
-  });
+  const stored = storedProbe(probes, target);
+  return stored !== null && stored.checkUrl === target.checkUrl
+    && now - stored.checkedAt < PROBE_MIN_INTERVAL_MS;
 }
 
-// The probe that says our copy is behind, or null when none does.
-// The download URL takes precedence whenever its copy is newer than
-// ours, even if the update URL claims a later version: it serves the
-// script itself, so it is the copy Install would get.
-export function outdatedProbe(
-  loadedVersion: string | undefined,
-  probes: readonly VersionProbe[] | undefined,
-): VersionProbe | null {
-  const newer = (probes ?? []).filter((p) => versionRelation(loadedVersion, p.version) === 'newer');
-  return newer.find((p) => p.kinds.includes('download')) ?? newer[0] ?? null;
+// Label for a probe's URL, by the header that named it.
+export function probeLabel(kind: ProbeKind): string {
+  return kind === 'update' ? 'update URL' : 'download URL';
 }
 
-// The probes minus an update URL that only repeats a version shown for
-// the script itself, whose row can offer DIFF and a way to load it:
-//
-//   - the download URL's, when both checks succeeded. The usual case is
-//     a local copy of a Greasy Fork script, which names both URLs and
-//     loads from neither.
-//   - `refreshVersion`, the new copy at the script's own URL that an
-//     Update would load. A download URL that is the script's own
-//     location has no probe, so this row stands in for it.
-//
-// Display only: the update URL is still checked. It stays when its
-// version differs or its check failed.
-export function withoutRepeatedUpdateProbe(
-  probes: readonly VersionProbe[],
-  refreshVersion?: string,
-): readonly VersionProbe[] {
-  const download = probes.find((p) => p.kinds.includes('download') && !p.error);
-  return probes.filter((p) => p.kinds.includes('download') || p.error
-    || (versionRelation(download?.version, p.version) !== 'same'
-      && versionRelation(refreshVersion, p.version) !== 'same'));
+// The Log message for a check that found no version, with each URL read
+// and what went wrong there.
+export function probeFailureText(probe: VersionProbe): string {
+  const main = `${probeLabel(probe.kind)}: ${probe.url} (${probe.error})`;
+  return probe.checkUrl && probe.checkError
+    ? `Could not check the version at update URL: ${probe.checkUrl} (${probe.checkError}), or at ${main}`
+    : `Could not check the version at ${main}`;
 }
 
-// Row label for a probe: "update URL" or "download URL".
-//
-// When ONE url is named by both headers the label says "update URL"
-// rather than spelling out both. `@updateURL` is the header that means
-// "check here for a new version", so it is the accurate name for what
-// we did; `@downloadURL` naming the same file is a detail of the
-// script's headers, not of the check. Spelling out both made the
-// longest label in the panel, for a distinction the reader can't act
-// on — the row's tooltip carries the URL either way.
-//
-// No ambiguity with a plain update probe: the combined form only
-// exists when the two headers resolve to the same URL, and two probes
-// for one URL is exactly what it's collapsing.
-export function probeLabel(kinds: readonly ProbeKind[]): string {
-  return kinds.includes('update') ? 'update URL' : 'download URL';
+// A probe's URL for the Log, with the `@updateURL` when the script has
+// one too: a version that looks wrong may be one of them being out of
+// date.
+export function probeSourceText(probe: VersionProbe): string {
+  if (probe.versionUrl) return `${probe.url} (version read from update URL: ${probe.versionUrl})`;
+  if (probe.checkUrl) return `${probe.url} (version read from download URL, since update URL gave none: ${probe.checkUrl})`;
+  return probe.url;
 }

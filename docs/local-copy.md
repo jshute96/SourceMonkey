@@ -302,6 +302,8 @@ Make a local copy of this script
 
 The version probe ([updates.md](updates.md)) checks a copy's
 `@downloadURL`, so the copy can show OUTDATED and offer a diff.
+It checks as soon as the copy is made (`registerLocalCopy` in
+`worker-ops.ts`).
 `copyDownloadUrl` picks the URL:
 
 - **The script's own `@downloadURL`**, when it is an http(s) URL. The
@@ -314,7 +316,7 @@ The version probe ([updates.md](updates.md)) checks a copy's
   http(s). The header's URL lines are left alone.
 
 Unticking **Download URL** removes both `@downloadURL` and `@updateURL`,
-because the probe checks either one.
+because the probe uses either one.
 
 ### The `-local` suffix
 

@@ -29,6 +29,8 @@ import {
   POPUP_VIEW_MESSAGE,
   RELOAD_NO_SCRIPTS_LABEL,
   REMOVED_GROUP_ID,
+  SCRIPTS_BLOCKED_DETAIL,
+  SCRIPTS_BLOCKED_HEADING,
   SCRIPTS_OFF_HEADING,
   TURN_OFF_ALL_TITLE,
   TURN_ON_ALL_TITLE,
@@ -126,8 +128,8 @@ pageMenuBtn.addEventListener('click', () => {
       label: RELOAD_NO_SCRIPTS_LABEL,
       run: () => reloadTab({ kind: 'none' }),
       // Nothing to keep out on a page where only manual scripts match,
-      // or none do: no reload runs a manual script.
-      hidden: !view?.perScriptReload || view.groups.every((g) => g.rows.every((r) => r.manual)),
+      // or none do: no reload runs a manual script. Nor in a blocked copy.
+      hidden: !view?.perScriptReload || view.scriptsBlocked || view.groups.every((g) => g.rows.every((r) => r.manual)),
     },
     namedPageItem('Collections page', 'collections'),
     namedPageItem('SourceMonkey options', 'options'),
@@ -471,8 +473,16 @@ function draw(v: PopupView | null): void {
   document.body.classList.toggle('scripts-off', scriptsOff);
   scriptsSwitch.hidden = v === null;
   scriptsSwitch.checked = !scriptsOff;
-  scriptsSwitch.title = scriptsOff ? TURN_ON_ALL_TITLE : TURN_OFF_ALL_TITLE;
+  const blocked = v?.scriptsBlocked === true;
+  scriptsSwitch.disabled = blocked;
+  scriptsSwitch.title = blocked ? SCRIPTS_BLOCKED_HEADING : scriptsOff ? TURN_ON_ALL_TITLE : TURN_OFF_ALL_TITLE;
   // On every page, as the switch is.
+  if (blocked) {
+    // Alone: nothing else the popup could show matters until it's fixed.
+    bannersEl.append(el('div', { class: 'banner-row user-scripts-off scripts-blocked' },
+      el('span', {}, el('strong', {}, SCRIPTS_BLOCKED_HEADING), SCRIPTS_BLOCKED_DETAIL)));
+    return;
+  }
   if (scriptsOff) {
     const turnOn = el('button', { type: 'button' }, 'Turn on');
     turnOn.addEventListener('click', () => quietly(setEnabled('all', '', true)));
@@ -976,6 +986,22 @@ function openMenu(btn: HTMLButtonElement, items: MenuItem[]): void {
     }
     return { ...rest, ...(run ? { run: () => quietly(run()) } : {}) };
   }));
+  growForMenu(btn);
+}
+
+// A popup with little in it is shorter than its menus, which would cut one
+// off. It grows to hold the menu, and stays that size, as the versions menu
+// does it (version-menu.ts). A menu that fits above its button stays there.
+function growForMenu(btn: HTMLButtonElement): void {
+  const menu = document.querySelector<HTMLElement>('body > .menu');
+  if (!menu) return;
+  const r = btn.getBoundingClientRect();
+  const below = r.bottom + 2;
+  const needed = below + menu.offsetHeight + 6;
+  // The height is the body's `max-height` in popup.html.
+  if (needed <= document.documentElement.clientHeight || r.top - menu.offsetHeight - 2 >= 0 || needed > 590) return;
+  menu.style.top = `${below}px`;
+  document.body.style.minHeight = `${needed}px`;
 }
 
 function el(tag: string, attrs: Record<string, string> = {}, ...kids: (Node | string)[]): HTMLElement {

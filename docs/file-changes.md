@@ -25,7 +25,7 @@ SourceMonkey), [local-file-overrides.md](local-file-overrides.md)
 | Script in a directory collection | `deleted` / `update available` chip | Deleted: row dropped, by the collection refresh or the per-script one. Modified: re-read |
 | Script added on its own, or a manifest entry | `deleted` / `update available` chip | Deleted: `UPDATE FAILED`, keeps running from its last copy. Modified: re-read |
 | Local stand-in for a `@require` / `@resource` | `deleted` / `update available` chip on the Local overrides row | Deleted: remote copy loaded. Modified: re-read. An `info` Log line says so either way |
-| http(s) script or dependency | nothing, or an `update available` chip for a new copy found while automatic updates are off ([updates.md](updates.md#when-automatic-updates-are-off)) | `UPDATE FAILED` (a 404 is not proof the file is gone) |
+| http(s) script or dependency | nothing, or an `update available` chip for a new copy a check found and didn't load ([updates.md](updates.md#when-automatic-updates-are-off)) | `UPDATE FAILED` (a 404 is not proof the file is gone) |
 
 - A directory collection **mirrors its directory**: a file it no
   longer lists is gone from SourceMonkey too, however many went — an
@@ -150,8 +150,8 @@ differs.
   says why.
 - Not from a listing for http(s) collections or manifests: telling
   whether those changed means fetching them. The chip does count the
-  http(s) scripts whose `pendingUpdate` is set, which a page load's
-  check finds while automatic updates are off
+  http(s) scripts whose `pendingUpdate` is set, which a check
+  that doesn't load them finds
   ([updates.md](updates.md#when-automatic-updates-are-off)). They get a
   tooltip line of their own: *Updates available online: 1 script
   updated*.

@@ -350,9 +350,9 @@ The rows' `contentHash` fields stay change-detection tokens; the
   clean refresh (or a proven-unchanged refetch). See
   [Refresh failures](#refresh-failures-keep-the-good-copy-running).
 - `pendingUpdate?` — `{ hash, version?, foundAt, httpEtag?,
-  httpLastModified? }`: a new copy an automatic check found at an
-  http(s) script's URL and didn't load, because automatic updates are
-  off for it. Cleared by a refresh that loads a copy or finds ours
+  httpLastModified? }`: a new copy found at an http(s) script's URL
+  and not loaded: automatic updates are off for it, or the check after an
+  import found it. Cleared by a refresh that loads a copy or finds ours
   unchanged, or by a check that finds the server back on our copy. See [updates.md](updates.md#when-automatic-updates-are-off).
 - `size` — UTF-8 byte length of the cached content. `0` is a valid
   value (an empty file is a real file). `null` only when the entry
@@ -412,8 +412,9 @@ The rows' `contentHash` fields stay change-detection tokens; the
   Persisted rather than recomputed because the world decision sits on
   the per-sync spec-build path. Absent on error rows. See
   [injection.md](injection.md#unsafewindow-is-the-pages-window).
-- `versionProbes?` — what the script's `@updateURL` / `@downloadURL`
-  last claimed, as `{kinds, url, version?, error?, checkedAt}` rows.
+- `versionProbes?` — the `@version` last found at the script's download
+  URL, as at most one `{url, kind, checkUrl?, version?,
+  versionUrl?, error?, checkError?, checkedAt}` row.
   Written only by `setVersionProbes`, never by the load pipeline —
   both refresh entry points re-apply the persisted value over whatever
   they built (`preserveConcurrentEdits`). Absent when the script names
@@ -902,12 +903,10 @@ Steps 2–4 run concurrently across entries, but with a cap
   trips are `api.github.com` requests, which are throttled in bursts on
   top of an hourly quota. Parallelizing changes the concurrency, never
   the request count, which is what the quota meters.
-- **Same helper elsewhere**: the update probes (`probeVersions`,
-  `runVersionProbes`) use it too, under their own pair — a separate pair
-  because the scripts in one probe pass can span every collection, so
-  neither refresh limit describes the shape. See
-  [updates.md](updates.md#when-it-runs); only the scripts-at-once half
-  of that pair can actually bind.
+- **Same helper elsewhere**: the update probes (`runVersionProbes`) use
+  it too, under their own limit (`PROBE_SCRIPTS_CONCURRENCY`), because
+  the scripts in one probe pass can span every collection. See
+  [updates.md](updates.md#when-it-runs).
 - **Bounds the working set, not the total.** Every result is still
   retained until the write, so a large enough collection is still a
   large enough peak. A hard per-collection entry cap is still open — see
@@ -1371,12 +1370,12 @@ Limits:
 
 ## First run
 
-Each install and update opens the install and update page
+Each install and update of SourceMonkey itself opens the welcome page
 (`src/welcome.html`, `src/extension/install-page.ts`). An unpacked copy
 opens the collections page on its first run instead. Nothing is installed
 without the user asking.
 
-- **The install and update page** opens on `chrome.runtime.onInstalled`,
+- **The welcome page** opens on `chrome.runtime.onInstalled`,
   for an install or an update to another version.
   - No stored value stops it, `"firstRunComplete"` included.
   - Chrome can send the event while it has no window. `"installPage"`
@@ -1653,7 +1652,8 @@ collections page (Add, Edit) and the install page ("New collection…").
 - **The title and confirm button say what the caller will do with the
   collection** the moment it exists, since a plain *Create* gives no
   hint that a script lands too:
-  - plain → *New collection* / **Create**;
+  - plain → *Create collection* / **Create**, or *Create collection
+    (requested from link)* when an `?add=` link opened it;
   - install → *Create new collection and install script* / **Create and
     install**;
   - move → *Create new collection and move script* / **Create and
@@ -1688,6 +1688,10 @@ A `script` verdict is not a refusal so much as a wrong door — local
 path or URL alike: the error slot says *This is a single script, not a
 collection* and offers an **Install script** button that hands the
 location to the viewer's install preview.
+
+A location that is already a collection gets an **Open** button there
+instead, for a plain create only. It closes the dialog with that
+collection, as if it had just been made, so the page jumps to it.
 
 Verdicts are cached per dialog session, but **refusals are forgotten on
 every edit** — a location that couldn't be read may become readable
@@ -1743,14 +1747,20 @@ Notes:
   update-probe pass per collection, unlike `refreshAllCollections`.
 - A collection that fails doesn't stop its siblings, also matching
   Update All; the reason lands where the repaint shows it.
+- Afterwards the page scrolls to the first row the refresh added,
+  updated, removed or failed, in page order. With no such row, it jumps to the
+  first collection it covered.
 
 **Slashes need no escaping** — write the path as it appears on disk.
 The value is read with `URLSearchParams`, which applies form decoding,
 so only a filename containing `+` (arrives as a space), `%`, `&`, or
 `#` (cuts the value short) has to be percent-encoded.
 
-Rejected up front, with `Update failed: <reason>` on the page's error
-line:
+A link that can't run opens a message dialog, **Update file (requested
+from link): Nothing was updated**, not the page's error line: the person
+didn't ask for it on this page. The dialog shows the path the link sent,
+with a copy button, and the reason. It covers a path nothing covers
+(with how to add one from the Add field) and these, rejected up front:
 
 - A relative path or an http(s) URL.
 - A `file://` URL carrying a host — `locationFsPath` would drop the
@@ -1777,6 +1787,12 @@ google-chrome 'chrome-extension://<extension-id>/collections.html?update_file=/h
   [script-viewer.md](script-viewer.md#preview-mode). Every other value
   opens the collection dialog prefilled, so a directory added this way
   gets a name and a readability check before it exists.
+- `&allow_empty` means an empty location is expected, as when a tool
+  sets up a new directory. Create then skips the one-time *No .user.js
+  files found* warning, which would otherwise take a second click.
+  - It covers only the location the link gave: once the person changes
+    the location, the warning is back.
+  - It is scrubbed along with `add`.
 - Scrubs the param from the URL once it was consumed; a canceled
   dialog leaves it in place so the user can edit and retry.
 - `?update` / `?update_local` are also scrubbed once consumed, so a
@@ -1785,8 +1801,12 @@ google-chrome 'chrome-extension://<extension-id>/collections.html?update_file=/h
   it was acted on, so a path that was rejected or matched nothing stays
   in the URL alongside its message.
 - `?add` runs first, so a collection the same URL adds is included in
-  the refresh — and a `?update_file=` rejection is the message left
-  standing on the page's single error line.
+  the refresh.
+- A dialog it opens is titled **Create collection (requested from
+  link)**, not **Create collection**, so a dialog the person didn't
+  open says where it came from.
+- When the location is already a collection, the dialog offers **Open**
+  beside its error, which closes it and jumps to that collection.
 
 ### Row highlights after refresh
 

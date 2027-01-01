@@ -127,6 +127,8 @@ From top to bottom:
   - A **⋯ menu** in the corner for page-wide actions (below).
 - Yellow **scripts off banner**, on every page while the global switch is
   off: `Script injection is off.`, with a **Turn on** button.
+  - In a [blocked copy](script-enablement.md#blocked-copies), the popup
+    shows only a red banner, in place of this one and all the rest below.
 - Red **user scripts banner**, on every page while "Allow User Scripts"
   is off: `User scripts are not allowed.`, then a line linking to
   the extension settings to turn it on.
@@ -202,6 +204,8 @@ From top to bottom:
   - Every "options" item is scoped by what it configures, since
     collections already have their own and scripts may get some
     later.
+- When the popup is too short to hold a ⋯ menu, it grows to fit
+  (`growForMenu` in `popup.ts`).
 - Later candidates: Update All, disable everything on this site.
 
 ## Script rows
@@ -526,6 +530,8 @@ page's does. What it does to registration:
   ([A banner that appears under the pointer](#a-banner-that-appears-under-the-pointer)). The click was in the header, so
   the list just shows what changed.
 - While it's off, the yellow banner shows on every page.
+- In a [blocked copy](script-enablement.md#blocked-copies), the switch is
+  disabled and a red banner with the reason is all the popup shows.
 - The rows and groups keep the places the scripts' and collections'
   own switches give them.
 - Scripts that would run otherwise are grayed, with their boxes still

@@ -32,7 +32,7 @@ import { leaveDialogsOpen } from './console-commands.js';
 import { ExtensionMissingError, extensionIdFromKey, findExtensionWorker, sourceMonkeyExtensionId } from './extension-backend.js';
 import { fetchedDir } from './manager-fetch.js';
 import { MANAGERS, managerFlag, type ManagerName } from './managers.js';
-import { loadPlaywright, missingChromium } from './playwright-chromium.js';
+import { launchFailure, loadPlaywright, missingChromium } from './playwright-chromium.js';
 import { rebuildAdvice } from './rebuild-advice.js';
 import { quoted } from './output-style.js';
 import { SHOW_SUGGESTIONS_KEY } from '../suggestions.js';
@@ -313,10 +313,7 @@ async function launch(
       ],
     });
   } catch (err) {
-    // Playwright's message starts with the call's name, and may go on
-    // for lines (a boxed install hint); the first line says what failed.
-    const first = (err as Error).message.split('\n')[0].replace(/^browserType\.\w+: /, '');
-    throw new Error(`Chromium could not start: ${first}`);
+    throw new Error(`Chromium could not start: ${launchFailure((err as Error).message)}`);
   }
 }
 

@@ -94,7 +94,7 @@ on those details.
 |-----|:----------:|:--:|:--:|:--:|-------|
 | `@name` | ✅ | ✓ | ✓ | ✓ | The script's name, shown in SourceMonkey's pages and logs. A script with no `@name` can't be installed. |
 | `@namespace` | ✅ | ✓ | ✓ | ✓ | Together with `@name`, identifies the script. Two installed scripts with the same pair are copies of one script: see [Duplicate scripts](using-sourcemonkey.md#duplicate-scripts-other-versions). |
-| `@version` | ✅ | ✓ | ✓ | ✓ | Shown on the script page, and compared with the `@version` at `@updateURL` or `@downloadURL` (see [Updating scripts](#updating-scripts)). |
+| `@version` | ✅ | ✓ | ✓ | ✓ | Shown on the script page, and compared with the `@version` at `@downloadURL` (see [Updating scripts](#updating-scripts)). |
 | `@description` | 👁 | ✓ | ✓ | ✓ | Shown on the script page. |
 | `@author` | ⚪ | ✓ |   |   | The script's author. |
 | `@copyright` | ⚪ | ✓ |   |   | The script's copyright notice. |
@@ -414,15 +414,15 @@ It notices a change to a local file by the file's size and modified
 time, and a change at a web URL by asking the server whether the file
 changed since the last download.
 
-`@updateURL` and `@downloadURL` can point at a newer copy elsewhere.
-SourceMonkey shows what version that copy has, but never updates from
-it.
+`@downloadURL` can point at a copy of the script elsewhere. SourceMonkey
+shows when that copy is newer, but never updates from it. When it's the
+URL the script was installed from, normal updates cover it.
 See [updates.md](../updates.md).
 
 | Header | SourceMonkey | TM | VM | GM4 | Notes |
 |-----|:----------:|:--:|:--:|:--:|-------|
-| `@updateURL` | ✅ | ✓ |   |   | SourceMonkey checks it for a newer `@version`, and marks the script with an OUTDATED chip when it finds one. It has to be an absolute `http:` or `https:` URL. VM reads it too, though its docs don't list it. |
-| `@downloadURL` | ✅ | ✓ | ✓ |   | SourceMonkey checks it the same way as `@updateURL`. SourceMonkey never updates the script from it, so a script can't move its own updates to a site you didn't install it from. The script page has an Install button to install it from there as another copy. |
+| `@updateURL` | ✅ | ✓ |   |   | A small file, usually a `.meta.js`, with the same `@version` as the `@downloadURL`. SourceMonkey reads the version from it in place of the whole script. Without a `@downloadURL`, it's used as both, and has to be a `.user.js`. It has to be an absolute `http:` or `https:` URL. VM reads it too, though its docs don't list it. |
+| `@downloadURL` | ✅ | ✓ | ✓ |   | SourceMonkey checks it for a newer `@version`, and marks the script with an OUTDATED chip when it finds one. It has to be an absolute `http:` or `https:` URL ending in `.user.js`. SourceMonkey never updates the script from it, so a script can't move its own updates to a site you didn't install it from. The script page has an Install button to install it from there as another copy. |
 
 ---
 

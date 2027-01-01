@@ -24,6 +24,12 @@ things sites do that break scripts.
 - **`publish-on-GreasyFork`** (optional): publishing and updating
   scripts on Greasy Fork. Use it only when the person asks to publish
   there.
+- **The skills for Tampermonkey, Violentmonkey and Greasy Fork** come in
+  optional plugins: `sourcemonkey-tampermonkey`,
+  `sourcemonkey-violentmonkey` and `sourcemonkey-greasyfork`. When the
+  person asks for one of those tasks and its skill isn't available,
+  point them to
+  [Installing the skills](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development-setup.md#installing-the-skills).
 - **SourceMonkey's reference pages** list what it supports, and how that
   compares with other managers:
   - [supported-GM-APIs.md](https://jshute96.github.io/SourceMonkey/docs/user-guide/supported-GM-APIs.md):

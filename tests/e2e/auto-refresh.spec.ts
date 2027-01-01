@@ -120,7 +120,7 @@ test.describe('automatic refresh', () => {
     await page.close();
   });
 
-  test('does nothing while it is off in Options, and says so in the console', async ({
+  test('updates nothing while it is off in Options, and says so in the console', async ({
     extensionContext, extensionId, sm,
   }) => {
     const { dir, write } = makeDir('Alpha');
@@ -144,7 +144,7 @@ test.describe('automatic refresh', () => {
     await expect(note).toContainText('This collection will not be updated automatically.');
 
     write('1.0.1');
-    const logged = page.waitForEvent('console', (m) => m.text().includes('automatic refresh: nothing done'));
+    const logged = page.waitForEvent('console', (m) => m.text().includes('automatic refresh: nothing updated'));
     await page.goto(`${url}?auto_update`);
     await logged;
     await expect(page).toHaveURL(url);

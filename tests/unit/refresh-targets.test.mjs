@@ -171,7 +171,8 @@ test('refreshPathProblem: accepts absolute paths and file:// URLs', () => {
 test('refreshPathProblem: rejects relative paths and http URLs on shape', () => {
   for (const bad of ['scripts/a.user.js', 'a.user.js', 'https://example.com/a.user.js']) {
     assert.match(refreshPathProblem(bad), /^The path to update must be a file:\/\/ URL/);
-    assert.ok(refreshPathProblem(bad).endsWith(bad), 'message echoes the offending value');
+    // The dialog shows the path beside the message, so it isn't repeated.
+    assert.ok(!refreshPathProblem(bad).includes(bad), 'message leaves out the value');
   }
 });
 

@@ -541,30 +541,3 @@ function fsMtimeField(header: string | null): { fsMtime?: number } {
   const fsMtime = fsMtimeFromLastModified(header);
   return fsMtime !== undefined ? { fsMtime } : {};
 }
-
-// ---------- Text + suffix helpers ----------
-
-// Convenience for text-shaped consumers. Wraps fetchResourceBytes and
-// decodes UTF-8. Returns null on any failure the bytes-fetcher
-// reports, plus null on a decode failure (rare — `fatal: false` rules
-// out throws).
-//
-// Still yes/no: its one caller is the version probe, whose row renders
-// in a definition-list cell with no space for a reason. Switch it to
-// the failure shape if that row ever gets room — the same condition
-// TODO.md attaches to the probe's own wording.
-export async function fetchResourceText(
-  url: string,
-  opts: FetchBytesOptions,
-): Promise<string | null> {
-  const res = await fetchResourceBytes(url, opts);
-  // A caller wanting text has nothing to do with a 304 — it holds no
-  // prior copy to pair the answer with. Treated as "no text", the same
-  // as a failure.
-  if ('failed' in res || isNotModified(res)) return null;
-  try {
-    return new TextDecoder('utf-8', { fatal: false }).decode(res.body);
-  } catch {
-    return null;
-  }
-}

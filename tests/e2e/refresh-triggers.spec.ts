@@ -136,6 +136,79 @@ test.describe('targeted refresh triggers', () => {
     await page.close();
   });
 
+  test('?update_file scrolls to the row it added, below the fold', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    // Collection B comes first on the page and is long enough to push A,
+    // the one the link refreshes, below the fold.
+    for (let i = 0; i < 40; i++) {
+      dirB.write({
+        relativePath: `b${i}.user.js`,
+        meta: { name: `B ${i}`, match: ['https://example.com/*'] },
+        body: '',
+      });
+    }
+    await sm.addCollection(dirB.path);
+    await sm.addCollection(dirA.path);
+    await sm.syncNow();
+    dirA.write({
+      relativePath: 'sites/example.net/new.user.js',
+      meta: { name: 'New one', match: ['https://example.net/*'] },
+      body: '',
+    });
+
+    const page = await extensionContext.newPage();
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('update_file', `${dirA.path}/sites/example.net`);
+    await page.goto(url.toString());
+    await expect(page).not.toHaveURL(/update_file/);
+
+    const row = page.locator('.row-added', { hasText: 'New one' });
+    await expect(row).toBeInViewport();
+    await page.close();
+  });
+
+  test('?update_file scrolls to the row it removed', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    for (let i = 0; i < 40; i++) {
+      dirB.write({
+        relativePath: `b${i}.user.js`,
+        meta: { name: `B ${i}`, match: ['https://example.com/*'] },
+        body: '',
+      });
+    }
+    // A is long too, and the removed script sorts last, so jumping to
+    // the top of A would leave its row out of view.
+    for (let i = 0; i < 40; i++) {
+      dirA.write({
+        relativePath: `sites/example.net/a${i}.user.js`,
+        meta: { name: `A ${i}`, match: ['https://example.net/*'] },
+        body: '',
+      });
+    }
+    dirA.write({
+      relativePath: 'sites/example.net/gone.user.js',
+      meta: { name: 'Zz gone one', match: ['https://example.net/*'] },
+      body: '',
+    });
+    await sm.addCollection(dirB.path);
+    await sm.addCollection(dirA.path);
+    await sm.syncNow();
+    dirA.remove('sites/example.net/gone.user.js');
+
+    const page = await extensionContext.newPage();
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('update_file', `${dirA.path}/sites/example.net`);
+    await page.goto(url.toString());
+    await expect(page).not.toHaveURL(/update_file/);
+
+    await expect(page.locator('.row-removed', { hasText: 'Zz gone one' })).toBeInViewport();
+    await page.close();
+  });
+
   test('?update_file naming an individually added script refreshes just that row', async ({
     extensionContext, extensionId, sm,
   }) => {
@@ -181,11 +254,17 @@ test.describe('targeted refresh triggers', () => {
       `chrome-extension://${extensionId}/collections.html`
       + `?update_file=${encodeURIComponent(`${dirB.path}/nope.user.js`)}`,
     );
-    const error = page.locator('#add-error');
-    await expect(error).toBeVisible();
-    await expect(error).toContainText(
-      'Update failed: No local collection or script covers',
-    );
+    // A dialog naming what the link asked for, and how to add it.
+    const dialog = page.locator('dialog.confirm-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.dlg-title')).toHaveText('Update file (requested from link): Nothing was updated');
+    await expect(dialog.locator('.dlg-path-row')).toHaveText(`${dirB.path}/nope.user.js`);
+    await expect(dialog.locator('.dlg-path-row .copy-btn')).toBeVisible();
+    await expect(dialog).toContainText('No local collection or installed script covers this path.');
+    await expect(dialog.locator('.dlg-choices li')).toHaveCount(2);
+    await expect(page.locator('#add-error')).toBeHidden();
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await expect(dialog).toBeHidden();
     // Left in place so the caller can see (and fix) what it asked for.
     await expect(page).toHaveURL(/update_file=/);
     await page.close();
@@ -196,10 +275,9 @@ test.describe('targeted refresh triggers', () => {
     await page.goto(
       `chrome-extension://${extensionId}/collections.html?update_file=scripts/a.user.js`,
     );
-    const error = page.locator('#add-error');
-    await expect(error).toContainText(
-      'Update failed: The path to update must be a file:// URL',
-    );
+    const dialog = page.locator('dialog.confirm-dialog');
+    await expect(dialog.locator('.dlg-path-row')).toHaveText('scripts/a.user.js');
+    await expect(dialog).toContainText('The path to update must be a file:// URL');
     await expect(page).toHaveURL(/update_file=/);
     await page.close();
   });
@@ -219,8 +297,8 @@ test.describe('targeted refresh triggers', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/collections.html?update_file=%2F`);
-    await expect(page.locator('#add-error')).toContainText(
-      'Update failed: The path to update must name something below the filesystem root',
+    await expect(page.locator('dialog.confirm-dialog')).toContainText(
+      'The path to update must name something below the filesystem root',
     );
     await expect(page).toHaveURL(/update_file=/);
 

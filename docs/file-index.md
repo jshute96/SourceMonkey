@@ -56,6 +56,7 @@ One-line descriptions of every source file, grouped by directory.
 | `scripts/zip_extension.sh` | Build and zip `dist/` for distribution; release builds add a Chrome Web Store zip without `key` |
 | `scripts/pack-npm.sh` | Pack both npm packages into `.tgz` files, with `packages/sourcemonkey/README.md` as `sourcemonkey`'s README |
 | `scripts/release.sh` | Cut a `vX.Y.Z` release: checks, zips and package `.tgz`s, tag, GitHub release (draft by default), npm publish |
+| `scripts/release-skills.mjs` | Copies the skills into the SourceMonkey-skills release repo's plugins and sets their version |
 | `scripts/serve-examples.mjs` | Local HTTP server for `userscripts/api-examples/`, including the `/__slow/?ms=N` delay route the `headers-run-at` demo needs |
 | `scripts/update-public-suffixes.mjs` | Regenerates `src/public-suffixes.ts` from the ICANN section of the Public Suffix List (run by hand, output committed) |
 | `scripts/clean-stale-test-profiles.mjs` | Sweep, run before the e2e suites, of temp profiles, data dirs and old test temp files left by runs and browsers that died early |
@@ -95,7 +96,7 @@ and `lib/`.
 | `src/script-display.ts` | Pure display helpers: size/status/storage-usage formatting, the shared status view + viewer / preview / compare URLs, the script label and full source, slash-aware wrapping, name/path decoding, SRI-fragment strip, enable-toggle tooltip, pending-on-disk summary |
 | `src/script-icon.ts` | A script's own `@icon`: which header tag declares it, and the size and type rules an icon file must meet |
 | `src/version-compare.ts` | Pure `@version` ordering (dotted segments, numeric-aware, prerelease tails) + the newer/older/same/edited verdict and the `-local` suffix |
-| `src/version-probe.ts` | Pure probe logic: pick the `@updateURL`/`@downloadURL` targets we don't load from, judge staleness + outdated verdict |
+| `src/version-probe.ts` | Pure probe logic: pick the download URL to check when we don't load from it, and judge staleness |
 | `src/script-links.ts` | Pure helpers for the viewer's link rendering: URL/text tokenizer, header-tag classifier sets, `// @tag value` line parser |
 | `src/stack-link.ts` | Pure stack-ref helpers: parse refs in a log message, decode our URLs for reading, map a stack's lines back to its files |
 | `src/script-source-url.ts` | Canonical `sourcemonkey://SourceMonkey/…` URL builders for every `{code}` entry — main, config, prelude, require, plus page-wide bridge / GM runtime |
@@ -184,7 +185,8 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/script-enablement.ts` | Enable toggles that keep one copy of each script active, restore displaced copies, and run Enable all |
 | `src/extension/scripts-switch.ts` | The global switch that turns script injection off: its storage key, reader and worker-side writer |
 | `src/extension/install-pause.ts` | Turns script injection off on some installs and updates, and uninstalls the extension on a few forced installs |
-| `src/extension/install-page.ts` | Opens the install and update page from the worker, once Chrome has a window for it |
+| `src/extension/install-block.ts` | Whether this copy may run scripts, from how it was installed: policy and sideloaded copies may not |
+| `src/extension/install-page.ts` | Opens the welcome page from the worker, once Chrome has a window for it |
 | `src/extension/script-blobs.ts` | Storage format 2: splits script rows from their bodies in shared `blob:<sha256>` rows, reads them back, records the format, deletes unused blobs |
 | `src/extension/script-keys.ts` | The identity and location keys that say two rows are copies of one script, shared with the store |
 | `src/extension/version-menu.ts` | The versions button and the green menu it opens for picking which copy of a script is enabled |
@@ -193,11 +195,11 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/copy-preference.ts` | Pure order between copies of a script: within one collection, and anywhere (the popup's shown copy) |
 | `src/extension/solo-click.ts` | Enable checkbox tooltip with its multi-enable and collection-disabled hints, and the Ctrl/Cmd-click reader |
 | `src/extension/options.ts` | Options page controller — boolean setting checkboxes, history retention and deletion, local search-roots box (parse + existence checks, refresh on save), Downloads-folder field, GitHub-token controls, storage-usage table |
-| `src/extension/welcome.ts` | Controller for the install and update page: shows and changes the scripts switch, counts scripts, removes the extension |
+| `src/extension/welcome.ts` | Controller for the welcome page: shows and changes the scripts switch, counts scripts, removes the extension |
 | `src/extension/welcome-form.ts` | Picks the install or update form of that page from its URL, before the rest loads |
 | `src/extension/page-heading.ts` | Import-free module holding the viewer heading's vocabulary and DOM, and the early paint that names the header bar before the page's first paint |
 | `src/extension/page-links.ts` | Cross-page links between extension pages: the named Collections / Options tabs, viewer tab reuse, the header bar's home link and buttons |
-| `src/extension/user-scripts-access.ts` | "Allow User Scripts" probe plus the banner, heading and fix line that pages and the popup share |
+| `src/extension/user-scripts-access.ts` | "Allow User Scripts" probe, its banner and fix line, and the banner for a copy blocked from running scripts |
 | `src/extension/userscript.ts` | Userscript viewer controller — installed mode (`?script=`), preview mode (`?preview=`), in-page switching between copies, the Collection row's Move button, the controls row's Open site link, Make local copy and remove buttons, the removed-script page, live `storage` watchers, log pane |
 | `src/extension/compare.ts` | Compare page controller — loads two copies (stored, a preview's download, or an import's backup copy), the fields table with its swap, per-file tabs, unified / side-by-side diff rendering, change-block arrows |
 | `src/extension/debug/icons.ts` | Debug icons controller — lists all cached icons with scope, expiry, per-row refresh/delete, and Delete All |
@@ -239,7 +241,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/script-store.ts` | Persistent userscript store (chrome.storage.local) plus load/refresh pipeline, addCollection / createCollection / installScript / moveScript / setCollectionOptions / probeCollectionLocation, refreshAllCollections, the enable write that stamps active times, membership reconcile, first-run flag, removals that finish after an interruption |
 | `src/extension/auto-refresh.ts` | The daily background refresh: its alarm, catching up on a missed run, and which collections it covers |
 | `src/extension/script-updater.ts` | Single entry point for refresh; rate-limits opportunistic background checks, and mirrors every load/refresh outcome into the per-script Log |
-| `src/extension/version-probe-fetch.ts` | Fetching half of update probes — reads a probe URL's `@version`, with bounded size, timeout, and fan-out |
+| `src/extension/version-probe-fetch.ts` | Fetching half of update probes — reads a probe URL's `@version`, with bounded size and timeout |
 | `src/extension/collection-display.ts` | Collection-display helpers: bubble key (kind + scheme) and its tooltip, per-row scheme chip, display-name inference, name-in-use + reserved-name checks, free-name numbering, manifest flag, anchor id, disabled-collection label |
 | `src/extension/glyph.ts` | Renders a sprite glyph into a button, with the label/tooltip pair and the in-flight spin state |
 | `src/extension/script-sites.ts` | Rewrites a script's URL into the hosting site's listing page (Greasy Fork, Sleazy Fork, OpenUserJS, gists) and decides the viewer's row |
@@ -313,7 +315,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `src/harness/saved-pages.ts` | Serving a saved page at its URL for `--from-saved` and `serveHtml`, with its `_files` folder |
 | `src/harness/checks.ts` | `match` and `validate`'s shared half: finding the scripts named, and the lines each prints |
 | `src/harness/path-args.ts` | Globs (`*`, `**`) and directory searches for sm-dev's file arguments |
-| `src/harness/playwright-chromium.ts` | Loads the repo's Playwright or sm-dev's own, and explains a missing Chromium build and the fix |
+| `src/harness/playwright-chromium.ts` | Loads the repo's Playwright or sm-dev's own, explains a missing Chromium build, and why Chromium didn't start |
 | `src/harness/command-lines.ts` | Input lines into a run's commands: multi-line `{{ ... }}` blocks (`eval`, `set`, `type`, `cdp`), comments, sent lists |
 | `src/harness/command-limit.ts` | The time limit on a run's commands, and stopping a page stuck running JavaScript |
 | `src/harness/command-list.ts` | Every sm-dev command in one list, in the help's named sections, with subcommands, their options, and the help views |
@@ -353,7 +355,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `src/harness/extension-host.ts` | Fills a run's or fixture test's host (reports, values, menus) from the extension's events, and answers its commands |
 | `src/harness/frames.ts` | A run's iframe ids (`F3`), a tab's frame tree, and matching the extension's frames to Playwright's |
 | `src/harness/frame-sessions.ts` | A tab's CDP sessions per process, reaching cross-origin iframes, and finding a frame in them |
-| `src/harness/extension-backend.ts` | Finds SourceMonkey in a browser: its id and its service worker |
+| `src/harness/extension-backend.ts` | Finds SourceMonkey in a browser: its id, its service worker, and whether it can run scripts |
 | `src/harness/run-log.ts` | A run's log file and temp browser downloads folder: timestamped names in `/tmp/sm-dev-logs-<user>`, stamped lines, per-run links |
 | `src/harness/download-watch.ts` | Prints where a download from one of the run's tabs was saved, from Chrome's CDP download events |
 | `src/harness/dialogs.ts` | The dialogs waiting on each tab (page, Chrome and SourceMonkey ones), their ids, and how `dialog show` lays them out |
@@ -452,7 +454,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/script-enablement.spec.ts` | One active copy per script: toggles, collection on / off restores, adding a collection, new copies, Enable all |
 | `tests/e2e/scripts-switch.spec.ts` | The global switch from the popup and the collections page: nothing runs, a gray badge, and back on |
 | `tests/e2e/install-pause.spec.ts` | Pauses on install and update: the switch, repeat pauses, collections turned off |
-| `tests/e2e/install-events.spec.ts` | Real install and update events: the page each opens, and a forced copy uninstalling itself or staying off |
+| `tests/e2e/install-events.spec.ts` | Real install and update events: the page each opens, and a forced copy uninstalling itself or staying blocked |
 | `tests/e2e/focus-refresh.spec.ts` | Focus-triggered refresh: a tab switch or a page's own focus report picks up a local edit; http scripts stay unfetched |
 | `tests/e2e/document-start-early.spec.ts` | A document-start script runs before the page's first inline script, a run's own one too in its claimed tab |
 | `tests/e2e/reload-fast-path.spec.ts` | Reload triggers sm:check-pending → swap to fresh body on this reload; non-reload navs, world changes, and a newly-needed runtime don't |
@@ -466,7 +468,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/refresh-highlights.spec.ts` | After a refresh: new vs updated rows, red over either when broken, and the inert ghost a dropped script leaves |
 | `tests/e2e/repaint-rows.spec.ts` | Collections page repaints only changed script rows; collection changes and renames repaint all |
 | `tests/e2e/user-scripts-banner.spec.ts` | "User scripts are not allowed." banners via the real toggle: collections page recheck and sync, popup bar, lost world settings |
-| `tests/e2e/welcome.spec.ts` | The install and update page: both forms, the switch and script count, removals Chrome refuses |
+| `tests/e2e/welcome.spec.ts` | The welcome page: both forms, the switch and script count, removals Chrome refuses |
 | `tests/e2e/worker-writes.spec.ts` | Page writes run in the worker: enable clicks from its row cache, the cache's upkeep, the settings allowlist |
 | `tests/e2e/container-collections.spec.ts` | Container-collection lifecycle: auto-create / reuse on add, duplicate rejection, refresh refetches every child |
 | `tests/e2e/collection-dialog.spec.ts` | The collection dialog from the collections page: Add-field routing, inferred type / name, readability probe, live refusals, Edit rename and options, scheme chips |
@@ -504,14 +506,15 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/install-capture.spec.ts` | E2E for the `.user.js` capture: preview in a new tab, middle-click, attachments, another manager's page, Install, web pages, option off |
 | `tests/e2e/install-capture-file.spec.ts` | E2E for the `file://` half of the capture: preview takeover, bare-path install + refresh, dedup, bypass paths |
 | `tests/e2e/auto-refresh.spec.ts` | The daily background refresh, run by `?auto_update`, and the settings that control it |
-| `tests/e2e/updates-off.spec.ts` | With automatic updates off: page loads and tab switches load nothing, an http script's new copy gets an UPDATE AVAILABLE chip, and settings changes load no edit |
-| `tests/e2e/refresh-triggers.spec.ts` | The collections page's `?update_local` / `?update_file=<path>` triggers, incl. the no-match and bad-shape messages |
+| `tests/e2e/updates-off.spec.ts` | With automatic updates off: page loads, tab switches and the daily run load nothing, new copies get chips, and settings changes load no edit |
+| `tests/e2e/refresh-triggers.spec.ts` | The collections page's `?update_local` / `?update_file=<path>` triggers, incl. the dialog for a path nothing covers or a bad shape |
 | `tests/e2e/refresh-error.spec.ts` | A refresh that reads fine but can't be saved: the recorded reason, untouched scripts, the rolled-back install, and the page's message + banner |
 | `tests/e2e/file-access-banner.spec.ts` | "File access is disabled." banner with the toggle probe stubbed off: where it appears, where it must not, and that a good Update clears it |
 | `tests/e2e/script-details.spec.ts` | E2E for which rows the details panel shows, and for the row-label tooltips |
 | `tests/e2e/script-preview.spec.ts` | E2E for the viewer's preview mode: Add install, Update, invalid-header refusal, a web page reported rather than followed, `@require` tabs |
 | `tests/unit/prelude-gates.test.mjs` | Drives the minified prelude in a `node:vm` DOM stub to pin the decision / @run-at join and when `document-start` skips asking |
 | `tests/unit/gather-scripts.test.mjs` | Unit tests for the skill's `gather-scripts.mjs`: each source type, docs and dependencies saved, header fields, URL mapping |
+| `tests/unit/release-skills.test.mjs` | Skills release script: every skill placed in a plugin, version rules, the copy, strict-YAML frontmatter, skill names |
 | `tests/unit/record-results-import.test.mjs` | Unit tests for `record-results.mjs import-results`: fields recorded, new tags, whole-file refusal |
 | `tests/unit/sample.test.mjs` | Placeholder Node `--test` unit test |
 | `tests/unit/refresh-targets.test.mjs` | Unit tests for targeted-refresh selection: local-only, path overlap, manifest dirs, container rows |
@@ -533,7 +536,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/zip-writer.test.mjs` | Unit tests for the zip writer, read back with an independent reader |
 | `tests/unit/import-backup.test.mjs` | Unit tests for the backup reader: each format, value decoding, dependency files, an SM export read back |
 | `tests/unit/import-plan.test.mjs` | Unit tests for the import planner: matching order, Here states, collection restores, the choices' actions, the request |
-| `tests/unit/version-probe.test.mjs` | Unit tests for probe target selection, the outdated verdict, hiding a repeated update URL, and the staleness gate |
+| `tests/unit/version-probe.test.mjs` | Unit tests for probe target selection, matching the stored result, and the staleness gate |
 | `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED chip + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
 | `tests/unit/auto-refresh.test.mjs` | Unit tests for when the daily refresh runs: the window, missed and late runs, no network |
@@ -562,7 +565,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/parse-sandbox-host.test.mjs` | Unit tests for `isParseVerdict` — only the three real statuses pass, so an odd reply can't read as `invalid` |
 | `tests/unit/parse-location.test.mjs` | Unit tests for probe selection and line mapping, driven by positions Chromium really reported |
 | `tests/unit/parse-check-node.test.mjs` | Unit tests for the Node parse checker: verdict, both probes' positions, and the two probe-selection routes |
-| `tests/unit/playwright-chromium.test.mjs` | The message for a missing Playwright Chromium build: the build wanted, those installed, the fix |
+| `tests/unit/playwright-chromium.test.mjs` | The messages for a missing Chromium build (the build wanted, those installed, the fix) and a failed launch |
 | `tests/unit/download-update.test.mjs` | Drives `download-scripts.mjs --update` and `list --stale`, `--gone` and `--not-gone` as subprocesses against a local stand-in for Greasy Fork |
 | `tests/unit/validate-corpus.test.mjs` | Drives the corpus validator as a subprocess over a hand-built offline dependency tree |
 | `tests/unit/diagnostic-location.test.mjs` | Unit tests for the diagnostic label + validator, especially what they do with a partial location |
@@ -658,8 +661,8 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/markup-response.test.mjs` | Unit tests for the markup guard: content-type families, leading-`<` body test, message wording |
 | `tests/unit/install-capture.test.mjs` | Unit tests for the `.user.js` capture helpers: URL predicate, forge page-view exclusion, install-page URL, one-shot bypass |
 | `tests/unit/structural-keys.test.mjs` | `listedCollectionRows`, and that only named modules scan for collection rows themselves |
-| `tests/unit/install-pause.test.mjs` | Unit tests for which installs and updates pause script injection or uninstall the extension |
-| `tests/unit/install-page.test.mjs` | Unit tests for which events open the install and update page, and waiting for a window |
+| `tests/unit/install-pause.test.mjs` | Unit tests for which installs and updates pause script injection, are blocked, or uninstall the extension |
+| `tests/unit/install-page.test.mjs` | Unit tests for which installs and updates open the welcome page, and waiting for a window |
 | `tests/unit/popup-imports.test.mjs` | Keeps the toolbar popup's module graph small: no script store or location scanner |
 | `tests/unit/popup-view.test.mjs` | Unit tests for the popup's view: grouping, one row per script identity and the copy shown, statuses since load, tooltips, banner wording |
 | `tests/unit/copy-preference.test.mjs` | Unit tests for the order between copies of a script, within a collection and anywhere |
@@ -742,7 +745,7 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/harness/manager-commands.spec.ts` | The `collection` and `script` verbs from the command line, with no run and in a run, text and `--json` |
 | `tests/harness/run-remote.spec.ts` | `sm-dev start` driven from other shells: `--detach`, `--run`, `--` lines, sent commands, logs, stuck tabs, `--json` |
 | `tests/harness/temp-extension.spec.ts` | Temp browser runs: the launched extension, `--values` and local files, run commands, managed scripts (E1) kept out |
-| `tests/harness/managers.spec.ts` | Managers in a browser: `manager install`/`enable`/`disable`, the warnings, and a run under another manager |
+| `tests/harness/managers.spec.ts` | Managers in a browser: `manager install` (and restarts), `enable`, `disable`, the warnings, and a run under another manager |
 | `tests/harness/violentmonkey.spec.ts` | sm-dev under the fetched Violentmonkey: the collection and script commands, and a run's scripts in it |
 | `tests/harness/tampermonkey.spec.ts` | sm-dev under the fetched Tampermonkey: the collection and script commands, a run's scripts, and their stack lines |
 | `tests/harness/install-in-sourcemonkey.spec.ts` | The install-in-SourceMonkey skill's commands: the page each opens, and what it installs or refreshes |
@@ -751,7 +754,7 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/vm-api/vm-api.spec.ts` | `test:vm-api`: whether the fetched Violentmonkey still answers each call sm-dev makes |
 | `tests/tm-api/tm-api.spec.ts` | `test:tm-api`: whether the fetched Tampermonkey still answers each call sm-dev makes |
 | `tests/all-managers/install-capture.spec.ts` | `test:all-managers`: the capture beside TM and VM, across ways of opening, server speeds and VM file modes |
-| `tests/harness/fixture.spec.ts` | The consumer fixture from `lib/`: a script against a served page, `gm` and `reports`, the up-front URL check, the explained miss |
+| `tests/harness/fixture.spec.ts` | The consumer fixture from `lib/`: its script APIs, isolation between tests, and errors for an unusable browser |
 
 ## Greasy Fork Corpus Tooling (`greasyfork-testing/`)
 
@@ -780,7 +783,7 @@ Standalone tooling, not a test suite — see `docs/testing.md`.
 
 ## Agent skills (`skills/`)
 
-For userscript repos to install, so their coding agents know how to write scripts, use `sm-dev` and the harness, install scripts, keep a repo of scripts organized, publish on Greasy Fork, and report where the tools got in the way.
+Released as plugins in the SourceMonkey-skills repo by `scripts/release-skills.mjs`, so coding agents know how to write scripts, use `sm-dev` and the harness, install scripts, keep a repo of scripts organized, publish on Greasy Fork, and report where the tools got in the way.
 
 | File | Description |
 |------|-------------|
