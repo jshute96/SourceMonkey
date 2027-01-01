@@ -5,5 +5,11 @@
       "Bash(pnpm run test:*)",
       "Bash(pnpm run test:e2e:*)"
     ]
+  },
+  "enabledPlugins": {
+    "sourcemonkey@sourcemonkey-skills": false,
+    "sourcemonkey-tampermonkey@sourcemonkey-skills": false,
+    "sourcemonkey-violentmonkey@sourcemonkey-skills": false,
+    "sourcemonkey-greasyfork@sourcemonkey-skills": false
   }
 }

@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
-test.describe('install and update page', () => {
+test.describe('welcome page', () => {
   const dirs: ScriptsDir[] = [];
   let page: Page;
   test.beforeEach(async ({ extensionContext }) => { page = await extensionContext.newPage(); });
@@ -61,9 +61,7 @@ test.describe('install and update page', () => {
     const second = await sm.addCollection(scriptsDir('C').path);
     await expect(page.locator('#script-count')).toHaveText('3 scripts in 2 collections.');
     await sm.setCollectionEnabled(first!.id, false);
-    // Loaded again, since the text doesn't change.
-    await page.reload();
-    await expect(page.locator('#script-count')).toHaveText('3 scripts in 2 collections.');
+    await expect(page.locator('#script-count')).toHaveText('3 scripts in 2 collections. 1 collection is off.');
     await sm.setCollectionEnabled(second!.id, false);
     await expect(page.locator('#script-count')).toHaveText('3 scripts in 2 collections. All collections are off.');
   });

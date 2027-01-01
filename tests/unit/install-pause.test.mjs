@@ -11,8 +11,9 @@ globalThis.chrome ??= {
   storage: { onChanged: { addListener() {} } },
 };
 const {
-  pauseReasonFor, shouldUninstall, uninstallOnInstall, PAUSE_UPDATES_FROM_BEFORE,
+  pauseReasonFor, uninstallOnInstall, PAUSE_UPDATES_FROM_BEFORE,
 } = await import('../../dist/extension/install-pause.js');
+const { forgetInstallForTests, isBotInstall, isInjectionBlocked, looksLikeBotInstall } = await import('../../dist/extension/install-block.js');
 
 const install = (installType, hasData = false) => pauseReasonFor({ reason: 'install', installType, hasData });
 const update = (installType, previousVersion) =>
@@ -55,33 +56,31 @@ test('unpacked copies and other events never pause', () => {
   assert.equal(pauseReasonFor({ reason: 'chrome_update', installType: 'admin', hasData: true }), null);
 });
 
-const FORCED = { reason: 'install', installType: 'admin', os: 'win', uiLanguage: 'ru' };
+const FORCED = { installType: 'admin', os: 'win', uiLanguage: 'ru' };
 
-test('a forced install that looks like a bot install uninstalls, on install and update', () => {
-  for (const reason of ['install', 'update']) {
-    for (const installType of ['admin', 'sideload']) {
-      for (const uiLanguage of ['ru', 'ru-RU']) {
-        assert.equal(shouldUninstall({ ...FORCED, reason, installType, uiLanguage }), true);
-      }
+test('a forced install on some platforms and languages looks like a bot install', () => {
+  for (const installType of ['admin', 'sideload']) {
+    for (const uiLanguage of ['ru', 'ru-RU']) {
+      assert.equal(looksLikeBotInstall({ ...FORCED, installType, uiLanguage }), true);
     }
   }
 });
 
-test('anything else does not uninstall', () => {
+test('anything else does not', () => {
   for (const other of [
-    { reason: 'chrome_update' },
     { installType: 'normal' }, { installType: 'development' }, { installType: 'other' }, { installType: undefined },
     { os: 'mac' }, { os: 'linux' },
     { uiLanguage: 'en-US' }, { uiLanguage: 'uk' }, { uiLanguage: 'run' }, { uiLanguage: '' },
   ]) {
-    assert.equal(shouldUninstall({ ...FORCED, ...other }), false, JSON.stringify(other));
+    assert.equal(looksLikeBotInstall({ ...FORCED, ...other }), false, JSON.stringify(other));
   }
 });
 
 // As Chrome would answer for such an install. Returns the uninstall calls.
 function stubChrome(t, { installType = 'sideload', uninstallSelf = async () => {} } = {}) {
   const before = globalThis.chrome;
-  t.after(() => { globalThis.chrome = before; });
+  forgetInstallForTests();
+  t.after(() => { globalThis.chrome = before; forgetInstallForTests(); });
   const calls = [];
   globalThis.chrome = {
     ...before,
@@ -94,6 +93,18 @@ function stubChrome(t, { installType = 'sideload', uninstallSelf = async () => {
   };
   return calls;
 }
+
+test('policy and sideloaded copies are blocked, on any platform and language', async (t) => {
+  for (const [installType, blocked] of [
+    ['admin', true], ['sideload', true], ['normal', false], ['development', false], ['other', false],
+  ]) {
+    stubChrome(t, { installType });
+    globalThis.chrome.runtime.getPlatformInfo = async () => ({ os: 'linux' });
+    globalThis.chrome.i18n.getUILanguage = () => 'en-US';
+    assert.equal(await isInjectionBlocked(), blocked, installType);
+    assert.equal(await isBotInstall(), false, installType);
+  }
+});
 
 test('uninstallOnInstall asks Chrome to uninstall, with no prompt', async (t) => {
   const calls = stubChrome(t);
@@ -123,4 +134,21 @@ test('uninstallOnInstall does nothing when Chrome cannot answer', async (t) => {
   globalThis.chrome.management.getSelf = fail;
   assert.equal(await uninstallOnInstall({ reason: 'install' }), false);
   assert.deepEqual(calls, []);
+});
+
+test('uninstallOnInstall ignores other events', async (t) => {
+  const calls = stubChrome(t);
+  assert.equal(await uninstallOnInstall({ reason: 'chrome_update' }), false);
+  assert.deepEqual(calls, []);
+});
+
+test('a failed check is asked again, and an answer is kept', async (t) => {
+  stubChrome(t);
+  const { getSelf } = globalThis.chrome.management;
+  globalThis.chrome.management.getSelf = async () => { throw new Error('no answer'); };
+  assert.equal(await isInjectionBlocked(), false);
+  globalThis.chrome.management.getSelf = getSelf;
+  assert.equal(await isInjectionBlocked(), true);
+  globalThis.chrome.management.getSelf = async () => ({ installType: 'normal' });
+  assert.equal(await isInjectionBlocked(), true);
 });

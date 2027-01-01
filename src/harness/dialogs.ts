@@ -514,7 +514,7 @@ export class DialogTracker {
 
   private constructor(
     private readonly page: Page,
-    private readonly say: (text: string, scriptId?: string) => void,
+    private readonly say: (text: string, scriptId?: string, matchText?: string) => void,
     private readonly visible: boolean,
     commandsComing: boolean,
     private readonly tabNumber: number,
@@ -617,13 +617,16 @@ export class DialogTracker {
 
   /**
    * `say`: where a dialog opening is told (a run logs it as an event).
+   * `matchText` is the text without the command that was running, for
+   * `wait log` to look in: that command is the `wait log` itself when the
+   * dialog opens during one, and it holds the text looked for.
    * `visible`: whether the browser is on screen, for a person to
    * answer. `commandsComing`: whether commands will be read.
    * `tab`: the tab's number, for its dialogs' ids.
    */
   static async attach(
     page: Page,
-    say: (text: string, scriptId?: string) => void,
+    say: (text: string, scriptId?: string, matchText?: string) => void,
     { visible, commandsComing = false, tab = 1 }: { visible: boolean; commandsComing?: boolean; tab?: number },
   ): Promise<DialogTracker> {
     const tracker = new DialogTracker(page, say, visible, commandsComing, tab);
@@ -801,13 +804,16 @@ export class DialogTracker {
       return;
     }
     const alone = allWaiting().length === 1;
-    const lines = dialogBlock(entry, { isDefault: alone, heading: '*DIALOG* ' });
-    if (this.visible) {
-      lines.push(ui``, entry.hidden
-        ? ui`  The browser doesn't show it, since sm-dev answers it. Use the commands above.`
-        : ui`  It can also be answered in the browser.`);
-    }
-    this.say(lines.join('\n'), entry.scriptId);
+    const block = (dialog: WaitingDialog): string => {
+      const lines = dialogBlock(dialog, { isDefault: alone, heading: '*DIALOG* ' });
+      if (this.visible) {
+        lines.push(ui``, dialog.hidden
+          ? ui`  The browser doesn't show it, since sm-dev answers it. Use the commands above.`
+          : ui`  It can also be answered in the browser.`);
+      }
+      return lines.join('\n');
+    };
+    this.say(block(entry), entry.scriptId, entry.openedDuring ? block({ ...entry, openedDuring: undefined }) : undefined);
   }
 
   private closed(): void {

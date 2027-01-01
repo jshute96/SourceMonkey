@@ -74,6 +74,14 @@ export interface CollectionDialogRequest {
   // "Create" gives no hint that the script lands too, which read as a
   // surprise when Create both created and installed.
   createPurpose?: CreatePurpose;
+  // Create: a link (`?add=`) asked for it, not the person on this page.
+  // The title says so, so a dialog they didn't open isn't a mystery.
+  fromLink?: boolean;
+  // Create: an empty location is expected (`?add=...&allow_empty`, from
+  // a tool setting up a new directory), so Create skips the "no scripts
+  // found" warning. Only for the prefilled location: once the person
+  // changes the location, the warning is back.
+  allowEmpty?: boolean;
 }
 
 // Why a create-mode dialog was opened, and so what its title and
@@ -81,7 +89,7 @@ export interface CollectionDialogRequest {
 export type CreatePurpose = 'collectionOnly' | 'install' | 'move';
 
 const CREATE_WORDING: Record<CreatePurpose, { title: string; ok: string }> = {
-  collectionOnly: { title: 'New collection', ok: 'Create' },
+  collectionOnly: { title: 'Create collection', ok: 'Create' },
   install: { title: 'Create new collection and install script', ok: 'Create and install' },
   move: { title: 'Create new collection and move script', ok: 'Create and move' },
 };
@@ -347,6 +355,9 @@ interface FormVerdict {
   // The single script typed as a location, if that's what happened —
   // the error slot then offers to install it instead.
   scriptLocation: string;
+  // The collection already at the typed location, when creating one
+  // only: the error slot then offers to open it.
+  existing: StoredCollection | null;
 }
 
 async function runDialog(
@@ -404,7 +415,8 @@ async function runDialog(
 
   // ---- fill ----
   const wording = CREATE_WORDING[request.createPurpose ?? 'collectionOnly'];
-  ui.title.textContent = editing ? 'Edit collection' : wording.title;
+  ui.title.textContent = editing ? 'Edit collection'
+    : request.fromLink ? `${wording.title} (requested from link)` : wording.title;
   ui.ok.textContent = editing ? 'Save' : wording.ok;
   ui.location.value = editing ? locationFieldValue(editing.path) : request.prefill?.location ?? '';
   ui.location.disabled = !!editing;
@@ -504,7 +516,7 @@ async function runDialog(
 
   // Runs on every keystroke; Create/Save is disabled while it says so.
   const evaluate = (): FormVerdict => {
-    const blank = { hint: '', message: '', field: null, ready: true, scriptLocation: '' } as const;
+    const blank = { hint: '', message: '', field: null, ready: true, scriptLocation: '', existing: null } as const;
     if (editing) {
       // Type and location are fixed, so only the name can be wrong.
       // A blank name means "use the inferred one" — but a scripts
@@ -559,8 +571,12 @@ async function runDialog(
     // scheme half and can differ on the other, because this one knows
     // what was actually read where that one only has a filename.
     const bubble = `${inferCollectionType(loc)}-${verdict.kind === 'manifest' ? 'manifest' : 'dir'}`;
-    if (others.some((c) => canonicalCollectionInput(c.path) === canonicalLoc())) {
-      return { ...blank, bubble, message: COLLECTION_ALREADY_REGISTERED, field: 'location', ready: false };
+    const existing = others.find((c) => canonicalCollectionInput(c.path) === canonicalLoc());
+    if (existing) {
+      // Open is offered only for a plain create: an install or a move
+      // would take the outcome as the collection to put the script in.
+      const openable = !editing && (request.createPurpose ?? 'collectionOnly') === 'collectionOnly';
+      return { ...blank, bubble, message: COLLECTION_ALREADY_REGISTERED, field: 'location', ready: false, existing: openable ? existing : null };
     }
     // Name problems are reported only once the location is sound: the
     // location is the field being filled in, and marking Name while the
@@ -595,13 +611,19 @@ async function runDialog(
     ui.location.classList.toggle('invalid', state.field === 'location');
     ui.name.classList.toggle('invalid', state.field === 'name');
     setError(state.message);
-    ui.errorAction.hidden = !state.scriptLocation;
-    ui.errorAction.onclick = state.scriptLocation
-      // A new tab: the dialog's caller (usually the collections page)
-      // stays where it was, so backing out of the install lands the
-      // user where they started.
-      ? () => { void openExtensionTab(chrome.runtime.getURL(previewUrl(state.scriptLocation))); }
-      : null;
+    ui.errorAction.hidden = !state.scriptLocation && !state.existing;
+    ui.errorAction.textContent = state.existing ? 'Open' : 'Install script';
+    const existing = state.existing;
+    ui.errorAction.onclick = existing
+      // Closes the dialog as if the collection had just been made, so
+      // the caller repaints and jumps to it.
+      ? () => finish({ collection: existing, created: false, localFilesChanged: false })
+      : state.scriptLocation
+        // A new tab: the dialog's caller (usually the collections page)
+        // stays where it was, so backing out of the install lands the
+        // user where they started.
+        ? () => { void openExtensionTab(chrome.runtime.getURL(previewUrl(state.scriptLocation))); }
+        : null;
     ui.ok.disabled = !state.ready;
   };
 
@@ -704,7 +726,8 @@ async function runDialog(
       // whose only content is a scan error. Empty is allowed, but said
       // once first.
       const probe = await busy(() => probeCollectionLocation(loc));
-      if (probe.scriptCount === 0 && !warnedEmpty) {
+      const emptyExpected = !!request.allowEmpty && loc === request.prefill?.location?.trim();
+      if (probe.scriptCount === 0 && !warnedEmpty && !emptyExpected) {
         warnedEmpty = true;
         setError(EMPTY_LOCATION_WARNING, true);
         return;

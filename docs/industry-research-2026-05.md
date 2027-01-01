@@ -1,11 +1,14 @@
-# Industry Research
+# Industry Research, May 2026
+
+> **Newer research:** [industry-research-2027-01.md](industry-research-2027-01.md)
+> covers what changed by January 2027, and lists corrections to this doc.
 
 Survey of existing tools in the userscript / browser-automation space,
 with an eye toward where SourceMonkey fits and what "AI-assisted
 userscript authoring" looks like in the wild.
 
-This doc is a living list. Add entries as we find them; trim or
-correct claims as we verify them.
+This survey describes the tools as of May 2026, with Violentmonkey updated
+in August 2026.
 
 ## Well-known userscript managers
 

@@ -59,6 +59,9 @@ shows the line, once, under its first source's prefix:
 
 - `wait log` also takes its text without `--find`:
   `wait log saved` and `wait log --find saved` are the same.
+- `wait log` ignores the command in a dialog's `Opened:` field. For a
+  dialog that opens during a `wait log`, that command is the `wait log`
+  command, so its own search text would match.
 - `--tail` and `--since` combine: the last N lines after a position.
 - Durations are written as `wait <time>` takes them: `500ms`, `30s`,
   `5m`, `1h`.

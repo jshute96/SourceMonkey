@@ -53,6 +53,10 @@ export const RELOAD_NO_SCRIPTS_LABEL = 'Reload page with no userscripts';
 export const TURN_OFF_ALL_TITLE = 'Turn off script injection';
 export const TURN_ON_ALL_TITLE = 'Turn script injection back on';
 export const SCRIPTS_OFF_HEADING = 'Script injection is off.';
+// Shown in a copy that may not run scripts (install-block.ts).
+export const SCRIPTS_BLOCKED_HEADING = 'Script injection is blocked.';
+export const SCRIPTS_BLOCKED_DETAIL = 'SourceMonkey can\'t run scripts when a policy or another program installed it.\n'
+  + 'To run scripts, install SourceMonkey from the Chrome Web Store.';
 export const POPUP_NO_SCRIPTS = 'No scripts match this page.';
 export const POPUP_NOT_INJECTABLE = 'SourceMonkey can\'t run scripts on this page.';
 // The group for scripts removed since the page loaded that still run in
@@ -115,6 +119,8 @@ export interface PopupViewInput {
   injectable: boolean;
   // The global switch is off (scripts-switch.ts).
   scriptsOff?: boolean;
+  // This copy may not run scripts, so the switch can't turn them on.
+  scriptsBlocked?: boolean;
   state: TabMatchState | null;
   // `computeBadge(state).rows`, or [] without a state.
   badgeRows: readonly BadgeRow[];
@@ -185,6 +191,8 @@ export interface PopupView {
   userScriptsDisabled?: boolean;
   // As in the input: the global switch is off.
   scriptsOff?: boolean;
+  // As in the input.
+  scriptsBlocked?: boolean;
   // The tab can't message SourceMonkey (src/extension/tab-messaging.ts):
   // a page-level error, in place of the reload banner.
   noMessaging?: boolean;
@@ -400,6 +408,7 @@ export function buildPopupView(input: PopupViewInput): PopupView {
     url: input.url,
     ...(input.userScriptsDisabled ? { userScriptsDisabled: true } : {}),
     ...(input.scriptsOff ? { scriptsOff: true } : {}),
+    ...(input.scriptsBlocked ? { scriptsBlocked: true } : {}),
     ...(input.injectable && state?.noMessaging ? { noMessaging: true } : {}),
     injectable: input.injectable,
     smDev,

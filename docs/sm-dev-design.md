@@ -836,7 +836,9 @@ Commands from stdin (`--stdin`, or piped with no command) go through a
   a timeout, an `eval` that threw). `runConsoleCommand` returns false
   for those, as `runPageCommand` does. An `ERROR:` line (a typing
   mistake) stops it too.
-  - Except a `match` or `validate` miss (1), which is an answer.
+  - Except a `validate` that found an invalid script (1), which is
+    its answer. `match` exits 0 for any answer, matched or not, so a
+    miss doesn't stop it either; an invalid script there does.
 
 ### File arguments (`checks.ts`, `path-args.ts`)
 
@@ -2503,6 +2505,8 @@ where each comes from.
   position kept by `commandRunner`, and not moved by a command that
   only looks or waits), or from `--since`.
 - Each line is matched in the form the stream would print it, whole.
+  - The command in a dialog's `Opened:` field is left out
+    ([sm-dev-logs.md](sm-dev-logs.md)).
 - Only the log sources go in the log: sm-dev's own replies and notices
   never do.
 

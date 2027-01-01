@@ -385,6 +385,9 @@ Import.
     copy elsewhere, or a ticked copy in its own collection, and the
     results list it with the new ones left off.
   - Values are replaced whole.
+- **Afterwards** the worker checks the imported scripts for newer
+  versions, without the dialog waiting ([updates.md](updates.md#checking-without-loading)).
+  An old backup's script then shows `UPDATE AVAILABLE`.
 - What failed is reported per script; the rest still apply.
 
 ## Testing

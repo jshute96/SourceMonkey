@@ -1714,9 +1714,9 @@ async function matchCommand(ctx: ConsoleContext, words: string[], cwd: string, w
       ...matchJson(prepared, pages),
     }));
     ctx.out(jsonResult('match', { results } satisfies J.MatchData));
-    return results.every((r) => r.valid && r.pages.every((p) => p.matches)) ? 0 : 1;
+    return results.every((r) => r.valid) ? 0 : 1;
   }
-  let misses = 0;
+  let valid = true;
   for (const [i, { label, prepared }] of scripts.entries()) {
     // Headed only when there are several, as on the command line.
     if (scripts.length > 1) {
@@ -1724,10 +1724,10 @@ async function matchCommand(ctx: ConsoleContext, words: string[], cwd: string, w
       ctx.out(label);
     }
     const report = matchLines(prepared, pages, scripts.length > 1 ? undefined : label);
-    misses += report.misses;
+    valid &&= report.valid;
     for (const line of report.lines) ctx.out(line);
   }
-  return misses === 0 ? 0 : 1;
+  return valid ? 0 : 1;
 }
 
 /**

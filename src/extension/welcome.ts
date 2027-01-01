@@ -1,13 +1,14 @@
-// The page about a new install or an update (src/welcome.html).
-// welcome-form.ts picks which of the two it shows.
+// The welcome page (src/welcome.html), shown after SourceMonkey itself is
+// installed or updated. welcome-form.ts picks which of the two it's about.
 
 import { isCollectionEnabled } from './copy-rivals.js';
+import { isInjectionBlocked } from './install-block.js';
 import { openNamedTab, namedPageUrl, wireOpenButton } from './page-links.js';
 import { SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE } from './popup-view.js';
 import { describeError, getCollections } from './script-store.js';
 import { readScriptsOn, SCRIPTS_ON_KEY } from './scripts-switch.js';
 import { touchesStructuralRows } from './structural-keys.js';
-import { onReturnToPage, probeUserScriptsApi, renderUserScriptsBanner } from './user-scripts-access.js';
+import { onReturnToPage, probeUserScriptsApi, renderBlockedBanner, renderUserScriptsBanner } from './user-scripts-access.js';
 import { setScriptsOn, syncAfterUserScriptsAllowed } from './worker-client.js';
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
@@ -20,6 +21,12 @@ const switchText = byId('scripts-state-text');
 let scriptsOn = true;
 
 async function paintSwitch(): Promise<void> {
+  if (await isInjectionBlocked()) {
+    // Drawn once, in place of the switch.
+    if (byId('scripts-state').querySelector('.banner')) return;
+    byId('scripts-state').replaceChildren(renderBlockedBanner());
+    return;
+  }
   try {
     scriptsOn = await readScriptsOn();
   } catch (err) {
@@ -56,13 +63,16 @@ async function paintCount(): Promise<void> {
   try {
     const collections = await getCollections();
     scriptCount = collections.reduce((sum, c) => sum + c.scriptIds.length, 0);
-    text.textContent = scriptCount === 0
+    let line = scriptCount === 0
       ? 'No scripts are installed.'
       : `${count(scriptCount, 'script')} in ${count(collections.length, 'collection')}.`;
-    // The switch above doesn't turn these on.
-    if (scriptCount > 0 && !collections.some(isCollectionEnabled)) {
-      text.textContent += collections.length === 1 ? ' The collection is off.' : ' All collections are off.';
+    // The switch above doesn't turn these on. In a blocked copy, nothing does.
+    const off = collections.filter((c) => !isCollectionEnabled(c)).length;
+    if (scriptCount > 0 && off > 0 && !await isInjectionBlocked()) {
+      line += off < collections.length ? ` ${count(off, 'collection')} ${off === 1 ? 'is' : 'are'} off.`
+        : off === 1 ? ' The collection is off.' : ' All collections are off.';
     }
+    text.textContent = line;
   } catch (err) {
     console.info('[SourceMonkey] could not read the collections:', describeError(err));
     text.textContent = 'Could not read the installed scripts.';
@@ -81,6 +91,8 @@ wireOpenButton(byId('open-collections'), namedPageUrl('collections'), () => open
 let userScriptsUsable: boolean | null = null;
 
 async function checkUserScripts(): Promise<void> {
+  // The switch's place has the notice that matters.
+  if (await isInjectionBlocked()) return;
   const state = await probeUserScriptsApi();
   const wasUsable = userScriptsUsable;
   userScriptsUsable = state.usable;

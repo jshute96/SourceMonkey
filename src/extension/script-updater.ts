@@ -59,18 +59,22 @@ import {
   type StoredCollection,
 } from './script-store.js';
 import {
-  outdatedProbe,
+  probeFailureText,
+  probeIsFresh,
   probeLabel,
-  probeTargets,
-  probesAreFresh,
+  probeSourceText,
+  probeTarget,
+  storedProbe,
   type ProbePolicy,
   type VersionProbe,
 } from '../version-probe.js';
-import { isContainerCollection, isSmDevCollection } from './directories.js';
-import { probeVersions } from './version-probe-fetch.js';
+import { isHttpUrl } from '../file-locations.js';
+import { versionRelation } from '../version-compare.js';
+import { isSmDevCollection } from './directories.js';
+import { runProbe } from './version-probe-fetch.js';
 import { mapWithConcurrency, PROBE_SCRIPTS_CONCURRENCY } from './concurrency.js';
 import { describeRefreshError, readRefreshErrors } from './refresh-error.js';
-import { formatBytes, pendingGoneMessage, pendingUpdateHint, scriptOutdatedProbe, scriptVersion } from '../script-display.js';
+import { formatBytes, pendingGoneMessage, pendingUpdateHint, scriptOutdatedProbe, scriptProbe, scriptVersion } from '../script-display.js';
 import { dlog } from '../debug-log.js';
 import { startPhaseTimer, resetPhaseTotals, reportPhaseTotals } from '../phase-timing.js';
 import { githubTokenLogSuffix } from '../github-auth.js';
@@ -515,7 +519,7 @@ async function runCollectionCheck(
 // fresh — and only the count separates them.
 function probedCount(scripts: readonly StoredScript[]): number {
   return scripts.filter(
-    (s) => s.status === 'ok' && probeTargets(s.header, s.fileUrl).length > 0,
+    (s) => s.status === 'ok' && probeTarget(s.header, s.fileUrl) !== null,
   ).length;
 }
 
@@ -665,21 +669,44 @@ async function runVersionProbes(
     }));
 }
 
-// After a single-script install: check for a newer version at once, so
-// an install of an already-outdated copy says so without waiting for an
-// Update. Not awaited by the install, like the per-script refresh's:
-// the result lands on the row, and the pages repaint from it. A whole
-// collection added at once isn't probed here; its first Update does.
-export function probeInstalledScript(result: AddCollectionResult): void {
-  const id = result?.kind === 'existingContainer' ? result.scriptId
-    : result && isContainerCollection(result.collection.path) ? result.collection.scriptIds[0]
-      : undefined;
-  if (!id) return;
-  void (async () => {
-    const script = await getScriptMeta(id);
-    if (script) await runVersionProbes([script], 'force');
-  })().catch(() => {
-    // An annotation, as in `runVersionProbes`: the install stands.
+// The scripts an add or install brought in, to check for newer versions.
+export function addedScriptIds(result: AddCollectionResult): string[] {
+  if (!result) return [];
+  return result.kind === 'existingContainer' ? [result.scriptId] : result.collection.scriptIds;
+}
+
+// Check the download URLs of scripts just loaded, so one that is already
+// outdated says so without waiting for an Update. The results land on
+// the rows, and the pages repaint from them.
+export async function checkNewScripts(ids: readonly string[]): Promise<void> {
+  await mapWithConcurrency(ids, PROBE_SCRIPTS_CONCURRENCY, async (id) => {
+    // Read when its turn comes: it may have been removed or updated since.
+    const row = await getScriptMeta(id);
+    if (row) await runVersionProbes([row], 'force');
+  });
+}
+
+// Look for newer versions of scripts without loading any: at each
+// script's own http(s) location (UPDATE AVAILABLE) and at its download
+// URL (OUTDATED). For the daily run where automatic updates are off, and
+// for imported scripts, whose text came from the backup.
+//
+// Not through `updateScript`'s gate: a page load's check would join this
+// one, and get a row nothing was loaded into.
+export async function checkForNewVersions(ids: readonly string[], probe: ProbePolicy): Promise<void> {
+  await mapWithConcurrency(ids, PROBE_SCRIPTS_CONCURRENCY, async (id) => {
+    try {
+      let row: ScriptMeta | null | undefined = await getScriptMeta(id);
+      if (row?.fileUrl && isHttpUrl(row.fileUrl)) {
+        const next = await refreshScript(id, { checkOnly: true });
+        if (next) emitScriptOutcomeLog(id, row, next, 'scheduled', 'skipped');
+        row = next;
+      }
+      if (row) await runVersionProbes([row], probe);
+    } catch (err) {
+      // The script stands as it is, and the others are still checked.
+      console.info(`[SourceMonkey] could not check ${getScriptLogLabel(id)} for a newer version: ${describe(err)}`);
+    }
   });
 }
 
@@ -694,27 +721,37 @@ async function probeOneScript(
   // annotation back without a refetch.
   if (script.status !== 'ok') return;
   const loadedVersion = scriptVersion(script);
-  const targets = probeTargets(script.header, script.fileUrl);
-  if (targets.length === 0) {
+  const target = probeTarget(script.header, script.fileUrl);
+  // What the last check found, whether or not the script still names
+  // that URL. A row with no `kind` predates checking one URL per script:
+  // it may be for a URL that isn't checked any more, which is no news
+  // about the script.
+  const prior = script.versionProbes?.[0];
+  const before = prior?.kind && versionRelation(loadedVersion, prior.version) === 'newer' ? prior : null;
+  if (!target) {
     // The script no longer names an upstream we don't already fetch
     // from (or never did). Clear any annotation left from when it did,
-    // so a removed `@updateURL` doesn't strand an OUTDATED chip.
+    // so a removed `@downloadURL` doesn't strand a row.
     if (script.versionProbes) {
-      const wasOutdated = outdatedProbe(loadedVersion, script.versionProbes);
       await setVersionProbes(script.id, []);
-      if (wasOutdated) logNoLongerOutdated(script.id, probeGoneReason(wasOutdated, undefined, loadedVersion));
+      if (before) logNoLongerOutdated(script.id, probeGoneReason(before, undefined, loadedVersion));
     }
     return;
   }
   const now = nowMsImpl();
-  // Everything but an explicit Update click respects the interval —
-  // including the reload fast-path, which runs in `manual` mode on
+  // Everything but an Update click, and the check after an add or
+  // import, respects the interval, including the reload fast-path, which runs in `manual` mode on
   // every tab reload.
-  if (policy === 'if-stale' && probesAreFresh(script.versionProbes, targets, now)) return;
+  if (policy === 'if-stale' && probeIsFresh(script.versionProbes, target, now)) return;
 
-  const before = outdatedProbe(loadedVersion, script.versionProbes);
-  const probes = await probeVersions(targets, now, script.versionProbes);
-  await setVersionProbes(script.id, probes);
+  const probe = await runProbe(target, now, storedProbe(script.versionProbes, target));
+  // Removed during the check: a Log entry would be left with no script.
+  if (!(await setVersionProbes(script.id, [probe]))) return;
+  // Once per failure, not per check. Plain `info`: the script itself is
+  // fine, so this doesn't change its badge.
+  if (probe.error && (prior?.url !== probe.url || prior.error !== probe.error || prior.checkError !== probe.checkError)) {
+    logScriptEvent(script.id, { level: 'info', source: 'version-probe', message: probeFailureText(probe) });
+  }
 
   // Report the transition, not the state: an upstream that has been
   // ahead of us for a month shouldn't add a Log entry every interval.
@@ -727,11 +764,11 @@ async function probeOneScript(
   // not outdated here. That transition is reported by
   // `emitScriptOutcomeLog`, which has the prior row; this one only sees
   // the upstream side moving (a version rolled back).
-  const after = outdatedProbe(loadedVersion, probes);
+  const after = versionRelation(loadedVersion, probe.version) === 'newer' ? probe : null;
   if (!after) {
     if (before) {
-      const latest = probes.find((p) => p.url === before.url);
-      logNoLongerOutdated(script.id, probeGoneReason(before, latest, loadedVersion));
+      logNoLongerOutdated(script.id,
+        probeGoneReason(before, probe.url === before.url ? probe : undefined, loadedVersion));
     }
     return;
   }
@@ -756,7 +793,7 @@ function outdatedLogEntry(
     level: 'info',
     message:
       `Newer version ${probe.version} (current is ${loadedVersion}) ` +
-      `available at ${probeLabel(probe.kinds)}: ${probe.url}`,
+      `available at ${probeLabel(probe.kind)}: ${probeSourceText(probe)}`,
   };
 }
 
@@ -778,12 +815,12 @@ function probeGoneReason(
   latest: VersionProbe | undefined,
   loadedVersion: string | undefined,
 ): string {
-  const label = probeLabel(before.kinds);
+  const label = probeLabel(before.kind);
   const current = `(current is ${loadedVersion})`;
   return latest
-    ? `The ${label} now has version ${latest.version} ${current} instead of ${before.version}: ${before.url}`
+    ? `The ${label} now has version ${latest.version} ${current} instead of ${before.version}: ${probeSourceText(latest)}`
     : `The script's header or location changed, so the ${label} that had version ${before.version} `
-      + `${current} is no longer checked: ${before.url}`;
+      + `${current} is no longer checked: ${probeSourceText(before)}`;
 }
 
 // ---------- Change history ----------
@@ -942,8 +979,9 @@ function dependenciesOnlyChange(prior: ScriptMeta | undefined, next: ScriptMeta)
 // - `files`: resolved `@require` / `@resource` files again after a
 //   settings change, reading no script. It reports what changed, and
 //   never that it checked for updates.
-// - `skipped`: automatic updates are off, so only a new copy found
-//   at the script's URL gets an entry.
+// - `skipped`: nothing was loaded (automatic updates are off, or the
+//   check after an import), so only a new copy found at the script's URL
+//   gets an entry.
 export function emitScriptOutcomeLog(
   scriptId: string,
   prior: ScriptMeta | undefined,
@@ -1028,7 +1066,9 @@ export function emitScriptOutcomeLog(
     // ahead of us. The probes ride along unchanged on the refreshed row
     // (see `preserveConcurrentEdits` in script-store.ts), so the comparison is
     // between the old and new header against the same stored answer.
-    if (prior && scriptOutdatedProbe(prior) && !scriptOutdatedProbe(next)) {
+    // A URL the new header no longer names is the probe's to report.
+    const wasBehind = prior && scriptOutdatedProbe(prior);
+    if (wasBehind && versionRelation(scriptVersion(next), wasBehind.version) !== 'newer') {
       logNoLongerOutdated(scriptId,
         `The script changed from version ${scriptVersion(prior)} to ${scriptVersion(next) ?? 'one without a version number'}`);
     }
@@ -1179,7 +1219,8 @@ const BOOT_REPLAY_SENTINEL_KEY = 'sm:startup-logs-replayed-at';
 //   - **Outdated** — a row whose persisted `versionProbes` put an
 //     upstream ahead of it. The probe only logs the *transition*, and a
 //     re-probe after the restart finds the same answer, so this is the
-//     only line the OUTDATED chip would ever get.
+//     only line the OUTDATED chip would ever get. A check that is still
+//     failing is restated too, for the same reason.
 //   - **Parse-time diagnostics** — `script.startupLogs`.
 //
 // The sentinel makes it idempotent: SW restarts within the same Chrome
@@ -1203,7 +1244,7 @@ export async function replayScriptLogsAtBoot(): Promise<void> {
   const scripts = await getAllScriptMetas();
   await Promise.all(scripts.map(async (script) => {
     await ensureLoadStateInLogTab(script);
-    await ensureOutdatedInLogTab(script);
+    await ensureVersionCheckInLogTab(script);
     await ensurePendingInLogTab(script);
     await ensureStartupLogsInLogTab(script);
   }));
@@ -1228,7 +1269,8 @@ async function ensureLoadStateInLogTab(script: ScriptMeta): Promise<void> {
   await appendScriptLog(script.id, { ...entry, source: 'extension-startup' });
 }
 
-// Restate OUTDATED for a row whose stored probe is still ahead of it.
+// Restate OUTDATED for a row whose stored probe is still ahead of it, and
+// a version check that is still failing.
 // Same source and reasoning as `ensureLoadStateInLogTab`; same wording
 // as the probe's own transition row.
 //
@@ -1236,8 +1278,12 @@ async function ensureLoadStateInLogTab(script: ScriptMeta): Promise<void> {
 // row keeps its stale probes but isn't running, so "(current is <v>)"
 // would be false and the line would land after — and appear to
 // override — the load-state line the row actually deserves.
-async function ensureOutdatedInLogTab(script: ScriptMeta): Promise<void> {
+async function ensureVersionCheckInLogTab(script: ScriptMeta): Promise<void> {
   if (script.status !== 'ok') return;
+  const failed = scriptProbe(script);
+  if (failed?.error) {
+    await appendScriptLog(script.id, { level: 'info', source: 'extension-startup', message: probeFailureText(failed) });
+  }
   const probe = scriptOutdatedProbe(script);
   if (!probe) return;
   const loadedVersion = scriptVersion(script);

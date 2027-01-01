@@ -30,7 +30,7 @@ import { MAX_TIMER_SECONDS, TIMEOUT_NEEDS_SECONDS, timeoutSecondsMs } from './co
 import { MISTAKE_PREFIX, quoted, WAIT_FAILED } from './output-style.js';
 import { countOf, pickFrame, refFrameProblem } from './page-commands.js';
 import { explainMatch, preparedScriptName } from './prepare.js';
-import { ALL_LOG_SOURCES, foundAt, inSources, linesLost, parseLogSources, parsePosition, searchedUpTo, streamText, textMatcher, type LogRecord } from './run-logs.js';
+import { ALL_LOG_SOURCES, foundAt, inSources, linesLost, matchedText, parseLogSources, parsePosition, searchedUpTo, streamText, textMatcher, type LogRecord } from './run-logs.js';
 import { refProblem } from './snapshot.js';
 import { currentTab, dialogWaitingMessage, NO_TABS, pickTab, tabName } from './tab-refs.js';
 import * as S from './output-style.js';
@@ -505,6 +505,8 @@ export async function waitFor(ctx: ConsoleContext, parsed: ParsedArgs): Promise<
     if (word === 'all' && (more[0] === 'selector' || more[0] === 'selector-gone')) {
       return mistake(`The wait ${more[0]} command looks in one tab. Name it with ${quoted('--tab T2')}, or leave it out for the current one.`);
     }
+    const unitless = word === 'all' && more.length === 1 ? delayWithoutUnit(more[0]) : null;
+    if (unitless) return mistake(unitless);
     const valid = word === 'all' || parseDelay(word) !== null;
     return mistake(`The ${quoted('wait')} command takes a tab, ${quoted('all')}, ${quoted('selector')}, ${quoted('selector-gone')}, ${quoted('log')}, or a delay such as ${quoted('500ms')} or ${quoted('2s')}, not ${quoted(valid ? more.join(' ') : word)}`);
   }
@@ -535,6 +537,8 @@ export async function waitFor(ctx: ConsoleContext, parsed: ParsedArgs): Promise<
     return waitForSelector(ctx, tabs[0], selector, kind === 'selector', timeoutMs, frame);
   }
   if (word === undefined || word === 'all') return waitToSettle(ctx, tabs, timeoutMs);
+  const unitless = delayWithoutUnit(word);
+  if (unitless) return mistake(unitless);
   return mistake(`The ${quoted('wait')} command takes a tab, ${quoted('all')}, ${quoted('selector')}, ${quoted('selector-gone')}, ${quoted('log')}, or a delay such as ${quoted('500ms')} or ${quoted('2s')}, not ${quoted(word)}`);
 }
 
@@ -609,7 +613,8 @@ async function waitForSelector(
 // `wait log`: a log line (see run-logs.ts) of the sources asked for (by
 // default all of them), with the text or matching the /regex/, logged
 // since the previous command began (or since `--since`) or from now on.
-// Matched in the form the stream prints it, whole.
+// Matched in the form the stream prints it, whole, but for the command
+// a dialog opened during (`matchedText`).
 async function waitForLog(ctx: ConsoleContext, parsed: ParsedArgs, timeoutMs: number): Promise<boolean> {
   const mistake = (text: string): false => {
     ctx.out(`${MISTAKE_PREFIX}${text}`);
@@ -637,7 +642,7 @@ async function waitForLog(ctx: ConsoleContext, parsed: ParsedArgs, timeoutMs: nu
   // by default, or with `--tab all`.
   const named = parsed.tab !== undefined && parsed.tab.toLowerCase() !== 'all' ? pickTab(ctx, parsed.tab) : undefined;
   if (named === null) return false;
-  const fits = (record: LogRecord): boolean => (!named || record.tab === named.n) && inSources(record, sources) && matcher.matches(streamText(record, true));
+  const fits = (record: LogRecord): boolean => (!named || record.tab === named.n) && inSources(record, sources) && matcher.matches(matchedText(record));
   const found = (record: LogRecord): true => {
     ctx.out(`${LOG_MATCHED}${streamText(record, true)}`);
     ctx.out(foundAt(record.id));
@@ -679,6 +684,13 @@ export function parseDelay(text: string): number | null {
   const m = /^(\d+(?:\.\d+)?)(ms|s)$/.exec(text);
   if (!m) return null;
   return Math.round(Number(m[1]) * (m[2] === 's' ? 1000 : 1));
+}
+
+// The mistake in a delay given as a bare number (`wait 8000`), or null
+// for anything else. Refused rather than read as milliseconds, since
+// `wait 5` more likely means seconds.
+function delayWithoutUnit(text: string): string | null {
+  return /^\d+(?:\.\d+)?$/.test(text) ? `The delay ${quoted(text)} needs a unit: ${quoted(`${text}ms`)} or ${quoted(`${text}s`)}` : null;
 }
 
 /** A duration as the messages say it: `5s`, `0.3s`. */

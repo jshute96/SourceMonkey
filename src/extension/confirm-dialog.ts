@@ -13,6 +13,8 @@ export interface ConfirmRequest {
   details?: { label: string; value: string }[];
   // A sentence under the title, in place of `details`.
   message?: string;
+  // Elements of the caller's own under the title, after any of the above.
+  content?: HTMLElement[];
   confirmLabel: string;
 }
 
@@ -52,8 +54,9 @@ function buildDialog(): DialogElements {
   return { dialog, title, body, cancel, ok };
 }
 
-export async function messageDialog(message: string): Promise<void> {
-  await showDialog({ title: message, confirmLabel: 'OK' }, true);
+// `more` adds the rows, sentence or elements under the title, as for a confirm.
+export async function messageDialog(message: string, more: Pick<ConfirmRequest, 'details' | 'message' | 'content'> = {}): Promise<void> {
+  await showDialog({ title: message, ...more, confirmLabel: 'OK' }, true);
 }
 
 export function confirmDialog(request: ConfirmRequest): Promise<boolean> {
@@ -83,6 +86,10 @@ function showDialog(request: ConfirmRequest, messageOnly: boolean): Promise<bool
     p.style.gridColumn = '1 / -1';
     p.textContent = request.message;
     ui.body.append(p);
+  }
+  for (const node of request.content ?? []) {
+    node.style.gridColumn = '1 / -1';
+    ui.body.append(node);
   }
   // Not `hidden`: the shell's `display: grid` would override it.
   ui.body.style.display = ui.body.hasChildNodes() ? '' : 'none';

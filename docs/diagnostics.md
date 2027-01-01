@@ -306,13 +306,9 @@ Two consequences worth stating outright:
   store's string. It used to keep parallel sentences for the two
   metadata-block failures, which meant one problem had two texts and
   only one of them ever improved.
-- **The version-probe rows are the deliberate exception.**
-  `version-probe-fetch.ts` keeps its own terse set (`could not fetch`,
-  `no @version`, `no metadata block`) because they render as a value in
-  a definition-list cell, where a full message doesn't fit. Lowercase
-  for the same reason: they sit in a table cell beside `same` and
-  `unknown`, as values rather than sentences. Listed in TODO.md so the
-  exception stays a decision rather than a leftover.
+- **The version-probe rows add only a prefix.** `version-probe-fetch.ts`
+  puts `Unable to fetch: ` or `Invalid script: ` before the message the
+  same failure gets elsewhere.
 
 ### Beyond diagnostics
 
@@ -364,9 +360,8 @@ One capitalization convention, with carve-outs:
   take one grammatically it wants rewriting rather than exempting.
 - **Some surfaces stay lowercase for reasons of their own**, each
   documented where it lives: the service-worker console lines
-  ([logging.md](logging.md#message-catalog)), the version-probe table
-  values above, and the errors GM APIs hand back to script code. None
-  of them is a message a user reads in our UI.
+  ([logging.md](logging.md#message-catalog)), and the errors GM APIs
+  hand back to script code. Neither is a message a user reads in our UI.
 - **Static page copy is not a message.** Headings and empty-state prose
   (`No collections yet. Add one above.`, `File access is disabled.`) are
   layout text, not a report of an outcome, and punctuate as ordinary

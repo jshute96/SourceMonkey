@@ -246,9 +246,17 @@ adds nothing the page or its scripts can see:
   in the real extension, as an `sm-dev` run does:
   - a browser per worker from `extension-launch.ts`, unless the repo
     overrides `browser` / `context` / `page` (that browser then needs
-    SourceMonkey loaded);
+    SourceMonkey loaded, which the repo can check with
+    `hasSourceMonkey`);
   - per test, an `ExtensionLink` claiming the page and an
     `ExtensionHost` filled from the extension's events;
+  - in the harness's own browser, a CDP connection per test, which
+    isolates what the test sets on its context: routes, init scripts,
+    exposed functions, listeners, a fake clock. Connecting takes about
+    5 ms, so all tests do it;
+  - the tabs the test opened are closed when it ends, and no others.
+    Playwright's `popup` event gives the ones pages opened, and the
+    extension's `tab-opened` event the ones `GM_openInTab` did;
   - `loadUserscript` prepares the file (validation, `url` check,
     pushed files) and pushes it into the test's collection.
 - Request fakes (`interceptRequests`, `failHosts`) pause the worker's
@@ -327,4 +335,5 @@ for the rows):
   same `worker.evaluate` works for a launched and a connected browser.
 - **Google Chrome (137+) ignores `--load-extension`**, so a launched
   browser with SourceMonkey is Playwright's Chromium, and a Chrome the
-  person uses needs the unpacked extension loaded by hand once.
+  person uses needs the unpacked extension loaded once, by `manager
+  install` or by hand.

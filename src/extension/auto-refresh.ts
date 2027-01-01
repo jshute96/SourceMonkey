@@ -14,7 +14,7 @@ import {
 } from './auto-refresh-result.js';
 import { describeRefreshError, readRefreshErrors } from './refresh-error.js';
 import type { NewScriptChange } from './change-history.js';
-import { refreshInBackground } from './script-updater.js';
+import { checkForNewVersions, refreshInBackground } from './script-updater.js';
 
 export const AUTO_REFRESH_ALARM = 'auto-refresh';
 // When the schedule last ran, in epoch ms. Set even when automatic
@@ -105,7 +105,7 @@ async function reschedule(scheduledTime: number, now: number): Promise<boolean> 
     await schedule(now + CATCH_UP_DELAY_MS);
     return false;
   }
-  if (!navigator.onLine && await autoRefreshOn()) {
+  if (!navigator.onLine) {
     console.info('[SourceMonkey] automatic refresh: no network, trying again later');
     await schedule(now + OFFLINE_RETRY_MS);
     return false;
@@ -147,17 +147,31 @@ export async function keepingAlive<T>(work: () => Promise<T>): Promise<T> {
 }
 
 async function refreshAllowed(): Promise<string> {
-  if (!(await autoRefreshOn())) return 'nothing done, since it is off in Options';
   if (!navigator.onLine) return 'nothing done, since there is no network';
-  const ids = autoRefreshTargets(await getCollections()).map((c) => c.id);
-  if (ids.length === 0) return 'nothing done, since no collection allows it';
-  const result = await refreshTargets(ids);
-  try {
-    await saveResult(result);
-  } catch (err) {
-    console.info('[SourceMonkey] could not save the automatic refresh result:', describeError(err));
+  const on = await autoRefreshOn();
+  const collections = (await getCollections()).filter((c) => !isSmDevCollection(c.path));
+  if (collections.length === 0) return 'nothing done, since there are no collections';
+  const targets = on ? autoRefreshTargets(collections) : [];
+  const parts: string[] = [];
+  if (!on) parts.push('nothing updated, since it is off in Options');
+  else if (targets.length === 0) parts.push('nothing updated, since no collection allows it');
+  else {
+    const result = await refreshTargets(targets.map((c) => c.id));
+    try {
+      await saveResult(result);
+    } catch (err) {
+      console.info('[SourceMonkey] could not save the automatic refresh result:', describeError(err));
+    }
+    parts.push(runSummary(result));
   }
-  return runSummary(result);
+  // The rest load nothing, but show when a newer version is available.
+  const updating = new Set(targets.map((c) => c.id));
+  const others = collections.filter((c) => !updating.has(c.id)).flatMap((c) => c.scriptIds);
+  if (others.length > 0) {
+    await keepingAlive(() => checkForNewVersions(others, 'if-stale'));
+    parts.push(`only checked for newer versions: ${others.length} script${others.length === 1 ? '' : 's'}`);
+  }
+  return parts.join('; ');
 }
 
 async function saveResult(result: AutoRefreshResult): Promise<void> {
