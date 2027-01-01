@@ -372,8 +372,9 @@ possible.
 - For a large batch, the agent splits the scripts by site across
   multiple agents working in parallel. The agent spends at most about 10
   to 15 minutes on each script.
-- The [Greasy Fork test results](../../README.md#test-results-on-greasy-fork-scripts)
-  come from testing a few thousand popular scripts this way.
+- For example, we tested a few thousand popular scripts from Greasy
+  Fork this way, to see which ones still work. See the
+  [test results](../../README.md#userscript-test-results).
 
 ## The skills
 

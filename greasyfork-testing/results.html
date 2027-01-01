@@ -26,7 +26,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greasy Fork corpus results</title>
+<title>SourceMonkey userscript test corpus results</title>
 <base target="_blank">
 <style>
 :root { color-scheme: light dark; --fg:#1a1a1a; --bg:#fff; --muted:#5c5c5c; --line:#e0e0e0; --head:#f5f5f5; --accent:#0b5fff;
@@ -113,10 +113,10 @@ code { font-size:.9em; background:var(--head); padding:0 .25rem; border-radius:3
 </head>
 <body>
 <div class="title-row">
-  <h1>Greasy Fork corpus results</h1>
+  <h1><a href="https://github.com/jshute96/SourceMonkey">SourceMonkey</a> userscript test corpus results</h1>
   <a class="button" id="switch-view" href="?summary" target="_self" data-nav hidden></a>
 </div>
-<p class="sub" id="summary">Findings from <code>corpus.json</code>, recorded with <code>record-results.mjs</code>.</p>
+<p class="sub" id="summary">Test results for userscripts from <a href="https://greasyfork.org/">Greasy Fork</a>.</p>
 
 <div id="loader" hidden>
   <p>This page was opened as a local file, so it can't read <code>corpus.json</code> by itself.
@@ -389,14 +389,14 @@ function selectTitle(select) {
   select.title = helpFor(select.dataset.kind, select.value);
 }
 
-function show(corpus, source) {
+function show(corpus) {
   // Hand-added tags are defined in the corpus; corpus-help.js has the built-in ones.
   HELP.tag = { '(any)': HELP.tag['(any)'], ...corpus.tags, ...CORPUS_HELP.tag };
   const data = Object.entries(corpus.scripts).filter(([, r]) => r.listing).map(([id, r]) => rowData(id, r));
   rows = data.map((d) => ({ d, tr: rowElement(d), notesTr: null }));
 
   const count = (pred) => data.filter(pred).length;
-  $('summary').innerHTML = data.length.toLocaleString('en-US') + ' scripts · ' + [
+  $('summary').innerHTML = data.length.toLocaleString('en-US') + ' scripts from <a href="https://greasyfork.org/">Greasy Fork</a> · ' + [
     count((d) => d.valid === 'ok') + ' valid',
     count((d) => d.valid === 'invalid') + ' invalid',
     count((d) => d.test === 'pass') + ' passed',
@@ -405,7 +405,7 @@ function show(corpus, source) {
     count((d) => d.test === 'n/a') + ' not testable',
     count((d) => d.test === '') + ' untested',
     count((d) => d.gone) + ' gone',
-  ].join(' · ') + '. From <code>' + esc(source) + '</code>, recorded with <code>record-results.mjs</code>.';
+  ].join(' · ');
   setOptions($('test'), 'test', [['', 'all'], ['tested', 'tested'], ['untested', 'untested'], ['pass', 'pass'], ['fail', 'fail'], ['inconclusive', 'inconclusive'], ['n/a', 'n/a']],
     [...new Set(data.filter((d) => d.detail).map((d) => d.test + ':' + d.detail))].sort());
   setOptions($('tag'), 'tag', [['', 'all'], ['(any)', '(any tag)']], [...new Set(data.flatMap((d) => d.tags))].sort());
@@ -723,7 +723,7 @@ function loadError(message) {
 async function fetchCorpus() {
   const response = await fetch('corpus.json', { cache: 'no-store' });
   if (!response.ok) throw new Error('Could not load corpus.json: The server returned HTTP ' + response.status);
-  show(await response.json(), 'corpus.json');
+  show(await response.json());
 }
 
 async function fetchFilesDir() {
@@ -766,7 +766,7 @@ async function readHandle(h) {
       && (await h.requestPermission({ mode: 'read' })) !== 'granted') {
     throw new Error('Permission to read ' + h.name + ' was not granted');
   }
-  show(JSON.parse(await (await h.getFile()).text()), h.name);
+  show(JSON.parse(await (await h.getFile()).text()));
 }
 
 /** Returns true once the chosen file is shown, or false when a plain file dialog was opened (its change event loads it). */
@@ -809,7 +809,7 @@ $('file-input').addEventListener('change', async (event) => {
   if (!file) return;
   // Cleared so choosing the same file again still fires a change event.
   event.target.value = '';
-  try { show(JSON.parse(await file.text()), file.name); } catch (err) { loadError(err.message); }
+  try { show(JSON.parse(await file.text())); } catch (err) { loadError(err.message); }
 });
 $('reload').addEventListener('click', reload);
 

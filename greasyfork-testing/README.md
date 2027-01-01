@@ -1,4 +1,4 @@
-# Greasy Fork corpus
+# Userscript test corpus
 
 Tools and data for testing SourceMonkey against real-world userscripts: the
 2000 most-installed scripts on [Greasy Fork](https://greasyfork.org) plus

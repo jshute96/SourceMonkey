@@ -155,6 +155,7 @@ h2 { font-size:1.15rem; margin:2.5rem 0 .4rem; padding-top:.6rem; border-top:1px
 .sub { color:var(--muted); margin:0 0 2rem; font-size:.9rem; }
 .note { color:var(--muted); margin:.2rem 0 .7rem; font-size:.88rem; max-width:60rem; }
 .toc { columns: 2; gap: 2rem; margin: 0 0 1rem; padding-left: 1.1rem; font-size:.9rem; }
+h1 a, .sub a { color:var(--accent); }
 .toc a { color:var(--accent); text-decoration:none; }
 .toc a:hover { text-decoration:underline; }
 .scroll { overflow-x:auto; }
@@ -213,13 +214,14 @@ async function main() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greasy Fork corpus analysis</title>
+<title>SourceMonkey userscript test corpus analysis</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
-<h1>Greasy Fork corpus analysis</h1>
-<p class="sub">${scriptCount.toLocaleString('en-US')} scripts from <code>${escapeHtml(path.basename(opts.db))}</code>
+<h1><a href="https://github.com/jshute96/SourceMonkey">SourceMonkey</a> userscript test corpus analysis</h1>
+<p class="sub">${scriptCount.toLocaleString('en-US')} scripts from <a href="https://greasyfork.org/">Greasy Fork</a>
+ · data in <code>${escapeHtml(path.basename(opts.db))}</code>
  · queries in <code>${escapeHtml(path.basename(opts.sql))}</code></p>
 <ul class="toc">
 ${toc}

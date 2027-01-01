@@ -34,9 +34,10 @@ Manifest: [`script_manifest.json`](https://jshute96.github.io/SourceMonkey/users
 
 These userscripts run on Greasy Fork pages.
 
-- `show-test-results.user.js` shows the results of testing each script
-  with SourceMonkey. See the
-  [Greasy Fork corpus README](../greasyfork-testing/README.md#on-greasy-fork-pages).
+- `show-test-results.user.js` shows our test results on
+  Greasy Fork's script and search pages, for a few thousand popular
+  scripts we've tested. See the
+  [userscript test corpus README](../greasyfork-testing/README.md#on-greasy-fork-pages).
 - `prefill-forms-from-hash.user.js` fills the posting forms from URL
   parameters. The
   [publish-on-GreasyFork](../skills/publish-on-GreasyFork/SKILL.md)

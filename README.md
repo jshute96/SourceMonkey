@@ -25,8 +25,8 @@ scripts and injects them into matching web pages.
   userscripts.
 - **[Agentic testing](#agentic-userscript-testing):** coding agents can test whether
   any userscript still works, and fix many broken scripts.
-- **[Test results on Greasy Fork scripts](#test-results-on-greasy-fork-scripts):**
-  test results for a few thousand popular scripts. Do they actually work?
+- **[Userscript test results](#userscript-test-results):**
+  test results for a few thousand popular scripts from Greasy Fork. Do they actually work?
   A **[userscript](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/show-test-results.user.js)**
   shows those test results inline on Greasy Fork pages.
 - **[Example userscripts](#example-userscripts):** pages that
@@ -208,7 +208,7 @@ You can use this to test and update your own scripts, or check whether scripts f
 
 We've already run these tests on a few thousand top scripts from Greasy Fork.
 [This userscript](https://jshute96.github.io/SourceMonkey/userscripts/greasyfork/show-test-results.user.js) shows those test results directly on Greasy Fork pages.
-See [Test results on Greasy Fork scripts](#test-results-on-greasy-fork-scripts) for more details.
+See [Userscript test results](#userscript-test-results) for more details.
 
 See [Testing scripts](docs/user-guide/agentic-development.md#testing-scripts)
 for how to ask for a test, and what the results mean.
@@ -253,11 +253,11 @@ differently.
 
 The [jshute96/userscripts](https://github.com/jshute96/userscripts) GitHub repo is an example of a repo with many scripts built with Claude Code and SourceMonkey's skills.
 
-## Test results on Greasy Fork scripts
+## Userscript test results
 
-The Greasy Fork corpus (`greasyfork-testing/`) has [test results](https://jshute96.github.io/SourceMonkey/greasyfork-testing/results.html?summary) from a
-sample of real-world userscripts: the 2000 most-installed scripts on [Greasy Fork](https://greasyfork.org/),
-and scripts from some other popular collections.
+The userscript test corpus (`greasyfork-testing/`) has [test results](https://jshute96.github.io/SourceMonkey/greasyfork-testing/results.html?summary) from a
+sample of real-world userscripts from [Greasy Fork](https://greasyfork.org/): the 2000 most-installed scripts,
+and others that are top-rated or listed in popular collections.
 
 - **Validation:** checks headers are valid and the JavaScript compiles (the same checks `sm-dev validate` runs).
 - **Live testing:** where possible, Claude runs each script on its
