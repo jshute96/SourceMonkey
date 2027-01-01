@@ -279,7 +279,7 @@ test.describe('toolbar popup', () => {
     // Enable Beta as well: the banner says the mix changed.
     await popup.locator('.row', { hasText: 'Beta' }).locator('input[type="checkbox"]').check();
     await expect(popup.locator('.row', { hasText: 'Beta' }).locator('.pill')).toHaveText('Reload to run');
-    await expect(popup.locator('.banner-row.reload')).toContainText('Reload required: Enabled scripts changed');
+    await expect(popup.locator('.banner-row.reload')).toContainText('Reload required: Scripts changed');
     expect(await order()).toEqual(before);
 
     // The banner's Reload settles both.

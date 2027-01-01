@@ -183,7 +183,7 @@ test('toggles since load: Reload to run, Still running, and the banner', () => {
   });
   // Still running in the page, so listed with the active scripts.
   assert.deepEqual(names(v.groups), ['A: now=PENDING, was=STILL_RUNNING']);
-  assert.equal(v.banner, 'Reload required: Enabled scripts changed');
+  assert.equal(v.banner, 'Reload required: Scripts changed');
   const was = v.groups[0].rows.find((r) => r.id === 'was');
   const now = v.groups[0].rows.find((r) => r.id === 'now');
   assert.match(was.tooltip, /^Disabled since this page loaded/);
@@ -289,14 +289,17 @@ test('one that did match the load URL was enabled since', () => {
     scripts: [script('late', 'A')],
     loadUrlMatchingIds: new Set(['late']),
   });
-  assert.equal(v.banner, 'Reload required: Scripts enabled');
+  assert.equal(v.banner, 'Reload required: New scripts to run');
 });
 
 test('banner wording', () => {
   assert.equal(bannerText({ updated: true }), 'Reload required: Scripts updated');
-  assert.equal(bannerText({ updated: true, enabled: true }), 'Reload required: Scripts enabled');
+  assert.equal(bannerText({ updated: true, enabled: true }), 'Reload required: Scripts changed');
   assert.equal(bannerText({ disabled: true }), 'Reload required: Scripts disabled');
-  assert.equal(bannerText({ enabled: true, disabled: true }), 'Reload required: Enabled scripts changed');
+  assert.equal(bannerText({ enabled: true }), 'Reload required: New scripts to run');
+  assert.equal(bannerText({ enabled: true, disabled: true }), 'Reload required: Scripts changed');
+  assert.equal(bannerText({ updated: true, disabled: true }), 'Reload required: Scripts changed');
+  assert.equal(bannerText({ updated: true, removed: true }), 'Reload required: Scripts changed');
   assert.equal(bannerText({ missing: true, updated: true }), 'Reload required: Scripts updated');
   assert.equal(bannerText({ notYetRun: true, missing: true }), 'Reload required: Some scripts haven\'t run on this page yet');
   assert.equal(bannerText({ missing: true }), 'Reload required: Some scripts are missing');
@@ -407,8 +410,8 @@ test('a hidden script running in the page is not taken for a removed one', () =>
   assert.deepEqual(hidden.groups, []);
 });
 
-test('the banner names both disabled and removed scripts', () => {
-  assert.equal(bannerText({ disabled: true, removed: true }), 'Reload required: Scripts disabled and removed');
+test('a mix of disabled and removed scripts is worded as changed', () => {
+  assert.equal(bannerText({ disabled: true, removed: true }), 'Reload required: Scripts changed');
 });
 
 // ---- Manual scripts (`@run-at context-menu`) ----

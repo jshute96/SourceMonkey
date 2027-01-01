@@ -56,9 +56,9 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
   const rejected = withStatus('REJECTED');
   const invalid = withStatus('INVALID');
   // What a reload would change, each its own line: updated on disk,
-  // enabled since the page loaded (or matching only the URL it moved
-  // to), disabled or removed since but still running, or not known
-  // because the page loaded before the extension started.
+  // installed or enabled since the page loaded (or matching only the
+  // URL it moved to), disabled or removed since but still running, or
+  // not known because the page loaded before the extension started.
   const updated = withStatus('RELOAD');
   const added = withStatus('PENDING');
   const removed = withStatus('STILL_RUNNING');

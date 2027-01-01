@@ -162,13 +162,13 @@ From top to bottom:
     - `Reload required: Page loaded before SourceMonkey started` (see
       Reload below)
     - `Reload required: Page loaded while user scripts were disabled`
-    - `Reload required: Enabled scripts changed` (enables, and disables
-      or removals, since load)
-    - `Reload required: Scripts enabled` (only enables)
-    - `Reload required: Scripts disabled and removed` (both, no enables)
+    - `Reload required: Scripts changed` (more than one of the kinds of
+      change below: new or enabled, disabled, removed, updated)
+    - `Reload required: New scripts to run` (only scripts installed or
+      enabled since load, which the popup doesn't tell apart)
     - `Reload required: Scripts disabled` (only disables)
     - `Reload required: Scripts removed` (only removals)
-    - `Reload required: Scripts updated`
+    - `Reload required: Scripts updated` (only updates)
     - `Reload required: Some scripts haven't run on this page yet` (the
       page changed its URL in place; see Reload to run below)
     - `Reload required: Some scripts are missing`, `… Unexpected scripts
@@ -225,7 +225,8 @@ by shown name (`compareScriptNames`).
     - Its row has its name, a `Still running` pill and its menu
       commands, with no checkbox, links or ⋯ menu. The ⋯ menu's space
       is kept, so the pill lines up with the other rows'.
-    - The banner reads `Reload required: Scripts removed`.
+    - With no other changes, the banner reads
+      `Reload required: Scripts removed`.
   - With none of those, one copy stands for the script: the one
     closest to running and most recently turned off
     ([script-enablement.md](script-enablement.md#the-popups-copy)).
@@ -348,11 +349,11 @@ one pill, the worst of its runs: see [frames.md](frames.md#status-badge-and-popu
 Statuses only the popup shows, since a toggle there happens in front
 of the page it affects:
 
-- **Reload to run** (purple outline): enabled since the page loaded.
+- **Reload to run** (purple outline): installed or enabled since the page
+  loaded.
   - Read as: active now, not among the scripts that matched when the
     document loaded (`loadMatchIds`), and never reported.
-  - So a script installed since the page loaded shows it too.
-  - So does one that matches only the URL the page moved to in place
+  - It also shows for a script that matches only the URL the page moved to in place
     (pushState): Chrome injects at a document load. Its tooltip says
     so, telling it apart by what matched the load URL (`loadUrl`), and
     its banner reads `Reload required: Some scripts haven't run on this
