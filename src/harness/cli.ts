@@ -421,8 +421,19 @@ async function startCommand(opts: Opts, words: string[], client: Client): Promis
     print(`[sm-dev] ${S.ui`Run ${S.id(started.id)} now running detached, with ${idle > 0 ? `idle timeout ${duration(idle)}` : 'no idle timeout'}`}`);
     print(`[sm-dev] ${S.ui`Output log: ${runLogLabelUi(started.log, started.id)}`}`);
   }
-  // Following its stream from here, when the line does more than look.
-  if (client.follow) await client.connect();
+  // The client follows the run's stream from here, when its command line
+  // does more than look. It first prints the lines the run logged since
+  // the run was ready.
+  try {
+    if (client.follow) await client.connect(undefined, started.catchUp);
+  } catch (err) {
+    // The run may have ended before the client connected. The rest of its
+    // log then shows why.
+    await started.catchUp?.();
+    throw err;
+  } finally {
+    await started.release?.();
+  }
   return 0;
 }
 
@@ -565,12 +576,10 @@ async function runHere(
       timeoutMs: opts.timeoutMs,
       // Tells the client that started it, which then goes on. One that
       // has gone (killed, say) leaves the run going unannounced, rather
-      // than crashing it on the closed channel.
+      // than crashing it on the closed channel. The client closes the
+      // channel, once it no longer reads the log (see `detachRun`).
       onReady: (id) => {
-        if (!process.connected) return;
-        process.send?.({ ready: id ?? null }, (err: Error | null) => {
-          if (!err && process.connected) process.disconnect();
-        });
+        if (process.connected) process.send?.({ ready: id ?? null }, () => undefined);
       },
       onConnected: () => {
         process.once('SIGINT', onSigint!);
@@ -612,9 +621,14 @@ function duration(seconds: number): string {
  * to a log file (see run-log.ts). Its output is passed on here
  * until it says it is ready, and then this returns, leaving it running.
  * Its id, or none when it ended first (with its exit code) or can't be
- * reached.
+ * reached. With an id, the log is still open: `catchUp` passes on what
+ * was printed since, up to a size of the file if given, and `release`
+ * closes it, which the caller must do.
  */
-async function detachRun(words: string[], runId: string | undefined): Promise<{ code: number; id?: string; log: string; exited: Promise<number>; hold?: () => void }> {
+async function detachRun(words: string[], runId: string | undefined): Promise<{
+  code: number; id?: string; log: string; exited: Promise<number>; hold?: () => void;
+  catchUp?: (logSize?: number) => Promise<void>; release?: () => Promise<void>;
+}> {
   const { createRunLog, LOG_LINE_PREFIX } = await import('./run-log.js');
   const { spawn } = await import('node:child_process');
   const { open } = await import('node:fs/promises');
@@ -673,10 +687,10 @@ async function detachRun(words: string[], runId: string | undefined): Promise<{ 
   let position = 0;
   let partial = '';
   // Whole lines, without the timestamps the file has; `end` passes on
-  // a last line with no newline too.
-  const passOn = async (end = false): Promise<void> => {
-    for (;;) {
-      const { bytesRead } = await reading.read(buffer, 0, buffer.length, position);
+  // a last line with no newline too. Reads no further than `upTo`.
+  const passOn = async (end = false, upTo = Infinity): Promise<void> => {
+    while (position < upTo) {
+      const { bytesRead } = await reading.read(buffer, 0, Math.min(buffer.length, upTo - position), position);
       if (bytesRead === 0) break;
       position += bytesRead;
       partial += decoder.write(buffer.subarray(0, bytesRead));
@@ -697,13 +711,18 @@ async function detachRun(words: string[], runId: string | undefined): Promise<{ 
       await passOn();
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    // Written before it said so.
-    await passOn(true);
-  } finally {
-    // Closed first: the handlers come off only with nothing left to
-    // await, so no signal lands between them and the caller taking the
-    // run on as its own.
+    // Written before it said so. A run still going can be partway through
+    // a line, whose rest `catchUp` reads.
+    await passOn(exitCode !== null);
+    // Only a run that can be reached has more to read.
+    if (!(ready as { id: string | null } | null)?.id) await reading.close();
+  } catch (err) {
     await reading.close();
+    throw err;
+  } finally {
+    // The handlers come off only with nothing left to await, so no
+    // signal lands between them and the caller taking the run on as its
+    // own.
     for (const signal of STOP_SIGNALS) process.off(signal, interrupt);
   }
   if (interrupted && ready === null) return { code: 130, log, exited };
@@ -716,7 +735,15 @@ async function detachRun(words: string[], runId: string | undefined): Promise<{ 
     return { code: 1, log, exited };
   }
   child.unref();
-  return { code: 0, id, log, exited, hold: () => child.ref() };
+  return {
+    code: 0, id, log, exited, hold: () => child.ref(),
+    catchUp: (logSize) => passOn(true, logSize),
+    release: async () => {
+      // Left open, the channel would keep this process from exiting.
+      if (child.connected) child.disconnect();
+      await reading.close();
+    },
+  };
 }
 
 const NO_RUNS = 'No sm-dev runs are active';
@@ -812,15 +839,16 @@ class Client {
    * The connection to its run, made now if need be: `wanted`'s, else the
    * one it works with, else the only one going. Works with it from then
    * on; one that can't be reached leaves the client as it was.
+   * `catchUp`: see `RunClient.open`.
    */
-  async connect(wanted = this.runId): Promise<RunClient> {
+  async connect(wanted = this.runId, catchUp?: (logSize?: number) => Promise<void>): Promise<RunClient> {
     if (this.finishing) throw new Error('This sm-dev is exiting');
     if (this.connection?.open && this.connection.id === (wanted ?? this.connection.id)) return this.connection;
     const target = await targetRun(wanted);
     await checkRunBrowser(target);
     checkRunManager(target);
     const { RunClient } = await import('./runs.js');
-    const connection = await RunClient.open(target.id, print, { follow: this.follow, logSources: this.logSources, markup: true });
+    const connection = await RunClient.open(target.id, print, { follow: this.follow, logSources: this.logSources, markup: true, catchUp });
     await this.disconnect();
     this.connection = connection;
     this.runId = target.id;

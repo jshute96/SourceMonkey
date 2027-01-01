@@ -5,7 +5,7 @@
 // Kept apart from cli.ts so the Node-only commands (`validate`,
 // `match`) never load Playwright, which is an optional peer dependency.
 
-import { statSync, watch } from 'node:fs';
+import { fstatSync, statSync, watch } from 'node:fs';
 import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -846,7 +846,7 @@ class Remote {
 
   async open(record: Omit<RunRecord, 'id'>, wanted?: string): Promise<void> {
     try {
-      this.control = await RunControl.open(record, { command: this.handle, follow: this.follow }, wanted);
+      this.control = await RunControl.open(record, { command: this.handle, follow: this.follow, logSize: this.logSize }, wanted);
       const { id } = this.control;
       if (record.log) {
         const { linkRunLog } = await import('./run-log.js');
@@ -905,6 +905,14 @@ class Remote {
       this.followers.delete(reply);
       this.onActivity?.(this.followers.size > 0);
     };
+  };
+
+  // Its output is its log file, written synchronously, so the size counts
+  // all it has printed. Repeats held back are reported first: the client
+  // reading the log up to here would otherwise miss their count.
+  private readonly logSize = (): number => {
+    this.folders.get(this.print)?.flushAll();
+    return fstatSync(process.stdout.fd).size;
   };
 
   private readonly handle: SentLineHandler = async (line, reply, sent) => {

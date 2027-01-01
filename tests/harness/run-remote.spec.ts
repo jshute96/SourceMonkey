@@ -376,6 +376,26 @@ test('a background run\'s startup output is colored as validate\'s is, and its l
   }
 });
 
+// The command that starts a run reads its log until the run is ready, then
+// follows it over a connection. This script never stops printing, so a
+// line lost or repeated between the two shows as a break in its count.
+test('the command that starts a run shows all it prints, while it connects too', async ({ fixtureServer, scriptsDir }) => {
+  const { cliExit, port, cleanup } = await setUp();
+  try {
+    const file = scriptsDir.write({
+      relativePath: 'counter.user.js',
+      meta: { name: 'Counter', match: ['*://*/target.html'] },
+      body: 'let n = 0; setInterval(() => console.log(`count ${n++}.`), 2);',
+    });
+    const { lines } = await cliExit('--browser', `http://127.0.0.1:${port}`, 'start', file, `${fixtureServer.baseUrl}/target.html`, '--stop-after-seconds', '3');
+    const counts = lines.flatMap((l) => /count (\d+)\.$/.exec(l)?.[1] ?? []).map(Number);
+    expect(counts.length, lines.slice(0, 20).join('\n')).toBeGreaterThan(100);
+    expect(counts.filter((n, i) => i > 0 && n !== counts[i - 1] + 1)).toEqual([]);
+  } finally {
+    await cleanup();
+  }
+});
+
 test('start --detach returns once started, is replaced by the next unless --new, and stops when idle', async ({ fixtureServer, scriptsDir }) => {
   test.setTimeout(60_000);
   const setup = await setUp();

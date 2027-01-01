@@ -135,6 +135,83 @@ test('one connection takes commands in turn; one that follows also gets what the
   }
 });
 
+test('the client that started a run catches up on its log before the lines sent to it', async () => {
+  let print;
+  const handle = (logSize) => ({
+    ...handlers(async () => 0, (reply) => {
+      print = reply;
+      // Printed as soon as it follows, before it has caught up.
+      reply('live 1');
+      return () => undefined;
+    }),
+    logSize,
+  });
+  const control = await RunControl.open(fields(), handle(() => 42));
+  const out = [];
+  const client = await RunClient.open(control.id, (l) => out.push(l), {
+    follow: true,
+    catchUp: async (size) => {
+      await new Promise((r) => setTimeout(r, 50));
+      out.push(`log to ${size}`);
+    },
+  });
+  assert.deepEqual(out, ['log to 42', 'live 1']);
+  print('live 2');
+  await control.close();
+  await client.ended;
+  assert.deepEqual(out, ['log to 42', 'live 1', 'live 2']);
+});
+
+test('a client whose run closes before giving the log\'s size catches up on all of the log', async () => {
+  let control;
+  const handle = {
+    ...handlers(async () => 0),
+    // Never given: the connection ends first.
+    logSize: () => {
+      for (const socket of control.sockets) socket.destroy();
+      return 42;
+    },
+  };
+  control = await RunControl.open(fields(), handle);
+  try {
+    const sizes = [];
+    const client = await RunClient.open(control.id, () => undefined, { follow: true, catchUp: async (size) => { sizes.push(size); } });
+    await client.ended;
+    assert.deepEqual(sizes, [undefined]);
+    assert.equal(client.open, false);
+  } finally {
+    await control.close();
+  }
+});
+
+test('a failed catch-up is reported, and the lines sent still show; without follow there is none', async () => {
+  const control = await RunControl.open(fields(), {
+    ...handlers(async () => 0, (reply) => {
+      reply('live');
+      return () => undefined;
+    }),
+    logSize: () => 42,
+  });
+  try {
+    const out = [];
+    const client = await RunClient.open(control.id, (l) => out.push(l), {
+      follow: true, catchUp: async () => { throw new Error('Read failed'); },
+    });
+    assert.equal(out.length, 2);
+    assert.match(plainLine(out[0]), /could not be read from its log: Read failed$/);
+    assert.equal(out[1], 'live');
+    await client.close();
+
+    let called = false;
+    const plain = await RunClient.open(control.id, () => undefined, { catchUp: async () => { called = true; } });
+    assert.equal(await plain.send('a'), 0);
+    await plain.close();
+    assert.equal(called, false);
+  } finally {
+    await control.close();
+  }
+});
+
 test('runs take the lowest free id, and a killed run\'s socket doesn\'t hold one', async () => {
   const handle = handlers(async () => 0);
   const first = await RunControl.open(fields(), handle);

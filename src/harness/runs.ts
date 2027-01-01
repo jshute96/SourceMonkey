@@ -208,6 +208,11 @@ export interface RunHandlers {
    * the run's own.
    */
   follow: (reply: (line: string) => void, logSources?: ReadonlySet<LogSource>) => () => void;
+  /**
+   * The size of the run's log file now, with all it has printed so far
+   * in it. For the client that started the run (see `RunClient.open`).
+   */
+  logSize?: () => number;
 }
 
 // How long a sender gets to take the last of the output once the run
@@ -282,7 +287,8 @@ export class RunControl {
    * `{"hello": {"follow": true, "pid": 123, "logSources": ["sm", ...], "markup": true}}`:
    * the run's whole stream, of those log sources if given, which client
    * it is, and that it takes lines with markup (output-style.ts), which
-   * others get as plain text. Then commands, `{"line": ..., "cwd": ...,
+   * others get as plain text. With `"logSize": true` too, a
+   * `FOLLOWING` line comes first. Then commands, `{"line": ..., "cwd": ...,
    * "words": [...], "source": "arg"}`, each
    * answered with its output and then a `COMMAND_DONE` line with its
    * exit code before the next is taken.
@@ -320,7 +326,7 @@ export class RunControl {
       const lines = buffered.split('\n');
       buffered = lines.pop()!;
       for (const text of lines) {
-        let message: { hello?: { follow?: unknown; pid?: unknown; logSources?: unknown; markup?: unknown }; line?: unknown; cwd?: unknown; words?: unknown; source?: unknown; json?: unknown };
+        let message: { hello?: { follow?: unknown; pid?: unknown; logSources?: unknown; markup?: unknown; logSize?: unknown }; line?: unknown; cwd?: unknown; words?: unknown; source?: unknown; json?: unknown };
         try {
           message = JSON.parse(text.replace(/\r$/, '')) as typeof message;
         } catch {
@@ -332,7 +338,12 @@ export class RunControl {
           markup = message.hello.markup === true;
           const { logSources } = message.hello;
           const sources = Array.isArray(logSources) ? new Set(logSources.filter((s): s is LogSource => LOG_SOURCES.includes(s as LogSource))) : undefined;
-          if (message.hello.follow === true && !unfollow) unfollow = handle.follow(reply, sources);
+          if (message.hello.follow === true && !unfollow) {
+            // Nothing is printed between these two, so each line is either
+            // in the log by that size or sent to this client.
+            if (message.hello.logSize === true) reply(`${FOLLOWING} ${handle.logSize?.() ?? 0}`);
+            unfollow = handle.follow(reply, sources);
+          }
           continue;
         }
         if (typeof message.line !== 'string') continue;
@@ -517,6 +528,10 @@ export async function liveRuns(): Promise<RunRecord[]> {
  */
 export const COMMAND_DONE = '\u0000sm-dev:done';
 
+// The start of the line a run sends as a client that asked for the log's
+// size starts following it, with that size after it.
+const FOLLOWING = '\u0000sm-dev:following';
+
 function doneLine(code: number): string {
   return `${COMMAND_DONE} ${code}`;
 }
@@ -537,12 +552,30 @@ export class RunClient {
   /** Settles once the connection has closed, from either end. */
   readonly ended: Promise<void>;
   private end!: () => void;
+  // Lines that arrived while `catchUp` runs, to print after it; null
+  // once it is done.
+  private held: string[] | null = null;
+  private following: (logSize?: number) => void = () => undefined;
+  private caughtUp: Promise<void> = Promise.resolve();
 
   private constructor(
     readonly id: string,
     private readonly socket: net.Socket,
     private readonly out: (line: string) => void,
+    catchUp?: (logSize?: number) => Promise<void>,
   ) {
+    if (catchUp) {
+      this.held = [];
+      this.caughtUp = new Promise<number | undefined>((resolve) => { this.following = resolve; })
+        .then(catchUp).catch((err: Error) => {
+          // The lines sent from here on still show.
+          this.out(`[sm-dev] ${errorLine(`Some of the run's output could not be read from its log: ${err.message}`)}`);
+        }).then(() => {
+          const held = this.held!;
+          this.held = null;
+          for (const line of held) this.take(line);
+        });
+    }
     this.ended = new Promise((resolve) => { this.end = resolve; });
     socket.on('data', (chunk: string) => {
       this.buffered += chunk;
@@ -551,29 +584,43 @@ export class RunClient {
       for (const l of lines) this.take(l);
     });
     socket.on('close', () => {
-      if (this.buffered) this.take(this.buffered);
-      this.buffered = '';
       this.closedBy ??= 'run';
-      // A command the run closed on (stop) is done; any other was cut
-      // off by the run ending.
-      const pending = this.pending;
-      this.pending = null;
-      if (pending) {
-        const stopping = /^\s*stop\s*$/.test(pending.line);
-        // Only when the run went; not when this end let go (Ctrl-C).
-        if (!stopping && this.closedBy === 'run') this.out(`[sm-dev] Run ${this.id} ended before the command was done`);
-        pending.resolve(stopping ? 0 : 1);
-      }
-      this.end();
+      // Closed before it said the size: the log has the rest.
+      this.following();
+      void this.caughtUp.then(() => this.onClosed());
     });
+  }
+
+  private onClosed(): void {
+    if (this.buffered) this.take(this.buffered);
+    this.buffered = '';
+    // A command the run closed on (stop) is done; any other was cut
+    // off by the run ending.
+    const pending = this.pending;
+    this.pending = null;
+    if (pending) {
+      const stopping = /^\s*stop\s*$/.test(pending.line);
+      // Only when the run went; not when this end let go (Ctrl-C).
+      if (!stopping && this.closedBy === 'run') this.out(`[sm-dev] Run ${this.id} ended before the command was done`);
+      pending.resolve(stopping ? 0 : 1);
+    }
+    this.end();
   }
 
   /**
    * Connects to run `id`, passing each line it sends to `out`. `markup`:
    * lines come with their markup (output-style.ts), for an `out` that
    * paints them; otherwise as plain text.
+   *
+   * `catchUp` (ignored without `follow`) is for the client that started the run and
+   * has been reading its log file. It is called once, to pass on the rest of
+   * the log up to the size given (all of it with none, when the run has
+   * ended). The lines the run sends are those printed after that, and
+   * wait for it, so none is lost or shown twice.
    */
-  static open(id: string, out: (line: string) => void, { follow = false, logSources, markup = false }: { follow?: boolean; logSources?: ReadonlySet<LogSource>; markup?: boolean } = {}): Promise<RunClient> {
+  static open(id: string, out: (line: string) => void, { follow = false, logSources, markup = false, catchUp }: { follow?: boolean; logSources?: ReadonlySet<LogSource>; markup?: boolean; catchUp?: (logSize?: number) => Promise<void> } = {}): Promise<RunClient> {
+    // The run gives the size only to a client that follows it.
+    const sizeAsked = follow && catchUp !== undefined;
     return new Promise((resolve, reject) => {
       const socket = net.connect(socketPath(id));
       socket.setEncoding('utf8');
@@ -587,8 +634,9 @@ export class RunClient {
         socket.on('error', () => undefined);
         // Which client this is, for the run to name where its commands came from.
         // With `markup`, lines come with it, for writeOutputLine to paint.
-        socket.write(JSON.stringify({ hello: { follow, pid: process.pid, ...(markup ? { markup } : {}), ...(logSources ? { logSources: [...logSources] } : {}) } }) + '\n');
-        resolve(new RunClient(id, socket, out));
+        socket.write(JSON.stringify({ hello: { follow, pid: process.pid, ...(markup ? { markup } : {}), ...(logSources ? { logSources: [...logSources] } : {}), ...(sizeAsked ? { logSize: true } : {}) } }) + '\n');
+        const client = new RunClient(id, socket, out, sizeAsked ? catchUp : undefined);
+        void client.caughtUp.then(() => resolve(client));
       });
     });
   }
@@ -632,6 +680,11 @@ export class RunClient {
   }
 
   private take(line: string): void {
+    if (this.held) {
+      if (line.startsWith(FOLLOWING)) this.following(Number(line.slice(FOLLOWING.length)));
+      else this.held.push(line);
+      return;
+    }
     if (!line.startsWith(COMMAND_DONE)) {
       this.out(this.pending?.rewrite ? this.pending.rewrite(line) : line);
       return;

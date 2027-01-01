@@ -88,6 +88,10 @@ flowchart LR
   - It says it is ready over the Node IPC channel (`onReady`, called
     where sent commands start being taken). A child that exits first
     passes on its exit code.
+  - A parent that follows the run then connects to it, and prints what
+    the log gained meanwhile before the lines sent to it (`logSize` in
+    [The protocol](#the-protocol)). The parent closes the IPC channel
+    once it no longer reads the log.
   - A child whose parent has gone (a tool timeout) still becomes ready;
     with no channel to report on, it just runs on.
   - The parent handles Ctrl-C, SIGTERM and SIGHUP (sent when the
@@ -179,6 +183,13 @@ Serves `sm-dev list`, `stop`, `attach` and the commands sent to a run.
 - An optional first `{"hello": {"follow": true}}` asks for the run's
   whole stream from then on. `Remote.follow` in `run.ts` adds the
   connection as a listener; no history is replayed.
+  - `"logSize": true` in it is for the client that started the run,
+    which has read the run's log file up to when the run was ready.
+    - The run answers with the log's size as it adds the listener
+      (`FOLLOWING` in `runs.ts`).
+    - The client prints the log up to that size, and then the lines it
+      was sent (`catchUp` on `RunClient.open`). So it shows each line
+      once, including those printed while it connected.
   - `"logSources": [...]` in it (from `attach --log-source`) picks the
     log sources that connection gets, in place of the run's.
   - `"markup": true` in it asks for lines with their markup (see
