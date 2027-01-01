@@ -28,6 +28,8 @@
 import { keepScrollbarSpace, trackPageTop } from './page-top.js';
 import { scriptRowBytes } from './script-blobs.js';
 import { openDeleteDialog } from './delete-dialog.js';
+import { messageDialog } from './confirm-dialog.js';
+import { makeCopyButton } from './copy-button.js';
 import { DELETE_FILE_TITLE, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
 import { setGlyphButton, setGlyphButtonBusy } from './glyph.js';
 import type { DownloadsCopiesSetting } from './local-copy.js';
@@ -135,7 +137,6 @@ import {
   localRefreshTargets,
   pathRefreshTargets,
   refreshPathProblem,
-  REFRESH_FAILED_PREFIX,
   type CollectionScripts,
   type RefreshTargets,
 } from './refresh-targets.js';
@@ -1492,9 +1493,7 @@ async function bootstrap(): Promise<void> {
   if (addArg !== null) {
     await handleAddParam(addArg);
   }
-  // After `?add`, so a collection added by the same URL is included —
-  // and so a rejected `?update_file` message is the one left standing
-  // on the page's single error line.
+  // After `?add`, so a collection added by the same URL is included.
   const updateLocal = given('update_local');
   if (updateLocal) {
     await onRefreshSubset(localRefreshTargets(await readCollectionScripts()), updateLocal);
@@ -1554,7 +1553,7 @@ function scrollToHashCollectionIfPresent(): void {
 // so the user can copy/share/edit it.
 async function handleAddParam(raw: string): Promise<void> {
   addInput.value = raw;
-  const ok = await onAddViaDialog(raw, true);
+  const ok = await onAddViaDialog(raw, true, true);
   if (ok) scrubQueryParams(['add']);
 }
 
@@ -1578,23 +1577,69 @@ async function readCollectionScripts(): Promise<CollectionScripts[]> {
 // Drive a targeted refresh from a `?update_file=` query param.
 // Returns whether the param was consumed: a value we couldn't act on —
 // wrong shape, or naming somewhere no local collection or script covers
-// — stays in the URL (like a rejected `?add`) with the reason on the
-// page, so the caller can see what it asked for and fix it.
+// — stays in the URL (like a rejected `?add`), and a dialog names the
+// path and the reason, so the person can see what was asked and fix it.
 async function handleRefreshFileParam(raw: string, urlParam: string): Promise<boolean> {
   const path = raw.trim();
   const problem = refreshPathProblem(path);
   if (problem !== null) {
-    showPageError(`${REFRESH_FAILED_PREFIX}${problem}`);
+    refreshLinkFailed(path, problem);
     return false;
   }
   const targets = pathRefreshTargets(await readCollectionScripts(), path);
   if (targets.collectionIds.length === 0 && targets.scripts.length === 0) {
-    showPageError(`${REFRESH_FAILED_PREFIX}No local collection or script covers ${path}`);
+    refreshLinkFailed(path, nothingCoversPath());
     return false;
   }
   showPageError(null);
   await onRefreshSubset(targets, urlParam);
   return true;
+}
+
+// What to do when no collection or script covers a `refresh_file` path.
+function nothingCoversPath(): HTMLElement[] {
+  const text = (tag: string, words: string): HTMLElement => {
+    const node = document.createElement(tag);
+    node.textContent = words;
+    return node;
+  };
+  const list = document.createElement('ul');
+  list.className = 'dlg-choices';
+  list.append(
+    text('li', 'Add a parent directory to create a directory collection.'),
+    text('li', 'Add a script filename to install it as a standalone script.'),
+  );
+  return [
+    text('p', 'No local collection or installed script covers this path.'),
+    text('p', 'You can use the Add field at the top of this page to:'),
+    list,
+  ];
+}
+
+// A `refresh_file` link that can't run. A dialog, not the page's error
+// line: the person didn't ask for it on this page, so it names the path
+// the link asked for, with a button to copy it, and why nothing was
+// updated. Not awaited, so the rest of the page's start-up goes on
+// behind it.
+function refreshLinkFailed(path: string, why: HTMLElement[] | string): void {
+  showPageError(null);
+  const asked = document.createElement('p');
+  asked.textContent = 'A link asked SourceMonkey to update this path:';
+  // The copy button follows the path's last character, as on one line,
+  // however the path wraps: that character and the button are kept
+  // together so the button never starts a line by itself.
+  const pathRow = document.createElement('div');
+  pathRow.className = 'dlg-path-row dlg-target-name';
+  if (!path) {
+    pathRow.textContent = '(no path given)';
+  } else {
+    const tail = document.createElement('span');
+    tail.className = 'dlg-path-tail';
+    tail.append(path.slice(-1), makeCopyButton({ label: 'Copy path to clipboard', text: () => path }));
+    pathRow.append(path.slice(0, -1), tail);
+  }
+  const reason = typeof why === 'string' ? [Object.assign(document.createElement('p'), { textContent: why })] : why;
+  void messageDialog('Update file (requested from link): Nothing was updated', { content: [asked, pathRow, ...reason] });
 }
 
 // Remove the given query params from the current URL via
@@ -2479,7 +2524,7 @@ async function addSuggestedCollection(rawPath: string, name: string): Promise<vo
 // with a collection that now exists. Returns whether the input was
 // consumed — a canceled dialog leaves the field (and a `?add=` param)
 // as it was.
-async function onAddViaDialog(rawPath: string, jump: boolean): Promise<boolean> {
+async function onAddViaDialog(rawPath: string, jump: boolean, fromLink = false): Promise<boolean> {
   const text = rawPath.trim();
   showPageError(null);
   if (text && isValidLocationShape(text) && isSingleFileInput(text)) {
@@ -2506,9 +2551,9 @@ async function onAddViaDialog(rawPath: string, jump: boolean): Promise<boolean> 
   // shape check is what says what's wrong with it. Only text with no
   // scheme and no leading slash reads as a name.
   let request: CollectionDialogRequest;
-  if (!text) request = { mode: 'create' };
-  else if (looksLikeLocation(text)) request = { mode: 'create', prefill: { location: text } };
-  else request = { mode: 'create', prefill: { name: text } };
+  if (!text) request = { mode: 'create', fromLink };
+  else if (looksLikeLocation(text)) request = { mode: 'create', prefill: { location: text }, fromLink };
+  else request = { mode: 'create', prefill: { name: text }, fromLink };
   const outcome = await openCollectionDialog(request);
   if (!outcome) return false;
   addInput.value = '';

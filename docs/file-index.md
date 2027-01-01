@@ -507,7 +507,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/install-capture-file.spec.ts` | E2E for the `file://` half of the capture: preview takeover, bare-path install + refresh, dedup, bypass paths |
 | `tests/e2e/auto-refresh.spec.ts` | The daily background refresh, run by `?auto_update`, and the settings that control it |
 | `tests/e2e/updates-off.spec.ts` | With automatic updates off: page loads, tab switches and the daily run load nothing, new copies get chips, and settings changes load no edit |
-| `tests/e2e/refresh-triggers.spec.ts` | The collections page's `?update_local` / `?update_file=<path>` triggers, incl. the no-match and bad-shape messages |
+| `tests/e2e/refresh-triggers.spec.ts` | The collections page's `?update_local` / `?update_file=<path>` triggers, incl. the dialog for a path nothing covers or a bad shape |
 | `tests/e2e/refresh-error.spec.ts` | A refresh that reads fine but can't be saved: the recorded reason, untouched scripts, the rolled-back install, and the page's message + banner |
 | `tests/e2e/file-access-banner.spec.ts` | "File access is disabled." banner with the toggle probe stubbed off: where it appears, where it must not, and that a good Update clears it |
 | `tests/e2e/script-details.spec.ts` | E2E for which rows the details panel shows, and for the row-label tooltips |

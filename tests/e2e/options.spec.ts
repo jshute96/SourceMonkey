@@ -161,6 +161,31 @@ test.describe('collections page', () => {
     await page.close();
   });
 
+  test('?add on an already-registered path offers Open, which jumps to it', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    scriptsDir.write({
+      relativePath: 'a.user.js',
+      meta: { name: 'A', match: ['https://example.com/*'] },
+      body: '',
+    });
+    const existing = await sm.addCollection(scriptsDir.path);
+
+    const page = await extensionContext.newPage();
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('add', scriptsDir.path);
+    await page.goto(url.toString());
+
+    const dialog = page.locator('dialog.collection-dialog');
+    await expect(dialog.locator('.dlg-title')).toHaveText('Create collection (requested from link)');
+    await expect(dialog.locator('.dlg-error')).toContainText('already registered');
+    await dialog.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`#collection-${existing!.id}$`));
+    expect(await sm.getCollections()).toHaveLength(1);
+    await page.close();
+  });
+
   // Text that is neither a URL nor a path is the NAME of a new scripts
   // collection; the dialog opens on it and nothing is added until
   // Create.

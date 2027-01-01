@@ -41,15 +41,17 @@ Setup for `<directory>`:
 
 Header values for new scripts:
 
-- `@author`: <inferred author>
-- `@namespace`: <inferred namespace>
-- `@license`: MIT
+- `@author`: `<inferred author>`
+- `@namespace`: `<inferred namespace>`
+- `@license`: `MIT`
 ```
 
-Replace each `<inferred ...>` with a value from the rules below. Where
-the rules give none, show it as `(none found: what should it be? Leave
-it blank to leave the header out)`. Never put a made-up or placeholder
-value in the checklist or in a script.
+Replace each `<inferred ...>` with a value from the rules below, kept
+in backticks. Markdown would otherwise hide the `<>` around an email
+address. Where the rules give none, show it as "(none found: what
+should it be? Leave it blank to leave the header out)", without
+backticks. Never put a made-up or placeholder value in the checklist
+or in a script.
 
 For the header values, use what existing scripts have. Otherwise:
 
@@ -184,9 +186,9 @@ them from here as a local collection.
   in SourceMonkey with the `install-in-SourceMonkey` skill, so I can
   try it.
 - In new userscripts, use these header values:
-  - `@author`: <author>
-  - `@namespace`: <namespace>
-  - `@license`: MIT
+  - `@author`: `<author>`
+  - `@namespace`: `<namespace>`
+  - `@license`: `MIT`
 ```
 
 * With pnpm, write the `sm-dev` command as `pnpm sm-dev`.
@@ -265,7 +267,13 @@ Then run `update_site_icons.py`, if there are scripts, and
 
   It should print `"SourceMonkey"`. The run then stops by itself.
 * Add the directory to SourceMonkey, with `install-in-SourceMonkey`'s
-  `install-directory` action. It opens a page in the person's browser.
+  `install-directory` action. It opens a **Create collection** dialog in
+  the person's Chrome, which they have to confirm with **Create**:
+  - Tell them as `install-directory` describes, and put it first, as
+    the one thing they need to do now.
+  - If they don't see the dialog, have them switch to Chrome.
+  - Unattended, still list it first in your report, as an action:
+    "Click Create in the Create collection dialog in Chrome".
 * Tell the person what you set up, and suggest that they:
   - Commit the changes, if it's a git repo. Don't commit them yourself
     unless asked.

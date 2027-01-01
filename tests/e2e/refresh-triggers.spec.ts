@@ -181,11 +181,17 @@ test.describe('targeted refresh triggers', () => {
       `chrome-extension://${extensionId}/collections.html`
       + `?update_file=${encodeURIComponent(`${dirB.path}/nope.user.js`)}`,
     );
-    const error = page.locator('#add-error');
-    await expect(error).toBeVisible();
-    await expect(error).toContainText(
-      'Update failed: No local collection or script covers',
-    );
+    // A dialog naming what the link asked for, and how to add it.
+    const dialog = page.locator('dialog.confirm-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.dlg-title')).toHaveText('Update file (requested from link): Nothing was updated');
+    await expect(dialog.locator('.dlg-path-row')).toHaveText(`${dirB.path}/nope.user.js`);
+    await expect(dialog.locator('.dlg-path-row .copy-btn')).toBeVisible();
+    await expect(dialog).toContainText('No local collection or installed script covers this path.');
+    await expect(dialog.locator('.dlg-choices li')).toHaveCount(2);
+    await expect(page.locator('#add-error')).toBeHidden();
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await expect(dialog).toBeHidden();
     // Left in place so the caller can see (and fix) what it asked for.
     await expect(page).toHaveURL(/update_file=/);
     await page.close();
@@ -196,10 +202,9 @@ test.describe('targeted refresh triggers', () => {
     await page.goto(
       `chrome-extension://${extensionId}/collections.html?update_file=scripts/a.user.js`,
     );
-    const error = page.locator('#add-error');
-    await expect(error).toContainText(
-      'Update failed: The path to update must be a file:// URL',
-    );
+    const dialog = page.locator('dialog.confirm-dialog');
+    await expect(dialog.locator('.dlg-path-row')).toHaveText('scripts/a.user.js');
+    await expect(dialog).toContainText('The path to update must be a file:// URL');
     await expect(page).toHaveURL(/update_file=/);
     await page.close();
   });
@@ -219,8 +224,8 @@ test.describe('targeted refresh triggers', () => {
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/collections.html?update_file=%2F`);
-    await expect(page.locator('#add-error')).toContainText(
-      'Update failed: The path to update must name something below the filesystem root',
+    await expect(page.locator('dialog.confirm-dialog')).toContainText(
+      'The path to update must name something below the filesystem root',
     );
     await expect(page).toHaveURL(/update_file=/);
 

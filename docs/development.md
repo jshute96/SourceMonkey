@@ -50,6 +50,16 @@ scripts/sm-dev --help
 pnpm sm-dev validate userscripts/api-examples
 ```
 
+## The skills in this checkout
+
+Claude Code sessions here use the skills being developed in `skills/`,
+linked in from `.claude/skills/`.
+
+- `.claude/settings.json` turns off the released `sourcemonkey-skills`
+  plugins here, so their copies of the skills don't load beside these.
+- A skill added to `skills/` needs a link in `.claude/skills/` to load
+  here.
+
 ## Installing an unpacked build
 
 To run a release zip or your own build in place of the Chrome Web Store

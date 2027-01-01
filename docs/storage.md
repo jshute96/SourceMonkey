@@ -1652,7 +1652,8 @@ collections page (Add, Edit) and the install page ("New collection…").
 - **The title and confirm button say what the caller will do with the
   collection** the moment it exists, since a plain *Create* gives no
   hint that a script lands too:
-  - plain → *New collection* / **Create**;
+  - plain → *Create collection* / **Create**, or *Create collection
+    (requested from link)* when an `?add=` link opened it;
   - install → *Create new collection and install script* / **Create and
     install**;
   - move → *Create new collection and move script* / **Create and
@@ -1687,6 +1688,10 @@ A `script` verdict is not a refusal so much as a wrong door — local
 path or URL alike: the error slot says *This is a single script, not a
 collection* and offers an **Install script** button that hands the
 location to the viewer's install preview.
+
+A location that is already a collection gets an **Open** button there
+instead, for a plain create only. It closes the dialog with that
+collection, as if it had just been made, so the page jumps to it.
 
 Verdicts are cached per dialog session, but **refusals are forgotten on
 every edit** — a location that couldn't be read may become readable
@@ -1748,8 +1753,11 @@ The value is read with `URLSearchParams`, which applies form decoding,
 so only a filename containing `+` (arrives as a space), `%`, `&`, or
 `#` (cuts the value short) has to be percent-encoded.
 
-Rejected up front, with `Update failed: <reason>` on the page's error
-line:
+A link that can't run opens a message dialog, **Update file (requested
+from link): Nothing was updated**, not the page's error line: the person
+didn't ask for it on this page. The dialog shows the path the link sent,
+with a copy button, and the reason. It covers a path nothing covers
+(with how to add one from the Add field) and these, rejected up front:
 
 - A relative path or an http(s) URL.
 - A `file://` URL carrying a host — `locationFsPath` would drop the
@@ -1784,8 +1792,12 @@ google-chrome 'chrome-extension://<extension-id>/collections.html?update_file=/h
   it was acted on, so a path that was rejected or matched nothing stays
   in the URL alongside its message.
 - `?add` runs first, so a collection the same URL adds is included in
-  the refresh — and a `?update_file=` rejection is the message left
-  standing on the page's single error line.
+  the refresh.
+- A dialog it opens is titled **Create collection (requested from
+  link)**, not **Create collection**, so a dialog the person didn't
+  open says where it came from.
+- When the location is already a collection, the dialog offers **Open**
+  beside its error, which closes it and jumps to that collection.
 
 ### Row highlights after refresh
 
