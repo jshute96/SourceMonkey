@@ -317,10 +317,14 @@ host whose permission is Ask, declared or not.
   the worker restarted and lost track of the window. The worker takes
   answers only from the prompt page itself.
 - A request aborted (or whose tab closed) while it waits stops waiting
-  at once. The request's own `timeout` starts only in `runXhr`, after
-  the prompt is answered. `reserveXhr` makes it abortable
-  before `runXhr` starts, and the post-redirect check is given the
-  request's abort signal too.
+  at once. `reserveXhr` makes it abortable before `runXhr` starts, and
+  the post-redirect check is given the request's abort signal too.
+- Time spent on a prompt doesn't count against the request's own
+  `timeout`:
+  - It starts only in `runXhr`, after a prompt for the first URL is
+    answered.
+  - It pauses during the post-redirect check, and resumes with the time
+    that was left.
 - The Log tab (`gm-xhr` source) gets:
   - an info entry when a prompt opens, naming the request (without its
     query string);

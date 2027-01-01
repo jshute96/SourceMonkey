@@ -1007,19 +1007,6 @@ Adding any of these is a catalog entry + a body — nothing structural.
   together opens a window per host, and requests past the third fail
   until the user answers. One window listing them would be kinder,
   above all for scripts written for `@connect *`.
-- **A request's `timeout` runs while a redirect prompt waits** (497346,
-  538825). When a request redirects to a host that needs permission, a
-  user who answers after the timeout finds the prompt closed and the
-  request failed.
-  - `runXhr` in `src/extension/gm-xhr.ts` starts the timer before the
-    fetch, and it keeps running during `checkFinalUrl`, which opens the
-    prompt. The prompt before a request is sent doesn't count against
-    the timeout.
-  - Possible fix: pause the timer while `checkFinalUrl` waits for the
-    user, then resume it with the time that was left.
-  - `docs/connect-permissions.md` describes only the prompt before the
-    request, as if the timeout never overlapped a prompt. Update it
-    along with the fix.
 - **An answer covers one exact host.** "Allow cdn.example.com" doesn't
   cover `img.cdn.example.com`. Consider offering the parent domain.
 - **`self` subdomain handling.** TM/VM treat `self` as "the
