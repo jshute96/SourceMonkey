@@ -17,8 +17,7 @@ sm-dev [global options] <command> [args] [-- <command> ...]
   `--browser-type chrome|chromium`, `--manager sm|tm|vm`, `--headed`,
   `--headless`, `--mute`, `--nomute`, `--stdin`, `--interactive`,
   `--root DIR`, `--local DIR`, `--json`, `--version`.
-- `sm-dev --version` prints the version and the package directory,
-  which holds `skills/`.
+- `sm-dev --version` prints the version and the package directory.
 - Read the text output by default: it's shorter, and says what an
   empty answer means and where to look next.
 - Add `--json` when you'll parse the output, with `jq` or a script:

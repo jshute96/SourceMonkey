@@ -512,8 +512,6 @@ Command marks:
   `--interactive` prompt when stdin and stdout are a terminal.
 - `--version` prints sm-dev's version and the package directory it runs
   from (the checkout, or `node_modules/sourcemonkey`).
-  `skills/` is a subdirectory of that. Its JSON form gives the `skills/`
-  path too, as `skills_dir`.
   - Without other commands or flags, `sm-dev --version` exits after printing
     the version.
   - It also shows when a newer version is out. See

@@ -25,9 +25,7 @@
   },
   "files": [
     "dist",
-    "lib",
-    "skills",
-    "!**/__pycache__"
+    "lib"
   ],
   "bin": {
     "sm-dev": "./lib/harness/launcher.js"

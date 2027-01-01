@@ -36,11 +36,10 @@ test('--version alone prints the version and package directory, and reads no std
   // Piped stdin with commands in it, which --version alone leaves unread.
   const r = spawnSync(process.execPath, [CLI, '--version'], { encoding: 'utf8', input: 'status\n' });
   assert.equal(r.status, 0);
-  const skills = path.join(root, 'skills');
   assert.equal(r.stdout, `sm-dev ${version} from ${root}\n`);
   const json = spawnSync(process.execPath, [CLI, '--json=single', '--version'], { encoding: 'utf8' });
   assert.equal(json.status, 0);
-  assert.deepEqual(JSON.parse(json.stdout), { command: 'version', version, dir: root, skills_dir: skills });
+  assert.deepEqual(JSON.parse(json.stdout), { command: 'version', version, dir: root });
   // Commands after it run once it has printed; so does --stdin's input.
   const listed = spawnSync(process.execPath, [CLI, '--version', 'help', 'flags'], { encoding: 'utf8' });
   assert.equal(listed.status, 0);
