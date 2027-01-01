@@ -1491,7 +1491,7 @@ async function bootstrap(): Promise<void> {
   }
   const addArg = params.get('add');
   if (addArg !== null) {
-    await handleAddParam(addArg);
+    await handleAddParam(addArg, params.has('allow_empty'));
   }
   // After `?add`, so a collection added by the same URL is included.
   const updateLocal = given('update_local');
@@ -1551,10 +1551,12 @@ function scrollToHashCollectionIfPresent(): void {
 // create dialog prefilled. The URL is scrubbed
 // once the value was consumed; a canceled dialog leaves it in place,
 // so the user can copy/share/edit it.
-async function handleAddParam(raw: string): Promise<void> {
+// `allow_empty` means an empty directory is expected, so Create skips
+// the "no scripts found" warning for the location the link gave.
+async function handleAddParam(raw: string, allowEmpty: boolean): Promise<void> {
   addInput.value = raw;
-  const ok = await onAddViaDialog(raw, true, true);
-  if (ok) scrubQueryParams(['add']);
+  const ok = await onAddViaDialog(raw, true, { allowEmpty });
+  if (ok) scrubQueryParams(['add', 'allow_empty']);
 }
 
 // Every collection paired with the scripts it holds, which is what the
@@ -1593,7 +1595,28 @@ async function handleRefreshFileParam(raw: string, urlParam: string): Promise<bo
   }
   showPageError(null);
   await onRefreshSubset(targets, urlParam);
+  scrollToRefreshed([...targets.collectionIds, ...targets.scripts.map((s) => s.collectionId)]);
   return true;
+}
+
+// After a link's refresh, show what it did: the first row the refresh
+// added, updated, removed or failed, or else the first collection it
+// covered.
+// The page would otherwise open at the top, far from the rows it marked.
+function scrollToRefreshed(collectionIds: readonly string[]): void {
+  const sections = [...new Set(collectionIds)]
+    .map((id) => ({ id, section: findSection(id) }))
+    .filter((s): s is { id: string; section: HTMLElement } => !!s.section)
+    .sort((a, b) => (a.section.compareDocumentPosition(b.section) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  if (sections.length === 0) return;
+  for (const { section } of sections) {
+    const row = section.querySelector<HTMLElement>('.row-added, .row-updated, .row-removed, .row-failed');
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+  }
+  jumpToCollection(sections[0].id);
 }
 
 // What to do when no collection or script covers a `refresh_file` path.
@@ -2524,7 +2547,12 @@ async function addSuggestedCollection(rawPath: string, name: string): Promise<vo
 // with a collection that now exists. Returns whether the input was
 // consumed — a canceled dialog leaves the field (and a `?add=` param)
 // as it was.
-async function onAddViaDialog(rawPath: string, jump: boolean, fromLink = false): Promise<boolean> {
+// `link` is set when an `?add=` link asked for this, not the Add field.
+async function onAddViaDialog(
+  rawPath: string, jump: boolean, link?: { allowEmpty: boolean },
+): Promise<boolean> {
+  const fromLink = !!link;
+  const allowEmpty = !!link?.allowEmpty;
   const text = rawPath.trim();
   showPageError(null);
   if (text && isValidLocationShape(text) && isSingleFileInput(text)) {
@@ -2552,7 +2580,7 @@ async function onAddViaDialog(rawPath: string, jump: boolean, fromLink = false):
   // scheme and no leading slash reads as a name.
   let request: CollectionDialogRequest;
   if (!text) request = { mode: 'create', fromLink };
-  else if (looksLikeLocation(text)) request = { mode: 'create', prefill: { location: text }, fromLink };
+  else if (looksLikeLocation(text)) request = { mode: 'create', prefill: { location: text }, fromLink, allowEmpty };
   else request = { mode: 'create', prefill: { name: text }, fromLink };
   const outcome = await openCollectionDialog(request);
   if (!outcome) return false;

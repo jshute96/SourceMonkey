@@ -136,6 +136,79 @@ test.describe('targeted refresh triggers', () => {
     await page.close();
   });
 
+  test('?update_file scrolls to the row it added, below the fold', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    // Collection B comes first on the page and is long enough to push A,
+    // the one the link refreshes, below the fold.
+    for (let i = 0; i < 40; i++) {
+      dirB.write({
+        relativePath: `b${i}.user.js`,
+        meta: { name: `B ${i}`, match: ['https://example.com/*'] },
+        body: '',
+      });
+    }
+    await sm.addCollection(dirB.path);
+    await sm.addCollection(dirA.path);
+    await sm.syncNow();
+    dirA.write({
+      relativePath: 'sites/example.net/new.user.js',
+      meta: { name: 'New one', match: ['https://example.net/*'] },
+      body: '',
+    });
+
+    const page = await extensionContext.newPage();
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('update_file', `${dirA.path}/sites/example.net`);
+    await page.goto(url.toString());
+    await expect(page).not.toHaveURL(/update_file/);
+
+    const row = page.locator('.row-added', { hasText: 'New one' });
+    await expect(row).toBeInViewport();
+    await page.close();
+  });
+
+  test('?update_file scrolls to the row it removed', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    for (let i = 0; i < 40; i++) {
+      dirB.write({
+        relativePath: `b${i}.user.js`,
+        meta: { name: `B ${i}`, match: ['https://example.com/*'] },
+        body: '',
+      });
+    }
+    // A is long too, and the removed script sorts last, so jumping to
+    // the top of A would leave its row out of view.
+    for (let i = 0; i < 40; i++) {
+      dirA.write({
+        relativePath: `sites/example.net/a${i}.user.js`,
+        meta: { name: `A ${i}`, match: ['https://example.net/*'] },
+        body: '',
+      });
+    }
+    dirA.write({
+      relativePath: 'sites/example.net/gone.user.js',
+      meta: { name: 'Zz gone one', match: ['https://example.net/*'] },
+      body: '',
+    });
+    await sm.addCollection(dirB.path);
+    await sm.addCollection(dirA.path);
+    await sm.syncNow();
+    dirA.remove('sites/example.net/gone.user.js');
+
+    const page = await extensionContext.newPage();
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const url = new URL(`chrome-extension://${extensionId}/collections.html`);
+    url.searchParams.set('update_file', `${dirA.path}/sites/example.net`);
+    await page.goto(url.toString());
+    await expect(page).not.toHaveURL(/update_file/);
+
+    await expect(page.locator('.row-removed', { hasText: 'Zz gone one' })).toBeInViewport();
+    await page.close();
+  });
+
   test('?update_file naming an individually added script refreshes just that row', async ({
     extensionContext, extensionId, sm,
   }) => {

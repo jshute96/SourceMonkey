@@ -1747,6 +1747,9 @@ Notes:
   update-probe pass per collection, unlike `refreshAllCollections`.
 - A collection that fails doesn't stop its siblings, also matching
   Update All; the reason lands where the repaint shows it.
+- Afterwards the page scrolls to the first row the refresh added,
+  updated, removed or failed, in page order. With no such row, it jumps to the
+  first collection it covered.
 
 **Slashes need no escaping** — write the path as it appears on disk.
 The value is read with `URLSearchParams`, which applies form decoding,
@@ -1784,6 +1787,12 @@ google-chrome 'chrome-extension://<extension-id>/collections.html?update_file=/h
   [script-viewer.md](script-viewer.md#preview-mode). Every other value
   opens the collection dialog prefilled, so a directory added this way
   gets a name and a readability check before it exists.
+- `&allow_empty` means an empty location is expected, as when a tool
+  sets up a new directory. Create then skips the one-time *No .user.js
+  files found* warning, which would otherwise take a second click.
+  - It covers only the location the link gave: once the person changes
+    the location, the warning is back.
+  - It is scrubbed along with `add`.
 - Scrubs the param from the URL once it was consumed; a canceled
   dialog leaves it in place so the user can edit and retry.
 - `?update` / `?update_local` are also scrubbed once consumed, so a

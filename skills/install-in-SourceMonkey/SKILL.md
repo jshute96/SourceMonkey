@@ -49,16 +49,22 @@ refresh command applies.
 * `install-directory`: Add a directory source. SourceMonkey will add all scripts under that directory (up to two levels down).
   - Run `<open> "<control-page>?add=/path/directory"`
   - Point the filename at the absolute path.
+  - If the directory has no scripts yet, like while setting up a new
+    repo, add `&allow_empty` to the URL. Without it, the dialog warns
+    that no scripts were found, and the person has to click **Create**
+    a second time.
   - Typically run once, for the directory holding the repo's scripts.
   - This opens a **Create collection (requested from link)** dialog in
     the person's Chrome, with the directory filled in. Nothing is added
-    until they click **Create**. Tell them so right away, in these words:
+    until they click **Create**. Tell them so in these words, at the end
+    of your message, where they'll see it:
 
     > SourceMonkey should have opened a tab in Chrome showing the
     > Create collection dialog, pre-filled with `<directory>`. **Click
     > `Create` now** to create the collection.
 
-    You can't see the page, so ask them to say when it's done.
+    Don't ask them to say when it's done, unless your next step needs
+    the collection, such as `refresh-file`. Then wait for them.
   - If the directory is already a collection, the dialog says it's
     already registered, and the Create button is disabled. The person
     can click **Open** beside the message to go to that collection, and

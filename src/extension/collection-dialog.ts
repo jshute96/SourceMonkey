@@ -77,6 +77,11 @@ export interface CollectionDialogRequest {
   // Create: a link (`?add=`) asked for it, not the person on this page.
   // The title says so, so a dialog they didn't open isn't a mystery.
   fromLink?: boolean;
+  // Create: an empty location is expected (`?add=...&allow_empty`, from
+  // a tool setting up a new directory), so Create skips the "no scripts
+  // found" warning. Only for the prefilled location: once the person
+  // changes the location, the warning is back.
+  allowEmpty?: boolean;
 }
 
 // Why a create-mode dialog was opened, and so what its title and
@@ -721,7 +726,8 @@ async function runDialog(
       // whose only content is a scan error. Empty is allowed, but said
       // once first.
       const probe = await busy(() => probeCollectionLocation(loc));
-      if (probe.scriptCount === 0 && !warnedEmpty) {
+      const emptyExpected = !!request.allowEmpty && loc === request.prefill?.location?.trim();
+      if (probe.scriptCount === 0 && !warnedEmpty && !emptyExpected) {
         warnedEmpty = true;
         setError(EMPTY_LOCATION_WARNING, true);
         return;

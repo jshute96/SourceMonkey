@@ -68,6 +68,10 @@ For the header values, use what existing scripts have. Otherwise:
   identify a script by its `@namespace` and `@name`, so changing it
   later makes a new script.
 
+  When none of these is known, ask for the GitHub URL the repo will
+  have, or an email address (offer theirs from `git config`, if there
+  is one), or whether to leave it out.
+
 `@author` and `@namespace` are optional. If the person leaves one blank,
 leave that header out of the context file (step 4) and the scripts.
 
@@ -269,12 +273,14 @@ Then run `update_site_icons.py`, if there are scripts, and
 * Add the directory to SourceMonkey, with `install-in-SourceMonkey`'s
   `install-directory` action. It opens a **Create collection** dialog in
   the person's Chrome, which they have to confirm with **Create**:
-  - Tell them as `install-directory` describes, and put it first, as
-    the one thing they need to do now.
+  - Tell them as `install-directory` describes, as the last thing in
+    your final message, after the summary in the next step. Nothing
+    else in the setup waits for it, so don't ask them to report back.
   - If they don't see the dialog, have them switch to Chrome.
-  - Unattended, still list it first in your report, as an action:
-    "Click Create in the Create collection dialog in Chrome".
-* Tell the person what you set up, and suggest that they:
+  - Unattended, still end your report with it, as an action: "Click
+    Create in the Create collection dialog in Chrome".
+* In that final message, first tell the person what you set up, and
+  suggest that they:
   - Commit the changes, if it's a git repo. Don't commit them yourself
     unless asked.
   - Start a new agent session in the directory, which loads its context
