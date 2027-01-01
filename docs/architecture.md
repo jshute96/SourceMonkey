@@ -249,7 +249,8 @@ details live in the topic-specific docs linked below.
   `data:` URLs are always allowed.
 - **Connection prompt** (`src/extension/connect-prompt.ts`,
   `connect-grants.ts`, `connect-prompt.html`) — asks the user, in a
-  popup window, about a host no rule covers, and keeps the answer per
+  popup window, about a host the script's permissions
+  (`connect-permissions.ts`) don't settle, and keeps the answer per
   script. See [connect-permissions.md](connect-permissions.md).
 - **GM_openInTab dispatcher** (`src/extension/gm-tab.ts`) — opens new tabs via
   `chrome.tabs.create` on behalf of userscripts; tracks the per-request

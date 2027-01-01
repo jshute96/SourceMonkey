@@ -82,7 +82,7 @@ using SourceMonkey and its developer tools, see the
 | [GM-API-strategy.md](GM-API-strategy.md) | Decision doc comparing VM-embed vs own-impl for `GM_*` APIs; recommends own-impl with VM as reference |
 | [GM-APIs.md](GM-APIs.md) | `GM_*` / `GM.*` implementation status: catalog, bindings emitter, world gating, `@grant` resolution, GM4 alias namespace |
 | [GM-APIs-storage.md](GM-APIs-storage.md) | Storage subsystem in depth: why values live in-document, how the cache is seeded, freshness mechanisms after `GM_setValue`, wire format |
-| [connect-permissions.md](connect-permissions.md) | `@connect` gating for `GM_xmlhttpRequest`: rules, own origin, the connection prompt and its stored answers |
+| [connect-permissions.md](connect-permissions.md) | `@connect` gating for `GM_xmlhttpRequest`: rules, own origin, Allow / Ask / Deny permissions, updates that add sites, and the connection prompt |
 | [xhr-header-surgery.md](xhr-header-surgery.md) | How `GM_xmlhttpRequest` sets forbidden request headers via short-lived DNR rules: URL-tag targeting, defaults, blind spots |
 
 ## sm-dev and the test harness

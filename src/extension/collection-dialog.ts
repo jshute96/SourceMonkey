@@ -50,11 +50,11 @@ import { MANIFEST_FILENAME } from '../collection-scan.js';
 import { collectionSupportsLocalFiles } from '../local-file-overrides.js';
 import { dlog } from '../debug-log.js';
 import { previewUrl } from '../script-display.js';
-import { AUTO_REFRESH_KEY, readAutoRefresh } from './collection-settings.js';
+import { AUTO_REFRESH_KEY, readAutoRefresh, trustsNewSites } from './collection-settings.js';
 import { namedPageUrl, openExtensionTab, openNamedTab } from './page-links.js';
 import { setGlyphButton, setGlyphButtonLabel } from './glyph.js';
 import { makeCopyButton } from './copy-button.js';
-import { isAbsolutePath, isFileUrl, isHttpUrl, isManifestCollection, pathToFileUrl } from '../file-locations.js';
+import { isAbsolutePath, isFileUrl, isContainerCollection, isHttpUrl, isManifestCollection, pathToFileUrl } from '../file-locations.js';
 
 export interface CollectionDialogRequest {
   mode: 'create' | 'edit';
@@ -102,16 +102,27 @@ export interface CollectionDialogOutcome {
   localFilesChanged: boolean;
 }
 
+// The hint under the trust option, one sentence to a line. In a scripts
+// collection it only affects updates: the user installs each script,
+// with its sites shown.
+function trustHint(forScripts: boolean): string {
+  return [
+    `This controls how connect permissions are handled in ${forScripts ? '' : 'new and '}updated scripts.`,
+    'If enabled, new @connect sites are allowed by default.',
+    'If disabled, new @connect sites will prompt for permission.',
+  ].join('\n');
+}
+
 // The hint under the local-overrides option, by why it does or doesn't
 // apply. The option is shown for every collection so the dialog's
 // shape doesn't shift with the type; where it can't act, the hint says
 // why instead of leaving a grayed box to wonder about.
 const LOCAL_FILES_HINT =
   'Load local versions of @require and @resource files found in the ' +
-  'script or collection directories, or in the global search path';
+  'script or collection directories, or in the global search path.';
 function localFilesUnavailableHint(location: string): string {
   const where = inferCollectionType(location) === 'github' ? 'from GitHub' : 'over http';
-  return `Not applicable for scripts loaded ${where}`;
+  return `Not applicable for scripts loaded ${where}.`;
 }
 
 // Shown once when a location reads fine but holds no scripts. A
@@ -171,6 +182,8 @@ interface DialogElements {
   autoRefresh: HTMLInputElement;
   autoRefreshGlobal: HTMLElement;
   autoRefreshWill: HTMLElement;
+  trustConnect: HTMLInputElement;
+  trustConnectHint: HTMLElement;
   localFilesLabel: HTMLLabelElement;
   localFiles: HTMLInputElement;
   localFilesHint: HTMLElement;
@@ -275,13 +288,23 @@ function buildDialog(): DialogElements {
   form.appendChild(options);
   options.append(autoRefreshLabel, autoRefreshNote);
 
+  const trustLabel = el<HTMLLabelElement>('label', 'dlg-check');
+  const trustConnect = el<HTMLInputElement>('input');
+  trustConnect.type = 'checkbox';
+  trustConnect.id = 'collection-dialog-trust-connect';
+  const trustText = el('span', undefined, 'Trust script updates in this collection');
+  const trustConnectHint = el<HTMLElement>('span', 'dlg-hint dlg-hint-below');
+  trustText.appendChild(trustConnectHint);
+  trustLabel.append(trustConnect, trustText);
+  options.appendChild(trustLabel);
+
   const localFilesLabel = el<HTMLLabelElement>('label', 'dlg-check');
   const localFiles = el<HTMLInputElement>('input');
   localFiles.type = 'checkbox';
   localFiles.id = 'collection-dialog-local-files';
   const localText = el('span');
   localText.appendChild(document.createTextNode('Allow local file overrides'));
-  const localFilesHint = el<HTMLElement>('span', 'dlg-hint');
+  const localFilesHint = el<HTMLElement>('span', 'dlg-hint dlg-hint-below');
   localText.appendChild(localFilesHint);
   localFilesLabel.append(localFiles, localText);
   options.appendChild(localFilesLabel);
@@ -314,7 +337,7 @@ function buildDialog(): DialogElements {
   document.body.appendChild(dialog);
   return {
     dialog, form, title, locationLabel, locationRow, location, copyLocation, openLocation, name, typeBubble, typeHint,
-    autoRefresh, autoRefreshGlobal, autoRefreshWill, localFilesLabel, localFiles, localFilesHint, error, errorAction, cancel, ok,
+    autoRefresh, autoRefreshGlobal, autoRefreshWill, trustConnect, trustConnectHint, localFilesLabel, localFiles, localFilesHint, error, errorAction, cancel, ok,
   };
 }
 
@@ -435,6 +458,10 @@ async function runDialog(
     : request.prefill?.name ?? '';
   ui.autoRefresh.checked = editing?.autoRefresh !== false;
   paintAutoRefresh();
+  if (editing) ui.trustConnect.checked = trustsNewSites(editing);
+  // For a new collection it follows the default for what the location
+  // is, until the person sets it.
+  let trustPicked = false;
   ui.localFiles.checked = editing ? collectionUsesLocalFiles(editing) : true;
 
   const setError = (text: string, warn = false): void => {
@@ -597,7 +624,11 @@ async function runDialog(
     const supportsLocal = !loc || collectionSupportsLocalFiles(loc);
     ui.localFiles.disabled = !supportsLocal;
     ui.localFilesLabel.classList.toggle('off', !supportsLocal);
-    ui.localFilesHint.textContent = supportsLocal ? `: ${LOCAL_FILES_HINT}` : `: ${localFilesUnavailableHint(loc)}`;
+    ui.localFilesHint.textContent = supportsLocal ? LOCAL_FILES_HINT : localFilesUnavailableHint(loc);
+    // No location makes a scripts collection.
+    const forScripts = editing ? isContainerCollection(editing.path) : !loc;
+    if (!editing && !trustPicked) ui.trustConnect.checked = !forScripts;
+    ui.trustConnectHint.textContent = trustHint(forScripts);
     // The placeholder is the field's own explanation of what blank
     // means — required for a scripts collection, "use the inferred
     // name" once a location says what the collection is.
@@ -655,6 +686,7 @@ async function runDialog(
   ui.name.oninput = () => refresh();
   ui.localFiles.onchange = () => refresh();
   ui.autoRefresh.onchange = paintAutoRefresh;
+  ui.trustConnect.onchange = () => { trustPicked = true; };
   chrome.storage.local.onChanged.addListener(onStorage);
   ui.cancel.onclick = () => finish(null);
   ui.dialog.onclose = () => finish(null);
@@ -688,6 +720,8 @@ async function runDialog(
     const name = ui.name.value.trim();
     const localFiles = ui.localFiles.disabled ? undefined : ui.localFiles.checked;
     const autoRefresh = ui.autoRefresh.checked;
+    // Stored only once the person sets it; until then the default applies.
+    const trustConnect = trustPicked ? ui.trustConnect.checked : undefined;
     const loc = showLocation ? ui.location.value.trim() : '';
     try {
       if (editing) {
@@ -695,6 +729,7 @@ async function runDialog(
         const updated = await busy(() => setCollectionOptions(editing.id, {
           displayName: name,
           autoRefresh,
+          ...(trustConnect === undefined ? {} : { trustConnect }),
           ...(localFiles === undefined ? {} : { localFiles }),
         }));
         if (!updated) {
@@ -713,7 +748,7 @@ async function runDialog(
         // location); the scripts branch throws on the one thing it
         // refuses, a name already in use. A null here would be a store
         // bug, so it says so rather than guessing at a cause.
-        const result = await busy(() => createCollection({ kind: 'scripts', name, localFiles, autoRefresh }));
+        const result = await busy(() => createCollection({ kind: 'scripts', name, localFiles, autoRefresh, trustConnect }));
         if (!result) {
           setError('Internal error: the collection was not created');
           return;
@@ -732,7 +767,7 @@ async function runDialog(
         setError(EMPTY_LOCATION_WARNING, true);
         return;
       }
-      const result = await busy(() => createCollection({ kind: 'location', path: loc, name, localFiles, autoRefresh }));
+      const result = await busy(() => createCollection({ kind: 'location', path: loc, name, localFiles, autoRefresh, trustConnect }));
       if (!result) {
         setError(COLLECTION_ALREADY_REGISTERED);
         return;

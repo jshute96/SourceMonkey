@@ -104,6 +104,9 @@ The install page opens when you **Add** a script or click a web link to a script
   reports any errors.
 - The install page suggests a default collection to use. You can pick another collection,
   or create a new one.
+- Under **Network access**, the sites the script asks to contact are
+  highlighted. You can choose whether to allow each one before
+  installing. See [Network access](#network-access).
 - Click **Install** to install the script.
 - If the script is already installed, the page lists the installed
   copies. You can open or update each one, or install another copy.
@@ -182,6 +185,26 @@ turns script injection off, so no scripts run on pages you load.
 Click a script's name to open its script page. It shows the script's
 headers, its code (including its `@require` files) and its status. The
 **Log** tab lists the script's errors and other log messages.
+
+### Network access
+
+A script can ask to contact sites other than the page it runs on, as you,
+with your cookies. **Network access** lists those sites. For each one, choose:
+
+- **Allow**: the script can contact the site.
+- **Deny**: the script can't contact it.
+- **Ask**: SourceMonkey asks you when the script tries to contact it.
+
+**All other sites** covers the sites that aren't listed. It appears if the
+script asked for `@connect *` permission, or if you chose **Allow all
+sites** when asked.
+
+- When you install a script, the sites it declares are allowed by default.
+  If it's already installed, the install page starts with your current settings.
+- When a script update adds a site, permission defaults to **Ask**, so you get a
+  chance to review new permissions. To allow new sites automatically, turn
+  on **Trust script updates in this collection** in the collection's options.
+  It's on by default for directory and manifest collections.
 
 ### Duplicate scripts: Other versions
 
@@ -357,8 +380,8 @@ providing a way to **undo deletions**.
 
 - To export, use **Export all collections…** in the collections page's **⋯**
   menu, or **Export this collection…** in a collection's **⋯** menu.
-  - The export is a zip file of your scripts, and optionally their
-    stored values.
+  - The export is a zip file of your scripts with their settings, and
+    optionally their stored values.
   - Use it as a backup, or to copy scripts to another machine.
   - Tampermonkey and Violentmonkey can import these backups too.
 - To import, use **Import scripts…** in the collections page's **⋯** menu. This can read
@@ -366,9 +389,10 @@ providing a way to **undo deletions**.
   Violentmonkey. It opens the import dialog, which lists the backup's
   scripts in groups:
   - **New scripts**: choose which collection to add them to, and
-    whether to use the backup's enabled state and stored values.
+    whether to use the backup's enabled state, stored values and
+    [connect permissions](#network-access).
   - **Existing scripts with changes**: choose whether to replace the
-    installed version, and whether to replace stored values.
+    installed version, its stored values and its connect permissions.
   - **Directory collections**: directory, manifest and GitHub
     collections in a SourceMonkey backup can be restored with their
     settings.

@@ -51,7 +51,7 @@ const WRITERS = {
   'script-identity': ['turnOffOtherCopies'],
   'scripts-switch': ['setScriptsOn'],
   'change-history': ['recordHistory', 'markHistorySeen', 'deleteHistory', 'expireHistory'],
-  'connect-grants': ['revokeConnectHost', 'forgetDeniedHost'],
+  'connect-grants': ['setConnectSite', 'setConnectHost', 'applyConnectChoices', 'allowAllConnectSites', 'copyConnectGrants'],
   'script-log': ['clearScriptLog'],
   'site-icon': ['ensureCachedIcon', 'refreshCachedIcon', 'deleteCachedIcon', 'deleteAllCachedIcons'],
   'local-copy': ['registerLocalCopy'],

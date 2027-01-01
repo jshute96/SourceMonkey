@@ -18,9 +18,10 @@ import {
 } from './import-backup.js';
 import {
   actionFor, addingScripts, arrivingLocation, ARROW, backupScriptsCollection, buildImportRequest, CHECK, collectionScripts, contentText, DEFAULT_CHOICES,
-  hereTitle, locationChange, planCollections, planImport, restorable, restoredScripts, updatable, valuesText, versionText,
+  connectDiffers, hereTitle, locationChange, planCollections, planImport, restorable, restoredScripts, updatable, valuesText, versionText,
   type ImportChoices, type InstalledCopy, type PlannedCollection, type PlannedScript,
 } from './import-plan.js';
+import { getConnectGrants } from './connect-grants.js';
 import { sha256Hex } from '../bytes.js';
 import { compareUrl, displayLocation, viewerUrl } from '../script-display.js';
 import { offerImportSide, withdrawImportSides } from './import-compare.js';
@@ -50,7 +51,7 @@ interface DialogElements {
   newerLabel: HTMLElement;
   into: HTMLSelectElement;
   // Each section's own choices.
-  restoreOpts: { values: HTMLInputElement; enabled: HTMLInputElement };
+  restoreOpts: ArrivingOptions;
   newOpts: ArrivingOptions;
   // Where new scripts go: their collections from the backup, or the
   // one picked in `into`. Only offered when each has a collection.
@@ -60,6 +61,7 @@ interface DialogElements {
   existingText: HTMLInputElement[];
   existingValues: HTMLInputElement;
   existingEnabled: HTMLInputElement;
+  existingConnect: HTMLInputElement;
   result: HTMLElement;
   error: HTMLElement;
   cancel: HTMLButtonElement;
@@ -78,6 +80,7 @@ interface Section {
 interface ArrivingOptions {
   values: HTMLInputElement;
   enabled: HTMLInputElement;
+  connect: HTMLInputElement;
 }
 
 let elements: DialogElements | null = null;
@@ -103,22 +106,41 @@ function option(type: 'checkbox' | 'radio', id: string, label: string, hint?: st
   return { wrap, input };
 }
 
-// A section's line for the backup's enabled state and stored values:
-// "Use from the backup: [x] Enabled state [x] Stored values".
-function backupPair(lead: string, prefix: string): { wrap: HTMLElement; values: HTMLInputElement; enabled: HTMLInputElement } {
-  const box = (id: string, label: string): { labelEl: HTMLLabelElement; input: HTMLInputElement } => {
+// What each of those options controls: for scripts the import adds, and
+// for ones already installed.
+const BACKUP_OPTION_TITLES = {
+  Use: {
+    enabled: 'Turn scripts and collections on or off as they are in the backup.\nIf unchecked, they start enabled.',
+    values: 'Restore the values that scripts saved with GM_setValue.\nIf unchecked, scripts start with no stored values.',
+    connect: 'Restore the Allow, Ask and Deny settings for the sites that scripts connect to.\nIf unchecked, scripts start with the default permissions.',
+  },
+  Replace: {
+    enabled: 'Turn installed scripts on or off as they are in the backup.\nIf unchecked, they stay as they are.',
+    values: 'Replace all values that installed scripts saved with GM_setValue.\nIf unchecked, scripts keep their current values.',
+    connect: 'Replace the Allow, Ask and Deny settings for the sites that installed scripts connect to. '
+      + 'Sites that aren’t in the backup keep their settings.\nIf unchecked, scripts keep their current permissions.',
+  },
+} as const;
+
+// A section's line for what else to take from the backup: "Use from the
+// backup: [x] Enabled state [x] Stored values [x] Connect permissions".
+function backupOptions(lead: keyof typeof BACKUP_OPTION_TITLES, prefix: string): ArrivingOptions & { wrap: HTMLElement } {
+  const titles = BACKUP_OPTION_TITLES[lead];
+  const box = (key: keyof typeof titles, label: string): { labelEl: HTMLLabelElement; input: HTMLInputElement } => {
     const labelEl = el<HTMLLabelElement>('label', 'dlg-check');
+    labelEl.title = titles[key];
     const input = el<HTMLInputElement>('input');
     input.type = 'checkbox';
-    input.id = id;
+    input.id = `${prefix}-${key}`;
     labelEl.append(input, el('span', undefined, label));
     return { labelEl, input };
   };
-  const enabled = box(`${prefix}-enabled`, 'Enabled state');
-  const values = box(`${prefix}-values`, 'Stored values');
+  const enabled = box('enabled', 'Enabled state');
+  const values = box('values', 'Stored values');
+  const connect = box('connect', 'Connect permissions');
   const wrap = el<HTMLElement>('div', 'dlg-pair');
-  wrap.append(el('span', undefined, `${lead} from the backup:`), enabled.labelEl, values.labelEl);
-  return { wrap, values: values.input, enabled: enabled.input };
+  wrap.append(el('span', undefined, `${lead} from the backup:`), enabled.labelEl, values.labelEl, connect.labelEl);
+  return { wrap, values: values.input, enabled: enabled.input, connect: connect.input };
 }
 
 function section(id: string, controls: Node[]): Section {
@@ -156,7 +178,7 @@ function buildDialog(): DialogElements {
   body.appendChild(fileRow);
 
   // A SourceMonkey export's collections, made again with their scripts.
-  const restore = backupPair('Use', 'import-restore');
+  const restore = backupOptions('Use', 'import-restore');
   // Two lines in one block, so the options' spacing doesn't come between them.
   const collectionsHint = el<HTMLElement>('div', 'dlg-hint');
   collectionsHint.append('Directory collections from the backup will be created, with scripts from the backup.',
@@ -177,7 +199,7 @@ function buildDialog(): DialogElements {
   const intoLabel = el<HTMLLabelElement>('label', undefined, 'Add to one collection');
   intoLabel.htmlFor = 'import-into';
   intoRow.append(pickInto, intoLabel, into);
-  const fresh = backupPair('Use', 'import-new');
+  const fresh = backupOptions('Use', 'import-new');
   const newSection = section('import-new', [byCollection.wrap, intoRow, fresh.wrap]);
 
   // Scripts installed here.
@@ -187,7 +209,7 @@ function buildDialog(): DialogElements {
   leave.input.value = 'leave';
   newer.input.value = 'newer';
   always.input.value = 'always';
-  const replace = backupPair('Replace', 'import-existing');
+  const replace = backupOptions('Replace', 'import-existing');
   const existingSection = section('import-existing', [leave.wrap, newer.wrap, always.wrap, replace.wrap]);
 
   // Scripts installed here exactly as the backup has them.
@@ -233,11 +255,11 @@ function buildDialog(): DialogElements {
     dialog, title, fileInput, chooseBtn, fileName, startRows: [intro, fileRow],
     sectionsWrap, collectionsSection, newSection, existingSection, unchangedSection, unchangedNote, unchangedToggle, invalidSection,
     newerLabel: newer.wrap.querySelector<HTMLElement>('.dlg-check')!, into,
-    restoreOpts: { values: restore.values, enabled: restore.enabled },
-    newOpts: { values: fresh.values, enabled: fresh.enabled },
+    restoreOpts: { values: restore.values, enabled: restore.enabled, connect: restore.connect },
+    newOpts: { values: fresh.values, enabled: fresh.enabled, connect: fresh.connect },
     byCollection: byCollection.input, byCollectionRow: byCollection.wrap, pickInto,
     existingText: [leave.input, newer.input, always.input],
-    existingValues: replace.values, existingEnabled: replace.enabled, result, error, cancel, ok,
+    existingValues: replace.values, existingEnabled: replace.enabled, existingConnect: replace.connect, result, error, cancel, ok,
   };
 }
 
@@ -274,7 +296,7 @@ export function openImportDialog(): Promise<void> {
       ui.sectionsWrap, ui.collectionsSection.root, ui.newSection.root, ui.existingSection.root, ui.unchangedSection.root, ui.invalidSection.root,
     ];
     const checkboxes = [
-      ...Object.values(ui.restoreOpts), ...Object.values(ui.newOpts), ui.byCollection, ui.pickInto, ui.existingValues, ui.existingEnabled,
+      ...Object.values(ui.restoreOpts), ...Object.values(ui.newOpts), ui.byCollection, ui.pickInto, ui.existingValues, ui.existingEnabled, ui.existingConnect,
     ];
     const abort = new AbortController();
     const on = <K extends keyof HTMLElementEventMap>(target: HTMLElement, type: K, fn: (ev: HTMLElementEventMap[K]) => void): void => {
@@ -312,12 +334,14 @@ export function openImportDialog(): Promise<void> {
     for (const [opts, start] of [[ui.restoreOpts, DEFAULT_CHOICES.restore], [ui.newOpts, DEFAULT_CHOICES.new]] as const) {
       opts.values.checked = start.values;
       opts.enabled.checked = start.enabled;
+      opts.connect.checked = start.connect;
     }
     ui.byCollection.checked = DEFAULT_CHOICES.new.byCollection;
     ui.pickInto.checked = !DEFAULT_CHOICES.new.byCollection;
     for (const r of ui.existingText) r.checked = r.value === DEFAULT_CHOICES.existing.text;
     ui.existingValues.checked = DEFAULT_CHOICES.existing.values;
     ui.existingEnabled.checked = DEFAULT_CHOICES.existing.enabled;
+    ui.existingConnect.checked = DEFAULT_CHOICES.existing.connect;
     ui.result.hidden = true;
     ui.result.replaceChildren();
     ui.error.textContent = '';
@@ -334,15 +358,16 @@ export function openImportDialog(): Promise<void> {
     for (const c of controls()) c.disabled = false;
 
     const choices = (): ImportChoices => ({
-      restore: { values: ui.restoreOpts.values.checked, enabled: ui.restoreOpts.enabled.checked },
+      restore: { values: ui.restoreOpts.values.checked, enabled: ui.restoreOpts.enabled.checked, connect: ui.restoreOpts.connect.checked },
       new: {
-        values: ui.newOpts.values.checked, enabled: ui.newOpts.enabled.checked,
+        values: ui.newOpts.values.checked, enabled: ui.newOpts.enabled.checked, connect: ui.newOpts.connect.checked,
         byCollection: byCollectionOffered && ui.byCollection.checked,
       },
       existing: {
         text: (ui.existingText.find((r) => r.checked)?.value ?? DEFAULT_CHOICES.existing.text) as ImportChoices['existing']['text'],
         values: ui.existingValues.checked,
         enabled: ui.existingEnabled.checked,
+        connect: ui.existingConnect.checked,
       },
     });
 
@@ -390,11 +415,12 @@ export function openImportDialog(): Promise<void> {
           tr.classList.toggle('import-skip', skip);
           // A column whose option is off is grayed; a difference the
           // import will apply is highlighted.
-          const applies = { version: false, content: false, type: false, enabled: false, values: false };
+          const applies = { version: false, content: false, type: false, enabled: false, values: false, connect: false };
           if (!skip && action.kind === 'update') {
             applies.version = applies.content = applies.type = action.text;
             applies.enabled = action.enabled;
             applies.values = action.values;
+            applies.connect = action.connect;
           }
           for (const [col, on] of Object.entries(applies)) {
             const td = tr.querySelector<HTMLElement>(`[data-col="${col}"]`)!;
@@ -402,6 +428,7 @@ export function openImportDialog(): Promise<void> {
           }
           tr.querySelector('[data-col="enabled"]')!.classList.toggle('import-off', !now.existing.enabled);
           tr.querySelector('[data-col="values"]')!.classList.toggle('import-off', !now.existing.values);
+          tr.querySelector('[data-col="connect"]')!.classList.toggle('import-off', !now.existing.connect);
           tr.querySelector<HTMLInputElement>('td:first-child input')!.disabled = busy || done || noop;
           tr.title = noop ? NOOP_TITLE : '';
         }
@@ -460,6 +487,9 @@ export function openImportDialog(): Promise<void> {
         } catch (err) {
           throw new InstalledValuesError(`The installed scripts’ stored values could not be read: ${describeError(err)}`);
         }
+        await Promise.all(planning.map(async ({ match }) => {
+          if (match) match.connect = await getConnectGrants(match.id);
+        }));
         // Set only once all of it is read, and only for the latest file.
         if (gen !== fileGen) return;
         backup = parsed;
@@ -555,6 +585,7 @@ export function openImportDialog(): Promise<void> {
         p.match!.enabled === p.script.enabled ? enabledMark(p.match!.enabled)
           : `${enabledMark(p.match!.enabled)}${ARROW}${enabledMark(p.script.enabled)}`);
       const values = el<HTMLTableCellElement>('td', 'import-values', valuesText(installedValues[p.match!.id], p.script.values, !unchanged));
+      const connect = el<HTMLTableCellElement>('td', 'import-connect', p.script.connect ? connectDiffers(p) ? 'Different' : 'Same' : '');
       const type = typeCell(p.match!.fileUrl, 'Where the installed copy loads from');
       const to = locationChange(p);
       if (to !== undefined) type.append(ARROW, ...typeCell(to ?? undefined, 'Where it would load from').childNodes);
@@ -566,6 +597,7 @@ export function openImportDialog(): Promise<void> {
         [type, 'type', to !== undefined],
         [enabled, 'enabled', p.match!.enabled !== p.script.enabled],
         [values, 'values', values.textContent!.includes(ARROW)],
+        [connect, 'connect', connectDiffers(p)],
       ] as const) {
         td.dataset.col = col;
         if (differs) td.dataset.differs = '';
@@ -578,6 +610,7 @@ export function openImportDialog(): Promise<void> {
         enabled,
         type,
         values,
+        connect,
       ];
     };
 
@@ -613,7 +646,7 @@ export function openImportDialog(): Promise<void> {
       const matched = rest.filter((p) => p.match).sort((a, b) => place(a) - place(b));
       // Exactly the same in every column: nothing to import.
       const same = (p: PlannedScript): boolean => p.here === 'same' && p.match!.enabled === p.script.enabled
-        && !valuesText(installedValues[p.match!.id], p.script.values).includes(ARROW) && locationChange(p) === undefined;
+        && !valuesText(installedValues[p.match!.id], p.script.values).includes(ARROW) && locationChange(p) === undefined && !connectDiffers(p);
       const unchangedRows = matched.filter(same);
       const here = matched.filter((p) => !same(p));
       unchanged = new Set(unchangedRows.map((p) => p.script.index));
@@ -996,6 +1029,7 @@ const EXISTING_HEADINGS: readonly Heading[] = [
   ['Enabled', 'Whether the script (current and imported) is enabled.\nWhen changing: Current state \u2192 Imported state.'],
   ['Type', 'Where the script (current and imported) loads from.\nWhen changing: Current type \u2192 Imported type.'],
   ['Values', 'Whether the script (current and imported) has stored values.\nWhen changing: Current state \u2192 Imported state, \u2205 for none.'],
+  ['Connect', 'Whether the script’s connect permissions (current and imported) are the same'],
 ];
 
 const INVALID_HEADINGS: readonly Heading[] = [

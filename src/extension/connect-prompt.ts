@@ -1,6 +1,6 @@
 // The connection prompt, worker side: what happens when a script's
-// `GM_xmlhttpRequest` goes to a host its `@connect` rules don't cover
-// and the user hasn't answered for yet (`connect-grants.ts`).
+// `GM_xmlhttpRequest` goes to a host its permissions say to ask about
+// (`connect-permissions.ts`).
 //
 // - A small popup window (`connect-prompt.html`) asks: allow this host,
 //   allow all sites, or deny. A window of the extension's own, rather
@@ -30,7 +30,11 @@
 // sm-dev sees each prompt (`connect-prompt` events) and can answer it
 // (`answerConnectPrompt`), since an agent can't click the window.
 
-import { allowConnectHost, connectAnswer, CONNECT_PROMPT_PAGE, denyConnectHost, type ConnectChoice } from './connect-grants.js';
+import {
+  allowAllConnectSites, CONNECT_PROMPT_PAGE, getConnectGrants, setConnectHost, type ConnectChoice,
+} from './connect-grants.js';
+import { connectState } from './connect-permissions.js';
+import { getScriptMeta, type ScriptMeta } from './script-store.js';
 import { appendScriptLog } from './script-log.js';
 import { emitSmDevEvent } from './sm-dev-link.js';
 
@@ -45,6 +49,8 @@ export interface ConnectRequestInfo {
   scriptId: string;
   scriptName: string;
   host: string;
+  // The host of the page that made the request, which `self` covers.
+  pageHost?: string;
   // The request's URL and method, shown in the prompt's tooltip.
   url: string;
   method: string;
@@ -92,12 +98,10 @@ function pendingKey(scriptId: string, host: string): string {
   return `${scriptId}\n${host}`;
 }
 
-// Whether the request may go: the user's standing answer, or the one
-// they give the prompt this opens (or one already open for this host).
+// Whether a request the script's permissions ask about may go: the
+// answer the user gives the prompt this opens (or one already open for
+// this host).
 export async function askConnect(info: ConnectRequestInfo): Promise<ConnectOutcome> {
-  const standing = await connectAnswer(info.scriptId, info.host);
-  if (standing === 'deny') logStandingDenial(info);
-  if (standing) return standing;
   if (info.signal?.aborted) return 'aborted';
   const key = pendingKey(info.scriptId, info.host);
   let entry = pending.get(key);
@@ -229,7 +233,7 @@ function closeWindow(windowId: number | null): void {
 const loggedDenials = new Set<string>();
 const LOGGED_DENIALS_MAX = 1000;
 
-function logStandingDenial(info: ConnectRequestInfo): void {
+export function logStandingDenial(info: ConnectRequestInfo): void {
   const key = `${info.scriptId}\n${info.documentId ?? `tab ${info.tabId}`}\n${info.host}`;
   if (loggedDenials.has(key)) return;
   if (loggedDenials.size >= LOGGED_DENIALS_MAX) loggedDenials.clear();
@@ -314,6 +318,17 @@ async function openPromptWindow(entry: Pending, info: ConnectRequestInfo, tabId:
   return win?.id ?? null;
 }
 
+// Give the requests waiting on a prompt their answer, and close it.
+function settle(entry: Pending, outcome: ConnectOutcome, answer: ConnectChoice, close = true): void {
+  pending.delete(pendingKey(entry.scriptId, entry.host));
+  for (const waiter of [...entry.waiters]) waiter(outcome);
+  if (close) closeWindow(entry.windowId);
+  emitSmDevEvent({
+    kind: 'connect-prompt', op: 'answered', promptId: entry.promptId, scriptId: entry.scriptId,
+    tabId: entry.tabId, host: entry.host, answer,
+  });
+}
+
 // Record the user's answer and let the waiting requests go (or fail).
 // `promptId` names the prompt answered; the answer is saved by script
 // and host whether or not the worker still knows that prompt.
@@ -323,23 +338,27 @@ export async function answerConnect(
   choice: ConnectChoice,
   how: 'prompt' | 'closed' | 'sm-dev',
 ): Promise<void> {
-  if (choice === 'deny') await denyConnectHost(scriptId, host);
-  else if (choice === 'allow' || choice === 'allow-all') await allowConnectHost(scriptId, choice === 'allow-all' ? null : host);
+  // By the host's own name, whichever `@connect` site covers it: the
+  // prompt asked about this host only.
+  const readHeader = async () => (await getScriptMeta(scriptId))?.header;
   const key = pendingKey(scriptId, host);
+  if (choice === 'deny' || choice === 'allow') await setConnectHost(scriptId, readHeader, host, choice);
+  else if (choice === 'allow-all') {
+    // With the prompt gone, its host may be the page's own.
+    const asked = pending.get(key);
+    await allowAllConnectSites(scriptId, readHeader, host, asked ? asked.info.pageHost : host);
+  }
   const entry = pending.get(key);
-  const others = choice === 'allow-all'
-    ? [...pending.values()].filter((p) => p.scriptId === scriptId && p !== entry)
-    : [];
-  for (const settled of entry ? [entry, ...others] : others) {
-    pending.delete(pendingKey(settled.scriptId, settled.host));
-    const outcome: ConnectOutcome = choice === 'deny' ? 'deny' : choice === 'cancel' ? 'canceled' : 'allow';
-    // "All sites" settles this script's other prompts too; "once" only this one.
-    for (const waiter of [...settled.waiters]) waiter(outcome);
-    if (how !== 'closed') closeWindow(settled.windowId);
-    emitSmDevEvent({
-      kind: 'connect-prompt', op: 'answered', promptId: settled.promptId, scriptId,
-      tabId: settled.tabId, host: settled.host, answer: choice,
-    });
+  if (entry) settle(entry, choice === 'deny' ? 'deny' : choice === 'cancel' ? 'canceled' : 'allow', choice, how !== 'closed');
+  if (choice === 'allow-all') {
+    // It settles this script's other prompts too, except one about a
+    // site that is itself set to Ask.
+    const header = await readHeader();
+    const grants = await getConnectGrants(scriptId);
+    for (const other of [...pending.values()]) {
+      if (other.scriptId !== scriptId || !header) continue;
+      if (connectState(grants, header, other.host, other.info.pageHost) === 'allow') settle(other, 'allow', choice);
+    }
   }
   const where = how === 'sm-dev' ? ' (answered from sm-dev)' : '';
   const message = choice === 'allow-all' ? `Allowed this script to connect to all sites${where}`
@@ -354,6 +373,18 @@ export async function answerConnect(
     ...(entry ? { tabId: entry.tabId } : {}),
     message,
   }).catch(() => undefined);
+}
+
+// The user changed a script's permissions on its page: settle the
+// prompts that now have an answer.
+export async function settleConnectPrompts(script: ScriptMeta): Promise<void> {
+  if (!script.header) return;
+  const grants = await getConnectGrants(script.id);
+  for (const entry of [...pending.values()]) {
+    if (entry.scriptId !== script.id) continue;
+    const state = connectState(grants, script.header, entry.host, entry.info.pageHost);
+    if (state !== 'ask') settle(entry, state, state);
+  }
 }
 
 // A prompt window closed. Without an answer first, that cancels it.

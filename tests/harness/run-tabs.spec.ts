@@ -1127,7 +1127,7 @@ test('a request to an undeclared host shows SourceMonkey\'s prompt as a dialog, 
   const text = lines.join('\n');
   expect(text).toContain(`  Message:  Asks requests permission to connect to localhost (GET ${other}/other.html).`);
   expect(text).toContain('    Allow once       dialog accept                   Lets this request through');
-  expect(text).toContain('    Allow all sites  dialog click "Allow all sites"  Allows all hosts for this script from now on');
+  expect(text).toContain('    Allow all sites  dialog click "Allow all sites"  Allows all hosts without their own setting from now on');
   // `status` lists it under the script, and the next command ends with
   // a reminder, since it was waiting when the command began.
   expect(lines.some((l) => l.includes('*DIALOG* waiting: Connection permission dialog T1.1: "Asks requests permission'))).toBe(true);

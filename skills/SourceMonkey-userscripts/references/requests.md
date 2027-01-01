@@ -28,6 +28,8 @@ an unlisted host waits on SourceMonkey's permission prompt (see
 "Permission prompts" in `SourceMonkey-dev`), and a person may deny it.
 Handle the denial: log it, and say on the page what didn't load.
 
+- In SourceMonkey, a host that a new version of an installed script adds
+  to `@connect` can also wait on the prompt, until the person allows it.
 - Tampermonkey refuses an unlisted host without asking when the script
   lists only specific hosts.
 - `@connect *` doesn't avoid the prompt in either one. Use it only when

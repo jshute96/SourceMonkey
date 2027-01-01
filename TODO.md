@@ -995,13 +995,14 @@ Adding any of these is a catalog entry + a body — nothing structural.
 
 ## `@connect` follow-ups
 
-- **Connection policy and modes.** The prompt asks per request; the
-  wider policy is still open:
-  - What to do with the `@connect` hosts a script declares at install,
-    and with new ones an update adds. Accept them by default, show them
-    for review, let the user revoke one?
-  - A global strictness setting (ask / allow / deny undeclared hosts),
-    with care: TM's per-request prompting is a known annoyance.
+- **A global strictness setting** (ask / allow / deny undeclared hosts),
+  with care: TM's per-request prompting is a known annoyance.
+- **Update from the install page sends its permissions separately.**
+  They are applied after the update, so closing the tab in between loses
+  them, and in a trusted collection a new site set to Deny there is
+  allowed. Sending them with the update would fix it.
+- **Tampermonkey's denied hosts in backups.** Its `use_blockers` could be
+  read and written as denied sites.
 - **Several prompts at once.** A script that reaches several new hosts
   together opens a window per host, and requests past the third fail
   until the user answers. One window listing them would be kinder,

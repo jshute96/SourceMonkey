@@ -297,6 +297,24 @@ test.describe('local copy of a script', () => {
     await page.close();
   });
 
+  test("a new copy starts with the original's connect permissions", async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    server.setRoute('/net.user.js', scriptWith({ name: 'Net', extra: ['// @connect a.example.net', '// @connect b.example.net'] }));
+    const def = await sm.addCollection(`${server.baseUrl}/net.user.js`);
+    const originalId = (await sm.getCollectionWithScripts(def!.id))!.scripts[0].id;
+    const grants = { hosts: ['c.example.net'], declared: { 'a.example.net': 'allow', 'b.example.net': 'deny' } };
+    await sm.seedStorage({ [`connectGrants:${originalId}`]: grants });
+    const page = await extensionContext.newPage();
+    await page.goto(viewerUrl(extensionId, originalId));
+    await page.locator(COPY_BTN).click();
+    const copyId = await copyAndWait(page, originalId);
+    const key = `connectGrants:${copyId}`;
+    const stored = await extensionContext.serviceWorkers()[0].evaluate((k) => chrome.storage.local.get(k), key);
+    expect(stored[key]).toEqual(grants);
+    await page.close();
+  });
+
   test('a bad file name is refused before anything is written', async ({
     extensionContext, extensionId, sm,
   }) => {

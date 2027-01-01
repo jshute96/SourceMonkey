@@ -8,8 +8,16 @@ import {
   parseConnectRules,
   hostMatchesRule,
   extractSelfHosts,
-  decideConnect,
+  decideConnect as decideWith,
+  pageHostOf,
 } from '../../dist/gm-connect.js';
+
+// With all of a script's `@connect` rules allowed, and other sites asked
+// about. The permissions themselves are in connect-permissions.test.mjs.
+function decideConnect(url, rules, selfHosts, pageOrigin) {
+  const own = new Set([...selfHosts, pageHostOf(pageOrigin)]);
+  return decideWith(url, (host) => (rules.some((r) => hostMatchesRule(host, r, own)) ? 'allow' : 'ask'), pageOrigin);
+}
 
 test('parseConnectEntry: lowercases + classifies wildcards / self', () => {
   assert.deepEqual(parseConnectEntry('*'), { kind: 'wildcard' });
@@ -191,4 +199,18 @@ test('decideConnect: the page\'s own origin is allowed whatever the rules', () =
   // Exact origin: another scheme or port is cross-origin.
   assert.deepEqual(decideConnect('http://site.org/data', [], new Set(), 'https://site.org'), ask('site.org'));
   assert.deepEqual(decideConnect('https://site.org:8443/data', [], new Set(), 'https://site.org'), ask('site.org'));
+});
+
+test('decideConnect: a denied host is refused, except as the page\'s own origin', () => {
+  const deny = () => 'deny';
+  assert.deepEqual(decideWith('https://example.com/x', deny), { verdict: 'deny', host: 'example.com' });
+  assert.deepEqual(decideWith('https://example.com/x', deny, 'https://example.com'), ALLOW);
+  assert.deepEqual(decideWith('data:text/plain,hi', deny), ALLOW);
+});
+
+test('decideConnect: a trailing dot names the same host', () => {
+  const states = (host) => (host === 'bad.com' ? 'deny' : 'allow');
+  assert.deepEqual(decideWith('https://bad.com./x', states), { verdict: 'deny', host: 'bad.com' });
+  assert.deepEqual(decideConnect('https://example.com./x', [{ kind: 'host', host: 'example.com' }], new Set()), ALLOW);
+  assert.deepEqual(parseConnectEntry('example.com.'), { kind: 'host', host: 'example.com' });
 });

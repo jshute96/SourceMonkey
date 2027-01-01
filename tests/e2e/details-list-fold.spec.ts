@@ -19,7 +19,7 @@ test.describe('details-panel list fold', () => {
         name: 'Many',
         match: Array.from({ length: 14 }, (_, i) => `https://h${i}.example/*`),
         exclude: Array.from({ length: 11 }, (_, i) => `https://x${i}.example/*`),
-        connect: ['a.example', 'b.example'],
+        connect: Array.from({ length: 14 }, (_, i) => `c${i}.example`),
       },
       body: '',
     });
@@ -50,9 +50,9 @@ test.describe('details-panel list fold', () => {
     await expect(visible).toHaveCount(10);
     await expect(toggle).toHaveText('(4 more)');
 
-    // A short list has no toggle.
+    // The sites a script may connect to are never hidden.
     const connectRow = page.locator('#header-summary dt', { hasText: 'Network access' }).locator('+ dd');
-    await expect(connectRow.locator('li')).toHaveCount(2);
+    await expect(connectRow.locator('li:visible')).toHaveCount(14);
     await expect(connectRow.locator('.list-fold-toggle')).toHaveCount(0);
     // Nor does one item over the fold: "(1 more)" would take the line it saves.
     const excludeRow = page.locator('#header-summary dt', { hasText: 'Exclude' }).locator('+ dd');

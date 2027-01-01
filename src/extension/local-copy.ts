@@ -31,6 +31,7 @@ import {
   createCollection,
   describeError,
   emitInitialLoadLog,
+  getAllScriptMetas,
   getCollections,
   refreshCollection,
   setScriptsEnabled,
@@ -39,6 +40,7 @@ import {
   type StoredCollection,
   type StoredScript,
 } from './script-store.js';
+import { copyConnectGrants } from './connect-grants.js';
 import { callWorker } from './worker-client.js';
 import { getValue, joinFullSource, splitHeaderBody } from '../userscript-header.js';
 
@@ -645,7 +647,7 @@ export async function makeLocalCopy(request: LocalCopyRequest): Promise<LocalCop
 
   // The files are on disk; the worker, which alone writes storage,
   // makes them a script (docs/worker-writes.md).
-  const registered = await callWorker('registerLocalCopy', downloadsDir, plan.fileName);
+  const registered = await callWorker('registerLocalCopy', downloadsDir, plan.fileName, script.id);
   return { ...registered, path: written[0].path };
 }
 
@@ -655,16 +657,21 @@ export async function makeLocalCopy(request: LocalCopyRequest): Promise<LocalCop
 export async function registerLocalCopy(
   downloadsDir: string,
   fileName: string,
+  // The script it's a copy of, whose connect permissions a new copy
+  // starts with.
+  copyOf: string,
   // Called with the Downloads collection as soon as it's known, since a
   // later step can throw.
   onCollection?: (id: string) => void,
 ): Promise<{ script: ScriptMeta; collection: StoredCollection }> {
+  const before = new Set((await getAllScriptMetas()).map((s) => s.id));
   const collection = await ensureDownloadsCollection(downloadsDir, onCollection);
   onCollection?.(collection.id);
   // Reads only the copy: the collection's other scripts aren't updated.
   const refreshed = await refreshCollection(collection.id, { readOnly: new Set([fileName]) });
   const row = refreshed?.scripts.find((s) => s.relativePath === fileName);
   if (!row) throw new Error(COPY_NOT_FOUND_AFTER_REFRESH);
+  if (!before.has(row.id)) await copyConnectGrants(copyOf, row.id);
   // A new copy is an install, so its Log starts with one. A row that was
   // already listed (a replaced copy, or one a new collection's own add
   // scanned in and logged) has its Log already.

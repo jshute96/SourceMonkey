@@ -29,6 +29,8 @@ import {
   type StoredScript,
 } from './script-store.js';
 import { readScriptValues } from './worker-client.js';
+import { getConnectGrants } from './connect-grants.js';
+import { connectToBackup, type BackupConnect, type ConnectGrants } from './connect-permissions.js';
 import { togglesToBackup, type BackupToggles } from './collection-settings.js';
 import { buildZip, type ZipEntry } from './zip-writer.js';
 
@@ -52,6 +54,8 @@ export interface ExportInput {
   collections: ExportCollectionInput[];
   // GM values by script id. Only read when `options.values` is set.
   values: Record<string, Record<string, unknown>>;
+  // Connect permissions by script id. A script not in it has the defaults.
+  connect?: Record<string, ConnectGrants>;
   // Icon bytes by resolved icon URL. Only read when `options.files` is set.
   icons: Record<string, Uint8Array>;
   options: ExportOptions;
@@ -84,6 +88,8 @@ interface ManifestScript {
   // matches. Absent for a scripts collection, whose `location` is it.
   relative_path?: string;
   enabled: boolean;
+  // Its connect permissions, when it declares sites or has some set.
+  connect?: BackupConnect;
 }
 
 // ---------- Pure helpers ----------
@@ -350,6 +356,8 @@ export function planExportEntries(input: ExportInput): ExportPlan {
       enabled: isScriptEnabled(script),
     };
     if (collectionKind(collection.path) !== 'scripts') entry.relative_path = script.relativePath;
+    const connect = connectToBackup(input.connect?.[script.id] ?? { hosts: [] }, script.header);
+    if (connect) entry.connect = connect;
     manifestScripts.push(entry);
   }
   for (const [path, data] of shared) entries.push({ path, data });
@@ -392,6 +400,7 @@ export async function gatherExportInput(scope: ExportScope, options: ExportOptio
   }
   const scripts = collections.flatMap((c) => c.scripts);
   const values = options.values ? await readScriptValues(scripts.map((s) => s.id)) : {};
+  const connect = Object.fromEntries(await Promise.all(scripts.map(async (s) => [s.id, await getConnectGrants(s.id)] as const)));
   const icons: Record<string, Uint8Array> = {};
   if (options.files) {
     const urls = [...new Set(scripts.map(scriptIconUrl).filter((u): u is string => u !== null))];
@@ -401,7 +410,7 @@ export async function gatherExportInput(scope: ExportScope, options: ExportOptio
       if (content) icons[url] = new Uint8Array(base64ToBytes(content.base64));
     }));
   }
-  return { collections, values, icons, options, now };
+  return { collections, values, connect, icons, options, now };
 }
 
 export interface ExportResult {

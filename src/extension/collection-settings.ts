@@ -3,9 +3,13 @@
 // removed collection again) and, spelled `BACKUP_SETTING_KEYS`, in a
 // backup. Adding a setting here covers all of them.
 //
-// Each one is on unless it is an explicit `false`, so a row, history
-// entry or backup from before a setting existed reads as its default.
+// `localFiles` and `autoRefresh` are on unless an explicit `false`.
+// `trustConnect` has a default that depends on the kind of collection
+// (`trustsNewSites`), so it stays absent until it is set. Either way, a
+// row, history entry or backup from before a setting existed reads as
+// its default.
 
+import { isContainerCollection } from '../file-locations.js';
 import { isSmDevCollection } from './location-kinds.js';
 
 export interface CollectionToggles {
@@ -15,25 +19,54 @@ export interface CollectionToggles {
   // Whether it is updated automatically: by the daily background refresh,
   // and on page loads and tab switches (docs/updates.md).
   autoRefresh?: boolean;
+  // Whether `@connect` sites that are new to the user start as allowed
+  // rather than Ask: those an update adds, and those of a script a
+  // refresh finds (docs/connect-permissions.md#trusted-collections).
+  trustConnect?: boolean;
 }
+
+// The settings with their defaults filled in, `trustConnect` only when set.
+export type FilledToggles = Required<Pick<CollectionToggles, OnByDefault>> & Pick<CollectionToggles, 'trustConnect'>;
 
 export const BACKUP_SETTING_KEYS = {
   localFiles: 'local_files',
   autoRefresh: 'auto_refresh',
+  trustConnect: 'trust_connect',
 } as const satisfies Record<keyof CollectionToggles, string>;
 
-export type BackupToggles = Record<(typeof BACKUP_SETTING_KEYS)[keyof CollectionToggles], boolean>;
+export type BackupToggles = Record<(typeof BACKUP_SETTING_KEYS)[OnByDefault], boolean>
+  & Partial<Record<(typeof BACKUP_SETTING_KEYS)['trustConnect'], boolean>>;
 
+type OnByDefault = 'localFiles' | 'autoRefresh';
 const TOGGLES = Object.keys(BACKUP_SETTING_KEYS) as (keyof CollectionToggles)[];
+const ON_BY_DEFAULT: readonly OnByDefault[] = ['localFiles', 'autoRefresh'];
 
-// All the settings, with the default for any that isn't set.
-export function readToggles(from: CollectionToggles): Required<CollectionToggles> {
-  return Object.fromEntries(TOGGLES.map((k) => [k, from[k] !== false])) as Required<CollectionToggles>;
+// Whether new `@connect` sites in this collection start as allowed. On
+// by default for a directory, manifest or GitHub collection, which the
+// user chose to take scripts from. Off for a scripts collection, whose
+// scripts were each installed one by one. An sm-dev test collection
+// holds the developer's own edits.
+export function trustsNewSites(collection: { path: string } & CollectionToggles): boolean {
+  if (isSmDevCollection(collection.path)) return true;
+  return collection.trustConnect ?? !isContainerCollection(collection.path);
 }
 
-// What a new collection's row stores: only the ones turned off.
-export function togglesOff(from: CollectionToggles): CollectionToggles {
-  return Object.fromEntries(TOGGLES.filter((k) => from[k] === false).map((k) => [k, false]));
+function trustIfSet(from: CollectionToggles): Pick<CollectionToggles, 'trustConnect'> {
+  return from.trustConnect === undefined ? {} : { trustConnect: from.trustConnect };
+}
+
+// All the settings, with the default for any that isn't set.
+export function readToggles(from: CollectionToggles): FilledToggles {
+  return {
+    ...Object.fromEntries(ON_BY_DEFAULT.map((k) => [k, from[k] !== false])) as Record<OnByDefault, boolean>,
+    ...trustIfSet(from),
+  };
+}
+
+// What a new collection's row stores: the ones turned off, and
+// `trustConnect` when it was set.
+export function togglesToStore(from: CollectionToggles): CollectionToggles {
+  return { ...Object.fromEntries(ON_BY_DEFAULT.filter((k) => from[k] === false).map((k) => [k, false])), ...trustIfSet(from) };
 }
 
 // The ones given, for an edit that leaves the rest as they are.
@@ -42,11 +75,13 @@ export function togglesGiven(from: CollectionToggles): CollectionToggles {
 }
 
 export function togglesToBackup(from: CollectionToggles): BackupToggles {
-  return Object.fromEntries(TOGGLES.map((k) => [BACKUP_SETTING_KEYS[k], from[k] !== false])) as BackupToggles;
+  return Object.fromEntries(Object.entries(readToggles(from)).map(([k, on]) => [BACKUP_SETTING_KEYS[k as keyof CollectionToggles], on])) as BackupToggles;
 }
 
-export function togglesFromBackup(entry: Record<string, unknown>): Required<CollectionToggles> {
-  return Object.fromEntries(TOGGLES.map((k) => [k, entry[BACKUP_SETTING_KEYS[k]] !== false])) as Required<CollectionToggles>;
+export function togglesFromBackup(entry: Record<string, unknown>): FilledToggles {
+  return readToggles(Object.fromEntries(TOGGLES
+    .map((k) => [k, entry[BACKUP_SETTING_KEYS[k]]])
+    .filter(([, on]) => typeof on === 'boolean')) as CollectionToggles);
 }
 
 // ---------- The global setting ----------

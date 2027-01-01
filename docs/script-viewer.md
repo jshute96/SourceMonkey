@@ -296,10 +296,9 @@ Both name the script the same way, pivoted for where they're read.
    - **`@grant` gets no row**, which is a judgment about our GM
      surface rather than a general one:
      - `GM_xmlhttpRequest` is the API that reaches other origins. Past
-       the page's own origin, it reaches only the hosts `@connect`
-       names, or that the user allowed when asked (see
-       [connect-permissions.md](connect-permissions.md)).
-       - `Network access` lists both, so it carries that story more
+       the page's own origin, it reaches only the sites the user allows
+       (see [connect-permissions.md](connect-permissions.md)).
+       - `Network access` lists them, so it carries that story more
          precisely than a grant name would.
      - Most other grants act within reach the page already has:
        `GM_addStyle`, `GM_addElement`, `GM_registerMenuCommand`,
@@ -415,28 +414,27 @@ Both name the script the same way, pivoted for where they're read.
        - Rendered like Match: always bullets, each value with its
          site's icon and a link to it (`connectLinkUrl`, see Link
          rendering).
-       - `*` shows as `**All sites**: Ignored`, with no icon, since it
-         grants nothing (see
-         [connect-permissions.md](connect-permissions.md#connect--is-ignored)).
-         After an "Allow all sites" answer it shows that answer
-         instead, with its Reset button.
+       - `*` shows as `All other sites`, or `All sites` when nothing else
+         is listed, with no icon. Without `*`, that is listed only when
+         it's allowed or denied.
        - `self` and other values that name no single site stay plain
          text beside the globe. For `self` its tooltip says what it
          covers.
        - Split into two lists, each under a heading shown only when
-         its list is non-empty: `Declared in @connect:` for the header
-         values, `Undeclared in @connect:` for the prompt answers.
-       - The prompt answers (installed scripts only) read
-         `<host>: **Allowed**` or `<host>: **Denied**`, with "Allow all sites"
-         shown as `**All sites**: **Allowed**` (here only when the
-         header has no `*`).
-       - Each answer's host is linked like a header value. An allowed
-         host gets its favicon; a denied one keeps the globe, so
-         opening the page never contacts a site the user refused.
-       - Each answer has a Reset button that clears it, so the next
-         request asks again. The row repaints from the storage change
-         (`connectGrants:<id>` in local storage).
-       - The row shows whenever there is a value or an answer.
+         its list is non-empty: `Declared in @connect:` and
+         `Undeclared in @connect:`.
+       - Neither list folds, so no permission is hidden.
+       - Each site has buttons for its permission, on an installed
+         script and on the install page. What they do is in
+         [connect-permissions.md](connect-permissions.md#the-buttons).
+         An invalid download gets no buttons.
+       - An allowed or asked-about site gets its favicon. A denied one
+         keeps the globe, so opening the page never contacts a site the
+         user refused.
+       - The row repaints from the storage change
+         (`connectGrants:<id>` in local storage), and the pressed button
+         keeps the focus.
+       - The row shows whenever there is a site to list.
    - `Local overrides` — every `@require` / `@resource` whose body was read
      from a local stand-in instead of the URL it declares, one entry per
      file. Shown in both modes; **absent whenever nothing was
@@ -1280,10 +1278,10 @@ so the body header and the details panel agree.
   - Always a bulleted list, even for a single pattern, so these rows
     read alike.
 - **Long lists fold.** Any details-panel list (the pattern rows,
-  `Network access`, `Local overrides`) past `LIST_FOLD_AT` items shows
-  the first ones and a final `(N more)` bullet; clicking it shows the
-  rest in place and offers `(show fewer)`. `bulletList` in
-  `script-details.ts`.
+  `Local overrides`) past `LIST_FOLD_AT` items shows the first ones and
+  a final `(N more)` bullet; clicking it shows the rest in place and
+  offers `(show fewer)`. `bulletList` in `script-details.ts`.
+  - `Network access` never folds, so no permission is hidden.
   - Never `(1 more)` — the bullet would take the line it saves, so a
     list one over the limit is shown whole.
   - Every item is rendered up front and merely hidden, so per-item

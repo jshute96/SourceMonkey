@@ -361,6 +361,37 @@ test.describe('backup import', () => {
     await page.close();
   });
 
+  test('an existing script takes the backup\'s connect permissions only when asked to', async ({
+    extensionContext, extensionId, sm, getServiceWorker,
+  }) => {
+    dir.write({
+      relativePath: 'net.user.js', body: 'void 1;\n',
+      meta: { name: 'Net', match: ['https://example.com/*'], grant: ['GM_xmlhttpRequest'], connect: ['a.example.net'] },
+    });
+    const added = await sm.addCollection(dir.path);
+    const [net] = (await sm.getCollectionWithScripts(added!.id))!.scripts;
+    const sw = await getServiceWorker();
+    const key = `connectGrants:${net.id}`;
+    const denied = { hosts: [], declared: { 'a.example.net': 'deny' } };
+    await sw.evaluate(([k, v]) => chrome.storage.local.set({ [k as string]: v }), [key, denied] as const);
+    const page = await extensionContext.newPage();
+    await collectionsPage(page, extensionId);
+    const saved = await exportVia(page, '#page-menu');
+    await closeExport(page);
+    await sw.evaluate((k) => chrome.storage.local.remove(k), key);
+
+    await openImport(page, '#page-menu', saved);
+    const cell = page.locator(`${IMPORT_DIALOG} #import-existing-table td[data-col="connect"]`);
+    await expect(cell).toHaveText('Different');
+    await expect(cell).toHaveClass(/import-off/);
+    await expect(page.locator(`${IMPORT_DIALOG} #import-confirm-btn`)).toBeDisabled();
+    await chooseImport(page, { existingConnect: true });
+    await expect(cell).toHaveClass(/import-change/);
+    expect(await confirmImport(page)).toBe('Updated 1 script.');
+    expect(await sw.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key)).toEqual(denied);
+    await page.close();
+  });
+
   // Turning on an existing script from the backup follows the same rule
   // as a new imported copy: it stays off while another copy is on.
   test('an existing script the backup has on stays off while another copy is on', async ({

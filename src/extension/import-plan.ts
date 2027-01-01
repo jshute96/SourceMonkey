@@ -5,6 +5,7 @@
 // (`importScripts` in script-store.ts).
 
 import { readToggles } from './collection-settings.js';
+import { declaredSites, sameConnect, withBackupGrants, type ConnectGrants } from './connect-permissions.js';
 import { compareVersions } from '../version-compare.js';
 import { getValue, type ParsedHeader } from '../userscript-header.js';
 import { identityKey, locationKey } from './script-keys.js';
@@ -34,6 +35,8 @@ export interface InstalledCopy {
   inScripts: boolean;
   // The id its import record gives it (`ImportInfo.foreignId`).
   importedId?: string;
+  // Its connect permissions, read for the copies the backup matches.
+  connect?: ConnectGrants;
 }
 
 // How what's here compares with the file's copy.
@@ -173,10 +176,7 @@ export function restorePath(script: BackupScript, collection: BackupCollection):
 export interface ImportChoices {
   // The Directory collections section: restored collections and their
   // scripts, and collections here and the scripts added to them.
-  restore: {
-    values: boolean;
-    enabled: boolean;
-  };
+  restore: ArrivingChoices;
   // New scripts.
   new: ArrivingChoices & {
     // Each goes into its scripts collection from the backup (one here by
@@ -191,6 +191,8 @@ export interface ImportChoices {
     values: boolean;
     // The script takes the backup's enabled state.
     enabled: boolean;
+    // The backup's connect permissions replace the script's.
+    connect: boolean;
   };
 }
 
@@ -199,6 +201,9 @@ export interface ArrivingChoices {
   values: boolean;
   // Take the backup's enabled state; otherwise it comes in enabled.
   enabled: boolean;
+  // Take the backup's connect permissions; otherwise it gets those of
+  // any new script.
+  connect: boolean;
 }
 
 // Where a script arriving from the backup loads from: its location (a
@@ -224,15 +229,15 @@ export function locationChange(p: PlannedScript): string | null | undefined {
 }
 
 export const DEFAULT_CHOICES: ImportChoices = {
-  restore: { values: true, enabled: true },
-  new: { values: true, enabled: true, byCollection: true },
-  existing: { text: 'newer', values: false, enabled: false },
+  restore: { values: true, enabled: true, connect: true },
+  new: { values: true, enabled: true, connect: true, byCollection: true },
+  existing: { text: 'newer', values: false, enabled: false, connect: false },
 };
 
 export type RowAction =
   | { kind: 'install'; linkTo?: string }
   // `text`: the script's text is replaced.
-  | { kind: 'update'; text: boolean; values: boolean; enabled: boolean }
+  | { kind: 'update'; text: boolean; values: boolean; enabled: boolean; connect: boolean }
   | { kind: 'skip' };
 
 // A location a script can be linked to: a URL, or a file (SourceMonkey
@@ -253,8 +258,29 @@ export function actionFor(p: PlannedScript, choices: ImportChoices): RowAction {
   const text = existing.text === 'always' || (existing.text === 'newer' && p.here === 'older-here');
   const values = existing.values && p.script.values !== undefined;
   const enabled = existing.enabled && p.script.enabled !== p.match.enabled;
-  if (!text && !values && !enabled) return { kind: 'skip' };
-  return { kind: 'update', text, values, enabled };
+  // With new text, the backup's permissions apply to the sites that text
+  // declares, so they are always sent.
+  const connect = existing.connect && (text ? p.script.connect !== undefined : changesConnect(p));
+  if (!text && !values && !enabled && !connect) return { kind: 'skip' };
+  return { kind: 'update', text, values, enabled, connect };
+}
+
+// Whether the backup's connect permissions are different from an
+// existing script's, including for a site only the backup's version
+// declares. A site the backup doesn't list isn't a difference, since it
+// keeps its state.
+export function connectDiffers(p: PlannedScript): boolean {
+  if (!p.match || !p.script.connect) return false;
+  const here = new Set(declaredSites(p.match.header).map((s) => s.key));
+  return changesConnect(p) || declaredSites(p.script.header).some((s) => !here.has(s.key));
+}
+
+// Whether they would change the script's as it is, without new text.
+function changesConnect(p: PlannedScript): boolean {
+  const { match, script } = p;
+  if (!match || !script.connect) return false;
+  const current = match.connect ?? { hosts: [] };
+  return !sameConnect(current, withBackupGrants(script.connect, current, match.header), match.header);
 }
 
 function installAction(s: BackupScript): RowAction & { kind: 'install' } {
@@ -385,6 +411,7 @@ function installItem(s: BackupScript, choices: ArrivingChoices, linkTo: string |
   if (s.location) item.location = s.location;
   if (s.foreignId) item.foreignId = s.foreignId;
   if (choices.values && s.values) item.values = s.values;
+  if (choices.connect && s.connect) item.connect = s.connect;
   if (Object.keys(s.files).length > 0) item.files = s.files;
   return item;
 }
@@ -465,6 +492,7 @@ export function buildImportRequest(
       }
       if (action.enabled) update.enabled = s.enabled;
       if (action.values && s.values) update.values = s.values;
+      if (action.connect && s.connect) update.connect = s.connect;
       updates.push(update);
     }
   }

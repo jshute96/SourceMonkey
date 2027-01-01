@@ -604,8 +604,8 @@ re-check say the same thing:
   `blob:`).
 - `localFileRefusedMessage`: a `file:` URL.
 
-None of them blames the `@connect` rules, which never refuse a request
-themselves. Two other failures have messages of their own:
+None of them blames the `@connect` rules, since only the user's choices
+refuse a site. Two other failures have messages of their own:
 
 - A URL that won't parse.
 - A failure to evaluate the rules at all, which carries `Internal

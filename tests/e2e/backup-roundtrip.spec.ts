@@ -73,7 +73,7 @@ async function snapshot(sm: Sm, getServiceWorker: GetSw): Promise<unknown> {
   const rows = await sw.evaluate(async () => {
     const all = await chrome.storage.local.get(null);
     const index = (all['collections'] ?? []) as string[];
-    return index.map((id) => all[`collection:${id}`]) as { id: string; path: string; enabled: boolean; displayName?: string; localFiles?: boolean; autoRefresh?: boolean }[];
+    return index.map((id) => all[`collection:${id}`]) as { id: string; path: string; enabled: boolean; displayName?: string; localFiles?: boolean; autoRefresh?: boolean; trustConnect?: boolean }[];
   });
   const out = [];
   for (const c of rows) {
@@ -87,6 +87,7 @@ async function snapshot(sm: Sm, getServiceWorker: GetSw): Promise<unknown> {
         text: s.headerText + s.bodyText,
         requires: (s.requires ?? []).map((r) => [r.ref, r.source]),
         values: await sm.getGmValues(s.id),
+        connect: await sw.evaluate(async (key) => (await chrome.storage.local.get(key))[key] ?? null, `connectGrants:${s.id}`),
       });
     }
     out.push({
@@ -95,6 +96,7 @@ async function snapshot(sm: Sm, getServiceWorker: GetSw): Promise<unknown> {
       enabled: c.enabled !== false,
       localFiles: c.localFiles !== false,
       autoRefresh: c.autoRefresh !== false,
+      trustConnect: c.trustConnect ?? null,
       scripts: list,
     });
   }
@@ -134,7 +136,7 @@ test.describe('backup round trip', () => {
     // disabled one in a subfolder, one whose header doesn't parse, and
     // an empty file.
     write(dir, 'lib/util.js', 'window.util = 1;\n');
-    write(dir, 'alpha.user.js', userscript('Alpha', `// @require     lib/util.js\n// @require     ${WEB}/lib/shared.js\n`));
+    write(dir, 'alpha.user.js', userscript('Alpha', `// @require     lib/util.js\n// @require     ${WEB}/lib/shared.js\n// @connect     a.example.net\n// @connect     b.example.net\n`));
     write(dir, 'sub/beta.user.js', userscript('Beta'));
     write(dir, 'broken.user.js', '// ==UserScript==\n// @name Broken\nvoid 0;\n');
     write(dir, 'empty.user.js', '');
@@ -147,7 +149,7 @@ test.describe('backup round trip', () => {
     write(manifestDir, 'script_manifest.json', JSON.stringify({ scripts: [{ path: './m1.user.js' }, { path: 'sub/m2.user.js' }] }));
     const manifest = (await sm.addCollection(path.join(manifestDir.path, 'script_manifest.json')))!;
     await sm.setCollectionEnabled(manifest.id, false);
-    await sm.setCollectionOptions(manifest.id, { localFiles: false, autoRefresh: false });
+    await sm.setCollectionOptions(manifest.id, { localFiles: false, autoRefresh: false, trustConnect: false });
 
     // A GitHub folder.
     const github = (await sm.addCollection(GH_TREE))!;
@@ -178,6 +180,11 @@ test.describe('backup round trip', () => {
       return found.id;
     };
     await sm.writeGmValues(await byName(local.id, 'Alpha'), [{ key: 'theme', value: 'dark' }, { key: 'n', value: 2 }, { key: 'o', value: { a: [1] } }]);
+    const sw = await getServiceWorker();
+    await sw.evaluate(([key, grants]) => chrome.storage.local.set({ [key as string]: grants }), [
+      `connectGrants:${await byName(local.id, 'Alpha')}`,
+      { hosts: ['c.example.net'], denyOthers: true, declared: { 'a.example.net': 'allow', 'b.example.net': 'deny' } },
+    ] as const);
     await sm.setScriptEnabled(await byName(local.id, 'Beta'), false);
     await sm.writeGmValues(await byName(manifest.id, 'M2'), [{ key: 'm', value: true }]);
     await sm.writeGmValues(await byName(github.id, 'GhB'), [{ key: 'g', value: 'b' }]);

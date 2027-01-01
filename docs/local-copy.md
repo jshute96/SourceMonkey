@@ -271,6 +271,9 @@ Make a local copy of this script
    prior `enabled: false` across a refresh — so replacing a copy the
    user had switched off would otherwise land them on a page with
    nothing running and no explanation.
+   - A new copy also gets the original's
+     [connect permissions](connect-permissions.md#other-ways-to-add-a-script).
+     A replaced one keeps its own.
 6. **Exclusive enable** (`soloRunningCopy`): the new row is enabled and
    every other running copy is switched off through
    `turnOffOtherCopies`: the "installing counts as enabling" rule in

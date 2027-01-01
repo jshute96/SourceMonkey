@@ -45,7 +45,7 @@
 // the collection row and leaves every existing script untouched — see
 // that function's docstring for the rationale.
 
-import { automaticUpdatesOn, togglesGiven, togglesOff, type CollectionToggles } from './collection-settings.js';
+import { automaticUpdatesOn, togglesGiven, togglesToStore, trustsNewSites, type CollectionToggles } from './collection-settings.js';
 import {
   canonicalCollectionInput,
   containerKind,
@@ -92,6 +92,7 @@ import {
   getValue,
   joinFullSource,
   parseHeader,
+  type ParsedHeader,
 } from '../userscript-header.js';
 import {
   bindListingCache,
@@ -122,9 +123,12 @@ import { sameScript } from './script-keys.js';
 import {
   copiesThatKeepOff, isActive as isActiveCopy, isCollectionEnabled, isScriptEnabled,
 } from './copy-rivals.js';
+import { isScratchUrl } from './location-kinds.js';
 import { compareInCollection, preferredCopy } from './copy-preference.js';
 import { readValues, scriptValuesSaved, valueWritesSaved, wipeValues, writeValuesFromWorker, type WireValueWrite } from './value-store.js';
-import { connectGrantsKey } from './connect-grants.js';
+import { applyBackupGrants, connectGrantsKey, getConnectGrants } from './connect-grants.js';
+import { declaredSites, grantsAfterUpdate, grantsForUntrusted, grantsFromChoices, withBackupGrants, type ConnectChoices, type ConnectGrants } from './connect-permissions.js';
+import { mutate, sectionRunning } from './store-lock.js';
 import type { VersionProbe } from '../version-probe.js';
 import {
   describeDiagnostic,
@@ -1010,59 +1014,6 @@ export async function rebuildCollection(args: RebuildArgs): Promise<StoredScript
 
 // ---------- chrome.storage.local I/O ----------
 
-// Serialize every read-modify-write of the structural rows (the
-// collection index, collection rows, script rows). chrome.storage.local
-// has no compare-and-swap, so two operations that each read a row,
-// derive a new value, and write it back would otherwise drop one
-// another's change — e.g. a user's enable toggle reverted by a refresh
-// that captured the old flag before the fetch, or an addCollection
-// racing a removeCollection on the shared index. Callers run their read
-// AND write inside one `mutate()` so the pair is atomic with respect to
-// other mutators.
-//
-// The critical sections here are short (no network) — slow fetches stay
-// OUTSIDE the lock (refresh fetches, then re-reads + writes inside it),
-// so this doesn't serialize I/O. IMPORTANT: a `mutate()` block must
-// never call another mutator (refreshCollection / addCollection / a set*),
-// since this mutex is non-reentrant — keep orchestrator calls outside.
-//
-// SCOPE: `mutateChain` is module state, so the lock covers one JS
-// context. Only the service worker writes (docs/worker-writes.md): pages
-// ask it, and `writeLocal` throws in a page. So every mutator is under
-// this one lock. Two rules still hold:
-//
-//   - Re-read inside the lock and merge, rather than writing values
-//     captured before it: a refresh fetches outside the lock, and an
-//     edit made meanwhile has to survive its write. See
-//     `preserveConcurrentEdits` and the joined/departed reconcile in
-//     `writeRefreshedCollection`.
-//   - Keep sections short: every write in the worker waits on them.
-//
-// See docs/storage.md#one-lock-in-the-worker.
-// A section's writes must be awaited before it returns: the blob cleanup
-// relies on no script row landing outside a section
-// (`checkScriptRowWrite`), and a write left running would land after.
-let mutateChain: Promise<unknown> = Promise.resolve();
-// Whether a section is running: what `checkScriptRowWrite` asks.
-let sectionsRunning = 0;
-function mutate<T>(fn: () => Promise<T>): Promise<T> {
-  const section = async (): Promise<T> => {
-    sectionsRunning++;
-    try {
-      return await fn();
-    } finally {
-      sectionsRunning--;
-    }
-  };
-  // Run after the prior section settles, regardless of its outcome.
-  const run = mutateChain.then(section, section);
-  // Advance the chain, swallowing the result so one section's rejection
-  // doesn't reject the next waiter's gate (the rejection still
-  // propagates to THIS caller via `run`).
-  mutateChain = run.then(() => undefined, () => undefined);
-  return run;
-}
-
 // Set to `true` on the first install event. In an unpacked copy, that is
 // when the SW opens the collections page, and the flag keeps it from
 // opening it again on its own.
@@ -1144,7 +1095,7 @@ export function seedStorageForTests(items: Record<string, unknown>): Promise<voi
 // whether this write is in it: a write outside the lock made while a
 // section runs passes, so this catches most mistakes, not all.
 export function checkScriptRowWrite(keys: readonly string[]): void {
-  if (sectionsRunning > 0) return;
+  if (sectionRunning()) return;
   const row = keys.find((k) => k.startsWith(SCRIPT_PREFIX));
   if (row) throw new Error(`Internal error: ${row} was written outside the store's write lock`);
 }
@@ -1416,7 +1367,7 @@ export async function createCollection(
         scriptIds: [],
         enabled: spec.enabled !== false,
         displayName: name,
-        ...togglesOff(spec),
+        ...togglesToStore(spec),
       };
       await writeLocal({
         [COLLECTIONS_INDEX_KEY]: [...collections.map((s) => s.id), id],
@@ -1510,7 +1461,7 @@ async function createLocationCollection(
       enabled: opts.enabled !== false,
       // Named from the start, for a viewer opened mid-add.
       displayName: explicitName || inferred,
-      ...togglesOff(opts),
+      ...togglesToStore(opts),
     };
     const nextIndex = [...collections.map((s) => s.id), id];
     await writeLocal({
@@ -1563,12 +1514,15 @@ export type InstallTarget = { collectionId: string } | { schemeDefault: true } |
 export async function installScript(
   rawLocation: string,
   target: InstallTarget,
+  // What the install page has set for the sites it may connect to.
+  // Without them, its `@connect` sites are allowed.
+  connect?: { header: ParsedHeader | null; choices: ConnectChoices },
 ): Promise<AddCollectionResult> {
   const path = await canonicalLocation(rawLocation);
   if (!isSingleFileInput(path)) {
     throw new Error('Internal error: only a .user.js location can be installed into a collection');
   }
-  return await addScriptToContainer(path, target);
+  return await addScriptToContainer(path, target, connect && grantsFromChoices(connect.header, connect.choices));
 }
 
 // ---------- Scratch scripts ----------
@@ -1730,6 +1684,8 @@ export interface ImportInstall {
   location?: string;
   foreignId?: string;
   values?: Record<string, unknown>;
+  // Its connect permissions in the backup.
+  connect?: ConnectGrants;
   // `@require` / `@resource` bodies from the file, by ref.
   files?: Record<string, PushedFile>;
   // Its path in a restored directory, manifest or GitHub collection,
@@ -1777,6 +1733,8 @@ export interface ImportUpdate {
   enabled?: boolean;
   // Replaces all its values.
   values?: Record<string, unknown>;
+  // Replaces its connect permissions.
+  connect?: ConnectGrants;
 }
 
 export interface ImportRequest {
@@ -1906,7 +1864,7 @@ async function restoreTarget(restore: Omit<ImportRestore, 'installs'>, now: numb
     scriptIds: [],
     enabled: restore.enabled,
     displayName: restore.name.trim() || inferDisplayName(path),
-    ...togglesOff(restore),
+    ...togglesToStore(restore),
   };
   return seed;
 }
@@ -2037,7 +1995,10 @@ async function installImported(
     // Not `adding`: an imported copy of a script that already has an
     // active copy comes in turned off, rather than taking over from it.
     Object.assign(toSet, await settleNewCopies(nextCollection, scripts, new Set(scripts.map((s) => s.id)), [], rivalIds, false));
-    Object.assign(toSet, (await changedScriptRows(scripts, {}, () => undefined)).items);
+    Object.assign(toSet, (await changedScriptRows(scripts, {}, () => undefined, nextCollection)).items);
+    for (const b of fresh) {
+      if (b.item.connect) toSet[connectGrantsKey(b.script.id)] = withBackupGrants(b.item.connect, null, b.script.header);
+    }
     await writeLocal(toSet);
     return fresh;
   });
@@ -2074,6 +2035,11 @@ async function applyImportUpdate(
   }
   if (update.values !== undefined) {
     await replaceValues(update.scriptId, update.values);
+    changed = true;
+  }
+  if (update.connect !== undefined) {
+    // Read again, for the header of any new text.
+    await applyBackupGrants(update.scriptId, async () => (await getScriptMeta(update.scriptId))?.header, update.connect);
     changed = true;
   }
   return changed;
@@ -2219,6 +2185,7 @@ function newContainerRow(
 async function addScriptToContainer(
   path: string,
   target: InstallTarget,
+  grants?: ConnectGrants,
 ): Promise<AddCollectionResult> {
   // Dedup-check and seed the container + script atomically so a
   // concurrent install (or index mutator) can't lose this scriptIds/index
@@ -2274,6 +2241,8 @@ async function addScriptToContainer(
     const toSet: Record<string, unknown> = {
       [collectionKey(containerId)]: nextContainer,
       [scriptKey(scriptId)]: seedScript,
+      // Before the script's text is read, so it never runs without them.
+      ...(grants ? { [connectGrantsKey(scriptId)]: grants } : {}),
     };
     if (isNew) {
       toSet[COLLECTIONS_INDEX_KEY] = [...collections.map((s) => s.id), containerId];
@@ -2330,7 +2299,7 @@ async function unseedScript(
       const container = await getRaw<StoredCollection>(collectionKey(containerId));
       const remaining = container?.scriptIds.filter((id) => id !== scriptId) ?? [];
       const dropContainer = createdContainer && remaining.length === 0;
-      const toRemove = [scriptKey(scriptId)];
+      const toRemove = [scriptKey(scriptId), connectGrantsKey(scriptId)];
       const toSet: Record<string, unknown> = {};
       if (container) {
         if (dropContainer) {
@@ -3883,10 +3852,13 @@ function preserveConcurrentEdits(
 //
 // `priorOf` gives the copy each refresh started from, read with its
 // bodies: a body unchanged from it reuses its hash (`carryBodyRef`).
+//
+// `creating` is the scripts' collection when this same write stores it.
 async function changedScriptRows(
   finalScripts: readonly StoredScript[],
   curByKey: Record<string, unknown>,
   priorOf: (id: string) => StoredScript | undefined,
+  creating?: StoredCollection,
 ): Promise<{ count: number; items: Record<string, unknown> }> {
   if (finalScripts.length === 0) return { count: 0, items: {} };
   const stored = new Set(await chrome.storage.local.getKeys());
@@ -3901,8 +3873,34 @@ async function changedScriptRows(
     if (Object.keys(absent).length === 0 && sameStoredValue(form.row, curByKey[scriptKey(s.id)])) continue;
     Object.assign(items, { [scriptKey(s.id)]: form.row }, absent);
     count++;
+    const grants = await updatedConnectGrants(s, curByKey[scriptKey(s.id)] as ScriptMeta | undefined, creating);
+    if (grants) items[connectGrantsKey(s.id)] = grants;
   }
   return { count, items };
+}
+
+// The connect permissions to write along with a script whose `@connect`
+// sites changed, or null when they stay as they are. In the same write
+// as the script's row, so the new version never runs with access to a
+// site it added. See `grantsAfterUpdate`.
+//
+// A new script's sites are allowed, which is what no row means, unless
+// it came with a collection that isn't trusted. In a scripts collection
+// the user installed it, and the install page set its permissions.
+async function updatedConnectGrants(
+  next: ScriptMeta, cur: ScriptMeta | undefined, creating?: StoredCollection,
+): Promise<ConnectGrants | null> {
+  const sites = (row: ScriptMeta): string => JSON.stringify(row.header && declaredSites(row.header).map((s) => s.key));
+  if (cur?.header && sites(cur) === sites(next)) return null;
+  const grants = await getConnectGrants(next.id);
+  const collection = creating ?? await getRaw<StoredCollection>(collectionKey(next.collectionId));
+  const trusted = isScratchUrl(next.relativePath) || (collection !== undefined && trustsNewSites(collection));
+  // One that was broken since it was added is still new.
+  const isNew = !cur?.header && !grants.declared;
+  const updated = !isNew ? grantsAfterUpdate(grants, cur?.header ?? null, next.header, trusted)
+    : trusted || !collection || isContainerCollection(collection.path) ? null
+      : grantsForUntrusted(grants, next.header);
+  return updated && !sameStoredValue(updated, grants) ? updated : null;
 }
 
 // The fields a `script:*` write can move without touching anything

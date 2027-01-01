@@ -1,18 +1,20 @@
-// What the user has told SourceMonkey about the hosts a script's
-// `GM_xmlhttpRequest` may reach beyond its `@connect` rules: the
-// answers to the connection prompt (`connect-prompt.ts`), read by the
-// worker before it asks and by the script's page, which lists them
-// under Network access and can take them back.
+// The stored permissions of each script for the sites its
+// `GM_xmlhttpRequest` may reach: what the user chose on the install page,
+// on the script's page or in the connection prompt (`connect-prompt.ts`).
+// What they mean is in `connect-permissions.ts`.
 //
-// - Allowed and denied hosts persist in one row per script
-//   (`chrome.storage.local`), across refreshes and updates of the
-//   script, until reset on the script's page. The row goes when the
-//   script is removed.
-//
-// Hosts are `URL.hostname`s, lowercased: one host each, no subdomains,
-// any port (as `@connect` matches hosts).
+// - One row per script (`chrome.storage.local`), kept across updates and
+//   removed with the script. No row means the defaults: the script's
+//   `@connect` sites are allowed, and SourceMonkey asks about the rest.
+// - Hosts are `URL.hostname`s, lowercased: one host each, no subdomains,
+//   any port (as `@connect` matches hosts).
 
 import { assertWorkerContext } from '../run-context.js';
+import type { ParsedHeader } from '../userscript-header.js';
+import {
+  withAllSitesAllowed, withBackupGrants, withChoices, withSiteState, type ConnectChoices, type ConnectGrants, type ConnectState,
+} from './connect-permissions.js';
+import { mutate } from './store-lock.js';
 
 // The prompt window's page, and what it sends the worker: the answer,
 // and while it waits, a message every so often so the worker isn't
@@ -35,26 +37,6 @@ export interface ConnectAnswerMessage {
   choice: ConnectChoice;
 }
 
-export interface ConnectGrants {
-  // Hosts allowed, in the order they were.
-  hosts: string[];
-  // "Allow all sites": every host, now and later.
-  allHosts?: boolean;
-  // Hosts denied, in the order they were.
-  denied?: string[];
-}
-
-// Each change reads the row and writes it back, so two at once (two
-// prompts answered together) would lose one. Within one context they
-// take turns; the worker and a script's page changing the same script
-// in the same moment is left to chance.
-let queue: Promise<unknown> = Promise.resolve();
-function serialized<T>(fn: () => Promise<T>): Promise<T> {
-  const run = queue.then(fn, fn);
-  queue = run.catch(() => undefined);
-  return run;
-}
-
 const GRANTS_PREFIX = 'connectGrants:';
 
 export function connectGrantsKey(scriptId: string): string {
@@ -67,67 +49,71 @@ export async function getConnectGrants(scriptId: string): Promise<ConnectGrants>
   return {
     hosts: Array.isArray(row?.hosts) ? row.hosts : [],
     ...(row?.allHosts ? { allHosts: true } : {}),
+    ...(row?.denyOthers ? { denyOthers: true } : {}),
     ...(Array.isArray(row?.denied) && row.denied.length > 0 ? { denied: row.denied } : {}),
+    ...(row?.declared ? { declared: row.declared } : {}),
   };
 }
 
-// The user's standing answer about `host` for this script, if any. A
-// host is never both allowed and denied (each answer clears the other),
-// and "all sites" clears all denials.
-export async function connectAnswer(scriptId: string, host: string): Promise<'allow' | 'deny' | null> {
-  const grants = await getConnectGrants(scriptId);
-  if (grants.denied?.includes(host)) return 'deny';
-  if (grants.allHosts || grants.hosts.includes(host)) return 'allow';
-  return null;
+// Reads a script's current header, or undefined once the script is gone.
+// Called under the lock: an edit made with a header from before an update
+// would drop the states of the sites that update added.
+export type ReadHeader = () => Promise<ParsedHeader | null | undefined>;
+
+// Set the state of one site, or with `site` null, of all other sites.
+// See `withSiteState` for what `site` is.
+export async function setConnectSite(
+  scriptId: string, readHeader: ReadHeader, site: string | null, state: ConnectState,
+): Promise<void> {
+  return change(scriptId, (grants, header) => withSiteState(grants, header, site, state), readHeader);
 }
 
-// Allow `host`, or with `host` null, all hosts. Clears a denial of it
-// (of all of them, for all hosts).
-export async function allowConnectHost(scriptId: string, host: string | null): Promise<void> {
-  return change(scriptId, (grants) => {
-    if (host === null) {
-      grants.allHosts = true;
-      delete grants.denied;
-      return;
-    }
-    if (!grants.hosts.includes(host)) grants.hosts.push(host);
-    grants.denied = grants.denied?.filter((h) => h !== host);
-  });
+// Set the state of one host, whatever the script declares. `readHeader`
+// tells whether the script is still there.
+export async function setConnectHost(scriptId: string, readHeader: ReadHeader, host: string, state: ConnectState): Promise<void> {
+  return change(scriptId, (grants) => withSiteState(grants, null, host, state), readHeader);
 }
 
-// Deny `host`. Clears an allowance of it.
-export async function denyConnectHost(scriptId: string, host: string): Promise<void> {
-  return change(scriptId, (grants) => {
-    grants.hosts = grants.hosts.filter((h) => h !== host);
-    if (!grants.denied?.includes(host)) grants.denied = [...grants.denied ?? [], host];
-  });
+// Apply what the install page has set to a version it updated.
+export async function applyConnectChoices(
+  scriptId: string, readHeader: ReadHeader, choices: ConnectChoices, had?: readonly string[],
+): Promise<void> {
+  return change(scriptId, (grants, header) => withChoices(grants, header, choices, had), readHeader);
 }
 
-// Take back an allowance: one host, or with `host` null, "all sites".
-export async function revokeConnectHost(scriptId: string, host: string | null): Promise<void> {
-  return change(scriptId, (grants) => {
-    if (host === null) delete grants.allHosts;
-    else grants.hosts = grants.hosts.filter((h) => h !== host);
-  });
+// The prompt's "Allow all sites", for a prompt about `host`.
+export async function allowAllConnectSites(
+  scriptId: string, readHeader: ReadHeader, host: string, pageHost?: string,
+): Promise<void> {
+  return change(scriptId, (grants, header) => withAllSitesAllowed(grants, header, host, pageHost), readHeader);
 }
 
-// Forget a denial, so the next request asks again.
-export async function forgetDeniedHost(scriptId: string, host: string): Promise<void> {
-  return change(scriptId, (grants) => {
-    grants.denied = grants.denied?.filter((h) => h !== host);
-  });
+// Replace a script's permissions with a backup's.
+export async function applyBackupGrants(scriptId: string, readHeader: ReadHeader, saved: ConnectGrants): Promise<void> {
+  return change(scriptId, (grants, header) => withBackupGrants(saved, grants, header), readHeader);
+}
+
+// Give a new copy of a script the permissions of the one it was made
+// from.
+export async function copyConnectGrants(fromId: string, toId: string): Promise<void> {
+  const from = await getConnectGrants(fromId);
+  return change(toId, () => from);
 }
 
 // Read the row, apply `edit`, and write it back (or remove it once
-// nothing is left in it).
-function change(scriptId: string, edit: (grants: ConnectGrants) => void): Promise<void> {
-  return serialized(async () => {
-    const grants = await getConnectGrants(scriptId);
-    edit(grants);
-    if (grants.denied?.length === 0) delete grants.denied;
+// nothing is left in it). Under the store's lock, since an update writes
+// this row too, along with the script's.
+function change(
+  scriptId: string, edit: (grants: ConnectGrants, header: ParsedHeader | null) => ConnectGrants, readHeader: ReadHeader | null = null,
+): Promise<void> {
+  assertWorkerContext('write storage');
+  return mutate(async () => {
+    const header = readHeader ? await readHeader() : null;
+    if (header === undefined) return;
+    const grants = edit(await getConnectGrants(scriptId), header);
     const key = connectGrantsKey(scriptId);
-    assertWorkerContext('write storage');
-    if (grants.hosts.length === 0 && !grants.allHosts && !grants.denied) await chrome.storage.local.remove(key);
+    const { hosts, ...rest } = grants;
+    if (hosts.length === 0 && Object.keys(rest).length === 0) await chrome.storage.local.remove(key);
     else await chrome.storage.local.set({ [key]: grants });
   });
 }

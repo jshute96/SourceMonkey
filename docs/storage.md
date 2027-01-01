@@ -39,7 +39,7 @@ Key spaces in `chrome.storage.local`:
 | `"scratchSource:<url>"` | `ScratchSource` | The file a scratch script was read from (its `file://` URL, and its path as the run was given it), for sm-dev's `script list`; absent from an sm-dev before protocol 1.2. |
 | `"importInfo:<url>"` | `ImportInfo` | Where an imported script came from: the manager, when, the file's id for it, and its old location (see [import.md](import.md#imported-scripts)). |
 | `"scriptNumbers"`      | `StickyNumbers`     | Each script's number, and the removed scripts' numbers held back from reuse (see [Sticky numbers](#sticky-numbers)). |
-| `"connectGrants:<scid>"` | `ConnectGrants` | The hosts the user allowed (or "all sites") or denied a script's `GM_xmlhttpRequest` beyond its `@connect` rules (see [connect-permissions.md](connect-permissions.md)). Removed with the script. |
+| `"connectGrants:<scid>"` | `ConnectGrants` | Which sites a script's `GM_xmlhttpRequest` may reach: Allow, Ask or Deny for each, when not the defaults (see [connect-permissions.md](connect-permissions.md#storage)). Removed with the script. |
 | `"pendingRemovals"`    | `string[]` | The keys a removal has yet to delete; absent otherwise (see [Removals](#removals)). |
 | `"enablementTimes"`    | `Record<scid, EnablementTimes>` | When each script last became active and went inactive (see [script-enablement.md](script-enablement.md#active-times)). One key, not fields on the rows, so a collection toggle doesn't rewrite every row. |
 | `"collectionNumbers"`  | `StickyNumbers`     | Each collection's number, and the removed collections' numbers held back from reuse (see [Sticky numbers](#sticky-numbers)). |
@@ -287,6 +287,9 @@ The rows' `contentHash` fields stay change-detection tokens; the
 - `autoRefresh?` — per-collection opt-out of the [daily background
   refresh](updates.md#daily-background-refresh). Only an explicit `false`
   disables it.
+- `trustConnect?` — whether `@connect` sites new to the user start as
+  allowed. Absent means the default for the collection's kind. See
+  [connect-permissions.md](connect-permissions.md#trusted-collections).
 - `displayName?` — the name shown on the collections page heading, the
   viewer's Collection row, and the install page's dropdown. Seeded from
   `inferDisplayName(path)` at add time; the collection
@@ -1236,10 +1239,11 @@ refresh captured the old flag before the toggle and writes it back,
 silently reverting the user's choice.
 
 - All structural read-modify-writes run inside a single non-reentrant
-  mutex (`mutate()` in `script-store.ts`): the enable setters, the
+  mutex (`mutate()` in `store-lock.ts`): the enable setters, the
   index mutators (`addCollection`/`addScriptToContainer` seed, `moveCollection`,
-  `removeCollection`, `removeScript`), and the write halves of
-  `refreshCollection` / `refreshScript`.
+  `removeCollection`, `removeScript`), the connect permission changes
+  (`connect-grants.ts`), and the write halves of `refreshCollection` /
+  `refreshScript`.
 - The mutex guards only the **short** critical sections. Slow fetches
   stay *outside* it: a refresh fetches first, then re-reads the current
   rows and writes **inside** the lock, taking the user-owned `enabled`
@@ -1617,6 +1621,10 @@ collections page (Add, Edit) and the install page ("New collection…").
       URL as given, an absolute path as `file://`. Disabled for
       anything else.
   - Type: **reported, never chosen** (see below).
+  - **Trust script updates in this collection** (see
+    [connect-permissions.md](connect-permissions.md#trusted-collections)).
+    In Add, it follows the default for what the location is until the
+    user sets it.
   - **Allow local file overrides** (see
     [local-file-overrides.md](local-file-overrides.md#per-collection-opt-out)).
 - **The Type row** shows the collection bubble the form would produce,

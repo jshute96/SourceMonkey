@@ -883,18 +883,24 @@ Failed requests:
 #### `@connect` gating
 
 A request can go to the page's own site (the same scheme, host and
-port), or to a host its `@connect` lines allow. See
+port), or to a site its `@connect` lines list. See
 [`@connect` values](supported-headers.md#connect-values) for how to
 write them.
 
-For any other `http:` or `https:` host, SourceMonkey asks the user in
-a prompt. The prompt's answers:
+The user can set each site to **Ask**, **Allow** or **Deny**. A site
+that an update adds to `@connect` can start as **Ask**. See
+[Network access](using-sourcemonkey.md#network-access).
+
+For any other `http:` or `https:` host, or one set to **Ask**,
+SourceMonkey asks the user in a prompt. The prompt's answers:
 
 - **Allow once** or **Cancel** applies only to the requests waiting.
   The next request asks again. Closing the prompt counts as **Cancel**.
 - **Allow** (that site), **Allow all sites** and **Deny** last until
-  the user resets them under **Network access** on the script's page,
+  the user changes them under **Network access** on the script's page,
   or removes the script.
+- **Allow all sites** doesn't change sites the user has set to **Ask**
+  or **Deny**, apart from allowing the one the prompt is about.
 - A request whose prompt gets no answer in 4 minutes fails, and the
   prompt closes. A script can have at most 3 prompts open at once.
 
@@ -967,7 +973,8 @@ how SourceMonkey sets these headers, and its limits.
 - `@connect <host>` lets the script act as the signed-in user on that
   host, not just read pages from it. Answering the prompt with
   **Allow** gives the same for that host, and answering with
-  **Allow all sites** gives it for every host. The prompt and
+  **Allow all sites** gives it for every host the user hasn't set to
+  **Ask** or **Deny**. The prompt and
   the **Network access** tooltip on the script's page both explain
   this.
 - A redirect to a host `@connect` doesn't allow still sends that

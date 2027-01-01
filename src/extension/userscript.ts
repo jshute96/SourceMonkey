@@ -212,8 +212,8 @@ import { stackLayout } from '../composed-source.js';
 import { buildRequireSourceUrl, buildSourceUrl } from '../script-source-url.js';
 import { startPhaseTimer } from '../phase-timing.js';
 import {
-  installScript, updateScript,
-  clearScriptLog, enableWithin, forgetDeniedHost, removeDeletedCopy, removeScript, revokeConnectHost, setScriptEnabledExclusive,
+  applyConnectChoices, installScript, updateScript,
+  clearScriptLog, enableWithin, removeDeletedCopy, removeScript, setConnectSite, setScriptEnabledExclusive,
   setScriptsEnabled, turnOffOtherCopies,
 } from './worker-client.js';
 import { CodeTabsView, type CodeTab } from './code-tabs.js';
@@ -230,8 +230,10 @@ import {
 import {
   connectGrantsKey,
   getConnectGrants,
-  type ConnectGrants,
 } from './connect-grants.js';
+import {
+  declaredSites, grantsFromChoices, initialChoices, type ConnectChoices, type ConnectGrants, type ConnectState,
+} from './connect-permissions.js';
 import { installSelectAll } from './select-all.js';
 
 // The preview's fetch runs in the page, so the page needs its own copy
@@ -551,7 +553,7 @@ async function rehydrateAfterStorageChange(): Promise<void> {
   const collection = await getCollection(script.collectionId);
   if (scriptId !== wanted) return;
   cacheCollection(collection);
-  await refreshConnectAnswers(wanted);
+  await refreshConnectGrants(wanted);
   // One read of the whole store for both the log label and the versions
   // table, rather than one each (each was measured at 200 to 400 ms on a
   // 10 MB store). Read last, just before the paint, so a paint started
@@ -662,7 +664,7 @@ async function loadStored(): Promise<void> {
   if (scriptId !== wanted) return;
   cacheCollection(collection);
   await refreshLogId(wanted);
-  await refreshConnectAnswers(wanted);
+  await refreshConnectGrants(wanted);
   if (scriptId !== wanted) return;
   // Hydrate the max log level and any registration rejection before
   // render() so the first paint of the Status row already reflects
@@ -683,16 +685,16 @@ async function loadStored(): Promise<void> {
   tabsView.applyHash(true);
 }
 
-// The user's answers to the connection prompt for the script shown,
+// The connect permissions of the script shown,
 // for the Network access row. Read along with the Log ID, so `render`
 // stays synchronous.
-let currentConnectAnswers: ConnectGrants | null = null;
+let currentConnectGrants: ConnectGrants | null = null;
 
-async function refreshConnectAnswers(id: string): Promise<void> {
+async function refreshConnectGrants(id: string): Promise<void> {
   try {
-    currentConnectAnswers = await getConnectGrants(id);
+    currentConnectGrants = await getConnectGrants(id);
   } catch {
-    currentConnectAnswers = null;
+    currentConnectGrants = null;
   }
 }
 
@@ -786,7 +788,7 @@ async function onRefresh(): Promise<void> {
     const next = await refreshShownScript(wanted);
     if (!next) return;
     await refreshLogId(wanted);
-    await refreshConnectAnswers(wanted);
+    await refreshConnectGrants(wanted);
     render(next);
     // Re-anchor highlight + URL after the repaint. Scroll skipped so
     // an Update doesn't yank the user's scroll position.
@@ -876,8 +878,8 @@ async function refreshShownScript(wanted: string): Promise<StoredScript | null> 
   return next;
 }
 
-// A connection grant the worker couldn't change. The Connections list
-// redraws from storage, so it still shows what is saved.
+// A connect permission the worker couldn't change. The row is drawn from
+// storage, so it still shows what is saved.
 function logGrantFailure(err: unknown): void {
   console.info('[SourceMonkey] could not change a connection permission:', describeError(err));
 }
@@ -1076,12 +1078,13 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
     versionProbe: scriptProbe(script),
     pendingVersion: pendingVersionFor(script),
     versionActions: versionRowActions(script),
-    ...(currentConnectAnswers ? {
+    ...(currentConnectGrants ? {
       connect: {
-        grants: currentConnectAnswers,
+        grants: currentConnectGrants,
         // The storage change repaints the row.
-        revoke: (host: string | null) => void revokeConnectHost(script.id, host).catch(logGrantFailure),
-        forgetDenied: (host: string) => void forgetDeniedHost(script.id, host).catch(logGrantFailure),
+        set: (site: string | null, state: ConnectState) => {
+          void setConnectSite(script.id, site, state).catch(logGrantFailure);
+        },
       },
     } : {}),
   });
@@ -1691,9 +1694,14 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
       // mode test only says so in words.)
       const shown = args.mode === 'installed' ? scriptId : null;
       for (const id of ids) {
+        const was = snapshot.scripts.find((s) => s.id === id)?.header ?? null;
         try {
+          // A broken version's sites are only in its stored permissions.
+          const had = was ? declaredSites(was).map((s) => s.key) : Object.keys((await getConnectGrants(id)).declared ?? {});
           if (id === shown) await refreshShownScript(id);
           else await updateScript(id, 'manual', 'force');
+          // An update from the install page takes the permissions set there.
+          if (args.mode === 'preview' && previewConnect) await applyConnectChoices(id, previewConnect, had);
         } catch (err) {
           failures.push(`${describeRelatedScript(snapshot.scripts, id)}: ${describeError(err)}`);
         }
@@ -2901,7 +2909,46 @@ function renderPreviewDetails(): void {
       onActivate: openRawSource,
     },
     size: formatBytes(new TextEncoder().encode(previewText).length),
+    ...(previewConnect && !previewInvalid ? {
+      connect: {
+        grants: grantsFromChoices(previewHeader, previewConnect),
+        set: setPreviewConnect,
+        highlight: true,
+      },
+    } : {}),
   });
+}
+
+// The connect permissions the install page shows, for the script it
+// installs or updates. Null until `wireInstallButtons` has looked up the
+// installed versions they start from.
+let previewConnect: ConnectChoices | null = null;
+// What the user set on this page, which a later look at the installed
+// versions keeps. By site, with null for all other sites.
+const previewConnectSet = new Map<string | null, ConnectState>();
+
+function setPreviewConnect(site: string | null, state: ConnectState): void {
+  previewConnectSet.set(site, state);
+  applyPreviewConnectSet();
+  renderPreviewDetails();
+}
+
+function applyPreviewConnectSet(): void {
+  if (!previewConnect) return;
+  const sites = new Map(previewConnect.sites);
+  for (const [site, state] of previewConnectSet) {
+    if (site === null) previewConnect.allSites = state;
+    else sites.set(site, state);
+  }
+  previewConnect.sites = [...sites];
+}
+
+async function readPreviewConnect(related: RelatedVersions): Promise<void> {
+  const versions = await Promise.all(allRelatedRows(related).map(async ({ script }) => (
+    { header: script.header ?? null, grants: await getConnectGrants(script.id) })));
+  previewConnect = initialChoices(previewHeader, versions);
+  applyPreviewConnectSet();
+  renderPreviewDetails();
 }
 
 // Whether any copy of the previewed script is installed, which gives
@@ -2993,6 +3040,9 @@ async function wireInstallButtons(): Promise<void> {
   previewInstalledStatus = null;
 
   const related = await findRelatedHere();
+  // Before anything here offers to install, so what it installs with is
+  // on screen.
+  await readPreviewConnect(related);
   const existing = related.sameLocation[0]?.script;
 
   // Recorded before any early return: the parse-check warning describes
@@ -3146,7 +3196,8 @@ async function doInstall(
     // a github blob URL the raw input would cost a second Contents-API
     // round trip that can fail after the user has already clicked
     // Install.
-    const result = await installScript(previewLocation, target);
+    const result = await installScript(
+      previewLocation, target, previewConnect ? { header: previewHeader, choices: previewConnect } : undefined);
     if (!result) {
       // Raced another tab (or the same URL under a different spelling
       // that normalizes to an already-installed one). Re-run the
