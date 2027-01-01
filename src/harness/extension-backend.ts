@@ -92,6 +92,11 @@ export async function findExtensionWorker(ctx: BrowserContext, timeoutMs = 10000
   }
 }
 
+// Workers found stopped. Playwright can keep listing such a worker
+// beside the one that replaced it, without a 'close' event, so lookups
+// skip these.
+const stoppedWorkers = new WeakSet<Worker>();
+
 /**
  * The answer of a call to `worker`, or undefined when the worker stops
  * before it answers. Installing, reloading or disabling the extension
@@ -100,12 +105,22 @@ export async function findExtensionWorker(ctx: BrowserContext, timeoutMs = 10000
  */
 async function unlessStopped<T>(worker: Worker, call: Promise<T>): Promise<T | undefined> {
   let onClose = (): void => undefined;
-  const closed = new Promise<undefined>((resolve) => { onClose = () => resolve(undefined); });
+  const closed = new Promise<undefined>((resolve) => {
+    onClose = () => {
+      stoppedWorkers.add(worker);
+      resolve(undefined);
+    };
+  });
   worker.once('close', onClose);
   try {
     return await Promise.race([call, closed]);
   } catch (err) {
-    if (/Service worker restarted|has been closed/.test((err as Error).message)) return undefined;
+    // `No SW` is Chrome's error for a chrome.* call the worker's shutdown
+    // cut off. It is matched whole, as `isSwTeardownError` matches it.
+    if (/Service worker restarted|has been closed|Error: No SW$/m.test((err as Error).message)) {
+      stoppedWorkers.add(worker);
+      return undefined;
+    }
     throw err;
   } finally {
     worker.off('close', onClose);
@@ -137,7 +152,9 @@ export function userScriptsAllowed(worker: Worker): Promise<boolean> {
     try {
       await chrome.userScripts.getScripts();
       return true;
-    } catch {
+    } catch (err) {
+      // The worker stopping during the call, not the setting being off.
+      if ((err as Error).message === 'No SW') throw err;
       return false;
     }
   });
@@ -164,7 +181,8 @@ export async function hasSourceMonkey(ctx: BrowserContext): Promise<boolean> {
 // side effects.
 async function listedWorker(ctx: BrowserContext, timeoutMs: number): Promise<Worker> {
   const origin = await sourceMonkeyOrigin();
-  const listed = (): Worker | undefined => ctx.serviceWorkers().find((w) => isSourceMonkeyWorker(w.url(), origin));
+  const listed = (): Worker | undefined => ctx.serviceWorkers()
+    .find((w) => !stoppedWorkers.has(w) && isSourceMonkeyWorker(w.url(), origin));
   const found = listed();
   if (found) return found;
   const page = await ctx.newPage();
