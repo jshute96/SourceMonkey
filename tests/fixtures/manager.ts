@@ -17,12 +17,14 @@
 // <file>` runs that don't pass --project; if both are set and
 // disagree, we throw.
 //
-// Tests get a single `setup.installScriptsFrom(dir)` helper that does
-// the right thing per manager: a directory collection under SM, an
-// import-from-file per script under TM, and a background install
-// keyed to the fixture server's URL under VM.
+// Tests get `setup` helpers that do the right thing per manager:
+//
+//   installScriptsFrom(dir) — a directory collection under SM, an
+//     import-from-file per script under TM, and a background install
+//     keyed to the fixture server's URL under VM.
+//   openPopup(page) — the manager's toolbar popup for a page.
 
-import { test as base, type BrowserContext } from '@playwright/test';
+import { test as base, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeSwApi } from './sw-api';
@@ -103,6 +105,11 @@ export interface SetupApi {
    * TM and VM, installs each script not installed yet, by `@name`.
    */
   installScriptsFrom(dir: string): Promise<void>;
+  /**
+   * Open the manager's toolbar popup for `page`, which lists the
+   * page's scripts and their menu commands. Close it when done.
+   */
+  openPopup(page: Page): Promise<Page>;
   /** Which manager this run is exercising. Tests can branch on this. */
   manager: ManagerName;
 }
@@ -223,6 +230,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           await sm.addCollection(dir);
           await sm.syncNow();
         },
+        openPopup: async (page) => {
+          const sw = await getServiceWorker();
+          return openPopupFor(extensionContext, page, new URL('/popup.html', sw.url()).href);
+        },
       });
       try { await sm.resetAllState(); } catch {}
       return;
@@ -245,6 +256,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         installScriptsFrom: async (dir: string) => {
           await syncViolentmonkeyScripts(driver, dir, (filepath) => exampleUrl(fixtureServer, filepath));
         },
+        openPopup: (page) => openPopupFor(extensionContext, page, driver.popupUrl()),
       });
       return;
     }
@@ -255,6 +267,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         installScriptsFrom: async (dir: string) => {
           await syncTampermonkeyScripts(driver, dir);
         },
+        openPopup: (page) => openPopupFor(extensionContext, page, driver.popupUrl()),
       });
       return;
     }
@@ -263,6 +276,25 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 });
 
 export const expect = test.expect;
+
+/**
+ * Open `url`, a manager's toolbar popup, as a background tab. A popup
+ * shows the active tab's scripts, so `page` has to stay the active tab.
+ */
+async function openPopupFor(context: BrowserContext, page: Page, url: string): Promise<Page> {
+  await page.bringToFront();
+  const cdp = await context.newCDPSession(page);
+  try {
+    // By URL, since a manager can open pages of its own.
+    const [popup] = await Promise.all([
+      context.waitForEvent('page', (p) => p.url().startsWith(url)),
+      cdp.send('Target.createTarget', { url, background: true }),
+    ]);
+    return popup;
+  } finally {
+    await cdp.detach();
+  }
+}
 
 /**
  * The URL this worker's fixture server serves `filepath` at.

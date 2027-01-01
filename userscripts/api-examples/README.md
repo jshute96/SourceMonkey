@@ -186,7 +186,7 @@ All the example userscripts, by directory.
 | [SourceMonkey example: gm-download: GM_download](gm-download/gm-download.user.js) | Click buttons to download files with various GM_download call shapes. |
 | [SourceMonkey example: gm-info: GM_info](gm-info/gm-info.user.js) | Hand GM_info to the page, which renders it. |
 | [SourceMonkey example: gm-log: GM_log](gm-log/gm-log.user.js) | Demonstrate GM_log against several arg shapes. |
-| [SourceMonkey example: gm-menu: GM_registerMenuCommand](gm-menu/gm-menu.user.js) | Register and unregister entries in the toolbar action's right-click menu. |
+| [SourceMonkey example: gm-menu: GM_registerMenuCommand](gm-menu/gm-menu.user.js) | Register and unregister entries in the script's menu in the toolbar popup. |
 | [SourceMonkey example: gm-notification: GM_notification](gm-notification/gm-notification.user.js) | Click buttons to fire various GM_notification call shapes. |
 | [SourceMonkey example: gm-open-in-tab: GM_openInTab](gm-open-in-tab/gm-open-in-tab.user.js) | Open new tabs via every GM_openInTab call shape. |
 | [SourceMonkey example: gm-resource: GM_getResourceText / GM_getResourceURL](gm-resource/gm-resource.user.js) | Read prefetched @resource files as text and as URLs. |

@@ -1352,7 +1352,7 @@ GM_unregisterMenuCommand(id)    // → undefined
 
 **In other managers:**
 
-- VM takes the name too. TM takes only the id.
+- VM accepts the name too. TM accepts only the id.
 
 ### Menu lifecycle
 

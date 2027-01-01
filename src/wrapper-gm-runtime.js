@@ -3544,9 +3544,9 @@
       });
       return commandId;
     },
-    /* `commandId` can also be a caption, as VM takes: its ids are
-       normally the captions, so scripts tested there may pass one. An
-       id wins. A caption removes all this script's commands in this
+    /* `commandId` can also be a caption. VM accepts one too, and its ids
+       are normally the captions, so scripts tested there may pass one.
+       An id wins. A caption removes all this script's commands in this
        document that have it: they show as one, and without explicit ids
        VM keeps only the last. */
     unregister: function (scriptId, commandId) {

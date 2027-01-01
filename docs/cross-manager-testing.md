@@ -197,13 +197,30 @@ that would push UI churn into every test, and the example userscripts
 don't collide with each other (they all `@match` distinct paths under
 `/<dir>/<dir>.html`).
 
+## Reading a manager's popup
+
+`setup.openPopup(page)` opens the manager's toolbar popup for `page` and
+returns it as a Playwright page. Use it to check what a page can't see,
+such as which menu commands are registered.
+
+- It opens the popup's URL in a background tab. A popup shows the active
+  tab's scripts, so `page` has to stay the active tab.
+- To check that something is missing from the popup, first wait for
+  something that should be there, so the popup has loaded.
+
 ## Results and divergences
 
 What's passing, what's skipped, and what fails under each manager is
 captured in
 [`cross-manager-test-results.md`](cross-manager-test-results.md).
-Update that doc when you (a) add a new skip, (b) triage a
-previously-failing spec, or (c) discover a new divergence.
+Update that doc when you:
+
+- add a new skip, for a test that can't run or means nothing under a
+  manager;
+- add an expected failure (`test.fail`), for a check that runs under a
+  manager and shows that it behaves differently;
+- triage a previously-failing spec;
+- discover a new divergence.
 
 ## Fragile bits
 
@@ -217,3 +234,7 @@ previously-failing spec, or (c) discover a new divergence.
   "Violentmonkey did not answer the '<cmd>' command"; the fix is to
   read the current `src/background/utils/db.js` in the VM tree and
   update `tests/fixtures/violentmonkey-driver.mjs`.
+- **Popup paths**: `action.html` in TM and `popup/index.html` in VM. If
+  `setup.openPopup` times out after a manager update, check
+  `action.default_popup` in its manifest, and update `popupUrl` in its
+  driver.
