@@ -33,7 +33,7 @@ globalThis.chrome = {
 const {
   diffScripts, entriesFromSnapshots, unseenChanges, recordHistory, readHistory, markHistorySeen,
   deleteHistory, expireHistory, readRetentionDays, retentionCutoff, HISTORY_RETENTION_KEY,
-  historyUrl, scriptChangeMatcher, withinTouched, canMerge, mergeEntries,
+  historyUrl, inUpdate, parseUpdateWindow, scriptChangeMatcher, withinTouched, canMerge, mergeEntries,
   HISTORY_CHUNK_SIZE, HISTORY_MAX_BYTES, HISTORY_MAX_CHUNKS, HISTORY_MERGE_MS,
 } = await import('../../dist/extension/change-history.js');
 
@@ -389,4 +389,19 @@ test('recordHistory merges across chunks', async () => {
   const { entries } = await readHistory();
   assert.equal(entries.length, HISTORY_CHUNK_SIZE + 1);
   assert.deepEqual(entries.at(-1).scripts.map((s) => s.scriptId), ['x2', 'x1']);
+});
+
+test('a link to one update matches its changes, and rows later updates joined', () => {
+  const window = { from: 100, to: 200 };
+  assert.equal(inUpdate({ time: 150 }, window), true);
+  assert.equal(inUpdate({ time: 99 }, window), false);
+  assert.equal(inUpdate({ time: 300 }, window), false);
+  assert.equal(inUpdate({ time: 300, count: 2, since: 150 }, window), true);
+  // Both of its updates came later, though its entry may be older.
+  assert.equal(inUpdate({ time: 300, count: 2, since: 250 }, window), false);
+
+  assert.equal(historyUrl({ collection: 'c1', update: window }), 'history.html?collection=c1&update=100-200');
+  assert.deepEqual(parseUpdateWindow('100-200'), window);
+  assert.equal(parseUpdateWindow('nope'), null);
+  assert.equal(parseUpdateWindow(null), null);
 });

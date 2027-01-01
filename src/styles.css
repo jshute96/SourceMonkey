@@ -658,6 +658,15 @@ select.install-target {
   .btn-glyph.spinning { animation: none; opacity: 0.55; }
 }
 
+/* ---- Update results (src/extension/update-result.ts) ---- */
+
+/* What an Update button did, beside it: a collection's header, and the
+   script page's controls row. */
+.update-result { font-weight: 600; color: #333; line-height: 16px; }
+.update-result:empty { display: none; }
+.update-result a { color: #1a56c4; }
+.update-failed { color: #b00; }
+
 /* ---- Page header bar (every extension page) ---- */
 
 /* One bar across the top of every page: the extension icon, the

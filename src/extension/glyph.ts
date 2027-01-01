@@ -97,9 +97,8 @@ export function setGlyphButtonLabel(btn: HTMLElement, label: string): void {
 // change width mid-click, nudging its neighbors. Spinning the glyph
 // says the same thing and moves nothing.
 //
-// `aria-live` is deliberately not used: the tooltip and the disabled
-// state carry it, and a row of collections each announcing their own
-// refresh would be worse than silence.
+// Nothing here is announced: an Update button's result has its own
+// `role="status"` element, beside the button.
 export function setGlyphButtonBusy(
   btn: HTMLButtonElement,
   busy: boolean,

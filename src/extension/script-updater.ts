@@ -620,7 +620,10 @@ async function runAllCollectionsCheck(
       const prior = priorByCollectionId.get(id);
       if (prior) pairs.push([[...prior.scripts.values()], refreshed]);
     }
-    onChanges?.(await recordHistory(() => refreshEntries(pairs, trigger, triggerDetail)));
+    // On its own line: inside `onChanges?.(...)`, it would be skipped when
+    // there is no `onChanges`.
+    const recorded = await recordHistory(() => refreshEntries(pairs, trigger, triggerDetail));
+    onChanges?.(recorded);
   }
   const allScripts = [...result.values()].flatMap((r) => r.scripts);
   timer.mark('summarize');

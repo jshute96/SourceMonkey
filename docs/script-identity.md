@@ -461,6 +461,32 @@ browser and dies with the element.
 - Same principle as the collections page's busy affordances: a repaint
   nobody asked for waits for the control being used.
 
+### Update results
+
+The Status column shows what the table's Update buttons do to each copy:
+
+- `Updating…` while the update runs, with all the table's Update buttons
+  and the controls row's disabled.
+- Then an `UPDATED` or `NO CHANGES` badge after the status, until the next
+  update. They are kept in the page (`versionUpdates`), so repaints keep
+  them and a reload clears them.
+  - The `UPDATED` badge's tooltip shows the versions, such as `Updated:
+    1.2.0 → 1.3.0`.
+- A failed update gets no badge: the status itself changes, such as to
+  `UPDATE FAILED` or `INVALID`.
+- A copy that was already `INVALID`, and still has the same content and
+  error, gets `NO CHANGES`.
+
+The controls row's Update button shows its result as text beside the
+Enabled box:
+
+- `Updated: No changes`
+- `Updated: 1.2.0 → 1.3.0`, `Updated (same version)`, or `Updated` if
+  either copy has no version
+- `Update failed`
+
+It has no history link, since the History button is beside it.
+
 ### Failures
 
 - The panel reports its own action failures **inside itself**, not in

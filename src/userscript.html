@@ -102,6 +102,8 @@
          it. Height, surface and hover are shared (styles.css). */
       .meta-row button:not(.icon-btn) { padding: 0 0.7em; }
       .meta-row .toggle { display: inline-flex; align-items: center; gap: 0.3em; cursor: pointer; margin-left: auto; }
+      .meta-row .update-result:not(:empty) { margin-left: auto; text-align: right; }
+      .meta-row .update-result:not(:empty) + .toggle { margin-left: 0; }
       /* The script's own actions, between the Enabled box and Update.
          Nothing here styles the buttons: every button in this row —
          Make local copy…, the trash can, Update — takes the one shared
@@ -629,6 +631,22 @@
          docs/script-identity.md for why the color, not the underline,
          is what has to carry. */
       .versions-table td.col-status { font-size: 12px; }
+      .versions-table td.has-update { min-width: 135px; }
+      /* What the table's Update buttons did to a copy. */
+      .versions-table .update-badge {
+        display: inline-block;
+        padding: 0 6px;
+        border-radius: 8px;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 15px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #fff;
+        white-space: nowrap;
+      }
+      .versions-table .update-badge-updated { background: #2b6cb0; }
+      .versions-table .update-badge-unchanged { background: #5f6b62; }
       .versions-table .col-status a {
         font-weight: 600;
         text-decoration: none;
@@ -1143,6 +1161,8 @@
       <!-- An `<a>`, not a button, so middle-click and shift-click open
            it like any link. Filled per render (`paintOpenTarget`). -->
       <a id="open-target-btn" class="link-btn"></a>
+      <!-- What the Update button is doing, and then did. -->
+      <span id="update-result" class="update-result" role="status"></span>
       <label id="enable-label" class="toggle" title="Enable this script">
         <input id="enable-checkbox" type="checkbox" />
         <span>Enabled</span>

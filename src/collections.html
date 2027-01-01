@@ -71,8 +71,30 @@
         display: flex; justify-content: flex-start; align-items: center; gap: 0.6em;
         position: sticky; top: var(--sticky-top, 0px); z-index: 2; background: #fff; padding-bottom: 7px;
       }
-      .collection-header h2 { flex: 1 1 auto; min-width: 0; }
+      /* The name, and the last update's result at the right. When they
+         don't both fit, each can wrap in half the space, plus any the
+         other doesn't need: that is how grid shares space between
+         columns with a zero minimum. */
+      .collection-title {
+        flex: 1 1 0; min-width: 0; display: grid; align-items: center; justify-content: space-between;
+        grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+      }
+      .collection-header h2 { min-width: 0; }
       .collection-toggle { flex: 0 0 auto; }
+      /* A margin, not a grid gap, which would stay when there is no result. */
+      .collection-header .update-result { margin-left: 10px; text-align: right; }
+      /* Update All's result. Whole-px heights, as in the rest of the page. */
+      .update-box {
+        box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 42px;
+        margin-bottom: 14px; padding: 7px 7px 7px 14px;
+        border: 1px solid #9dbce0; border-radius: 6px; background: #e8f1fb;
+      }
+      .update-box:empty { display: none; }
+      .update-box .busy-spinner { flex: none; margin: 0; }
+      .update-box-text { flex: 1 1 auto; min-width: 0; }
+      .update-box strong { color: #1e4e7c; }
+      .update-box a { color: #1a56c4; }
+      button.update-box-close { flex: none; width: var(--icon-btn-size); padding: 0; font-size: 18px; line-height: 1; }
       .collection-buttons { display: flex; gap: 0.4em; flex: 0 0 auto; margin-left: auto; align-items: center; }
       /* The ⋯ menus (src/extension/more-menu.ts): square, like the
          glyph buttons beside them. */
@@ -379,6 +401,8 @@
         <button id="scripts-on-button" type="button">Turn on</button>
       </div>
       <div id="banner-slot"></div>
+      <!-- What Update All is doing, and then did (collections.ts). -->
+      <div id="update-all-result" class="update-box" role="status"></div>
 
       <form id="add-form" class="add-form">
         <input id="add-path" type="text" placeholder="Add: a .user.js file, a directory, a script_manifest.json, or a name for a new collection" autocomplete="off" spellcheck="false" />

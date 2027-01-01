@@ -38,7 +38,7 @@ import { openExtensionTab, wireNamedTabLink } from './page-links.js';
 import { getValue } from '../userscript-header.js';
 import { guardSelectOpeningClick } from './select-open-guard.js';
 import { DELETE_FILE_TITLE, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
-import { setGlyphButton } from './glyph.js';
+import { setGlyphButton, setGlyphButtonBusy } from './glyph.js';
 import { markFileChanges, scriptFileTag, scriptUpdateChip, tagLocalFile, updateChipElement } from './file-changes.js';
 import { enableTitle, watchSoloModifier } from './solo-click.js';
 import {
@@ -149,6 +149,16 @@ export interface RelatedVersionsModel extends RelatedVersions {
   // be painted and wiped in the same breath. Passed in on every render so a
   // repaint carries it rather than clearing it.
   message?: string;
+  // What the table's Update buttons are doing to each copy, or last did,
+  // by script id. Shown in the Status column.
+  updates?: ReadonlyMap<string, RowUpdate>;
+}
+
+// A failed update needs none: the row's own status shows it.
+export interface RowUpdate {
+  state: 'updating' | 'updated' | 'unchanged';
+  // The badge's tooltip, such as `Updated: 1.2.0 → 1.3.0`.
+  title?: string;
 }
 
 // Render into `container`, or clear it when there is nothing related.
@@ -259,20 +269,16 @@ export function renderRelatedVersions(
     // refresh there is the same per-row refetch (`updatableRows`).
     const updatable = updatableRows(model).map((r) => r.script.id);
     const scope = model.mode === 'preview' ? 'all copies at this URL' : 'all copies of this script';
-    const table = makeTable({
-      headerAction:
-        updatable.length > 1 && model.actions.update
-          ? (model.mode === 'preview'
-            ? button(`${REFETCH_VERB} all`, `${REFETCH_VERB} ${scope}`, () =>
-              void model.actions.update?.(updatable))
-            : glyphButton(
-              '#sm-refresh',
-              `${REFETCH_VERB} ${scope}`,
-              () => void model.actions.update?.(updatable),
-              `${REFETCH_VERB} all`,
-            ))
-          : undefined,
-    });
+    let updateAll: HTMLButtonElement | undefined;
+    if (updatable.length > 1 && model.actions.update) {
+      const title = `${REFETCH_VERB} ${scope}`;
+      const run = (): void => void model.actions.update?.(updatable);
+      updateAll = model.mode === 'preview'
+        ? button(`${REFETCH_VERB} all`, title, run)
+        : glyphButton('#sm-refresh', title, run, `${REFETCH_VERB} all`);
+      showRunning(updateAll, title, model.updates, updatable.every((id) => model.updates?.get(id)?.state === 'updating'));
+    }
+    const table = makeTable({ headerAction: updateAll });
     for (const rel of sameLocation) {
       table.tBodies[0].appendChild(
         versionRow(rel, model, allRows),
@@ -681,12 +687,12 @@ function versionRow(
   tr.appendChild(enabledCell(rel, actions, allRows));
   tr.appendChild(collectionCell(rel));
   tr.appendChild(locationCell(rel, isCurrent, mode));
-  tr.appendChild(statusCell(script.id, status));
+  tr.appendChild(statusCell(script.id, status, model.updates?.get(script.id)));
   tr.appendChild(versionCell(script));
   tr.appendChild(contentCell(isCurrent ? undefined : script, model));
   // Trash can, then refresh: the order of the controls row above.
   tr.appendChild(removeCell(rel, actions, deletesFile));
-  tr.appendChild(actionsCell(rel, actions, isCurrent, mode));
+  tr.appendChild(actionsCell(rel, actions, isCurrent, mode, model.updates));
   return tr;
 }
 
@@ -902,8 +908,17 @@ function locationTitle(rel: RelatedScript, shown: string): string {
 // load. Another row's href goes to another script, which the installed
 // viewer handles in place (`navigateToScript`), landing on that copy's
 // Log tab.
-function statusCell(scriptId: string, status: ScriptStatusView | undefined): HTMLTableCellElement {
+function statusCell(
+  scriptId: string, status: ScriptStatusView | undefined, update: RowUpdate | undefined,
+): HTMLTableCellElement {
   const td = cell('col-status');
+  // Wide enough for any of these, so the columns don't move again when
+  // the update finishes.
+  td.classList.toggle('has-update', update !== undefined);
+  if (update?.state === 'updating') {
+    td.textContent = 'Updating\u2026';
+    return td;
+  }
   if (!status) {
     // Nothing was passed for this row, so say nothing rather than
     // guess: an unlabeled cell is honest, a green OK would not be.
@@ -920,6 +935,13 @@ function statusCell(scriptId: string, status: ScriptStatusView | undefined): HTM
   // panel's own Status row shows the same reason after its label.
   if (status.title) a.title = status.title;
   td.appendChild(a);
+  if (update) {
+    const badge = document.createElement('span');
+    badge.className = `update-badge update-badge-${update.state}`;
+    badge.textContent = update.state === 'updated' ? 'Updated' : 'No changes';
+    if (update.title) badge.title = update.title;
+    td.append(' ', badge);
+  }
   return td;
 }
 
@@ -1013,6 +1035,7 @@ function actionsCell(
   actions: RelatedVersionsActions,
   isCurrent: boolean,
   mode: RelatedVersionsModel['mode'],
+  updates: RelatedVersionsModel['updates'],
 ): HTMLTableCellElement {
   const td = cell('col-actions');
   // Which rows get the button is `updatableRows`'s call. The current
@@ -1037,11 +1060,11 @@ function actionsCell(
     // listed here, updating one of them is the likelier thing to want,
     // so this is the row's recommended action and the header's Install
     // gives up its emphasis to it (`showInstallCallout`).
-    td.appendChild(
-      mode === 'preview'
-        ? button(REFETCH_VERB, title, () => void actions.update?.([rel.script.id]), true)
-        : glyphButton('#sm-refresh', title, () => void actions.update?.([rel.script.id])),
-    );
+    const btn = mode === 'preview'
+      ? button(REFETCH_VERB, title, () => void actions.update?.([rel.script.id]), true)
+      : glyphButton('#sm-refresh', title, () => void actions.update?.([rel.script.id]));
+    showRunning(btn, title, updates, updates?.get(rel.script.id)?.state === 'updating');
+    td.appendChild(btn);
   }
   return td;
 }
@@ -1361,6 +1384,16 @@ export function selectedInstallChoice(
   if (select.value === NEW_COLLECTION_VALUE) return { newCollection: true };
   const option = options[Number(select.value)] ?? options[0];
   return option ? { option } : { newCollection: true };
+}
+
+// All the table's Update buttons are disabled while any update runs, and
+// the one that started it spins.
+function showRunning(
+  btn: HTMLButtonElement, title: string, updates: RelatedVersionsModel['updates'], spins: boolean,
+): void {
+  if (!updates || ![...updates.values()].some((u) => u.state === 'updating')) return;
+  if (spins) setGlyphButtonBusy(btn, true, { idle: title, busy: 'Updating\u2026' });
+  else btn.disabled = true;
 }
 
 function cell(cls: string): HTMLTableCellElement {

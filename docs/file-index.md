@@ -174,6 +174,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/history.ts` | Change history page controller: filters, checkbox menus, the entry and script rows, collapsing, Install and Re-add collection |
 | `src/extension/history-recorder.ts` | Wraps an add, remove, install, move or import so it is recorded in the change history, from reads before and after it |
 | `src/extension/auto-refresh-result.ts` | The last daily refresh's result, overall and per collection, and its wording |
+| `src/extension/update-result.ts` | What an Update button did: how each script changed, the counts, and their wording |
 | `src/extension/auto-refresh-options.ts` | The Options page's automatic refresh status, and its table of collections |
 | `src/extension/collection-settings.ts` | A collection's on/off settings, with their defaults and backup names, and the global automatic refresh setting |
 | `src/extension/change-history.ts` | The change history's entries: the before/after diff, merging nearby changes, chunked storage with its cap, the bell's unseen count |
@@ -467,6 +468,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/layout-metrics.spec.ts` | Guards the whole-pixel vertical metrics behind uniform checkbox rendering on collections, viewer, and Options |
 | `tests/e2e/header-first-paint.spec.ts` | The collections page's header controls are in its HTML in finished form, so its script doesn't shift them |
 | `tests/e2e/live-updates.spec.ts` | Live watchers: collections page + viewer follow `storage.local` writes from another origin without a reload (issue #10) |
+| `tests/e2e/update-results.spec.ts` | What the Update buttons show on the collections and script pages, and the history filter for one update |
 | `tests/e2e/refresh-highlights.spec.ts` | After a refresh: new vs updated rows, red over either when broken, and the inert ghost a dropped script leaves |
 | `tests/e2e/repaint-rows.spec.ts` | Collections page repaints only changed script rows; collection changes and renames repaint all |
 | `tests/e2e/user-scripts-banner.spec.ts` | "User scripts are not allowed." banners via the real toggle: collections page recheck and sync, popup bar, lost world settings |
@@ -542,6 +544,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED chip + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
 | `tests/unit/auto-refresh.test.mjs` | Unit tests for when the daily refresh runs: the window, missed and late runs, no network |
+| `tests/unit/update-result.test.mjs` | Unit tests for what an Update button says it did |
 | `tests/unit/auto-refresh-result.test.mjs` | Unit tests for the Options page's summary of the last daily refresh |
 | `tests/unit/collection-settings.test.mjs` | Unit tests for collection settings' defaults and backup names |
 | `tests/unit/change-history.test.mjs` | Unit tests for the change history: script diff, entries from snapshots, the bell's count, append, merging and retention |

@@ -1503,13 +1503,11 @@ collection**:
 - **Update** circular arrow → `refreshCollection`. Rightmost in the
   row, matching Update All at the top of the page.
   - Icon-only, so the tooltip *Update this collection* is its whole
-    label. While it runs, the arrow spins in place instead of a label
-    changing to "Updating…" (`setGlyphButtonBusy`, src/extension/glyph.ts) —
-    nothing beside it moves.
-  - Under `prefers-reduced-motion` the arrow dims rather than spins, so
-    the in-flight cue there is the dimming plus the disabled state. The
-    tooltip still says it, but only on hover — a real loss against the
-    old visible "Updating…", and the reason Update All keeps words.
+    label. While it runs, the arrow spins in place
+    (`setGlyphButtonBusy`, src/extension/glyph.ts), and the text to the
+    left of the buttons shows `Updating…` and then the
+    [result](#update-results).
+  - Under `prefers-reduced-motion` the arrow dims rather than spins.
 - Table with columns **(bulk toggle) | Name | Size | Status** — plus,
   in a scripts collection, a small scheme chip (`file` / `http` /
   `github` / `scratch`) after the name, since one such collection can
@@ -1860,6 +1858,37 @@ row's class, not DOM nodes: the Status cell is rebuilt from stored state
 on every repaint, which would discard a chip element, while the class
 lives on the `<tr>` a repaint preserves. (A tombstone's `Removed` chip
 is a real element — see below.)
+
+### Update results
+
+Update All and a collection's Update button say what they did
+(`src/extension/update-result.ts` has the counts and wording).
+
+- **Update All**: a blue box above the Add field, showing `Updating…`,
+  then `No changes` or the counts.
+  - It stays until its × is used. Closing it by itself would move the
+    page.
+- **One collection**: text in its header, until its next update or an
+  Update All. When the name and the result don't both fit, each wraps in
+  half the space.
+- **The counts come from the same before and after rows as the
+  highlights.** For a script that was already failing:
+  - `UPDATE FAILED` again counts as failed, though the row isn't
+    highlighted again. The script is running an earlier copy, and there
+    may be a newer one that it couldn't load.
+  - Still `INVALID`, with the same content and error, counts as unchanged.
+- **The changes link to the history page**, showing only this update.
+  - Failures aren't in the link: the history doesn't record a failed
+    fetch for an update button.
+  - It does record new content that turned out to be invalid, and failed
+    fetches for `?update`. The linked page then shows those too.
+  - There is no link when the history recorded none of the changes: a
+    script that only recovered from a failure, one where only a
+    `@require` or `@resource` file changed, or an sm-dev test collection.
+- An update shows as running for at least 400 ms, so a quick one can be
+  seen.
+- Updates from `?update_local`, `?update_file` and `?auto_update` show no
+  result.
 
 ### Tombstones: rows a refresh dropped
 

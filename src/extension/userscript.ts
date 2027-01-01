@@ -69,6 +69,7 @@ import {
   selectedInstallChoice,
   type InstallChoice,
   type RelatedVersionsActions,
+  type RowUpdate,
 } from './related-versions.js';
 import { enableTitle, watchSoloModifier } from './solo-click.js';
 import { openCollectionDialog } from './collection-dialog.js';
@@ -78,6 +79,7 @@ import { openDeleteDialog } from './delete-dialog.js';
 import { removalVerb, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
 import { confirmDialog } from './confirm-dialog.js';
 import { setGlyphButton, setGlyphButtonBusy } from './glyph.js';
+import { busyLongEnough, scriptOutcome, versionResult } from './update-result.js';
 import type { DownloadsCopiesSetting } from './local-copy.js';
 import { deletableCopyPath, readCopiesSetting } from './local-delete.js';
 import { computeLogIds } from './script-log-id.js';
@@ -276,6 +278,7 @@ const controlsRowEl = document.getElementById('meta-row')!;
 const enableLabelEl = document.getElementById('enable-label') as HTMLLabelElement;
 const enableCheckboxEl = document.getElementById('enable-checkbox') as HTMLInputElement;
 const metaActionsEl = document.getElementById('meta-actions')!;
+const updateResultEl = document.getElementById('update-result')!;
 const refreshBtn = document.getElementById('refresh-btn') as HTMLButtonElement;
 const installedNoteEl = document.getElementById('installed-note')!;
 const removedRowEl = document.getElementById('removed-row')!;
@@ -779,23 +782,60 @@ function versionRowActions(script: StoredScript): VersionRowActions {
 }
 
 async function onRefresh(): Promise<void> {
-  if (!scriptId) return;
+  // The details panel's Update button comes here too, and isn't disabled
+  // while an update runs.
+  if (!scriptId || refreshBtn.disabled) return;
   // Same capture as `loadStored`: the user can pick another copy from
   // the panel while the refetch is in flight.
   const wanted = scriptId;
   setGlyphButtonBusy(refreshBtn, true, REFRESH_LABELS);
+  // The table shows this copy as updating too, which disables its own
+  // Update buttons meanwhile.
+  versionUpdates.clear();
+  versionUpdates.set(wanted, { state: 'updating' });
+  updateResultEl.className = 'update-result';
+  updateResultEl.textContent = REFRESH_LABELS.busy;
+  const shown = busyLongEnough();
+  const prior = currentScript;
+  let result = '';
+  let failed = false;
   try {
+    // Not awaited: it reads the whole store, and the update needn't wait.
+    if (lastRelatedPaint) void repaintRelatedVersions(lastRelatedPaint);
     const next = await refreshShownScript(wanted);
     if (!next) return;
+    const outcome = scriptOutcome(prior ?? undefined, next);
+    failed = outcome === 'failed';
+    // The Status row has the reason for a failure.
+    result = failed ? 'Update failed'
+      : outcome === 'unchanged' ? 'Updated: No changes'
+        : versionResult(headerVersion(prior), headerVersion(next));
     await refreshLogId(wanted);
     await refreshConnectGrants(wanted);
     render(next);
     // Re-anchor highlight + URL after the repaint. Scroll skipped so
     // an Update doesn't yank the user's scroll position.
     tabsView.applyHash(false);
+  } catch (err) {
+    console.info('[SourceMonkey] update failed:', describeError(err));
+    setMessage(`Could not update this script: ${describeError(err)}`, 'error');
+    result = 'Update failed';
+    failed = true;
   } finally {
+    await shown;
+    // Another copy picked meanwhile has no result of its own.
+    if (scriptId === wanted) {
+      updateResultEl.textContent = result;
+      updateResultEl.classList.toggle('update-failed', failed);
+    }
     setGlyphButtonBusy(refreshBtn, false, REFRESH_LABELS);
+    versionUpdates.clear();
+    if (lastRelatedPaint) void repaintRelatedVersions(lastRelatedPaint);
   }
+}
+
+function headerVersion(script: ScriptMeta | null | undefined): string | undefined {
+  return (script?.header && getValue(script.header, 'version')) || undefined;
 }
 
 // Refresh `wanted`, the copy this page is showing. Shared by the page's
@@ -1548,6 +1588,7 @@ async function showSelectedScript(): Promise<void> {
   // A log read still in flight belongs to the copy being left.
   logPaintEpoch++;
   setMessage('');
+  updateResultEl.textContent = '';
   // NOT `relatedVersionsMessage`: it reports what happened to one ROW
   // ("Could not update <copy>"), and the table it belongs to is
   // exactly what this navigation leaves standing.
@@ -1693,19 +1734,39 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
       // shown copy in its turn. (A preview has no `scriptId`, so the
       // mode test only says so in words.)
       const shown = args.mode === 'installed' ? scriptId : null;
+      versionUpdates.clear();
+      updateResultEl.textContent = '';
+      refreshBtn.disabled = true;
+      for (const id of ids) versionUpdates.set(id, { state: 'updating' });
+      const longEnough = busyLongEnough();
+      // Not awaited: it reads the whole store, and the update needn't wait.
+      void repaintRelatedVersions(args);
+      const results = new Map<string, RowUpdate>();
       for (const id of ids) {
         const was = snapshot.scripts.find((s) => s.id === id)?.header ?? null;
         try {
+          const prior = await getScriptMeta(id);
           // A broken version's sites are only in its stored permissions.
           const had = was ? declaredSites(was).map((s) => s.key) : Object.keys((await getConnectGrants(id)).declared ?? {});
           if (id === shown) await refreshShownScript(id);
           else await updateScript(id, 'manual', 'force');
+          const next = await getScriptMeta(id);
+          const outcome = next && scriptOutcome(prior ?? undefined, next);
+          if (outcome === 'updated') {
+            results.set(id, { state: outcome, title: versionResult(headerVersion(prior), headerVersion(next)) });
+          } else if (outcome === 'unchanged') {
+            results.set(id, { state: outcome });
+          }
           // An update from the install page takes the permissions set there.
           if (args.mode === 'preview' && previewConnect) await applyConnectChoices(id, previewConnect, had);
         } catch (err) {
           failures.push(`${describeRelatedScript(snapshot.scripts, id)}: ${describeError(err)}`);
         }
       }
+      await longEnough;
+      refreshBtn.disabled = false;
+      versionUpdates.clear();
+      for (const [id, outcome] of results) versionUpdates.set(id, outcome);
       // Name which copies failed. With several rows in the table,
       // "Update failed" alone leaves the user no way to tell which one
       // to look at — see docs/diagnostics.md#wording.
@@ -1775,6 +1836,7 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
     version: args.header ? getValue(args.header, 'version') : undefined,
     canDeleteFile: (row, collection) => deletableCopyPath(row, collection, copiesSetting ?? null) !== null,
     message: relatedVersionsMessage,
+    updates: versionUpdates,
   });
 
   // A pending restore that found no row leaves focus on <body>, since
@@ -2050,6 +2112,10 @@ let removedHereDetail: string[] = [];
 // on a repaint — a storage change caused by the very refresh that
 // failed must not erase the report of that failure.
 let relatedVersionsMessage = '';
+
+// What the panel's Update buttons are doing to each copy, or last did.
+// Kept across repaints, until the next update.
+const versionUpdates = new Map<string, RowUpdate>();
 
 // A repaint the panel owes to a storage echo, held back while the user
 // is working a control that a rebuild would destroy.

@@ -335,6 +335,9 @@ Update buttons check for updates right away, and load any new version:
 - A collection's update button checks that collection.
 - A script page's update button checks that script.
 
+After updates, the collections page shows a status with update counts.
+Click that status to open the history page with details on what changed.
+
 ### Update URLs
 
 Each script updates only from the URL it was installed from.
