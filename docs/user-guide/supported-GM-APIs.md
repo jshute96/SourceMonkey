@@ -1329,12 +1329,14 @@ GM_registerMenuCommand(name, callback, options?)    // → the command's id
   - The same goes for frames: a script that registers a name in the
     top frame and in its iframes shows it once, and choosing it runs
     it in each frame.
-  - Each registration still has its own id. Removing one keeps the
-    command for the rest.
+  - Each registration still has its own id. Removing one by its id
+    keeps the command for the rest. Removing by name removes them all.
 
 **In other managers:**
 
 - TM and VM pass `callback` the click or key event.
+- In VM, registering a name again without an `id` replaces the earlier
+  command, so only the last `callback` runs.
 - TM has the `accessKey`, `autoClose` and `title` options.
 - TM's command ids are numbers. SourceMonkey's and VM's are strings.
 
@@ -1359,7 +1361,9 @@ GM_unregisterMenuCommand(id)    // → undefined
 
 **In other managers:**
 
-- VM accepts the name too. TM accepts only the id.
+- VM accepts the name too. It removes one command, which is the only
+  one with that name unless the script gave others their own `id`.
+- TM accepts only the id.
 
 ### Menu lifecycle
 

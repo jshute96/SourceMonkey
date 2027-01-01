@@ -71,9 +71,9 @@ test.describe('examples / gm-menu', () => {
     await expect(page.locator('#registered li.empty')).toHaveCount(1);
 
     // Fourth unregister with nothing to remove: the userscript logs
-    // a "no entries named" line and stays silent on the GM side.
+    // that there's no id and stays silent on the GM side.
     await page.locator('#btn-unregister-by-returned-id').click();
-    await expect(page.locator('#log')).toContainText(/no entries named "Toggle Foo"/);
+    await expect(page.locator('#log')).toContainText('No "Toggle Foo" in the list');
     await expect(page.locator('#registered li.empty')).toHaveCount(1);
 
     await page.close();
@@ -108,7 +108,7 @@ test.describe('examples / gm-menu', () => {
     // userscript exercises this by calling GM_unregisterMenuCommand
     // anyway, and TM/VM/SM all accept the unknown id without throwing.
     await page.locator('#btn-unregister-by-fixed-id').click();
-    await expect(page.locator('#log')).toContainText(/returned without throwing/);
+    await expect(page.locator('#log')).toContainText('GM_unregisterMenuCommand("bar-settings") returned');
     await expect(page.locator('#registered li.empty')).toHaveCount(1);
 
     await page.close();
@@ -126,6 +126,10 @@ test.describe('examples / gm-menu', () => {
     // "Open Bar settings" stays registered. Seeing it shows the popup
     // has loaded its commands, so a missing one really is missing. It's
     // registered last, in case a popup adds them one at a time.
+    //
+    // "Pause Baz" is registered twice, since unregistering by name
+    // should leave none.
+    await page.locator('#btn-register-baz').click();
     await page.locator('#btn-register-baz').click();
     await page.locator('#btn-register-by-fixed-id').click();
     const before = await setup.openPopup(page);
@@ -134,7 +138,8 @@ test.describe('examples / gm-menu', () => {
     await before.close();
 
     await page.locator('#btn-unregister-baz-by-name').click();
-    await expect(page.locator('#log')).toContainText('called GM_unregisterMenuCommand("Pause Baz")');
+    await expect(page.locator('#log')).toContainText('GM_unregisterMenuCommand("Pause Baz") returned undefined');
+    await expect(page.locator('#registered')).not.toContainText('Pause Baz');
     const after = await setup.openPopup(page);
     await expect(after.getByText('Open Bar settings', { exact: true })).toBeVisible();
     // Only the last check is expected to fail under TM. If TM starts to

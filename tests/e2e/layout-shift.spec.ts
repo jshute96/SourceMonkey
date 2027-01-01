@@ -113,7 +113,11 @@ test.describe('layout shift', () => {
     }) => {
       test.slow();
       const first = await sm.addCollection(dirs[0].path);
-      await sm.addCollection(dirs[1].path);
+      const second = await sm.addCollection(dirs[1].path);
+      // Names that fit beside an update's result in any font. A longer one,
+      // such as a temp dir's path, wraps to make room for it by design.
+      await sm.setCollectionOptions(first!.id, { displayName: 'First' });
+      await sm.setCollectionOptions(second!.id, { displayName: 'Second' });
       await sm.syncNow();
       await sm.seedStorage({
         historyMeta: { nextId: 41, firstChunk: 0, seenId: 40 },
@@ -149,7 +153,15 @@ test.describe('layout shift', () => {
 
       await open('collections.html', 'section.collection tbody input[type=checkbox]');
       await click('collections: script toggle', page.locator('section.collection tbody input[type=checkbox]').first());
-      await click('collections: refresh', page.getByRole('button', { name: 'Update this collection' }).first());
+      const updates = page.getByRole('button', { name: 'Update this collection' });
+      await click('collections: refresh', updates.first());
+      // The step above ends while the update still shows as running. This
+      // one lasts until the result shows, which has longer text.
+      await updates.nth(1).scrollIntoViewIfNeeded();
+      await step('collections: refresh result', async () => {
+        await updates.nth(1).click();
+        await expect(page.locator('.collection-header .update-result').nth(1)).toHaveText(/^Updated: /);
+      }, updates.nth(1));
 
       await open('history.html', '.entry');
       for (const name of ['Action', 'Collection type', 'Script change', 'Script location']) {

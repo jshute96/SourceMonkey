@@ -1089,10 +1089,13 @@ Why the split:
   remove the entry. Passing `{id: 'stable'}` as the third arg
   locks a stable id so a re-register updates the entry in place.
 - `unregister` also accepts a caption, when no command has it as an id.
-  It removes all the script's commands with that caption in the
-  document. Scripts written for VM do this, since its ids are normally
-  the captions. The page side resolves the caption to ids, so the
-  worker only sees ids. TM accepts only the id.
+  - Scripts written for VM may pass one, since its ids are normally the
+    captions. TM accepts only the id.
+  - It removes all the script's commands with that caption in the
+    document. They show as one entry, so removing only one would leave
+    the entry in the menu. In VM, that entry would be gone.
+  - The page side resolves the caption to ids, so the worker only sees
+    ids.
 - A repeated caption (new id) is kept as its own registration, but the
   listing (`getMenuCommandsForTab` in `gm-menu.ts`) shows one entry
   per script and caption in the tab, across its frames: the first
@@ -1100,8 +1103,10 @@ Why the split:
   each in its own document, matching TM.
   - VM keys a document's commands by `options.id || caption` and
     returns that key, so a repeat in one document replaces the entry,
-    and unregistering removes the caption entirely. A script written
-    for VM never holds two ids for one caption in a document.
+    and unregistering removes the caption entirely.
+  - VM holds two commands with one caption only when the script gives
+    them different `options.id`s. Unregistering by caption then removes
+    just the first match, where SM removes both.
 
 ### Components
 

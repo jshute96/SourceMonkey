@@ -69,12 +69,13 @@
     <h3>Register and unregister by name</h3>
     <p>The second button passes the command&rsquo;s name to
       <code>GM_unregisterMenuCommand</code>, not the id that
-      <code>GM_registerMenuCommand</code> returned. A script can&rsquo;t
-      see whether that worked, so check the manager&rsquo;s menu. The
-      &ldquo;Currently registered&rdquo; list doesn&rsquo;t show this
-      command.</p>
+      <code>GM_registerMenuCommand</code> returned.</p>
     <ul>
-      <li>SourceMonkey and Violentmonkey: the command is removed.</li>
+      <li>SourceMonkey removes all the script&rsquo;s commands with that
+        name in the page.</li>
+      <li>Violentmonkey removes one command. Registering a name again
+        without <code>options.id</code> replaces the first command, so
+        there&rsquo;s only one here.</li>
       <li>Tampermonkey accepts only ids, so the command stays in the
         menu.</li>
     </ul>
@@ -83,7 +84,10 @@
       <button id="btn-unregister-baz-by-name" type="button">GM_unregisterMenuCommand('Pause Baz')</button>
     </div>
 
-    <h2>Currently registered</h2>
+    <h2>Should be registered</h2>
+    <p>These commands should be in the manager&rsquo;s menu if the calls
+      worked. Open the menu to compare. The calls return nothing that
+      shows whether a command was removed.</p>
     <ul id="registered"></ul>
 
     <h2>Log</h2>

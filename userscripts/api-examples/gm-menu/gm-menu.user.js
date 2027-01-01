@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        SourceMonkey example: gm-menu: GM_registerMenuCommand
 // @namespace   https://github.com/jshute96/SourceMonkey
-// @version     1.1.0
+// @version     1.1.1
 // @description Register and unregister entries in the script's menu in the toolbar popup.
 // @icon        https://jshute96.github.io/SourceMonkey/src/icons/icon-48.png
 // @match       https://jshute96.github.io/SourceMonkey/userscripts/api-examples/gm-menu/gm-menu.html
@@ -20,9 +20,9 @@
   const list = document.getElementById('registered');
   if (!status || !log || !list) return;
 
-  // Local id → name mirror so the page can render what's currently
-  // registered. GM_registerMenuCommand doesn't expose a listing API,
-  // so we keep our own view in sync with every register / unregister.
+  // Local id → name record of what should be registered if every call
+  // works. There's no API to list the commands, so the manager's menu is
+  // the only place to see what really is.
   const registered = new Map();
 
   // Fixed id used by the "by id" buttons. Re-registering with the
@@ -65,21 +65,18 @@
           append('callback fired for "' + name + '" (id=' + id + ')');
         });
     registered.set(id, name);
-    append('registered "' + name + '" -> id=' + id);
+    append('GM_registerMenuCommand("' + name + '") returned ' + JSON.stringify(id));
     render();
     return id;
   }
 
-  function unregister(id) {
-    const name = registered.get(id);
-    GM_unregisterMenuCommand(id);
-    if (name != null) {
-      registered.delete(id);
-      append('unregistered "' + name + '" (id=' + id + ')');
-    } else {
-      // Unknown id — exercising the silent-no-op contract. TM, VM,
-      // and SM all accept unknown ids without throwing.
-      append('GM_unregisterMenuCommand(' + id + ') returned without throwing (no matching entry)');
+  // `idOrName` is passed on as is. None of the managers throws for one
+  // it doesn't know.
+  function unregister(idOrName) {
+    const result = GM_unregisterMenuCommand(idOrName);
+    append('GM_unregisterMenuCommand(' + JSON.stringify(idOrName) + ') returned ' + result);
+    for (const [id, name] of registered) {
+      if (id === idOrName || name === idOrName) registered.delete(id);
     }
     render();
   }
@@ -102,7 +99,7 @@
     if (latestId != null) {
       unregister(latestId);
     } else {
-      append('no entries named "' + FOO_NAME + '" to remove');
+      append('No "' + FOO_NAME + '" in the list, so there is no id to unregister');
     }
   });
 
@@ -121,21 +118,16 @@
 
   // ---- Register and unregister by name ----------------------------
   // Unregister passes the name, not the id. SourceMonkey and VM remove the
-  // command; TM accepts only ids and keeps it. The script can't tell
-  // which happened, so this command stays out of the `registered` list.
+  // command. TM accepts only ids, so its menu keeps the command.
 
   document.getElementById('btn-register-baz').addEventListener('click', () => {
-    const id = GM_registerMenuCommand(BAZ_NAME, () => {
-      append('callback fired for "' + BAZ_NAME + '" (id=' + id + ')');
-    });
-    append('registered "' + BAZ_NAME + '" -> id=' + id);
+    register(BAZ_NAME);
   });
   document.getElementById('btn-unregister-baz-by-name').addEventListener('click', () => {
-    GM_unregisterMenuCommand(BAZ_NAME);
-    append('called GM_unregisterMenuCommand("' + BAZ_NAME + '"); check the manager\'s menu');
+    unregister(BAZ_NAME);
   });
 
   status.classList.add('ran');
   status.textContent =
-    'Userscript ran. Use the buttons below to register / unregister, then click the toolbar icon to see the menu.';
+    'Userscript ran. Use the buttons below to register / unregister, then click the toolbar icon to compare the menu with the list.';
 })();

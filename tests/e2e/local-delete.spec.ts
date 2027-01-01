@@ -608,12 +608,13 @@ test.describe('removing a script from its page', () => {
 
     // The page keeps what was here: the name, where it came from, and
     // a way back.
-    expect((await sm.getCollectionWithScripts(def!.id))!.scripts).toHaveLength(0);
     await expectRemovedPage(page, {
       note: 'This script has been uninstalled',
       name: 'Hello',
       location: `${server.baseUrl}/hello.user.js`,
     });
+    // Checked after the page shows it, since the click doesn't wait for it.
+    expect((await sm.getCollectionWithScripts(def!.id))!.scripts).toHaveLength(0);
     await expect(page.locator('#meta-row')).toBeHidden();
     await expect(page.locator('#tabs')).toBeHidden();
 
