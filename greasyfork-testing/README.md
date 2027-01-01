@@ -426,8 +426,8 @@ node $R show 14178                     # one record as JSON; its path under file
 node $R set 14178 --test pass --note "Redirect links rewritten on a bing.com search"
 node $R set 14178 --test fail --blame sourcemonkey --note-file /tmp/why.md
 node $R set 14178 --test n/a --reason requires-login --note "Every matched page needs an account"
-node $R tag add needs-webgl "Draws with WebGL, which the test browser lacks"   # define a tag before using it
-node $R set 14178 --tag needs-webgl
+node $R tag add firefox-only-api "Uses a browser API that only Firefox has"   # define a tag before using it
+node $R set 14178 --tag firefox-only-api
 node $R set 14178 --replace-note 1 --note "Better wording"   # notes number from 1, in the order show lists them
 node $R set 14178 --remove-note 2
 node $R import-results results.json    # results from the testing method's JSON format, each `id` a script id

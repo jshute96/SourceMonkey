@@ -161,50 +161,24 @@ What happens next:
 `start <file> <url> --detach`, with a run name of your own (see `SKILL.md`).
 
 - Use the default temp browser (headless, muted), a browser of the run's own:
-  pass no `--existing-browser` or `--open-browser`, except as below.
-- Many big sites block headless: Google (`/sorry`), Reddit, Amazon, IMDb (403),
-  Codeforces and other Cloudflare sites, DuckDuckGo (empty results), YouTube
-  live chat and captions.
-  - Use `--headed` for those (it goes before the command: `--headed start`,
-    not `start --headed`), a visible browser of your own (muted too).
-- If a bot check stops that too, try Google Chrome, which gets past some checks
-  the temp browser's Chromium doesn't (Google's `/sorry`, say). Each run gets a
-  new, empty profile and a free port, and `stop` closes the browser and deletes
-  the profile:
-
-  ```sh
-  sm-dev --run Dname --headed --browser-type chrome start <file> <url> --detach
-  ```
-- Reddit's "Prove your humanity" page shows up on most fresh browsers,
-  and one `reload` usually gets past it, with nothing to solve.
-- A bot check that stops Chrome too (a captcha, a Cloudflare checkbox, a
-  firewall's "Access Blocked") makes the script `n/a`, reason `bot-blocked`,
-  unless it can still be judged elsewhere. Don't solve captchas.
-- Headless also has overlay scrollbars and no clipboard access.
-- In the default temp browser, every tab reports `visible` and focused, even a
-  background tab or a minimized window, headless or headed. To test what a
-  script does when its tab is hidden:
-  - Start the run with `--browser-type chrome` (headless works too) or use
-    `--open-browser`. There, `newtab` hides the tab behind it, as switching
-    tabs would, and `focus T1` shows T1 again. Background tabs then get no
-    animation frames, and `click` on one fails until it's in front.
-  - Or fake it in the page:
-
-    ```sh
-    sm-dev --run Dname eval --page "Object.defineProperty(document, 'hidden', {get: () => true}); Object.defineProperty(document, 'visibilityState', {get: () => 'hidden'}); document.dispatchEvent(new Event('visibilitychange'))"
-    ```
-- A `--headed` browser's background tabs are throttled. If a script's timers
-  seem stalled or a `click` shows the element wasn't ready, `focus` the run's tab.
+  pass no `--existing-browser` or `--open-browser`, except for a login (see
+  [Sites that need a login](#sites-that-need-a-login)).
+- The test browser differs from a person's in ways that stop some scripts. Read
+  [test-browser-differences.md](test-browser-differences.md) for what to do if:
+  - the site is a big one, or shows a block page or bot check;
+  - the script uses WebGL (3D views, maps, games), reads the clipboard, or reacts
+    to its tab being hidden;
+  - the script runs at `document-start` in a popup or new tab that the page opens.
+- If a bot check still stops the script after the steps there, report `n/a`,
+  reason `bot-blocked`, unless it can be judged elsewhere. Don't solve captchas.
 - Always `stop` your runs.
 
 While a run is live:
 
 - A `newtab --noscript` tab on the same page is the control to compare with.
-- UI in a closed shadow root is out of reach of selectors and `snapshot`. Find it
-  in a `screenshot`, and use `click --at x,y` (a point in the window).
-- `@run-at document-start` code may run after the page's first inline scripts,
-  where SourceMonkey alone would run it first. A script that hooks `fetch` or
-  `XMLHttpRequest` early may miss page code for that reason; say so in the note.
+- Selectors and `snapshot` can't reach UI in a closed shadow root. Find the UI in a
+  `screenshot`, and use `click --at x,y` (see "Driving an interaction and checking
+  the result" in `SKILL.md`).
 - A connection permission `*DIALOG*` is SourceMonkey asking whether the script
   may reach a site its `@connect` lines don't cover.
   - If the site fits the feature, answer `dialog click Allow`, as a user trying the
@@ -270,6 +244,14 @@ what the check needs. This holds in a signed-in browser too.
 Don't sign in to anything unless the person tells you to.
 
 ## Working out why a script failed
+
+First rule out the test setup, using
+[test-browser-differences.md](test-browser-differences.md):
+
+- If the script works in another test browser, such as a `--headed` one, judge it
+  by that run.
+- If the setup may be the cause and you can't test it another way, report `n/a`,
+  reason `other`, and explain in the note.
 
 A `fail` needs a blame:
 

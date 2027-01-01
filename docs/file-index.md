@@ -801,6 +801,7 @@ Released as plugins in the SourceMonkey-skills repo by `scripts/release-skills.m
 | `skills/SourceMonkey-dev/references/specs.md` | Writing Playwright specs with the harness fixture: example, sm-dev-to-fixture mapping, network requests |
 | `skills/SourceMonkey-dev/references/other-managers.md` | Testing scripts under Violentmonkey with sm-dev: how to start, how the run's scripts are kept, what differs |
 | `skills/SourceMonkey-dev/references/testing-scripts.md` | Testing any script end to end: safety check, live run, judging, blame, logins, batches |
+| `skills/SourceMonkey-dev/references/test-browser-differences.md` | Why a script or site can fail in a run but work in a person's browser, by situation, and what to do |
 | `skills/SourceMonkey-dev/references/test-results-format.md` | The JSON results format that testing produces, for callers to read or import |
 | `skills/SourceMonkey-dev/scripts/gather-scripts.mjs` | Turns files, URLs, directories, manifests and pages of links into local script copies, docs and dependencies, as JSON |
 | `skills/SourceMonkey-userscripts/SKILL.md` | Writing userscripts: the workflow from request to installed script, triage, header defaults, coding guidelines, and an index of topic references |
