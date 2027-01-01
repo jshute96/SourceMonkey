@@ -430,6 +430,10 @@ test.describe('sm-dev typed commands', () => {
       expect(await run('menu Hit /other.html')).toEqual([
         '[sm-dev] "Hit /other.html" is registered on T2, not T1. Use `menu T2.Hit /other.html` to fire it there.',
       ]);
+      expect(await run('menu M1 --tab T2')).toEqual(['[sm-dev] Fired "Hit /other.html"']);
+      expect(await run("menu --tab T2 'Hit /other.html'")).toEqual(['[sm-dev] Fired "Hit /other.html"']);
+      expect(await run('menu M1 --tab T3')).toEqual(['[sm-dev] There is no open tab T3. Use `tabs` to list them.']);
+      expect(await run('menu T1.M1 --tab T2')).toEqual(['[sm-dev] ERROR: The `menu` command takes one tab']);
       expect(await run('menu T3.M1')).toEqual(['[sm-dev] There is no open tab T3. Use `tabs` to list them.']);
 
       // Tabs and menu commands take their letter; a bare number gets a hint.

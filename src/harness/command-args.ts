@@ -251,6 +251,10 @@ export function parseCommandArgs(command: string, input: { line: string } | { wo
     const tooMany = withUsage(`The ${quoted(usageName)} command takes one argument`, usageName);
     if (all && !shape.tabAll) {
       mistake ??= { error: withUsage(`The ${quoted(usageName)} command doesn't take ${quoted('--tab all')}. Name one tab, as in ${quoted('--tab T2')}`, usageName) };
+    } else if (shape.tabWithText && own.length > 0) {
+      // Beside its text, the tab it acts on (`menu M1 --tab T2`).
+      if (all) mistake ??= { error: withUsage(`The ${quoted(usageName)} command fires on one tab. Name it, as in ${quoted('--tab T2')}`, usageName) };
+      parsed.tab = tabFlag;
     } else if (shape.tab === 'word' && shape.args === 'text') {
       // Its text, then: nothing else can be given.
       if (own.length > 0) mistake ??= { error: tooMany };
