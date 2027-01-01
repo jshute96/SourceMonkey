@@ -38,6 +38,9 @@ test.describe('sm-dev typed commands', () => {
     const second = await loadScript(spec('Second', 'two'));
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     await expect.poll(() => [host.getValue(first.id!, 'who'), host.getValue(second.id!, 'who')]).toEqual(['one', 'two']);
+    // `scripts` shows Running only once each script's start report arrives,
+    // which can be after its values.
+    await expect.poll(() => [host.isRunning(attachment, first.id!), host.isRunning(attachment, second.id!)]).toEqual([true, true]);
 
     const lines: string[] = [];
     const tabs = [{ n: 1, page, link: attachment }];
