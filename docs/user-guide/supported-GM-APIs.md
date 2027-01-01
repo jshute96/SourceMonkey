@@ -1354,6 +1354,12 @@ GM_unregisterMenuCommand(id)    // → undefined
 
 - `id` is what `GM_registerMenuCommand` returned. An unknown id is
   ignored.
+- `id` can also be the command's name. That removes all the commands
+  the script registered with that name in the same page or iframe.
+
+**In other managers:**
+
+- VM accepts the name too. TM accepts only the id.
 
 ### Menu lifecycle
 

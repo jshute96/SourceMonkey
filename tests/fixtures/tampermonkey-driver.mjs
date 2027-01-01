@@ -113,6 +113,11 @@ export class TampermonkeyDriver {
     return `chrome-extension://${this.extensionId}/options.html#nav=${nav}`;
   }
 
+  /** URL of TM's toolbar popup. */
+  popupUrl() {
+    return `chrome-extension://${this.extensionId}/action.html`;
+  }
+
   /**
    * Read the current dashboard table and return one entry per installed
    * userscript. TM v5 marks real script rows with class `scripttr` and

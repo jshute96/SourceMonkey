@@ -416,9 +416,43 @@ test.describe('GM_registerMenuCommand', () => {
     await page.close();
   });
 
+  test('a caption given to GM_unregisterMenuCommand removes the commands with it, unless it is an id', async ({
+    extensionContext, fixtureServer, sm, getServiceWorker,
+  }) => {
+    scriptsDir.write({
+      relativePath: 'menu-caption.user.js',
+      meta: {
+        name: 'MenuCaption',
+        match: [`${fixtureServer.baseUrl}/*`],
+        runAt: 'document-end',
+        grant: ['GM_registerMenuCommand', 'GM_unregisterMenuCommand'],
+      },
+      body: `
+        GM_registerMenuCommand('Pause', () => {});
+        GM_registerMenuCommand('Pause', () => {});
+        GM_registerMenuCommand('Keep', () => {});
+        // 'both' is one command's id and another's caption: the id wins.
+        GM_registerMenuCommand('By id', () => {}, { id: 'both' });
+        GM_registerMenuCommand('both', () => {});
+        GM_unregisterMenuCommand('Pause');
+        GM_unregisterMenuCommand('both');
+        GM_unregisterMenuCommand('Not registered');
+        GM_registerMenuCommand('Last', () => {});
+      `,
+    });
+    await sm.addCollection(scriptsDir.path);
+    await sm.syncNow();
+
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    const tabId = await activeTabId(getServiceWorker);
+    await expect.poll(async () => (await sm.getActionContextMenu(tabId)).flatMap((g) => g.commands.map((c) => c.name)))
+      .toEqual(['Keep', 'both', 'Last']);
+    await page.close();
+  });
+
   // As in TM: a caption registered again with a new id shows once and
-  // runs the newest registration; unregistering that one shows the
-  // older one again.
+  // runs all its registrations. Unregistering one keeps the others.
   test('a repeated caption shows once and runs all its registrations; unregistering one keeps the rest', async ({
     extensionContext, fixtureServer, sm, getServiceWorker,
   }) => {

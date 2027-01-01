@@ -21,7 +21,8 @@
       <li><code>GM_unregisterMenuCommand(id)</code> &mdash; remove the
         entry previously returned by
         <code>GM_registerMenuCommand</code>. Unknown ids are silently
-        ignored.</li>
+        ignored. SourceMonkey and Violentmonkey also accept the
+        command&rsquo;s name.</li>
     </ul>
 
     <h2>Details</h2>
@@ -36,13 +37,13 @@
 
     <p id="runStatus" class="status">Waiting for userscript&hellip;</p>
 
-    <h3>By name (each Register gets a new id)</h3>
+    <h3>Register by name, unregister by returned ID</h3>
     <p>Without <code>options.id</code>,
       <code>GM_registerMenuCommand</code> mints a fresh id every call,
       so clicking Register twice gives two registrations with the same
       caption. The list below shows both; the manager&rsquo;s menu shows
-      the caption once. Unregister removes the most-recently-added one
-      (LIFO).</p>
+      the caption once. Unregister passes the id of the
+      most-recently-added one (LIFO).</p>
     <ul>
       <li>Tampermonkey and SourceMonkey: picking the menu entry runs
         every registration, and it stays in the menu until the last one
@@ -51,18 +52,35 @@
         the entry, and the first Unregister removes it.</li>
     </ul>
     <div class="buttons">
-      <button id="btn-register-by-name"   type="button">Register &ldquo;Toggle Foo&rdquo;</button>
-      <button id="btn-unregister-by-name" type="button">Unregister latest &ldquo;Toggle Foo&rdquo;</button>
+      <button id="btn-register-by-returned-id"   type="button">Register &ldquo;Toggle Foo&rdquo;</button>
+      <button id="btn-unregister-by-returned-id" type="button">Unregister latest &ldquo;Toggle Foo&rdquo;</button>
     </div>
 
-    <h3>By fixed id (re-register updates in place)</h3>
+    <h3>Register and unregister by fixed ID</h3>
     <p>With <code>options.id = 'bar-settings'</code>, the second and
       later Register calls update the existing entry in place — the
       menu only ever shows one row for that id. Unregister removes
       that one row; clicking it again is a silent no-op.</p>
     <div class="buttons">
-      <button id="btn-register-by-id"   type="button">Register &ldquo;Open Bar settings&rdquo; (id=bar-settings)</button>
-      <button id="btn-unregister-by-id" type="button">Unregister id=bar-settings</button>
+      <button id="btn-register-by-fixed-id"   type="button">Register &ldquo;Open Bar settings&rdquo; (id=bar-settings)</button>
+      <button id="btn-unregister-by-fixed-id" type="button">Unregister id=bar-settings</button>
+    </div>
+
+    <h3>Register and unregister by name</h3>
+    <p>The second button passes the command&rsquo;s name to
+      <code>GM_unregisterMenuCommand</code>, not the id that
+      <code>GM_registerMenuCommand</code> returned. A script can&rsquo;t
+      see whether that worked, so check the manager&rsquo;s menu. The
+      &ldquo;Currently registered&rdquo; list doesn&rsquo;t show this
+      command.</p>
+    <ul>
+      <li>SourceMonkey and Violentmonkey: the command is removed.</li>
+      <li>Tampermonkey accepts only ids, so the command stays in the
+        menu.</li>
+    </ul>
+    <div class="buttons">
+      <button id="btn-register-baz"           type="button">Register &ldquo;Pause Baz&rdquo;</button>
+      <button id="btn-unregister-baz-by-name" type="button">GM_unregisterMenuCommand('Pause Baz')</button>
     </div>
 
     <h2>Currently registered</h2>

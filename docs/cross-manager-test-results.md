@@ -21,8 +21,9 @@ Update this doc when a result changes.
 
 ## Status
 
-- **TM**: 48 passed, 0 failed, 6 skipped (TM 5.5.1).
-- **VM**: 42 passed, 0 failed, 12 skipped (VM 2.49.0).
+- **TM**: 53 passed, 0 failed, 7 skipped (TM 5.5.1). The passes include
+  one [expected failure](#expected-failures).
+- **VM**: 48 passed, 0 failed, 12 skipped (VM 2.50.0).
 
 ## Intentional skips
 
@@ -34,12 +35,12 @@ Specs that opt out of a manager via
   message. TM prompts in its own way, VM doesn't
   check `@connect` at all, and each has its own messages. Out of scope
   for cross-manager comparison.
-- **`gm-menu/`** (by-name test only) — skipped under **VM**. VM keys
-  menu commands by `opts.id || caption`
+- **`gm-menu/`** (the "unregister by returned ID" test only) — skipped
+  under **VM**. VM keys menu commands by `opts.id || caption`
   (`GM_registerMenuCommand` in its `src/injected/web/gm-api.js`), so
   registering the same caption three times replaces one entry rather
   than stacking three. The test is entirely about that stacking, so
-  nothing survives loosening. The by-id test still runs under VM. SM
+  nothing survives loosening. The other tests still run under VM. SM
   coverage: `userscripts/api-examples/gm-menu/gm-menu.spec.ts`.
 - **`window-onurlchange/`** — skipped under **VM**. VM doesn't
   implement `window.onurlchange` at all (no mention in its source),
@@ -65,6 +66,37 @@ Specs that opt out of a manager via
   - The `file://` refusal test still runs under VM — no download
     starts, so nothing crashes.
   - Re-check when the bundled Chromium moves past 153.
+- **`gm-info/`** (two tests):
+  - The test of SM's own `GM_info` values is skipped under **both**.
+  - The `file://` test is skipped under **VM**, which doesn't inject into
+    `file://` pages in this setup, even with file access granted.
+- **`gm-tab/`** — skipped under **VM**, which has no `GM_getTab`,
+  `GM_saveTab` or `GM_getTabs`.
+- **`dialogs/`** (the undeclared-site request test only) — skipped under
+  **TM**, which asks on a page of its own that the test doesn't drive.
+- **`run-at-context-menu/`** — skipped under **both**. Neither has a run
+  command that a test can drive.
+- **`headers-match-hash/`** (all but the `#part` test) — skipped under
+  **both**. Only the results with `#part` were recorded for them.
+
+## Expected failures
+
+Specs marked with `test.fail(setup.manager === '<name>', '<reason>')`.
+
+- Playwright prints `✘` for one that fails, but counts it as passed. If
+  the manager's behavior changes and the test starts to pass, Playwright
+  reports it as failed.
+- Call `test.fail()` just before the check that should fail, so a failure
+  in an earlier step is still reported.
+
+The specs:
+
+- **`gm-menu/`** (register and unregister by name) — fails under **TM**.
+  - `GM_unregisterMenuCommand` given the command's name removes the
+    command under SM and VM. TM accepts only the id, so the command stays
+    in its menu.
+  - The test reads the menu in each manager's popup, which
+    `setup.openPopup(page)` opens in a background tab.
 
 ## Failing specs (untriaged divergences)
 

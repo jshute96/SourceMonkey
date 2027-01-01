@@ -66,6 +66,11 @@ export class ViolentmonkeyDriver {
     return `chrome-extension://${this.extensionId}/options/index.html`;
   }
 
+  /** URL of VM's toolbar popup. */
+  popupUrl() {
+    return `chrome-extension://${this.extensionId}/popup/index.html`;
+  }
+
   /**
    * A page whose origin is VM's own. VM's background refuses commands
    * from anywhere else (`handleCommandMessage` compares the sender's
