@@ -1,6 +1,6 @@
 ---
 name: SourceMonkey-friction
-description: Record friction from userscript development with SourceMonkey tools (sm-dev, the Playwright harness, the SourceMonkey-dev skill, the script manager) in a shared friction log. Use when finishing a task that ran into problems with those tools (at commit time, or when abandoning the work), without being asked, or when the person asks to log friction. Also covers compacting the log: moving fixed and obsolete items out, and combining the rest.
+description: "Record friction from userscript development with SourceMonkey tools (sm-dev, the Playwright harness, the SourceMonkey-dev skill, the script manager) in a shared friction log. Use when finishing a task that ran into problems with those tools (at commit time, or when abandoning the work), without being asked, or when the person asks to log friction. Also covers compacting the log: moving fixed and obsolete items out, and combining the rest."
 ---
 
 # SourceMonkey friction log
@@ -44,7 +44,7 @@ at the end, so one task doesn't produce many separate notes.
   this repo on its `Repo:` line.
 - Otherwise, don't rewrite earlier entries. If you learn more about an
   issue logged earlier (like what the real problem was, or that it's
-  now fixed), add a dated note to it instead, as in
+  now fixed), add a dated note to it instead. See
   [Notes on earlier items](#notes-on-earlier-items).
 - Other sessions may write to the same file. Re-read it just before
   adding to it, and add rather than rewriting the whole file.
@@ -132,7 +132,7 @@ do the following. "Items" means both friction and missing-tools items.
    its `#N`. Add to the file; don't rewrite what is there.
 3. Spot-check open items that may be fixed now: try the command, or
    read the code. Move the fixed ones to the done file too, struck
-   through as in [Notes on earlier items](#notes-on-earlier-items),
+   through (see [Notes on earlier items](#notes-on-earlier-items)),
    with a `Fixed (checked YYYY-MM-DD): <how>` note ("checked": found
    fixed now, with no known commit).
 4. Move to `SourceMonkey-friction-obsolete.md`, naming the entry each

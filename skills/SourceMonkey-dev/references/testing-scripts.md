@@ -241,7 +241,7 @@ Interactive:
 - A short table (script, safety, result, one-line summary), with every script
   you chose not to run and why. With multiple managers, give a result column for
   each, and point out where they differ.
-- The decisions left for the person, as in [Asking afterwards](#asking-afterwards).
+- The decisions left for the person, described in [Asking afterwards](#asking-afterwards).
 - Offer the JSON.
 
 Non-interactive: write the [results file](test-results-format.md).
@@ -371,5 +371,5 @@ Afterwards:
   ```
 
 - Check for leftover runs with `sm-dev list`.
-- If interactive, report and ask as in [Asking afterwards](#asking-afterwards),
+- If interactive, report and ask by following [Asking afterwards](#asking-afterwards),
   then test the ones they approve.

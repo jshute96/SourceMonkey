@@ -262,6 +262,9 @@ test.describe('local copy of a script', () => {
       name: 'Hello', version: '1.0-local', extra: [`// @downloadURL ${url}`],
     }));
 
+    // The download URL is checked at once, without an Update.
+    await expect(page.locator('dd .version-value')).toHaveText('1.0 (Base of this local edit)');
+
     // A newer version at the original's location marks the copy OUTDATED
     // and offers a diff.
     server.setRoute('/hello%20there.user.js', source('1.1'));

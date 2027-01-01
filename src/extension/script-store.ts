@@ -1952,7 +1952,7 @@ async function installImported(
   failed: ImportOutcome['failed'],
   keptAsText: string[],
   leftOff: string[],
-  touched?: { collections: Set<string> },
+  touched?: { collections: Set<string>; scripts: Set<string> },
 ): Promise<{ collectionId: string | null; installed: number }> {
   const container = 'existing' in target ? target.existing : target.create;
   const fetchCache: FileFetchCache = new Map();
@@ -2043,6 +2043,7 @@ async function installImported(
   });
   if (written.length > 0) touched?.collections.add(container.id);
   for (const b of written) {
+    touched?.scripts.add(b.script.id);
     if (b.item.enabled && !isScriptEnabled(b.script)) leftOff.push(b.item.name);
     if (b.item.values && Object.keys(b.item.values).length > 0) await replaceValues(b.script.id, b.item.values);
     await emitInitialLoadLog(b.script, true);
@@ -3473,6 +3474,9 @@ export interface ScriptRefreshOptions extends RefreshOptions {
   // nothing: an http(s) script is only checked for a new copy
   // (`pendingUpdate`), and a local one isn't read at all.
   automatic?: boolean;
+  // Only look for a new copy, as `automatic` does with automatic updates
+  // off, whatever the setting is.
+  checkOnly?: boolean;
   // Called when `automatic` found automatic updates off.
   onAutomaticOff?: () => void;
 }
@@ -3567,9 +3571,10 @@ export async function refreshScript(
   else timer.note(() => `gets: script ${formatMs(scriptReadMs)}, collection ${formatMs(collection.ownReadMs)}`);
   timer.note(meta.relativePath);
   timer.note(() => `${Math.round((meta.size ?? 0) / 1024)} KB row`);
-  if (opts.automatic && !(await automaticUpdatesOn(collectionRow))) {
-    timer.note('automatic updates are off');
-    opts.onAutomaticOff?.();
+  const automaticOff = !opts.checkOnly && opts.automatic === true && !(await automaticUpdatesOn(collectionRow));
+  if (opts.checkOnly || automaticOff) {
+    timer.note(automaticOff ? 'automatic updates are off' : 'check only');
+    if (automaticOff) opts.onAutomaticOff?.();
     const prior = await priorRead;
     const fileUrl = scriptFileUrl(collectionRow.path, meta.relativePath);
     const checked = prior && isHttpUrl(fileUrl) && prior.status === 'ok' ? await checkForNewCopy(prior, fileUrl) : prior;
@@ -4569,13 +4574,12 @@ async function setPendingUpdate(
   });
 }
 
-// Record what a script's upstream `@updateURL` / `@downloadURL` last
-// claimed. Separate from every refresh entry point on purpose: a probe
+// Record the last check of a script's download URL. Separate from every refresh entry point on purpose: a probe
 // annotates, it never changes what runs, so this touches exactly one
 // field and leaves `status`, `refreshError`, and the body alone.
 //
 // The caller is expected to have already decided a probe was due (see
-// `probesAreFresh` and `ProbePolicy`), so this always writes: the
+// `probeIsFresh` and `ProbePolicy`), so this always writes: the
 // refreshed `checkedAt` is what stops the next check from probing
 // again. Every write costs a storage.onChanged, and thus a userscript
 // re-registration pass in the background SW — so the only thing
@@ -4583,7 +4587,7 @@ async function setPendingUpdate(
 // caller's staleness gate. Don't hand this a probe you didn't pace.
 //
 // Passing an empty list clears the field, which is how a script that
-// dropped its `@updateURL` sheds a stale annotation.
+// dropped its download URL sheds a stale annotation.
 export async function setVersionProbes(
   id: string,
   probes: VersionProbe[],

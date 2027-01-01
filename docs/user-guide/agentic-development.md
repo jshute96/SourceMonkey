@@ -6,7 +6,8 @@ skills show the agent how to build, test and debug userscripts with
 these tools.
 
 - [How it works](#how-it-works)
-- [Setting up](#setting-up)
+- [One-time setup](#one-time-setup)
+- [Setup for a scripts directory](#setup-for-a-scripts-directory)
 - [Building a script](#building-a-script)
 - [Changing and fixing scripts](#changing-and-fixing-scripts)
 - [Shared code and resource files](#shared-code-and-resource-files)
@@ -34,83 +35,16 @@ single prompt.
 Agents can also build more complex scripts with state, on interactive
 web apps, media sites or multi-page flows.
 
-## Setting up
+## One-time setup
 
-Setting up has two parts:
+Install SourceMonkey, `sm-dev` and the skills once, as described in
+[Agentic development setup](agentic-development-setup.md). 
 
-- [One-time global setup](#one-time-global-setup), to install the tools.
-- [Setup for a scripts directory](#setup-for-a-scripts-directory) to
-  work in.
+That page also covers setting up the optional SeeWhatISee screenshot extension.
 
-You need a coding agent, such as
-[Claude Code](https://claude.com/claude-code), and
-[Node.js](https://nodejs.org/) 22 or newer, which comes with npm. Some
-skills also run Python 3 scripts.
+## Setup for a scripts directory
 
-### One-time global setup
-
-1. Install SourceMonkey, as in
-   [Getting started](../../README.md#getting-started).
-2. Optionally, install
-   [`sm-dev` and the skills globally](#installing-sm-dev-and-the-skills-globally),
-   to use them in all your directories.
-3. Optionally, install
-   [SeeWhatISee](#seewhatisee-screenshot-extension), to send
-   screenshots from your browser to the agent.
-
-#### Installing sm-dev and the skills globally
-
-1. Install `sm-dev` globally:
-   ```sh
-   npm install -g sm-dev
-   ```
-   - You can also run `sm-dev` without installing it, with
-     `npx sm-dev@latest`. See [Getting sm-dev](sm-dev.md#getting-sm-dev).
-     To link the skills, you need the global install.
-2. Link the skills into your agent's global skills directory. For Claude
-   Code, that's `$HOME/.claude/skills`. Run these commands from your home
-   directory. Inside a repo with its own `sourcemonkey` package,
-   `sm-dev` reports that copy instead.
-   ```sh
-   SKILLS_DIR=$HOME/.claude/skills
-   SM_SKILLS=$(sm-dev --json --version | node -e 'process.stdin.on("data", d => console.log(JSON.parse(d).skills_dir))')
-   ```
-   Then run the `mkdir` and `ln` commands from
-   [Adding sm-dev and the skills](#adding-sm-dev-and-the-skills).
-
-The links point into the global install, so `npm update -g sm-dev` also
-updates the skills.
-
-#### SeeWhatISee screenshot extension
-
-[SeeWhatISee](https://github.com/jshute96/SeeWhatISee) is a Chrome
-extension for taking screenshots in your own browser, of a page you're
-looking at or signed in to.
-
-- You can mark up the screenshot and add instructions,
-  then send it to the agent to work on.
-- You can also save the page's HTML, for the agent to study or
-  [work from](#working-from-saved-pages).
-
-See [Using SeeWhatISee](#using-seewhatisee) below.
-
-Setup:
-
-1. Install the extension from the
-   [Chrome Web Store](https://chromewebstore.google.com/detail/seewhatisee/mdfeigicgahogllcdiibkeidfllhddae),
-   pin it to the toolbar, and turn on **Allow access to file URLs** for
-   it.
-2. Install its skills in Claude Code:
-   ```
-   /plugin marketplace add jshute96/SeeWhatISee-claude
-   /plugin install see-what-i-see@see-what-i-see-marketplace
-   ```
-   For other coding agents, see SeeWhatISee's
-   [installation instructions](https://github.com/jshute96/SeeWhatISee#installation).
-
-### Setup for a scripts directory
-
-#### Your scripts directory
+### Your scripts directory
 
 When developing scripts, you store them in a local directory, and add
 that directory as a collection in SourceMonkey. SourceMonkey loads all
@@ -120,55 +54,34 @@ the scripts from there, and picks up edited versions automatically. See
 You can use an existing directory of userscripts, or create a new one,
 such as `$HOME/userscripts`. It can be a checkout of a git repo.
 
-#### Adding sm-dev and the skills
+### Adding sm-dev
 
-The `sourcemonkey` npm package includes `sm-dev` and the skills. To add
-them to your scripts directory, run these commands in that directory.
+The `sourcemonkey` npm package includes `sm-dev` and the test fixture.
+To add it to your scripts directory, run these commands in that
+directory:
 
-If you installed them globally, this step is optional. You still need
-the local install to write tests (specs) for your scripts, and it keeps
-the directory on one version. If you linked the skills globally, skip
-step 2.
+```sh
+npm install -D sourcemonkey @playwright/test
+npx playwright install chromium
 
-1. Add the package:
-   ```sh
-   npm install -D sourcemonkey @playwright/test
-   npx playwright install chromium
+# Or, with pnpm:
+pnpm add -D sourcemonkey @playwright/test
+pnpm exec playwright install chromium
+```
 
-   # Or, with pnpm:
-   pnpm add -D sourcemonkey @playwright/test
-   pnpm exec playwright install chromium
-   ```
-   - In a new directory, this creates `package.json`. With git, add
-     `node_modules/` to `.gitignore`.
-2. Link the skills you want into the agent's skills directory. For
-   Claude Code, that's `.claude/skills` in your scripts directory. First
-   set these variables:
-   ```sh
-   SKILLS_DIR=.claude/skills
-   SM_SKILLS=../../node_modules/sourcemonkey/skills   # relative to SKILLS_DIR
-   ```
-   Then create the directory and link the skills. The optional skills
-   are described in [The skills](#the-skills).
-   ```sh
-   mkdir -p $SKILLS_DIR
+- In a new directory, this creates `package.json`. With git, add
+  `node_modules/` to `.gitignore`.
+- If you installed `sm-dev` globally, you need this step only to write
+  tests (specs) for your scripts, or to keep the directory on one
+  version of `sm-dev`.
+- To update, use `npm install -D sourcemonkey@latest`, or
+  `pnpm add -D sourcemonkey@latest` with pnpm.
 
-   ln -s $SM_SKILLS/SourceMonkey-dev $SKILLS_DIR/
-   ln -s $SM_SKILLS/SourceMonkey-userscripts $SKILLS_DIR/
-   ln -s $SM_SKILLS/install-in-SourceMonkey $SKILLS_DIR/
-   ln -s $SM_SKILLS/userscript-collections $SKILLS_DIR/
+The skills are usually installed globally, by following
+[Installing the skills](agentic-development-setup.md#installing-the-skills).
+That page also shows how to install them for one directory.
 
-   # Optional extra skills.
-   ln -s $SM_SKILLS/install-in-Tampermonkey $SKILLS_DIR/
-   ln -s $SM_SKILLS/install-in-Violentmonkey $SKILLS_DIR/
-   ln -s $SM_SKILLS/publish-on-GreasyFork $SKILLS_DIR/
-   ```
-
-The links point into `node_modules`, so updating the package also
-updates the skills. Use `npm install -D sourcemonkey@latest`, or
-`pnpm add -D sourcemonkey@latest` with pnpm.
-
-#### Setting up the directory with the agent
+### Setting up the directory with the agent
 
 Start the agent in your scripts directory, and ask it to *"set up this
 directory as a userscript collection"*.
@@ -186,7 +99,7 @@ SourceMonkey loads and runs all the scripts in the directory.
 
 You can ask for a different setup, or ask to change the setup later.
 
-#### Instructions for the agent
+### Instructions for the agent
 
 Coding agents read standing instructions from a context file in your
 working directory. Claude Code uses `CLAUDE.md`. Most agents, including
@@ -205,7 +118,7 @@ Edit the file to change how the agent works in this directory:
   `userscript-collections` skill. Remove the instruction to use that
   skill.
 
-#### Adding the directory to SourceMonkey
+### Adding the directory to SourceMonkey
 
 Add your scripts directory to SourceMonkey as a collection, so
 SourceMonkey loads and runs all the scripts in it. Add it by:
@@ -252,7 +165,7 @@ The agent then works in a test browser:
 
 ### Using SeeWhatISee
 
-With the [SeeWhatISee screenshot extension](#seewhatisee-screenshot-extension)
+With the [SeeWhatISee screenshot extension](agentic-development-setup.md#seewhatisee-screenshot-extension)
 installed, there are two ways to use it from Claude Code:
 
 - `/see-what-i-see` reads the latest capture.
@@ -286,8 +199,8 @@ agent debugs the script on the page, and fixes it.
 **Optionally, check scripts for breakage.** When a site changes, it can
 break a script without you noticing. To check:
 
-- Ask the agent to test the script, as in
-  [Testing scripts](#testing-scripts). The agent works out from the
+- Ask the agent to test the script (see
+  [Testing scripts](#testing-scripts)). The agent works out from the
   script and its docs what the script is meant to do, and tries it on
   the live site.
 - For scripts you depend on, ask the agent to write a test (a spec) for
@@ -454,8 +367,8 @@ possible.
 
 ### Fixing failures and testing many scripts
 
-- For a failed script of your own, ask the agent to fix it, as in
-  [Changing and fixing scripts](#changing-and-fixing-scripts).
+- For a failed script of your own, ask the agent to fix it (see
+  [Changing and fixing scripts](#changing-and-fixing-scripts)).
 - For a large batch, the agent splits the scripts by site across
   multiple agents working in parallel. The agent spends at most about 10
   to 15 minutes on each script.

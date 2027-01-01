@@ -7,9 +7,9 @@ scripts and injects them into matching web pages.
 
 **SourceMonkey's collections page (showing loaded scripts)**
 
-![The collections page, with a collection from GitHub and one from a local directory](docs/chrome-web-store/screenshot1.png)
+![The collections page, listing collections of example scripts loaded from manifests](docs/chrome-web-store/screenshot1.png)
 
-**SourceMonkey's toolbar popup (showing scripts running on a page)**
+**SourceMonkey's toolbar popup (while running [example scripts](userscripts/README.md#examples-that-run-on-examplecom) on [example.com](http://example.com))**
 
 ![The Active scripts popup on example.com, listing the scripts running there](docs/chrome-web-store/screenshot2.png)
 
@@ -179,8 +179,11 @@ for interactive web applications, media sites or multi-page interactions.
 
 For pages that require login or complex setup, development also works offline from an HTML snapshot. The agent can build and test a script without logging into the live page.
 
-See [Agentic development](docs/user-guide/agentic-development.md) for
-setup and details.
+To get started, see
+[Agentic development setup](docs/user-guide/agentic-development-setup.md).
+[Agentic development](docs/user-guide/agentic-development.md) covers
+setting up a scripts directory, building and testing scripts, and the
+skills.
 
 > [!TIP]
 > Screenshots are helpful to explain what you want a script to do. The [SeeWhatISee](https://github.com/jshute96/SeeWhatISee) screenshot extension works great with Claude to drive development from your browser.
@@ -282,9 +285,11 @@ See [greasyfork-testing/README.md](greasyfork-testing/README.md) for more detail
   scripts on local disk, local file overrides and manifest files.
 - [Testing userscripts with sm-dev](docs/user-guide/sm-dev.md): getting
   `sm-dev`, and running scripts in a test browser.
+- [Agentic development setup](docs/user-guide/agentic-development-setup.md):
+  the one-time setup for coding agents.
 - [Agentic development](docs/user-guide/agentic-development.md):
-  setting up and using coding agents to build and test scripts, and
-  what each skill does.
+  setting up a scripts directory, using coding agents to build and test
+  scripts, and what each skill does.
 - [Writing tests for userscripts](docs/user-guide/writing-tests.md):
   the Playwright test fixture.
 

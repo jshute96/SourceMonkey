@@ -1,6 +1,6 @@
 // The "Allow User Scripts" probe and the text that explains it being
-// off, shared by the banner on the collections page and the install and
-// update page, and the popup's bar.
+// off, shared by the banner on the collections page and the welcome
+// page, and the popup's bar.
 //
 // The toggle lives on `chrome://extensions`. While it's off nothing
 // injects, though matching still works (the badge counts scripts).
@@ -9,7 +9,7 @@
 // once, with no event.
 
 import { extensionSettingsFixLine } from './file-access.js';
-import { USER_SCRIPTS_OFF_HEADING } from './popup-view.js';
+import { SCRIPTS_BLOCKED_DETAIL, SCRIPTS_BLOCKED_HEADING, USER_SCRIPTS_OFF_HEADING } from './popup-view.js';
 
 export { USER_SCRIPTS_OFF_HEADING };
 
@@ -63,6 +63,20 @@ export function renderUserScriptsBanner(error?: string): HTMLElement {
   }
 
   div.appendChild(userScriptsFixLine('p'));
+  return div;
+}
+
+// The banner for a copy that may not run scripts (install-block.ts). A page
+// shows it in place of its other notices: none of them matter until this
+// one is fixed.
+export function renderBlockedBanner(): HTMLElement {
+  const div = document.createElement('div');
+  div.className = 'banner banner-error scripts-blocked-banner';
+  const heading = document.createElement('strong');
+  heading.textContent = SCRIPTS_BLOCKED_HEADING;
+  const detail = document.createElement('p');
+  detail.textContent = SCRIPTS_BLOCKED_DETAIL;
+  div.append(heading, detail);
   return div;
 }
 

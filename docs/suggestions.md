@@ -51,8 +51,8 @@ the current suggestions is a script.
 
 ## First run
 
-A new install opens the install and update page, whose **Open
-SourceMonkey** button leads to the box on the collections page. An unpacked copy opens the
+A new install opens the welcome page, whose **Open SourceMonkey** button
+leads to the box on the collections page. An unpacked copy opens the
 collections page itself. See [storage.md](storage.md#first-run).
 
 ## sm-dev

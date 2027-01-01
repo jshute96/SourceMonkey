@@ -1,6 +1,6 @@
 ---
 name: userscript-collections
-description: Keep a repo of userscripts organized as a collection: a directory per site, a script_manifest.json that SourceMonkey loads, generated README tables with site icons, and a doc file per script with a user-facing Summary and screenshots. Not every repo uses this layout; use the skill only in one that does (or asks to adopt it), when adding, renaming, removing or documenting a script, or regenerating the README. Also use it when asked to set up a directory or repo for userscripts, or to change its setup.
+description: "Keep a repo of userscripts organized as a collection: a directory per site, a script_manifest.json that SourceMonkey loads, generated README tables with site icons, and a doc file per script with a user-facing Summary and screenshots. Not every repo uses this layout; use the skill only in one that does (or asks to adopt it), when adding, renaming, removing or documenting a script, or regenerating the README. Also use it when asked to set up a directory or repo for userscripts, or to change its setup."
 ---
 
 # Userscript collections
@@ -64,7 +64,9 @@ Paths in these steps are relative to the collection root.
 
 ## The scripts
 
-They're in this skill's `scripts/` directory:
+They're in this skill's `scripts/` directory.
+`${CLAUDE_SKILL_DIR}` in the commands below is the directory holding
+this SKILL.md. If your agent doesn't set it, use that directory's path.
 
 | Script | Job |
 | --- | --- |

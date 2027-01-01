@@ -26,6 +26,7 @@
       .state-row + .state-row { margin-top: 8px; }
       .state-row.off span { font-weight: 600; }
       #user-scripts-off .banner { margin: 10px 0 0; }
+      .state-row .banner { flex: 1; margin: 0; }
       #remove { color: var(--btn-fg-danger); }
       #remove-problem { margin-top: 10px; }
       [hidden] { display: none !important; }
@@ -38,7 +39,8 @@
         <div>
           <h1 id="heading">SourceMonkey extension installed</h1>
           <p>
-            SourceMonkey is a userscript manager. Userscripts are like lightweight
+            <a href="https://github.com/jshute96/SourceMonkey/blob/main/README.md" target="_blank" rel="noopener">SourceMonkey</a>
+            is a userscript manager. Userscripts are like lightweight
             Chrome extensions injected into web pages that modify how they look and work.
           </p>
           <p id="whats-new" hidden>
@@ -74,8 +76,8 @@
       <section class="card">
         <h2>Didn't install SourceMonkey?</h2>
         <p>
-          On a work or school computer, the administrator might have installed it. Otherwise, another
-          program might have added it. Remove SourceMonkey, then scan the computer for malware.
+          Another program or a Chrome policy might have added it. SourceMonkey doesn't support being
+          installed that way, and won't run scripts. Remove SourceMonkey, then scan the computer for malware.
         </p>
         <p>
           Removing SourceMonkey also deletes the scripts and settings saved in it.

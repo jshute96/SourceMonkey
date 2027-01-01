@@ -1,9 +1,11 @@
 // The global switch that turns script injection off, on the toolbar popup,
-// the collections page and the install and update page. It overrides the
+// the collections page and the welcome page. It overrides the
 // switch on each collection and script without changing them, sm-dev's test
-// collections included. Manual scripts ignore it. Design: docs/script-enablement.md#the-global-switch.
+// collections included. Manual scripts ignore it.
+// Design: docs/script-enablement.md#the-global-switch.
 
 import { assertWorkerContext } from '../run-context.js';
+import { isInjectionBlocked } from './install-block.js';
 
 // `chrome.storage.local` key: false when script injection is off. Absent
 // means on.
@@ -13,7 +15,10 @@ export function parseScriptsOn(value: unknown): boolean {
   return value !== false;
 }
 
+// Whether scripts are injected: the switch, and off in a blocked copy
+// (install-block.ts) whatever the switch is.
 export async function readScriptsOn(): Promise<boolean> {
+  if (await isInjectionBlocked()) return false;
   const got = await chrome.storage.local.get(SCRIPTS_ON_KEY);
   return parseScriptsOn(got[SCRIPTS_ON_KEY]);
 }

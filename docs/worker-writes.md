@@ -183,7 +183,7 @@ production writes those rows, so it needs no change-event safety net
 | Connect grants | viewer revoke / forget | Request |
 | Settings | Options booleans, history retention, local roots, GitHub token, downloads folder | Request; low risk, moved for one rule |
 | Update | collections Update, Update All, subsets, `?update_file`; the script page's and its versions panel's Update buttons; Options local-roots Save | Port. Includes version probes and the rejection retry |
-| Add / install | collections Add field, the suggestion box, `?add=`, collection dialog; viewer preview Install | Port. Without the rejection retry; a single-script install probes, a whole-collection add doesn't (see [Open](#open)) |
+| Add / install | collections Add field, the suggestion box, `?add=`, collection dialog; viewer preview Install | Port. Without the rejection retry; version checks of the added scripts run afterwards, without waiting |
 | Local copy | viewer Make a copy | Page does the downloads (blob URLs), then `registerLocalCopy`: create or find the collection, refresh, enable |
 | Change history | the history page, when its tab is in view; Options delete buttons | Request (`markHistorySeen`, `deleteHistory`). The worker writes the entries itself, as part of the other operations |
 | Repairs on load | collections `render`: membership repair | Request, without waiting |
@@ -271,7 +271,4 @@ worker is still asynchronous to the page's repaint.
 
 ## Open
 
-- **Add and install skip the rejection retry** an Update runs. A
-  single-script install does run the version check, without waiting
-  (`probeInstalledScript`); a whole-collection add leaves it to its
-  first Update.
+- **Add and install skip the rejection retry** an Update runs.

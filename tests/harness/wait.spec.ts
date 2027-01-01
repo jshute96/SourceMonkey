@@ -41,12 +41,15 @@ test('wait and the actions settle the page, and say what kept it busy', async ({
     `,
   });
   const lines: string[] = [];
-  const dialogs = await DialogTracker.attach(page, (t) => lines.push(plainLine(`[sm-dev] ${t}`)), { visible: false, commandsComing: true });
+  // The run's log, as run.ts keeps it for `wait log`.
+  const logs = new RunLog();
+  const dialogs = await DialogTracker.attach(page, (text, _scriptId, matchText) => {
+    lines.push(plainLine(`[sm-dev] ${text}`));
+    logs.add({ source: 'event', kind: 'dialog', tab: 1, text, ...(matchText !== undefined ? { matchText } : {}) });
+  }, { visible: false, commandsComing: true });
   await page.goto(`${fixtureServer.baseUrl}/target.html`);
 
-  // The run's log, as run.ts keeps it for `wait log`, with the script's
-  // own lines, which the run streams.
-  const logs = new RunLog();
+  // The script's own lines go in the log too, which the run streams.
   const say = (line: string): void => { lines.push(plainLine(line)); };
   page.on('console', (msg) => {
     if (!msg.text().startsWith('[slow]')) return;
@@ -160,10 +163,25 @@ test('wait and the actions settle the page, and say what kept it busy', async ({
   // An action on it settles, both tickers learned.
   expect((await run('click #go')).lines.join('\n')).not.toMatch(/did not settle/);
 
+  // A dialog that opens during a `wait log` holds its command, which
+  // isn't taken for a match. The rest of the dialog is.
+  const alertSoon = 'eval setTimeout(() => alert("careful now"), 300), 0';
+  await run(alertSoon);
+  const own = await run('wait log /zz-never/ --timeout-seconds 1');
+  expect(own.ok).toBe(false);
+  expect(own.lines.join('\n')).toContain('During `wait log /zz-never/ --timeout-seconds 1`');
+  await run('dialog accept');
+  await run(alertSoon);
+  expect((await run('wait log careful now --timeout-seconds 3')).ok).toBe(true);
+  await run('dialog accept');
+
   // Mistakes.
   expect(await run('wait sometime')).toEqual({ ok: false, lines: ['[sm-dev] ERROR: The `wait` command takes a tab, `all`, `selector`, `selector-gone`, `log`, or a delay such as 500ms or 2s, not `sometime`'] });
   expect((await run('wait selector')).lines).toEqual(['[sm-dev] ERROR: The `wait selector` command needs a selector, e.g. `wait selector \'#results\'`']);
   expect((await run('wait 2s --timeout-seconds 1')).lines).toEqual(['[sm-dev] ERROR: The delay 2s is longer than --timeout-seconds 1. Give a timeout at least as long, or none.']);
+  // A bare number could be either unit, so it gets a hint.
+  expect(await run('wait 8000')).toEqual({ ok: false, lines: ['[sm-dev] ERROR: The delay 8000 needs a unit: 8000ms or 8000s'] });
+  expect((await run('wait all 5')).lines).toEqual(['[sm-dev] ERROR: The delay 5 needs a unit: 5ms or 5s']);
   // A tab before a delay, or a timeout at least as long, is allowed, and changes nothing.
   expect(await run('wait 10ms --timeout-seconds 1')).toEqual({ ok: true, lines: [] });
   expect(await run('wait T1 10ms')).toEqual({ ok: true, lines: [] });

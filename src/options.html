@@ -11,8 +11,10 @@
       body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: clamp(720px, 80vw, 1200px); }
       /* The page is wide for the collections table. Text and boxes stay a
          readable width. */
-      .settings-hint, .token-row, .token-help, .token-status, .root-problems, #local-roots-file-access,
+      .token-row, .token-help, .token-status, .root-problems, #local-roots-file-access,
       #local-roots textarea { max-width: 720px; }
+      /* Wide enough for the longest hint sentence pair on one line. */
+      .settings-hint { max-width: 840px; }
       /* Whole-px vertical metrics — see docs/architecture.md "Extension-page styling". */
       /* Horizontal only: height, surface and states are shared across
          every page (styles.css). */
@@ -111,7 +113,8 @@
         </label>
         <p class="settings-hint">
           Scripts are updated once per day in the background, and when you open a page that uses them.<br />
-          If disabled, scripts are updated only when you click Update.<br />
+          If disabled, scripts are updated only when you click Update.
+          Scripts are still checked for updates, and marked when one is available.<br />
           Collections can be excluded below, or in each collection's options.
         </p>
         <!-- auto-refresh-options.ts fills these in. The space keeps the

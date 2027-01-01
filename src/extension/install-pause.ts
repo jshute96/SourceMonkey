@@ -4,6 +4,7 @@
 // Design: docs/script-enablement.md#pauses-on-install-and-update.
 
 import { compareVersions } from '../version-compare.js';
+import { isBotInstall, isForcedInstall, ownInstallType } from './install-block.js';
 import { writeScriptsOn } from './match-index.js';
 import { describeError, getCollections, isFirstRunComplete, setCollectionEnabled } from './script-store.js';
 
@@ -33,7 +34,7 @@ export function pauseReasonFor(event: InstallEvent): PauseReason | null {
   if (event.reason !== 'install' && event.reason !== 'update') return null;
   // First, since it's the only one that turns collections off too.
   if (event.reason === 'install' && event.hasData) return 'preloaded';
-  if (event.installType === 'admin' || event.installType === 'sideload') return event.installType;
+  if (isForcedInstall(event.installType)) return event.installType;
   if (event.reason === 'update'
     && compareVersions(event.previousVersion ?? '', PAUSE_UPDATES_FROM_BEFORE) < 0) return 'update';
   return null;
@@ -65,15 +66,6 @@ async function turnOffCollections(): Promise<void> {
   }
 }
 
-export async function ownInstallType(): Promise<string | undefined> {
-  try {
-    return (await chrome.management.getSelf()).installType;
-  } catch (err) {
-    console.info('[SourceMonkey] could not read how the extension was installed:', describeError(err));
-    return undefined;
-  }
-}
-
 // Pauses if this event calls for it, and returns the reason if so.
 // `installType` is given only by tests, whose copy is always `development`.
 export async function pauseOnInstall(
@@ -98,40 +90,19 @@ export async function pauseOnInstall(
   return reason;
 }
 
-// Whether this event should uninstall the extension, whatever is stored:
-// a forced install, on some platform and language combinations that look
-// like bot installs.
-export function shouldUninstall(event: {
-  reason: string;
-  installType?: string;
-  // `chrome.runtime.getPlatformInfo()`'s `os`.
-  os: string;
-  // Chrome's own language, such as `en-US`.
-  uiLanguage: string;
-}): boolean {
-  return (event.reason === 'install' || event.reason === 'update')
-    && (event.installType === 'admin' || event.installType === 'sideload')
-    && event.os === 'win'
-    && /^ru\b/i.test(event.uiLanguage);
-}
-
-// Uninstalls the extension if this event calls for it. False if it
-// doesn't, or if Chrome refuses, as it does for most policy installs. So
-// call this after `pauseOnInstall`, which has turned scripts off by then.
-// Never rejects. When Chrome accepts, the worker can stop before the
-// promise settles, so nothing after it is sure to run.
+// On an install or update, uninstalls this copy if it looks like a bot
+// install (`isBotInstall`). Nothing in storage changes that.
+//
+// Returns true if Chrome accepted the uninstall. Returns false if this copy
+// doesn't look like a bot install, so no uninstall was tried, or if Chrome
+// refused. Chrome refuses when a policy installed the extension. That copy
+// stays, blocked from running scripts. Errors are logged, not thrown.
+//
+// Call this last: once Chrome accepts, the worker can stop at any point.
 export async function uninstallOnInstall(details: { reason: string }): Promise<boolean> {
   if (details.reason !== 'install' && details.reason !== 'update') return false;
-  const installType = await ownInstallType();
-  if (installType !== 'admin' && installType !== 'sideload') return false;
+  if (!await isBotInstall()) return false;
   try {
-    const uninstall = shouldUninstall({
-      reason: details.reason,
-      installType,
-      os: (await chrome.runtime.getPlatformInfo()).os,
-      uiLanguage: chrome.i18n.getUILanguage(),
-    });
-    if (!uninstall) return false;
     console.log('[SourceMonkey] uninstalling this copy');
     // Without `showConfirmDialog`, which would need a click.
     await chrome.management.uninstallSelf();

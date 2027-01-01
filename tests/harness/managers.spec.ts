@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium, test, expect, type BrowserContext } from '@playwright/test';
 import { playwrightBrowsersDir } from '../fixtures/playwright-browsers.js';
-import { installedManagers, managerState, managersIn } from '../../lib/harness/browser-extensions.js';
+import { installedManagers, loadUnpacked, managerState, managersIn, openHiddenPage } from '../../lib/harness/browser-extensions.js';
 import { pickedPort } from '../../lib/harness/extension-launch.js';
 
 const CLI = fileURLToPath(new URL('../../lib/harness/cli.js', import.meta.url));
@@ -30,15 +30,21 @@ let browser: BrowserContext;
 let endpoint: string;
 let dir: string;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(path.join(os.tmpdir(), 'sm-dev-managers-'));
+async function launch(): Promise<void> {
   const profile = path.join(dir, 'profile');
+  // The last launch's, which `pickedPort` would read.
+  rmSync(path.join(profile, 'DevToolsActivePort'), { force: true });
   // Extensions need Chrome's new headless mode, which Playwright's own
   // headless flag doesn't give (see src/harness/extension-launch.ts).
   browser = await chromium.launchPersistentContext(profile, {
     headless: false, ignoreDefaultArgs: ['--disable-extensions'], args: ['--headless=new', '--remote-debugging-port=0'],
   });
   endpoint = `http://127.0.0.1:${await pickedPort(profile)}`;
+}
+
+test.beforeEach(async () => {
+  dir = mkdtempSync(path.join(os.tmpdir(), 'sm-dev-managers-'));
+  await launch();
   // The stand-in, where `manager fetch` would put Violentmonkey.
   const vm = path.join(dir, 'cache', 'sm-dev', 'managers', 'violentmonkey');
   mkdirSync(vm, { recursive: true });
@@ -82,6 +88,67 @@ function cli(...args: (string | { input: string })[]): Promise<{ code: number | 
   });
 }
 
+test('manager install lasts past a restart, as does an update', async () => {
+  test.setTimeout(60_000);
+  const vm = path.join(dir, 'cache', 'sm-dev', 'managers', 'violentmonkey');
+  const manifest = readFileSync(path.join(vm, 'manifest.json'), 'utf8');
+  const install = async (): Promise<string> => (await cli('--manager', 'vm', 'manager', 'install')).stdout;
+  const restarted = async (): Promise<unknown> => {
+    await browser.close();
+    await launch();
+    return (await installedManagers(endpoint)).map((m) => [m.name, m.version, m.enabled, m.userScripts]);
+  };
+  expect(await install()).toMatch(/^Installed Violentmonkey 9\.9\.9/);
+  expect(await restarted()).toEqual([['Violentmonkey', '9.9.9', true, true]]);
+  expect(await install()).toMatch(/^Violentmonkey 9\.9\.9 is already installed/);
+
+  writeFileSync(path.join(vm, 'manifest.json'), manifest.replace('9.9.9', '9.9.10'));
+  expect(await install()).toMatch(/^Updated Violentmonkey from 9\.9\.9 to 9\.9\.10/);
+  expect(await restarted()).toEqual([['Violentmonkey', '9.9.10', true, true]]);
+});
+
+test('manager install makes a temporary copy already there last', async () => {
+  test.setTimeout(60_000);
+  const vm = path.join(dir, 'cache', 'sm-dev', 'managers', 'violentmonkey');
+  const id = await loadUnpacked(endpoint, vm);
+  const first = await cli('--manager', 'vm', 'manager', 'install');
+  expect(first.stdout).toMatch(/^Violentmonkey 9\.9\.9 is already installed/);
+  expect(first.stderr).toContain('Turned on Developer mode');
+  await browser.close();
+  await launch();
+  const enabled = async (): Promise<unknown> => (await installedManagers(endpoint)).map((m) => [m.id, m.enabled]);
+  expect(await enabled()).toEqual([[id, true]]);
+
+  // What tells the two kinds apart: Chrome disables a lasting copy when
+  // Developer mode is off.
+  const settings = await openHiddenPage(endpoint, 'chrome://extensions/', '!!chrome.developerPrivate');
+  await settings.evaluate('chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: false })');
+  await settings.close();
+  await expect.poll(enabled).toEqual([[id, false]]);
+});
+
+// Chrome removes an extension loaded only over CDP when it restarts, but
+// keeps its worker's files in the profile.
+test('manager install runs the worker on disk, not one Chrome kept from a removed copy', async () => {
+  test.setTimeout(60_000);
+  const vm = path.join(dir, 'cache', 'sm-dev', 'managers', 'violentmonkey');
+  const setBuild = (build: number): void => writeFileSync(path.join(vm, 'bg.js'), `self.build = ${build};`);
+  const build = (): Promise<number | undefined> => {
+    const worker = browser.serviceWorkers().find((w) => w.url().endsWith('/bg.js'));
+    return worker?.evaluate(() => (self as unknown as { build: number }).build).catch(() => undefined) ?? Promise.resolve(undefined);
+  };
+  setBuild(1);
+  await loadUnpacked(endpoint, vm);
+  await expect.poll(build).toBe(1);
+  await browser.close();
+
+  setBuild(2);
+  await launch();
+  expect(await installedManagers(endpoint)).toEqual([]);
+  expect((await cli('--manager', 'vm', 'manager', 'install')).stdout).toMatch(/^Installed Violentmonkey/);
+  await expect.poll(build).toBe(2);
+});
+
 test('manager install, enable and disable, with a warning for the other one enabled', async () => {
   test.setTimeout(120_000);
   expect(await installedManagers(endpoint)).toEqual([]);
@@ -96,6 +163,8 @@ test('manager install, enable and disable, with a warning for the other one enab
   const install = await cli('--manager', 'vm', 'manager', 'install');
   expect(install.code).toBe(0);
   expect(install.stdout).toMatch(/^Installed Violentmonkey 9\.9\.9 from .*violentmonkey, with Allow User Scripts on\n$/);
+  // The first install turned on Developer mode, so this one has no need to.
+  expect(sm.stderr).toContain('Turned on Developer mode');
   expect(install.stderr).toBe('Warning: SourceMonkey is also enabled in this browser, so its scripts run too. To turn it off, use `--manager sm manager disable`.\n');
   expect((await cli('--manager', 'vm', 'manager', 'install')).stdout).toMatch(/^Violentmonkey 9\.9\.9 is already installed, from /);
   const vm = (await installedManagers(endpoint)).find((m) => m.manager === 'violentmonkey');

@@ -20,6 +20,7 @@
 
 import { isFileUrl, scratchRunOf } from './directories.js';
 import { COLLECTION_PREFIX, COLLECTIONS_INDEX_KEY, SCRIPT_PREFIX, isStructuralKey, listedCollectionIds } from './structural-keys.js';
+import { isInjectionBlocked } from './install-block.js';
 import { parseScriptsOn, SCRIPTS_ON_KEY, setScriptsOn } from './scripts-switch.js';
 import { compareScriptNames, scriptDisplayName } from '../script-display.js';
 import { scanStorageRows } from './storage-scan.js';
@@ -84,6 +85,8 @@ let allCollectionIds = new Set<string>();
 // The collections in the stored index. One that isn't there runs nothing.
 let listedCollections = new Set<string>();
 let scriptsOn = true;
+// This copy may run nothing, manual scripts included (install-block.ts).
+let blocked = false;
 let loaded: Promise<void> | null = null;
 
 // While loadAll() is awaiting its full `get(null)` snapshot, any
@@ -106,9 +109,12 @@ async function loadAll(): Promise<void> {
   pendingDuringLoad = [];
   // Before the read, so a removed script's leftover row can't match.
   await ensureRemovalsFinished();
+  // Alongside the reads, so the index doesn't load later for it.
+  const blockedCheck = isInjectionBlocked();
   const switchRead = await chrome.storage.local.get(SCRIPTS_ON_KEY);
   // From the worker's row cache when it's on (frozen rows, read only).
   const all = (await sharedRows(isStructuralKey)) ?? await scanStorageRows('match index', isStructuralKey);
+  const nextBlocked = await blockedCheck;
   const nextCache = new Map<string, CacheEntry>();
   const nextInvalid = new Map<string, ScriptMatching>();
   const nextDisabled = new Set<string>();
@@ -132,7 +138,8 @@ async function loadAll(): Promise<void> {
   disabledCollections = nextDisabled;
   allCollectionIds = nextIds;
   listedCollections = listedCollectionIds(all[COLLECTIONS_INDEX_KEY]);
-  scriptsOn = parseScriptsOn(switchRead[SCRIPTS_ON_KEY]);
+  blocked = nextBlocked;
+  scriptsOn = !blocked && parseScriptsOn(switchRead[SCRIPTS_ON_KEY]);
   // Replay any changes that landed during the await on top of the
   // fresh snapshot, then stop buffering. A change for a key already in
   // the snapshot just re-applies the same (or newer) value; one for a
@@ -198,7 +205,7 @@ function applyStorageChanges(changes: { [key: string]: chrome.storage.StorageCha
   let switchFlipped = false;
   for (const [key, change] of Object.entries(changes)) {
     if (key === SCRIPTS_ON_KEY) {
-      const next = parseScriptsOn(change.newValue);
+      const next = !blocked && parseScriptsOn(change.newValue);
       // Every collection moved.
       if (next !== scriptsOn) {
         switchFlipped = true;
@@ -347,9 +354,14 @@ function notifyChange(change: CacheChange): void {
   }
 }
 
-// The global switch, as the index last read it.
+// The global switch, as the index last read it. Off in a blocked copy.
 export function isScriptsOn(): boolean {
   return scriptsOn;
+}
+
+// Whether this copy is blocked from running scripts.
+export function isBlocked(): boolean {
+  return blocked;
 }
 
 // Writes the global switch, and takes the change at once rather than
@@ -372,6 +384,7 @@ export type MatchKind = 'load' | 'manual' | 'any';
 
 export function findMatchesForUrl(url: string, kind: MatchKind = 'load'): MatchedScript[] {
   const out: MatchedScript[] = [];
+  if (blocked) return out;
   for (const entry of cache.values()) {
     if (!entry.enabled) continue;
     if (disabledCollections.has(entry.collectionId)) continue;

@@ -20,12 +20,12 @@ function script(id, extra = {}) {
   return { id, name: id, collectionId: 'A', enabled: true, identity: null, version: null, headerWarnings: false, ...extra };
 }
 
-function summary({ st, scripts, rejected = {}, injectable = true, deletedIds, userScriptsDisabled, scriptsOff }) {
+function summary({ st, scripts, rejected = {}, injectable = true, deletedIds, userScriptsDisabled, scriptsOff, scriptsBlocked }) {
   const badge = st ? computeBadge(st, new Set(Object.keys(rejected)), userScriptsDisabled) : null;
   const view = buildPopupView({
     url: URL_, injectable, state: st, badgeRows: badge?.rows ?? [], rejected, userScriptsDisabled,
     matchingIds: new Set(scripts.map((s) => s.id)),
-    scripts, menuCommands: new Map(), deletedIds, scriptsOff,
+    scripts, menuCommands: new Map(), deletedIds, scriptsOff, scriptsBlocked,
     collections: scriptsOff ? COLLS.map((c) => ({ ...c, switchedOff: true })) : COLLS,
     manualRunnableIds: new Set(scripts.filter((s) => s.manual).map((s) => s.id)),
   });
@@ -215,4 +215,13 @@ test('with all scripts off: gray, counting the scripts that would run, and says 
   assert.deepEqual(lines(s), ['Script injection is off.', '2 scripts skipped on this load.']);
   assert.equal(s.color, BADGE_GRAY);
   assert.equal(s.count, 2);
+});
+
+test('in a blocked copy: gray, with that as the only line', () => {
+  const st = { documentId: 'd', url: URL_, matches: [], actual: {}, loadMatchIds: [], noMessaging: true };
+  for (const injectable of [true, false]) {
+    const s = summary({ st, scripts: [script('a')], injectable, userScriptsDisabled: true, scriptsOff: true, scriptsBlocked: true });
+    assert.deepEqual(lines(s), ['Script injection is blocked.']);
+    if (injectable) assert.equal(s.color, BADGE_GRAY);
+  }
 });

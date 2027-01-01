@@ -371,12 +371,11 @@ export function matchJson(prepared: PreparedScript, pages: MatchTarget[]): { val
 const RULE_COLUMNS = 8;
 
 /**
- * `match`'s lines for one script against each page, and how many pages
- * it doesn't match (all of them, for a script that can't run at all).
- * `pages` are URLs, each with an optional name (a tab's), and its
- * iframes under it, which don't count as misses: a script isn't
- * expected in every frame. `label` names the script where there is no
- * heading to.
+ * The text `match` prints for one script against each page, as lines
+ * of output, and whether the script is valid, as `validate` would find
+ * it. `pages` are URLs, each
+ * with an optional name (a tab's), and its iframes under it. `label`
+ * names the script where there is no heading to.
  *
  * A table, a row per page and frame, then the rules it names:
  *
@@ -398,19 +397,17 @@ export function matchLines(
   prepared: PreparedScript,
   pages: MatchTarget[],
   label?: string,
-): { lines: string[]; misses: number } {
+): { lines: string[]; valid: boolean } {
   if (prepared.status !== 'ok' && !unmatchableScript(prepared)) {
-    return { lines: [label === undefined ? 'INVALID script' : `${INVALID_PREFIX}${label}`], misses: pages.length };
+    return { lines: [label === undefined ? 'INVALID script' : `${INVALID_PREFIX}${label}`], valid: false };
   }
   interface Row { where: string; depth: number; result: string; rules: string[]; url: string }
   const rows: Row[] = [];
-  let misses = 0;
   // Every rule that covers the URL, not only the deciding one, so a
   // miss shows what an @exclude overrode.
   const rulesOf = (verdict: ReturnType<typeof explainMatch>): string[] => [...verdict.matchedBy, ...verdict.excludedBy];
   for (const { url: page, name, frames } of pages) {
     const verdict = explainMatch(prepared.matching, page);
-    if (!verdict.matches) misses++;
     rows.push({ where: name ?? '', depth: 0, result: verdict.matches ? 'match' : 'no match', rules: rulesOf(verdict), url: page });
     const urls = new Map<string, string>(name ? [[name, page]] : []);
     for (const frame of frames ?? []) {
@@ -448,7 +445,7 @@ export function matchLines(
   const lines = tableLines(table);
   if (used.length > 0) lines.push(ui`${heading('Rules')}:`, ...used.map((rule) => ui`  ${id(ids.get(rule)!)}: ${code(rule)}`));
   else lines.push(rows.length === 1 ? NO_RULE_COVERS_URL : NO_RULE_COVERS_URLS);
-  return { lines, misses };
+  return { lines, valid: prepared.status === 'ok' };
 }
 
 // A frame's URL as `match` shows it: its file alone when it's in the

@@ -29,6 +29,7 @@ export {
   type DownloadRecord,
   type RequestInterceptor,
 } from './host.js';
+export { hasSourceMonkey } from './extension-backend.js';
 export { ExtensionHost } from './extension-host.js';
 export { attachPage, PageAttachment, type InjectOptions } from './page-watch.js';
 export { test, expect, type GmApi, type ReportsApi, type LoadOptions, type HarnessFixtures } from './fixture.js';

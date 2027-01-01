@@ -63,7 +63,7 @@ import {
 import { openExtensionTab, wireNamedTabLink } from './page-links.js';
 import { declaredHomepage, getValue, getValues, type ParsedHeader } from '../userscript-header.js';
 import { versionRelation, type VersionRelation } from '../version-compare.js';
-import { probeLabel, withoutRepeatedUpdateProbe, type VersionProbe } from '../version-probe.js';
+import { NO_PROBED_VERSION, probeLabel, type VersionProbe } from '../version-probe.js';
 
 // What an install preview calls its download: the line over its
 // details panel here, and its side's Collection value on the compare
@@ -127,12 +127,12 @@ export interface DetailsModel {
   status?: Node;
   location?: LocationRow;
   size?: string;
-  // What the script's upstream `@updateURL` / `@downloadURL` last
-  // claimed, when those point somewhere we don't load from. Rendered
-  // directly under the Version row so "what we run" and "what's
-  // published" read together. A preview passes nothing — it hasn't been
-  // probed, and inventing a row would imply we had checked.
-  versionProbes?: readonly VersionProbe[];
+  // The last check of the script's download URL, when that is somewhere
+  // we don't load from (`scriptProbe`). Rendered directly under the
+  // Version row so "what we run" and "what's published" read together. A
+  // preview passes nothing — it hasn't been probed, and inventing a row
+  // would imply we had checked.
+  versionProbe?: VersionProbe | null;
   // A newer copy an Update would load: the edited file on disk, or a
   // copy found at the script's URL while automatic updates are off.
   // Rendered under the Version row, with DIFF and Update buttons.
@@ -210,8 +210,7 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     }
     beforeVersion = addText(dl, 'Description', getValue(h, 'description')) ?? beforeVersion;
     const version = getValue(h, 'version');
-    const probes = probesWorthShowing(version, model.versionProbes,
-      model.pendingVersion?.where === 'online' ? model.pendingVersion.version : undefined);
+    const probe = probeWorthShowing(version, model.versionProbe);
     // A script with no `@version` normally gets no Version row at all.
     // It gets one reading `<none>` when a probe or a copy an Update
     // would load DID find a version: that absence is one half of the
@@ -221,7 +220,7 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     if (beforeVersion) beforeVersion.dataset.row = 'before-version';
     const versionDd = version
       ? addText(dl, 'Version', version)
-      : probes.length > 0 || model.pendingVersion
+      : probe || model.pendingVersion
         ? appendRow(dl, 'Version', document.createTextNode(NO_VERSION))
         : undefined;
     newSide(versionDd);
@@ -230,7 +229,7 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     if (model.pendingVersion && versionDd) {
       dl.append(...pendingVersionRow(model.pendingVersion));
     }
-    addVersionProbes(dl, version, probes, model.versionActions);
+    if (probe) addVersionProbe(dl, version, probe, model.versionActions);
   }
 
   // Collection row: the colored bubble + display name combo the
@@ -304,41 +303,33 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
 // rather than a version string a file could actually carry.
 export const NO_VERSION = '<none>';
 
-// Which probes get a row. A probe earns one when it has something the
+// Whether the probe gets its rows. It does when it has something the
 // reader can act on:
 //
 //   - its version differs from ours (`newer` / `older`);
 //   - exactly one side declares a `@version` at all (`unknown`) — we
 //     can't say which is ahead, but "they publish 2.0 and we declare
 //     nothing" is still a difference worth seeing;
-//   - the latest check FAILED, whatever the version says. This row is
-//     the only surface a probe failure has: probes run downstream of
-//     the refresh and deliberately can't set a status or a
-//     `refreshError` (see `runVersionProbes` in `script-updater.ts`),
-//     and nothing logs them. Dropping the row would let a permanently
-//     broken `@updateURL` go silent, and the script would read as up to
-//     date when it had never once been checked.
+//   - the latest check FAILED, whatever the version says. This row
+//     and a Log entry are all that show a probe failure: probes run
+//     downstream of the refresh and deliberately can't set a status or a
+//     `refreshError` (see `runVersionProbes` in `script-updater.ts`).
+//     Without the row, a script with a permanently broken download URL
+//     would read here as up to date when it had never once been checked.
 //
-// These cases are dropped, as rows the reader would learn nothing from:
+// It gets none when the version matches ours and the check succeeded,
+// the expected state of an up-to-date script.
 //
-//   - the version matches ours AND the check succeeded, the expected
-//     state of an up-to-date script;
-//   - an update URL that found the same version as the download URL,
-//     or as `refreshVersion`, the new copy at the script's own URL
-//     (see `withoutRepeatedUpdateProbe`).
-//
-// Exported so the caller can ask "will any probe render?" before
-// deciding how to draw the Version row above them.
-export function probesWorthShowing(
+// Exported so the caller can ask "will it render?" before deciding how
+// to draw the Version row above it.
+export function probeWorthShowing(
   loadedVersion: string | undefined,
-  probes: readonly VersionProbe[] | undefined,
-  refreshVersion?: string,
-): readonly VersionProbe[] {
-  return withoutRepeatedUpdateProbe(probes ?? [], refreshVersion).filter((probe) => {
-    if (probe.error) return true;
-    if (probe.version === undefined) return true;
-    return versionRelation(loadedVersion, probe.version) !== 'same';
-  });
+  probe: VersionProbe | null | undefined,
+): VersionProbe | null {
+  if (!probe) return null;
+  const agrees = !probe.error && probe.version !== undefined
+    && versionRelation(loadedVersion, probe.version) === 'same';
+  return agrees ? null : probe;
 }
 
 // The installed version and the row buttons, from the last
@@ -396,7 +387,7 @@ function pendingVersionRow(pending: PendingVersion): [HTMLElement, HTMLElement] 
   return [dt, dd];
 }
 
-// Two rows per probe worth showing: the URL, labeled by the header
+// Two rows for a probe worth showing: the URL, labeled by the header
 // that named it ("Update URL" or "Download URL"), and "Version at URL"
 // under it.
 //
@@ -405,52 +396,52 @@ function pendingVersionRow(pending: PendingVersion): [HTMLElement, HTMLElement] 
 // make them do the comparison themselves. Where there is no relation to
 // state, the bare number is all we can honestly report.
 //
-// A copy we can install gets DIFF, and a newer one gets Install too. It
+// A version that differs gets DIFF, and a newer one gets Install too. It
 // installs as another copy: scripts update only from their own
-// location.
-function addVersionProbes(
+// location. A version is only ever found for a `.user.js`.
+function addVersionProbe(
   dl: HTMLDListElement,
   loadedVersion: string | undefined,
-  probes: readonly VersionProbe[],
+  probe: VersionProbe,
   actions: VersionRowActions | undefined,
 ): void {
-  for (const probe of probes) {
-    const relation = versionRelation(loadedVersion, probe.version);
-    const kind = probe.kinds.includes('update') ? 'update' : 'download';
-    // Not `locationRowFor`: that shows a GitHub raw URL as its blob
-    // page, and this row shows the URL the header names.
-    // The URL first: its row's label names which header it is, so the
-    // version row under it can be just `Version at URL`. The text and
-    // tooltip show the URL decoded. The copy button gives it as
-    // requested, with its % escapes, as the Location row's does.
-    const href = escapedUrl(probe.url);
-    const label = probeLabel(probe.kinds);
-    const urlDd = appendRow(dl, label.charAt(0).toUpperCase() + label.slice(1), locationCell({
-      text: displayLocation(probe.url),
-      title: displayLocation(probe.url),
-      href,
-      trailing: makeCopyButton({ label: 'Copy URL to clipboard', text: () => href }),
-      ...(actions ? { onActivate: () => actions.openRaw(href) } : {}),
-    }));
-    // A newer copy there is what the OUTDATED chip means: its URL and
-    // version take the chip's tint. On the text only, so the tint stops
-    // before the copy button.
-    if (relation === 'newer') urlDd.querySelector('.filename-text')?.classList.add('version-newer');
-    const dd = appendRow(
-      dl,
-      'Version at URL',
-      probe.version === undefined || relation === 'same'
-        ? document.createTextNode(probeValueText(probe, relation))
-        : versionValue(probe.version, relation, probeValueText(probe, relation)),
-    );
-    const tip = probeTitleText(probe, relation);
-    if (tip) dd.title = tip;
-    if (actions && probe.version !== undefined && relation !== 'same' && probeIsScript(probe)) {
-      dd.append(diffButton(actions.diffHref(probe.url, kind), `Show the differences in the version at the ${label}`));
-      if (relation === 'newer') {
-        dd.append(rowButton('Install…', `Open the install page with the script at the ${label}`,
-          () => actions.install(probe.url)));
-      }
+  const relation = versionRelation(loadedVersion, probe.version);
+  // Not `locationRowFor`: that shows a GitHub raw URL as its blob
+  // page, and this row shows the URL the header names.
+  // The URL first: its row's label names which header it is, so the
+  // version row under it can be just `Version at URL`. The text and
+  // tooltip show the URL decoded. The copy button gives it as
+  // requested, with its % escapes, as the Location row's does.
+  const href = escapedUrl(probe.url);
+  const label = probeLabel(probe.kind);
+  const urlDd = appendRow(dl, label.charAt(0).toUpperCase() + label.slice(1), locationCell({
+    text: displayLocation(probe.url),
+    title: displayLocation(probe.url),
+    href,
+    trailing: makeCopyButton({ label: 'Copy URL to clipboard', text: () => href }),
+    ...(actions ? { onActivate: () => actions.openRaw(href) } : {}),
+  }));
+  // A newer copy there is what the OUTDATED chip means: its URL and
+  // version take the chip's tint. On the text only, so the tint stops
+  // before the copy button.
+  if (relation === 'newer') urlDd.querySelector('.filename-text')?.classList.add('version-newer');
+  const dd = appendRow(
+    dl,
+    'Version at URL',
+    probe.version === undefined || relation === 'same'
+      ? document.createTextNode(probeValueText(probe, relation))
+      : versionValue(probe.version, relation, probeValueText(probe, relation)),
+  );
+  // Red like the Status row's errors, when there was no script to read.
+  const showsError = probe.error !== undefined && (probe.version === undefined || relation === 'same');
+  if (showsError && probe.error !== NO_PROBED_VERSION) dd.classList.add('status-error');
+  const tip = probeTitleText(probe, relation);
+  if (tip) dd.title = tip;
+  if (actions && probe.version !== undefined && relation !== 'same') {
+    dd.append(diffButton(actions.diffHref(probe.url, probe.kind), `Show the differences in the version at the ${label}`));
+    if (relation === 'newer') {
+      dd.append(rowButton('Install…', `Open the install page with the script at the ${label}`,
+        () => actions.install(probe.url)));
     }
   }
 }
@@ -460,18 +451,6 @@ function escapedUrl(url: string): string {
     return new URL(url).href;
   } catch {
     return url;
-  }
-}
-
-// Whether a probed URL serves the whole script, so it can be compared
-// and installed. An `@updateURL` is often a `.meta.js` holding only the
-// metadata block; an `@downloadURL` is the script.
-function probeIsScript(probe: VersionProbe): boolean {
-  if (probe.kinds.includes('download')) return true;
-  try {
-    return !new URL(probe.url).pathname.endsWith('.meta.js');
-  } catch {
-    return false;
   }
 }
 
@@ -526,7 +505,7 @@ function probeValueText(probe: VersionProbe, relation: VersionRelation): string 
   // so the contrast is on screen without us guessing at a direction.
   if (relation === 'unknown') return probe.version;
   // `same` — reachable only when the check errored (see
-  // `probesWorthShowing`). The version is old news and matches ours
+  // `probeWorthShowing`). The version is old news and matches ours
   // anyway, so the failed re-check is what the row is here to say.
   return probe.error ?? probe.version;
 }

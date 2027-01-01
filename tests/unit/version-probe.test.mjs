@@ -4,11 +4,10 @@ import assert from 'node:assert/strict';
 import { parseHeader } from '../../dist/userscript-header.js';
 import {
   PROBE_MIN_INTERVAL_MS,
-  outdatedProbe,
+  probeIsFresh,
   probeLabel,
-  probeTargets,
-  probesAreFresh,
-  withoutRepeatedUpdateProbe,
+  probeTarget,
+  storedProbe,
 } from '../../dist/version-probe.js';
 
 // Build a parsed header from `@tag value` lines, so each test names
@@ -25,190 +24,78 @@ function header(...lines) {
 
 const OWN = 'https://example.com/scripts/thing.user.js';
 
-test('probeTargets: nothing declared → nothing to probe', () => {
-  assert.deepEqual(probeTargets(header('@version 1.0'), OWN), []);
-  assert.deepEqual(probeTargets(null, OWN), []);
+const META = 'https://example.com/scripts/thing.meta.js';
+const ELSEWHERE = 'https://elsewhere.example/thing.user.js';
+
+test('probeTarget: nothing declared → nothing to probe', () => {
+  assert.equal(probeTarget(header('@version 1.0'), OWN), null);
+  assert.equal(probeTarget(null, OWN), null);
 });
 
-test('probeTargets: a URL we already load from is not a target', () => {
-  // The Greasy Fork shape: @downloadURL is exactly where we installed
-  // from, so the only question left is the sibling .meta.js.
-  const targets = probeTargets(
-    header(`@downloadURL ${OWN}`, '@updateURL https://example.com/scripts/thing.meta.js'),
-    OWN,
-  );
-  assert.deepEqual(targets, [
-    { url: 'https://example.com/scripts/thing.meta.js', kinds: ['update'] },
-  ]);
+test('probeTarget: a script loaded from its download URL has nothing to probe', () => {
+  assert.equal(probeTarget(header(`@downloadURL ${OWN}`), OWN), null);
+  assert.equal(probeTarget(header(`@updateURL ${OWN}`), OWN), null);
+  // The Greasy Fork shape. The refresh covers the script's own URL, and
+  // the `.meta.js` is only a shortcut to it.
+  assert.equal(probeTarget(header(`@downloadURL ${OWN}`, `@updateURL ${META}`), OWN), null);
+  // Compared canonically: the default port is dropped.
+  assert.equal(probeTarget(header('@downloadURL https://example.com:443/scripts/thing.user.js'), OWN), null);
 });
 
-test('probeTargets: one URL named by both headers collapses to one target', () => {
-  const url = 'https://elsewhere.example/thing.user.js';
-  const targets = probeTargets(header(`@updateURL ${url}`, `@downloadURL ${url}`), OWN);
-  assert.equal(targets.length, 1);
-  assert.deepEqual(targets[0].kinds, ['update', 'download']);
-  // Labeled for the header that means "check here", not spelled out as
-  // both — see probeLabel.
-  assert.equal(probeLabel(targets[0].kinds), 'update URL');
+test('probeTarget: a download URL elsewhere, read through the update URL when there is one', () => {
+  assert.deepEqual(probeTarget(header(`@downloadURL ${ELSEWHERE}`), OWN), { url: ELSEWHERE, kind: 'download' });
+  assert.deepEqual(probeTarget(header(`@downloadURL ${ELSEWHERE}`, `@updateURL ${META}`), OWN),
+    { url: ELSEWHERE, kind: 'download', checkUrl: META });
+  // An update URL that is the same file, or our own copy, is no shortcut.
+  for (const update of [ELSEWHERE, OWN]) {
+    assert.deepEqual(probeTarget(header(`@downloadURL ${ELSEWHERE}`, `@updateURL ${update}`), OWN),
+      { url: ELSEWHERE, kind: 'download' });
+  }
+  // A local copy of a published script.
+  assert.deepEqual(probeTarget(header(`@downloadURL ${OWN}`), 'file:///home/user/scripts/thing.user.js'),
+    { url: OWN, kind: 'download' });
 });
 
-test('probeTargets: distinct update and download URLs are both probed', () => {
-  const targets = probeTargets(
-    header(
-      '@updateURL https://a.example/thing.meta.js',
-      '@downloadURL https://b.example/thing.user.js',
-    ),
-    OWN,
-  );
-  // `update` first so the rendered row order is stable.
-  assert.deepEqual(targets.map((t) => t.kinds), [['update'], ['download']]);
-  assert.deepEqual(
-    targets.map((t) => t.url),
-    ['https://a.example/thing.meta.js', 'https://b.example/thing.user.js'],
-  );
+test('probeTarget: an update URL alone acts as the download URL too', () => {
+  assert.deepEqual(probeTarget(header(`@updateURL ${ELSEWHERE}`), OWN), { url: ELSEWHERE, kind: 'update' });
+  assert.deepEqual(probeTarget(header('@downloadURL none', `@updateURL ${ELSEWHERE}`), OWN),
+    { url: ELSEWHERE, kind: 'update' });
+  assert.equal(probeLabel('update'), 'update URL');
 });
 
-test('probeTargets: only absolute http(s) URLs qualify', () => {
+test('probeTarget: only absolute http(s) URLs qualify', () => {
   // A file:// update URL would turn a header line into a host-file
   // read; a relative one has no meaning for a fixed upstream home.
-  assert.deepEqual(probeTargets(header('@updateURL file:///etc/passwd'), OWN), []);
-  assert.deepEqual(probeTargets(header('@updateURL ./thing.meta.js'), OWN), []);
-  assert.deepEqual(probeTargets(header('@updateURL not a url'), OWN), []);
-  assert.deepEqual(probeTargets(header('@updateURL '), OWN), []);
-});
-
-test('probeTargets: own-URL comparison is canonical, not literal', () => {
-  // Same URL, differently spelled — the default port is dropped by URL
-  // normalization, so this must not become a target.
-  assert.deepEqual(
-    probeTargets(header('@updateURL https://example.com:443/scripts/thing.user.js'), OWN),
-    [],
-  );
-});
-
-test('probeTargets: a local script pointing at a published home', () => {
-  const targets = probeTargets(
-    header('@downloadURL https://greasyfork.example/scripts/1/thing.user.js'),
-    'file:///home/user/scripts/thing.user.js',
-  );
-  assert.deepEqual(targets, [
-    { url: 'https://greasyfork.example/scripts/1/thing.user.js', kinds: ['download'] },
-  ]);
-});
-
-// ---------- outdatedProbe ----------
-
-const probe = (version, extra = {}) => ({
-  kinds: ['update'], url: 'https://a.example/x.js', version, checkedAt: 0, ...extra,
-});
-
-test('outdatedProbe: only a strictly newer upstream counts', () => {
-  assert.equal(outdatedProbe('1.0', [probe('1.0')]), null);
-  assert.equal(outdatedProbe('1.1', [probe('1.0')]), null);
-  assert.equal(outdatedProbe('1.0', [probe('1.1')])?.version, '1.1');
-});
-
-test('outdatedProbe: nothing to compare against is not outdated', () => {
-  assert.equal(outdatedProbe(undefined, [probe('1.1')]), null);
-  assert.equal(outdatedProbe('1.0', [probe(undefined, { error: 'could not fetch' })]), null);
-  assert.equal(outdatedProbe('1.0', undefined), null);
-  assert.equal(outdatedProbe('1.0', []), null);
-});
-
-test('outdatedProbe: a newer copy at the download URL takes precedence', () => {
-  const update = (version) => ({ kinds: ['update'], url: 'https://a.example/x', version, checkedAt: 0 });
-  const download = (version) => ({ kinds: ['download'], url: 'https://b.example/x', version, checkedAt: 0 });
-  for (const updateVersion of ['1.1', '2.0', '2.1']) {
-    assert.deepEqual(outdatedProbe('1.0', [update(updateVersion), download('2.0')]), download('2.0'));
-  }
-  // The update URL is reported when only its copy is newer.
-  assert.deepEqual(outdatedProbe('1.0', [update('2.0'), download('1.0')]), update('2.0'));
-});
-
-// ---------- withoutRepeatedUpdateProbe ----------
-
-test('withoutRepeatedUpdateProbe: drops an update URL that agrees with the download URL', () => {
-  const update = probe('2.0');
-  const download = probe('2.0', { kinds: ['download'], url: 'https://a.example/y.user.js' });
-  assert.deepEqual(withoutRepeatedUpdateProbe([update, download]), [download]);
-  // Whatever the update URL's file is called.
-  const script = { ...update, url: 'https://b.example/x.user.js' };
-  assert.deepEqual(withoutRepeatedUpdateProbe([script, download]), [download]);
-});
-
-test('withoutRepeatedUpdateProbe: keeps both when they differ or a check failed', () => {
-  const update = probe('2.0');
-  const download = probe('2.0', { kinds: ['download'], url: 'https://a.example/y.user.js' });
-  const error = 'could not fetch';
-  for (const pair of [
-    [{ ...update, version: '2.1' }, download],
-    [{ ...update, version: undefined }, download],
-    [{ ...update, error }, download],
-    [update, { ...download, error }],
-  ]) {
-    assert.deepEqual(withoutRepeatedUpdateProbe(pair), pair);
+  for (const url of ['file:///etc/passwd', './thing.meta.js', 'not a url', '']) {
+    assert.equal(probeTarget(header(`@updateURL ${url}`), OWN), null);
+    assert.equal(probeTarget(header(`@downloadURL ${url}`), OWN), null);
   }
 });
 
-test('withoutRepeatedUpdateProbe: drops an update URL that agrees with the copy an Update would load', () => {
-  const update = probe('2.0');
-  const failed = { ...update, error: 'could not fetch' };
-  assert.deepEqual(withoutRepeatedUpdateProbe([update], '2.0'), []);
-  assert.deepEqual(withoutRepeatedUpdateProbe([update], '1.9'), [update]);
-  assert.deepEqual(withoutRepeatedUpdateProbe([failed], '2.0'), [failed]);
-  // A download URL elsewhere is a copy of its own.
-  const download = probe('2.0', { kinds: ['download'], url: 'https://a.example/y.user.js' });
-  assert.deepEqual(withoutRepeatedUpdateProbe([update, download], '2.0'), [download]);
+// ---------- storedProbe and probeIsFresh ----------
+
+const target = { url: ELSEWHERE, kind: 'download' };
+const probe = (extra = {}) => ({ ...target, version: '1.0', checkedAt: 1000, ...extra });
+
+test('storedProbe: only a row for the download URL the script names now', () => {
+  assert.deepEqual(storedProbe([probe()], target), probe());
+  assert.equal(storedProbe([probe({ url: META })], target), null);
+  assert.equal(storedProbe([probe()], null), null);
+  // Saved before each script had one URL to check.
+  assert.equal(storedProbe([probe({ kind: undefined, kinds: ['download'] })], target), null);
+  assert.equal(storedProbe(undefined, target), null);
 });
 
-test('withoutRepeatedUpdateProbe: keeps a probe with nothing to repeat', () => {
-  const update = probe('2.0');
-  const both = probe('2.0', { kinds: ['update', 'download'] });
-  assert.deepEqual(withoutRepeatedUpdateProbe([update]), [update]);
-  assert.deepEqual(withoutRepeatedUpdateProbe([both]), [both]);
-  assert.deepEqual(withoutRepeatedUpdateProbe([]), []);
+test('probeIsFresh: until the interval passes, failed or not', () => {
+  for (const row of [probe(), probe({ version: undefined, error: 'Unable to fetch: The request timed out' })]) {
+    assert.equal(probeIsFresh([row], target, 1000 + PROBE_MIN_INTERVAL_MS - 1), true);
+    assert.equal(probeIsFresh([row], target, 1000 + PROBE_MIN_INTERVAL_MS), false);
+  }
 });
 
-// ---------- probesAreFresh ----------
-
-const target = { url: 'https://a.example/x.js', kinds: ['update'] };
-
-test('probesAreFresh: no targets is fresh only when nothing is stored', () => {
-  assert.equal(probesAreFresh(undefined, [], 1000), true);
-  assert.equal(probesAreFresh([], [], 1000), true);
-  // A row left over from a header the script no longer declares has to
-  // be cleared, so the set counts as stale.
-  assert.equal(probesAreFresh([{ ...probe('1.0'), checkedAt: 1000 }], [], 1000), false);
-});
-
-test('probesAreFresh: a young probe for every target', () => {
-  const probes = [{ ...probe('1.0'), url: target.url, checkedAt: 1000 }];
-  assert.equal(probesAreFresh(probes, [target], 1000 + PROBE_MIN_INTERVAL_MS - 1), true);
-  assert.equal(probesAreFresh(probes, [target], 1000 + PROBE_MIN_INTERVAL_MS), false);
-});
-
-test('probesAreFresh: an unprobed target makes the set stale', () => {
-  // A newly-declared @updateURL should be checked on the next pass, not
-  // in six hours, even though the existing rows are young.
-  const probes = [{ ...probe('1.0'), url: target.url, checkedAt: 1000 }];
-  const added = { url: 'https://b.example/y.js', kinds: ['download'] };
-  assert.equal(probesAreFresh(probes, [target, added], 1000), false);
-});
-
-test('probesAreFresh: a target the script dropped makes the set stale', () => {
-  // The partial case: one of two declared URLs goes away. The survivor's
-  // row is young, but leaving the dead one in place would keep reporting
-  // OUTDATED against a URL the script no longer names.
-  const gone = { ...probe('9.0'), url: 'https://b.example/y.js', checkedAt: 1000 };
-  const kept = { ...probe('1.0'), url: target.url, checkedAt: 1000 };
-  assert.equal(probesAreFresh([kept, gone], [target], 1000), false);
-  assert.equal(probesAreFresh([kept], [target], 1000), true);
-});
-
-test('probesAreFresh: a failed probe still counts as checked', () => {
-  // Otherwise an unreachable host would be retried on every navigation.
-  const probes = [
-    { kinds: ['update'], url: target.url, error: 'could not fetch', checkedAt: 1000 },
-  ];
-  assert.equal(probesAreFresh(probes, [target], 2000), true);
+test('probeIsFresh: a changed URL is checked at once', () => {
+  assert.equal(probeIsFresh(undefined, target, 1000), false);
+  assert.equal(probeIsFresh([probe({ kind: undefined })], target, 1000), false);
+  assert.equal(probeIsFresh([probe({ url: META })], target, 1000), false);
+  assert.equal(probeIsFresh([probe()], { ...target, checkUrl: META }, 1000), false);
 });

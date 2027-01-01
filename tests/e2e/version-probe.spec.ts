@@ -37,7 +37,7 @@ function versionedScript(opts: {
   ].join('\n');
 }
 
-// The header-only form a real `@updateURL` serves.
+// Just a header, as a real `@updateURL` serves. All a check reads.
 function metaBlock(version: string): string {
   return [
     '// ==UserScript==',
@@ -49,16 +49,18 @@ function metaBlock(version: string): string {
   ].join('\n');
 }
 
+const NOT_USER_JS = 'Invalid script: This URL is not a userscript, since its path does not end in .user.js';
+
 test.describe('update probes', () => {
   let server: UserscriptServer;
   test.beforeEach(async () => { server = await UserscriptServer.start(); });
   test.afterEach(async () => { await server.stop(); });
 
   test('a newer @version upstream is recorded without touching the script', async ({ sm }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
 
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
@@ -67,8 +69,8 @@ test.describe('update probes', () => {
     const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
     expect(script.versionProbes).toHaveLength(1);
     expect(script.versionProbes![0]).toMatchObject({
-      kinds: ['update'],
-      url: `${server.baseUrl}/thing.meta.js`,
+      kind: 'update',
+      url: `${server.baseUrl}/latest.user.js`,
       version: '2.0',
     });
     // The probe annotates and nothing else: we still run 1.0, the row is
@@ -82,10 +84,10 @@ test.describe('update probes', () => {
   test('an install from the preview checks for a newer version without an Update', async ({
     sm, extensionContext, extensionId,
   }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(`${server.baseUrl}/thing.user.js`)}`);
@@ -97,8 +99,40 @@ test.describe('update probes', () => {
       return (await sm.getCollectionWithScripts(collection.id))!.scripts[0]?.versionProbes ?? [];
     };
     await expect.poll(probes).toHaveLength(1);
-    expect((await probes())[0]).toMatchObject({ kinds: ['update'], version: '2.0' });
+    expect((await probes())[0]).toMatchObject({ kind: 'update', version: '2.0' });
     await page.close();
+  });
+
+  test('a whole collection added is checked for newer versions without an Update', async ({
+    sm, extensionContext, extensionId,
+  }) => {
+    const dir = ScriptsDir.create();
+    const page = await extensionContext.newPage();
+    try {
+      server.setRoute('/latest.user.js', metaBlock('2.0'));
+      for (const name of ['One', 'Two']) {
+        dir.write({
+          relativePath: `${name}.user.js`,
+          meta: {
+            name, match: ['https://example.com/*'],
+            extra: ['// @version 1.0', `// @downloadURL ${server.baseUrl}/latest.user.js`],
+          },
+          body: '',
+        });
+      }
+      await page.goto(`chrome-extension://${extensionId}/collections.html`);
+      await page.evaluate(async (path) => {
+        const client = await import('./extension/worker-client.js' as string);
+        await client.createCollection({ kind: 'location', path });
+      }, dir.path);
+      await expect(page.locator('tr[data-script-id] .file-change-chip-outdated')).toHaveCount(2);
+      const [collection] = await sm.getCollections();
+      const { scripts } = (await sm.getCollectionWithScripts(collection.id))!;
+      expect(scripts.map((s) => s.versionProbes?.[0].version)).toEqual(['2.0', '2.0']);
+    } finally {
+      await page.close();
+      dir.cleanup();
+    }
   });
 
   test('the installed copy is never updated from the probed URL', async ({ sm }) => {
@@ -122,7 +156,7 @@ test.describe('update probes', () => {
     expect(script.bodyText).toContain('MIRROR BODY');
     expect(script.bodyText).not.toContain('OFFICIAL BODY');
     expect(script.versionProbes![0]).toMatchObject({
-      kinds: ['download'],
+      kind: 'download',
       version: '3.0',
     });
   });
@@ -130,7 +164,7 @@ test.describe('update probes', () => {
   test('an unreachable probe URL is recorded as an error, not a refresh failure', async ({ sm }) => {
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/gone.meta.js`,
+      updateUrl: `${server.baseUrl}/gone.user.js`,
     }));
 
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
@@ -143,28 +177,42 @@ test.describe('update probes', () => {
     expect(script.versionProbes![0].error).toBeTruthy();
   });
 
-  test('a URL we already load from is not probed', async ({ sm }) => {
-    // The common Greasy Fork shape: @downloadURL is exactly where we
-    // installed from. Probing it would re-download the script we just
-    // fetched to learn what we already know.
+  test('a script loaded from its download URL is not probed, or outdated', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    // The common Greasy Fork shape. The update URL can be ahead of the
+    // script's own for a moment after a release. The next refresh loads
+    // the new version, so nothing should say it can't.
     const own = `${server.baseUrl}/thing.user.js`;
-    server.setRoute('/thing.user.js', versionedScript({ version: '1.0', downloadUrl: own }));
+    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/thing.user.js', versionedScript({
+      version: '1.0', downloadUrl: own, updateUrl: `${server.baseUrl}/thing.meta.js`,
+    }));
 
     const collection = await sm.addCollection(own);
-    const before = server.requestLog.filter((e) => e.path === '/thing.user.js').length;
+    const requests = (path: string) => server.requestLog.filter((e) => e.path === path).length;
+    const before = requests('/thing.user.js');
     await sm.updateCollection(collection!.id, 'manual');
 
     const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
     expect(script.versionProbes).toBeUndefined();
     // One request for the refresh itself, none for a probe.
-    expect(server.requestLog.filter((e) => e.path === '/thing.user.js').length).toBe(before + 1);
+    expect(requests('/thing.user.js')).toBe(before + 1);
+    expect(requests('/thing.meta.js')).toBe(0);
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
+    await expect(page.locator('#header-summary dt').filter({ hasText: /^Version$/ })).toHaveCount(1);
+    await expect(page.locator('#header-summary dt', { hasText: 'Version at' })).toHaveCount(0);
+    await expect(page.locator('.file-change-chip-outdated')).toHaveCount(0);
+    await page.close();
   });
 
   test('the Log records OUTDATED, and No longer outdated once the copy catches up', async ({ sm }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -183,7 +231,7 @@ test.describe('update probes', () => {
     // probe — is what notices the chip going away.
     server.setRoute('/thing.user.js', versionedScript({
       version: '2.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     await sm.syncNow();
     await sm.updateCollection(collection!.id, 'manual');
@@ -193,10 +241,10 @@ test.describe('update probes', () => {
   });
 
   test('a persisted OUTDATED is restated at startup, so the chip has a line', async ({ sm }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -213,7 +261,7 @@ test.describe('update probes', () => {
     expect(restated).toHaveLength(1);
     expect(restated[0]).toMatchObject({
       level: 'info',
-      message: `Newer version 2.0 (current is 1.0) available at update URL: ${server.baseUrl}/thing.meta.js`,
+      message: `Newer version 2.0 (current is 1.0) available at update URL: ${server.baseUrl}/latest.user.js`,
     });
   });
 
@@ -224,10 +272,10 @@ test.describe('update probes', () => {
     // local edit that breaks the header is flagged INVALID at once.
     const dir = ScriptsDir.create();
     try {
-      server.setRoute('/thing.meta.js', metaBlock('2.0'));
+      server.setRoute('/latest.user.js', metaBlock('2.0'));
       dir.writeRaw('thing.user.js', versionedScript({
         version: '1.0',
-        updateUrl: `${server.baseUrl}/thing.meta.js`,
+        updateUrl: `${server.baseUrl}/latest.user.js`,
       }));
       const collection = await sm.addCollection(dir.path);
       await sm.updateCollection(collection!.id, 'manual');
@@ -258,8 +306,8 @@ test.describe('update probes', () => {
     const dir = ScriptsDir.create();
     const page = await extensionContext.newPage();
     try {
-      server.setRoute('/thing.meta.js', metaBlock('2.0'));
-      const text = versionedScript({ version: '1.0', updateUrl: `${server.baseUrl}/thing.meta.js` });
+      server.setRoute('/latest.user.js', metaBlock('2.0'));
+      const text = versionedScript({ version: '1.0', updateUrl: `${server.baseUrl}/latest.user.js` });
       dir.writeRaw('thing.user.js', text);
       const collection = await sm.addCollection(dir.path);
       await sm.updateCollection(collection!.id, 'manual');
@@ -289,8 +337,8 @@ test.describe('update probes', () => {
   test('a script kept as text shows OUTDATED on its page and in the other versions table', async ({
     extensionContext, extensionId, sm,
   }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
-    const text = versionedScript({ version: '1.0', updateUrl: `${server.baseUrl}/thing.meta.js` });
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
+    const text = versionedScript({ version: '1.0', updateUrl: `${server.baseUrl}/latest.user.js` });
     server.setRoute('/thing.user.js', text);
     // Two copies of one script: one from a URL, one pushed by sm-dev.
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
@@ -312,10 +360,10 @@ test.describe('update probes', () => {
   });
 
   test('dropping @updateURL clears a stale probe annotation', async ({ sm }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -334,70 +382,89 @@ test.describe('update probes', () => {
     const recovered = (await sm.getScriptLog(scriptId)).filter((e) => /No longer outdated/.test(e.message));
     expect(recovered.map((e) => e.message)).toEqual([
       "No longer outdated: The script's header or location changed, so the update URL that had version 2.0 "
-      + `(current is 1.0) is no longer checked: ${server.baseUrl}/thing.meta.js`,
+      + `(current is 1.0) is no longer checked: ${server.baseUrl}/latest.user.js`,
     ]);
   });
 
   test('the Log says when the upstream goes back to an older version', async ({ sm }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
-    server.setRoute('/thing.meta.js', metaBlock('1.0'));
+    server.setRoute('/latest.user.js', metaBlock('1.0'));
     await sm.updateScript(scriptId, 'manual', 'force');
     // Polled: `updateScript` doesn't wait for the version check.
     await expect.poll(async () => (await sm.getScriptLog(scriptId))
       .map((e) => e.message).filter((m) => /No longer outdated/.test(m))).toEqual([
-      `No longer outdated: The update URL now has version 1.0 (current is 1.0) instead of 2.0: ${server.baseUrl}/thing.meta.js`,
+      `No longer outdated: The update URL now has version 1.0 (current is 1.0) instead of 2.0: ${server.baseUrl}/latest.user.js`,
     ]);
   });
 
-  test('dropping one of two upstreams clears just that row', async ({ sm }) => {
+  test('the download URL is checked through its update URL, or directly when that fails', async ({ sm }) => {
+    const updateUrl = `${server.baseUrl}/a.meta.js`;
+    const downloadUrl = `${server.baseUrl}/b.user.js`;
     server.setRoute('/a.meta.js', metaBlock('2.0'));
-    server.setRoute('/b.user.js', metaBlock('9.0'));
-    server.setRoute('/thing.user.js', versionedScript({
-      version: '1.0',
-      updateUrl: `${server.baseUrl}/a.meta.js`,
-      downloadUrl: `${server.baseUrl}/b.user.js`,
-    }));
+    server.setRoute('/b.user.js', versionedScript({ version: '2.0' }));
+    server.setRoute('/thing.user.js', versionedScript({ version: '1.0', updateUrl, downloadUrl }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
-    await sm.updateCollection(collection!.id, 'manual');
-    expect((await sm.getCollectionWithScripts(collection!.id))!.scripts[0].versionProbes)
-      .toHaveLength(2);
+    const probes = async () => {
+      await sm.syncNow();
+      await sm.updateCollection(collection!.id, 'manual');
+      return (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].versionProbes;
+    };
+    const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
+    // The Log names both URLs, and which one the version came from.
+    const lastLog = async () => (await sm.getScriptLog(scriptId))
+      .filter((e) => e.source === 'version-probe').at(-1)?.message;
+    const downloads = () => server.requestLog.filter((e) => e.path === '/b.user.js').length;
+    expect(await probes()).toMatchObject([{ kind: 'download', url: downloadUrl, checkUrl: updateUrl, version: '2.0' }]);
+    expect(downloads()).toBe(0);
+    expect(await lastLog()).toBe(`Newer version 2.0 (current is 1.0) available at download URL: ${downloadUrl} `
+      + `(version read from update URL: ${updateUrl})`);
 
-    // Drop only the download URL. The surviving row must stay and the
-    // dead one must go — otherwise we'd keep reporting OUTDATED against
-    // 9.0 at a URL the script no longer names.
-    server.setRoute('/thing.user.js', versionedScript({
-      version: '1.0',
-      updateUrl: `${server.baseUrl}/a.meta.js`,
-    }));
-    await sm.syncNow();
-    await sm.updateCollection(collection!.id, 'manual');
+    // The update URL falls behind.
+    server.setRoute('/a.meta.js', metaBlock('1.0'));
+    await probes();
+    expect(await lastLog()).toBe('No longer outdated: The download URL now has version 1.0 (current is 1.0) '
+      + `instead of 2.0: ${downloadUrl} (version read from update URL: ${updateUrl})`);
 
-    const probes = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].versionProbes!;
-    expect(probes).toHaveLength(1);
-    expect(probes[0]).toMatchObject({ kinds: ['update'], version: '2.0' });
+    server.removeRoute('/a.meta.js');
+    server.setRoute('/b.user.js', versionedScript({ version: '3.0' }));
+    const direct = await probes();
+    expect(direct).toMatchObject([{ kind: 'download', url: downloadUrl, version: '3.0' }]);
+    expect(direct![0].error).toBeUndefined();
+    expect(downloads()).toBe(1);
+    expect(await lastLog()).toBe(`Newer version 3.0 (current is 1.0) available at download URL: ${downloadUrl} `
+      + `(version read from download URL, since update URL gave none: ${updateUrl})`);
+
+    // With only an update URL left, it has to be the script itself. The
+    // version found before is dropped with the rejection.
+    server.setRoute('/a.meta.js', metaBlock('2.0'));
+    server.setRoute('/thing.user.js', versionedScript({ version: '1.0', updateUrl }));
+    const remaining = await probes();
+    expect(remaining).toHaveLength(1);
+    expect(remaining![0]).toMatchObject({ kind: 'update', url: updateUrl, error: NOT_USER_JS });
+    expect(remaining![0].version).toBeUndefined();
   });
 
   test('a probe failure keeps the version it already found', async ({ sm }) => {
     // Retracting a verdict because the host 500'd this afternoon would
     // flap OUTDATED off and on, and re-log the transition each time.
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
     expect((await sm.getCollectionWithScripts(collection!.id))!.scripts[0].versionProbes![0].version)
       .toBe('2.0');
 
-    server.removeRoute('/thing.meta.js');
+    server.removeRoute('/latest.user.js');
     await sm.syncNow();
     await sm.updateCollection(collection!.id, 'manual');
 
@@ -410,35 +477,35 @@ test.describe('update probes', () => {
     // The pacing that keeps probes off the per-navigation and
     // per-reload paths. `manual` mode is deliberately NOT enough to
     // force a probe — only an explicit Update click is.
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
     await sm.updateCollection(collection!.id, 'manual');
-    const afterFirst = server.requestLog.filter((e) => e.path === '/thing.meta.js').length;
+    const afterFirst = server.requestLog.filter((e) => e.path === '/latest.user.js').length;
     expect(afterFirst).toBe(1);
 
     // The reload fast-path's call shape: manual mode, default policy.
     await sm.updateScript(scriptId, 'manual');
-    expect(server.requestLog.filter((e) => e.path === '/thing.meta.js').length)
+    expect(server.requestLog.filter((e) => e.path === '/latest.user.js').length)
       .toBe(afterFirst);
 
     // An explicit Update still checks now.
     await sm.updateCollection(collection!.id, 'manual');
-    expect(server.requestLog.filter((e) => e.path === '/thing.meta.js').length)
+    expect(server.requestLog.filter((e) => e.path === '/latest.user.js').length)
       .toBe(afterFirst + 1);
   });
 
   test('the collections page shows an OUTDATED chip with the newer version on hover', async ({
     extensionContext, extensionId, sm,
   }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.5'));
+    server.setRoute('/latest.user.js', metaBlock('2.5'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -473,34 +540,28 @@ test.describe('update probes', () => {
   }) => {
     const updateUrl = `${server.baseUrl}/thing.meta.js`;
     const downloadUrl = `${server.baseUrl}/new.user.js`;
-    // Different versions, so both URLs get rows.
-    server.setRoute('/thing.meta.js', metaBlock('2.1'));
+    server.setRoute('/thing.meta.js', metaBlock('2.0'));
     server.setRoute('/new.user.js', versionedScript({ version: '2.0', body: "console.log('new');" }));
     server.setRoute('/thing.user.js', versionedScript({ version: '1.0', updateUrl, downloadUrl }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
     await sm.syncNow();
     const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
-    expect(script.versionProbes).toHaveLength(2);
 
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
     const dt = (label: string) => page.locator('#header-summary dt').filter({ hasText: new RegExp(`^${label}$`) });
     const dd = (label: string) => dt(label).locator('+ dd');
-    // Each URL has a row of its own, with its version right under it.
+    // The URL has a row of its own, with its version right under it. The
+    // update URL is only how the version is read, so it has none.
     const version = (urlLabel: string) => dt(urlLabel).locator('+ dd + dt + dd');
-    await expect(dt('Update URL').locator('+ dd + dt')).toHaveText('Version at URL');
-    await expect(dd('Update URL')).toHaveText(updateUrl);
+    await expect(dt('Update URL')).toHaveCount(0);
     await expect(dt('Download URL').locator('+ dd + dt')).toHaveText('Version at URL');
     await expect(dd('Download URL')).toHaveText(downloadUrl);
-    // The update URL serves only the metadata block, so there is
-    // nothing there to compare or install.
-    await expect(version('Update URL').locator('.version-value')).toHaveText('2.1 (Newer)');
-    await expect(version('Update URL').locator('button')).toHaveCount(0);
     // A newer copy there is what OUTDATED means, so its URL is tinted
-    // too. Each URL has a copy button.
+    // too. It has a copy button.
     await expect(dd('Download URL').locator('.filename-text')).toHaveClass(/version-newer/);
-    await expect(dd('Update URL').locator('.copy-btn')).toHaveCount(1);
+    await expect(dd('Download URL').locator('.copy-btn')).toHaveCount(1);
 
     const download = version('Download URL');
     await expect(download.locator('.version-value')).toHaveText('2.0 (Newer)');
@@ -521,12 +582,6 @@ test.describe('update probes', () => {
       `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(downloadUrl)}`);
     await preview.close();
 
-    // Once both URLs have the same version, only the download URL shows.
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
-    await sm.updateCollection(collection!.id, 'manual');
-    await page.reload();
-    await expect(version('Download URL').locator('.version-value')).toHaveText('2.0 (Newer)');
-    await expect(dt('Update URL')).toHaveCount(0);
     // The OUTDATED chip names the download URL too.
     await expect(page.locator('#header-summary .filename-cell .file-change-chip-outdated'))
       .toHaveAttribute('title', new RegExp(`@downloadURL has a newer version[^]*Download URL version: 2\\.0 at ${downloadUrl}`));
@@ -539,10 +594,10 @@ test.describe('update probes', () => {
   test('a probe that agrees with the running version gets no row', async ({
     extensionContext, extensionId, sm,
   }) => {
-    server.setRoute('/thing.meta.js', metaBlock('1.0'));
+    server.setRoute('/latest.user.js', metaBlock('1.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -570,10 +625,10 @@ test.describe('update probes', () => {
   test('an agreeing probe whose latest check failed still gets a row', async ({
     extensionContext, extensionId, sm,
   }) => {
-    server.setRoute('/thing.meta.js', metaBlock('1.0'));
+    server.setRoute('/latest.user.js', metaBlock('1.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -584,7 +639,7 @@ test.describe('update probes', () => {
     await expect(page.locator('#header-summary dt', { hasText: 'Version at' })).toHaveCount(0);
 
     // Now the upstream goes away.
-    server.removeRoute('/thing.meta.js');
+    server.removeRoute('/latest.user.js');
     await sm.syncNow();
     await sm.updateCollection(collection!.id, 'manual');
     const probe = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].versionProbes![0];
@@ -608,13 +663,13 @@ test.describe('update probes', () => {
   test('an upstream version with no local @version shows <none> against it', async ({
     extensionContext, extensionId, sm,
   }) => {
-    server.setRoute('/thing.meta.js', metaBlock('2.0'));
+    server.setRoute('/latest.user.js', metaBlock('2.0'));
     // Deliberately no `@version` on the installed script.
     server.setRoute('/thing.user.js', [
       '// ==UserScript==',
       '// @name        Unversioned',
       '// @match       https://example.com/*',
-      `// @updateURL   ${server.baseUrl}/thing.meta.js`,
+      `// @updateURL   ${server.baseUrl}/latest.user.js`,
       '// ==/UserScript==',
       '',
     ].join('\n'));
@@ -631,21 +686,21 @@ test.describe('update probes', () => {
     const row = page.locator('#header-summary dt', { hasText: 'Version at URL' })
       .locator('+ dd');
     // Bare number: we can't say which is ahead, so no (Newer)/(Older)…
-    await expect(row).toHaveText('2.0');
+    await expect(row.locator('.version-value')).toHaveText('2.0');
     // …and no highlight, which is reserved for a known-newer upstream.
     await expect(page.locator('#header-summary .version-newer')).toHaveCount(0);
     await page.close();
   });
 
-  // A probe can't set a status and nothing logs it, so this row is the
-  // only place a permanently broken @updateURL is ever reported. It
+  // A probe can't set a status, so outside the Log this row is the only
+  // place a permanently broken @updateURL is reported. It
   // must survive the row-dropping rule above.
   test('a probe that never resolved a version keeps its row, showing the error', async ({
     extensionContext, extensionId, sm,
   }) => {
     server.setRoute('/thing.user.js', versionedScript({
       version: '1.0',
-      updateUrl: `${server.baseUrl}/gone.meta.js`,
+      updateUrl: `${server.baseUrl}/gone.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -666,15 +721,92 @@ test.describe('update probes', () => {
     await page.close();
   });
 
+  test('a failed check says why, in red when there was no script to read', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const own = `${server.baseUrl}/thing.user.js`;
+    server.setRoute('/thing.user.js', versionedScript({ version: '1.0', downloadUrl: `${server.baseUrl}/new.user.js` }));
+    const collection = await sm.addCollection(own);
+    const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
+    const page = await extensionContext.newPage();
+    const row = page.locator('#header-summary dt', { hasText: 'Version at URL' }).locator('+ dd');
+    for (const [content, error, red] of [
+      [null, 'Unable to fetch: The server returned HTTP 404', true],
+      ['<!doctype html><p>Sign in</p>',
+        'Unable to fetch: The server returned an HTML page, not JavaScript; the link may be dead or behind a login', true],
+      ['console.log(1);', 'Invalid script: No // ==UserScript== metadata block, so this is not a userscript', true],
+      ['// ==UserScript==\n// @name Versioned\n// ==/UserScript==\n', 'Script at URL has no @version', false],
+    ] as const) {
+      if (content !== null) server.setRoute('/new.user.js', content);
+      await sm.updateCollection(collection!.id, 'manual');
+      await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
+      await expect(row).toHaveText(error);
+      await expect(row).toHaveCSS('color', red ? 'rgb(187, 0, 0)' : /^(?!rgb\(187, 0, 0\))/);
+    }
+    await page.close();
+  });
+
+  test('the Log records a check that starts failing once, and again after a restart', async ({ sm }) => {
+    const updateUrl = `${server.baseUrl}/new.meta.js`;
+    const downloadUrl = `${server.baseUrl}/new.user.js`;
+    server.setRoute('/new.meta.js', metaBlock('1.0'));
+    server.setRoute('/new.user.js', versionedScript({ version: '1.0' }));
+    server.setRoute('/thing.user.js', versionedScript({ version: '1.0', updateUrl, downloadUrl }));
+    const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
+    const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
+    const update = () => sm.updateCollection(collection!.id, 'manual');
+    const failures = async () => (await sm.getScriptLog(scriptId))
+      .filter((e) => /^Could not check the version/.test(e.message));
+    await update();
+    expect(await failures()).toEqual([]);
+
+    // The download URL still answers, so nothing has failed yet.
+    server.removeRoute('/new.meta.js');
+    await update();
+    expect(await failures()).toEqual([]);
+
+    server.setRoute('/new.user.js', 'console.log(1);');
+    await update();
+    await update();
+    const message = `Could not check the version at update URL: ${updateUrl} (Unable to fetch: The server returned HTTP 404), `
+      + `or at download URL: ${downloadUrl} `
+      + '(Invalid script: No // ==UserScript== metadata block, so this is not a userscript)';
+    expect(await failures()).toMatchObject([{ level: 'info', source: 'version-probe', message }]);
+    expect(await sm.getMaxLogLevel(scriptId)).toBe('info');
+
+    await sm.clearScriptLog(scriptId);
+    await sm.replayScriptLogsAtBoot();
+    expect(await failures()).toMatchObject([{ source: 'extension-startup', message }]);
+  });
+
+  test('a download URL that is not a .user.js is rejected, unread', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    server.setRoute('/new.js', versionedScript({ version: '2.0' }));
+    server.setRoute('/thing.user.js', versionedScript({ version: '1.0', downloadUrl: `${server.baseUrl}/new.js` }));
+    const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
+    await sm.updateCollection(collection!.id, 'manual');
+    const script = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0];
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
+    const row = page.locator('#header-summary dt', { hasText: 'Version at URL' }).locator('+ dd');
+    await expect(row).toHaveText(NOT_USER_JS);
+    await expect(row).toHaveCSS('color', 'rgb(187, 0, 0)');
+    await expect(row.locator('button')).toHaveCount(0);
+    await expect(page.locator('.file-change-chip-outdated')).toHaveCount(0);
+    expect(server.requestLog.filter((e) => e.path === '/new.js')).toHaveLength(0);
+    await page.close();
+  });
+
   test('a copy ahead of its upstream reads Older, and stays OK', async ({
     extensionContext, extensionId, sm,
   }) => {
     // A local edit that outruns the published version is normal — it's
     // reported, but it isn't a problem.
-    server.setRoute('/thing.meta.js', metaBlock('1.0'));
+    server.setRoute('/latest.user.js', metaBlock('1.0'));
     server.setRoute('/thing.user.js', versionedScript({
       version: '2.0',
-      updateUrl: `${server.baseUrl}/thing.meta.js`,
+      updateUrl: `${server.baseUrl}/latest.user.js`,
     }));
     const collection = await sm.addCollection(`${server.baseUrl}/thing.user.js`);
     await sm.updateCollection(collection!.id, 'manual');
@@ -741,7 +873,7 @@ test.describe('update probes', () => {
         [key]: {
           ...row,
           versionProbes: [{
-            kinds: ['update'], url: 'https://example.com/x.meta.js',
+            kind: 'update', url: 'https://example.com/x.meta.js',
             checkedAt: 123, version: '9.9',
           }],
         },
