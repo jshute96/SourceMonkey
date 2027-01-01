@@ -905,8 +905,8 @@ what it adds.
 - **Neither match compares content.** Two rows at the same URL can hold
   different bytes if one has not been refreshed. The Compare column
   reports that; it does not change which rows are listed.
-- **A row's version is not necessarily the newest published one.** The
-  `@updateURL` / `@downloadURL` upstream is tracked separately by
+- **A row's version is not necessarily the newest published one.** A
+  download URL elsewhere is tracked separately by
   `versionProbes` ([updates.md](updates.md)). The …all button refetches
   each row from its own source, which is not the same as bringing every
   copy to the newest version that exists anywhere.

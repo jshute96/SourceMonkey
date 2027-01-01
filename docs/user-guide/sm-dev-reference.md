@@ -352,8 +352,11 @@ For a browser that keeps the extension (and your logins):
    already built it under `node_modules/sourcemonkey/dist/`.
 2. With the browser open (`sm-dev --open-browser`), run
    `sm-dev --existing-browser manager install`. That command loads
-   `dist/` as an unpacked extension, with "Allow User Scripts" on. An
-   `--open-browser` profile keeps the extension from then on.
+   `dist/` as an unpacked extension, with "Allow User Scripts" on. The
+   browser's profile keeps the extension from then on.
+   - The command also turns on Chrome's Developer mode. Without it, an
+     extension installed this way can only be temporary, and is gone
+     when the browser restarts.
 
 By hand instead: in `chrome://extensions`, turn on Developer mode, then
 "Load unpacked" and pick `dist/`. Then on SourceMonkey's details page,
@@ -814,7 +817,7 @@ sm-dev start sites/x/y.user.js https://example.com/ --detach -- eval 'measure()'
   `&&`. Failures include an invalid command, a `click` or `hover` whose
   element never became ready, an `eval` that threw, and a `wait` that
   gave up.
-  - A `match` or `validate` that finds a miss doesn't stop them. It
+  - A `validate` that finds an invalid script doesn't stop them. It
     sets the exit code only when it comes last.
 - `start` and `attach` send the rest of the commands given to their
   run.
@@ -919,8 +922,8 @@ EOF
 - Lines that come later, from a terminal or a slow writer, run as each
   one is read. A block runs on its `}}` line.
 - A mistake or a command that fails (a `wait` that gives up) stops the
-  rest. A `match` or `validate` miss doesn't. To decide for yourself
-  after each command, use the prompt.
+  rest. A `validate` that finds an invalid script doesn't. To decide
+  for yourself after each command, use the prompt.
 - A `start` read from stdin starts a run the rest go to (or replaces
   the one sm-dev works with). If it fails, the rest aren't run.
 - A single argument of multiple lines is read as a list of commands
@@ -1123,8 +1126,10 @@ The shapes of every command's result, with examples:
 ### Exit codes
 
 - 0 on success.
-- 1 when a check fails (a script is invalid, a URL doesn't match), the
-  command fails, or an explicit `wait` gave up.
+- 1 when a check fails (a script is invalid), the command fails, or an
+  explicit `wait` gave up.
+  - `match` exits 0 whether or not the URLs match. For the answer in a
+    script, read its `--json` output.
 - 2 for an invalid command (`ERROR:`).
 - Sent to a run, these exit as above: `match`, `validate`, a `wait`
   that gives up, `menu`, `open`, and the page commands (`click`,
@@ -1381,7 +1386,7 @@ on files only, with no run or browser.
     top frame alone: `(T1, F1, F3)` or `(F2)`. See
     [Frames](#frames).
   - A script with something amiss on the tab's current page gets a
-    short note, as in `(2 errors, 1 warning)`:
+    short note, such as `(2 errors, 1 warning)`:
     - `not expected: disabled`: turned off since the page loaded.
     - `not expected: doesn't match page URL`: still running after a
       `pushState` moved the page off its URLs.
@@ -1485,7 +1490,7 @@ A tab the run's tab opens is the run's too: it runs the run's scripts
   controlled tab's link (Ctrl-click, middle-click), which gives them
   that tab as their opener.
 - A followed tab's output lines, from its page and the run's reports
-  alike, are prefixed with its name, as in `[T2]`.
+  alike, are prefixed with its name, such as `[T2]`.
 - The scripts run there from its first load. sm-dev finds the tab once
   that load has begun, so console lines from early in it may be
   missing. The scripts' reports aren't.
@@ -2251,7 +2256,7 @@ The file records what the page and scripts do, not all the replies:
 ## Troubleshooting
 
 - **The manager isn't installed or enabled in the browser**: use `manager
-  install` (or `manager enable`), set it up yourself as in
+  install` (or `manager enable`), set it up yourself by following
   [Setting it up](#setting-it-up), or use `--temp-browser`.
 - **The manager's "Allow User Scripts" is off**: turn it on in its
   extension settings, or use `--temp-browser`.

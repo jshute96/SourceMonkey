@@ -2,7 +2,7 @@
 
 Use this to make a new userscripts directory or repo, to give an
 existing one this layout, or to change its configuration (packages,
-linked skills, context file, header defaults).
+skills, context file, header defaults).
 
 **For an existing directory**, look at what's there first, and do only
 the steps that are missing or asked for.
@@ -27,6 +27,7 @@ request and the directory:
 * Check or uncheck items to match what the person already asked for.
 * In an existing directory, leave out what's already done, and change
   items to match what's there (such as pnpm, or an existing `AGENTS.md`).
+* Outside Claude Code, write `AGENTS.md` in place of `CLAUDE.md`.
 * Fill in the header values, as described below.
 
 ```markdown
@@ -34,34 +35,52 @@ Setup for `<directory>`:
 
 - [x] Create a git repo, with a `.gitignore`
 - [x] Install `sm-dev` and Playwright here, with npm
-- [x] Link the main skills for developing userscripts
 - [x] Write `CLAUDE.md`, with instructions for agents
 - [x] Create `sites/`, a script manifest and a README listing the scripts
 - [x] Add this directory to SourceMonkey in your browser
-- [ ] Add the skill for installing scripts in Tampermonkey
-- [ ] Add the skill for installing scripts in Violentmonkey
-- [ ] Add the skill for publishing scripts on Greasy Fork
 
 Header values for new scripts:
 
-- `@author`: Your Name <your_email@domain.com> (visible to anyone who
-  gets a script)
-- `@namespace`: https://github.com/your-name/userscripts
-- `@license`: MIT
+- `@author`: `<inferred author>`
+- `@namespace`: `<inferred namespace>`
+- `@license`: `MIT`
 ```
+
+Replace each `<inferred ...>` with a value from the rules below, kept
+in backticks. Markdown would otherwise hide the `<>` around an email
+address. Where the rules give none, show it as "(none found: what
+should it be? Leave it blank to leave the header out)", without
+backticks. Never put a made-up or placeholder value in the checklist
+or in a script.
 
 For the header values, use what existing scripts have. Otherwise:
 
-* **`@author`**: get the default name and email address from
-  `git config`.
-* **`@namespace`**: use the repo's GitHub URL, or the one it will have.
-  If the scripts won't be on GitHub, use the person's email address.
-  Script managers identify a script by its `@namespace` and `@name`, so
-  changing it later makes a new script.
+* **`@author`**: the name and email address from `git config`
+  (`user.name` and `user.email`), written as `Jane Doe <jane@example.com>`,
+  or just one of them if you don't have the other.
+* **`@namespace`**: the first of these that you know:
+  * The repo's GitHub URL, from its `origin` remote.
+  * The GitHub URL the person said the repo will have.
+  * The person's email address, if they said the scripts won't be on
+    GitHub.
+
+  Don't guess a URL, such as from a GitHub login. Script managers
+  identify a script by its `@namespace` and `@name`, so changing it
+  later makes a new script.
+
+  When none of these is known, ask for the GitHub URL the repo will
+  have, or an email address (offer theirs from `git config`, if there
+  is one), or whether to leave it out.
+
+`@author` and `@namespace` are optional. If the person leaves one blank,
+leave that header out of the context file (step 4) and the scripts.
 
 Once they confirm, do the steps below for the checked items. If the
 person said to go ahead without questions, use the defaults and show the
-checklist with your final report.
+checklist with your final report. If the rules give no value for
+`@author` or `@namespace`, leave that header out, show it as
+`(left out)` in the report's checklist, and say that the person can
+still add it.
 
 ## Steps
 
@@ -83,6 +102,19 @@ __pycache__/
 Use npm, or pnpm if the directory has a `pnpm-lock.yaml` or the person
 uses pnpm.
 
+With pnpm, first decline the package's own copy of the skills, which
+pnpm would otherwise prompt to install. The skills come from plugins
+instead (step 3). Add this to `pnpm-workspace.yaml`, creating it if
+needed:
+
+```yaml
+permissions:
+  sourcemonkey:
+    skills: false
+```
+
+Then install the packages:
+
 ```sh
 npm install -D sourcemonkey @playwright/test
 npx playwright install chromium
@@ -97,15 +129,10 @@ pnpm exec playwright install chromium
   the directory on one version.
 * If the person unchecks this item, skip this step, and use the global
   `sm-dev` in the later steps:
-  - In step 3, if the skills aren't linked globally, set `SM_SKILLS` to
-    the `skills_dir` that `sm-dev --json --version` shows. Those links
-    only work on this machine, so add them to `.gitignore`.
   - In step 4, write the `sm-dev` command as `sm-dev`.
   - In step 6, leave out the README's `Development` section.
 * With no global `sm-dev` either, the later steps can't run. Tell the
   person they need one or the other.
-* pnpm may report "Agent skills awaiting approval". Step 3 links the
-  skills directly, so that needs no action.
 
 If the install command created `package.json`, remove any placeholder
 fields (such as `main` and the failing `test` script), and set:
@@ -127,22 +154,15 @@ fields (such as `main` and the failing `test` script), and set:
 
 ### 3. Skills
 
-Link the skills from the package into the agent's skills directory,
-unless they're already linked globally. For Claude Code, that's
-`.claude/skills`:
+Check that the main skills are available to you: `SourceMonkey-dev`,
+`SourceMonkey-userscripts`, `install-in-SourceMonkey` and
+`userscript-collections`. They come in the `sourcemonkey` plugin,
+usually installed once for the person's whole account.
 
-```sh
-SKILLS_DIR=.claude/skills
-SM_SKILLS=../../node_modules/sourcemonkey/skills   # relative to SKILLS_DIR
-mkdir -p $SKILLS_DIR
-for skill in SourceMonkey-dev SourceMonkey-userscripts \
-    install-in-SourceMonkey userscript-collections; do
-  ln -s $SM_SKILLS/$skill $SKILLS_DIR/
-done
-```
-
-Link `install-in-Tampermonkey`, `install-in-Violentmonkey` and
-`publish-on-GreasyFork` the same way if they're checked.
+If any are missing, suggest that the person install the plugin
+globally, by following
+[Installing the skills](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/agentic-development-setup.md#installing-the-skills).
+Don't install it yourself, since it changes their agent's own setup.
 
 ### 4. The context file
 
@@ -150,7 +170,8 @@ Agents read standing instructions from this file. Write `CLAUDE.md` if
 you're Claude Code, or `AGENTS.md` otherwise. If the directory already
 has either one, add to that.
 
-Use this template, with the header values filled in:
+Use this template, with the header values from the checklist. Leave out
+any header the checklist leaves out:
 
 ```markdown
 # Userscripts
@@ -169,9 +190,9 @@ them from here as a local collection.
   in SourceMonkey with the `install-in-SourceMonkey` skill, so I can
   try it.
 - In new userscripts, use these header values:
-  - `@author`: Your Name <your_email@domain.com>
-  - `@namespace`: https://github.com/your-name/userscripts
-  - `@license`: MIT
+  - `@author`: `<author>`
+  - `@namespace`: `<namespace>`
+  - `@license`: `MIT`
 ```
 
 * With pnpm, write the `sm-dev` command as `pnpm sm-dev`.
@@ -250,8 +271,16 @@ Then run `update_site_icons.py`, if there are scripts, and
 
   It should print `"SourceMonkey"`. The run then stops by itself.
 * Add the directory to SourceMonkey, with `install-in-SourceMonkey`'s
-  `install-directory` action. It opens a page in the person's browser.
-* Tell the person what you set up, and suggest that they:
+  `install-directory` action. It opens a **Create collection** dialog in
+  the person's Chrome, which they have to confirm with **Create**:
+  - Tell them as `install-directory` describes, as the last thing in
+    your final message, after the summary in the next step. Nothing
+    else in the setup waits for it, so don't ask them to report back.
+  - If they don't see the dialog, have them switch to Chrome.
+  - Unattended, still end your report with it, as an action: "Click
+    Create in the Create collection dialog in Chrome".
+* In that final message, first tell the person what you set up, and
+  suggest that they:
   - Commit the changes, if it's a git repo. Don't commit them yourself
     unless asked.
   - Start a new agent session in the directory, which loads its context

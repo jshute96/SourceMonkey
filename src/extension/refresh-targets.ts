@@ -165,10 +165,6 @@ function scriptMatchesPath(script: ScriptMeta, target: string): boolean {
   return isAtOrUnder(toFsPath(script.fileUrl), target);
 }
 
-// What every `?update_file=` rejection leads with, so the line on the
-// page says which action didn't happen before it says why. The tail is
-// a message in its own right, hence its capital.
-export const REFRESH_FAILED_PREFIX = 'Update failed: ';
 
 // Shapes `?update_file=` accepts, as the tail of "The path to update …".
 // Narrower than `LOCATION_SHAPES`: the trigger exists for files on
@@ -189,16 +185,15 @@ export const REFRESH_PATH_SHAPES =
 export function refreshPathProblem(input: string): string | null {
   const value = input.trim();
   if (!isAbsolutePath(value) && !isFileUrl(value)) {
-    // Every rejection echoes the value: the caller here is usually a
-    // tool that built the URL, and the path it actually sent is the
-    // thing that needs fixing.
-    return `The path to update ${REFRESH_PATH_SHAPES}: ${value}`;
+    // No rejection echoes the value: the dialog that shows it names the
+    // path the link sent, with a button to copy it.
+    return `The path to update ${REFRESH_PATH_SHAPES}`;
   }
   if (isFileUrl(value) && isNetworkFileUrl(value)) {
-    return `The path to update must be a file:// URL without a host: ${value}`;
+    return 'The path to update must be a file:// URL without a host';
   }
   if (isFilesystemRoot(toFsPath(value))) {
-    return `The path to update must name something below the filesystem root: ${value}`;
+    return 'The path to update must name something below the filesystem root';
   }
   return null;
 }

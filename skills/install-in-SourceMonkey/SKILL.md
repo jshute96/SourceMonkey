@@ -1,5 +1,5 @@
 ---
-name: install-in-sourcemonkey
+name: install-in-SourceMonkey
 description: Interact with the SourceMonkey chrome extension for installing or editing userscripts.
 ---
 
@@ -49,7 +49,26 @@ refresh command applies.
 * `install-directory`: Add a directory source. SourceMonkey will add all scripts under that directory (up to two levels down).
   - Run `<open> "<control-page>?add=/path/directory"`
   - Point the filename at the absolute path.
+  - If the directory has no scripts yet, like while setting up a new
+    repo, add `&allow_empty` to the URL. Without it, the dialog warns
+    that no scripts were found, and the person has to click **Create**
+    a second time.
   - Typically run once, for the directory holding the repo's scripts.
+  - This opens a **Create collection (requested from link)** dialog in
+    the person's Chrome, with the directory filled in. Nothing is added
+    until they click **Create**. Tell them so in these words, at the end
+    of your message, where they'll see it:
+
+    > SourceMonkey should have opened a tab in Chrome showing the
+    > Create collection dialog, pre-filled with `<directory>`. **Click
+    > `Create` now** to create the collection.
+
+    Don't ask them to say when it's done, unless your next step needs
+    the collection, such as `refresh-file`. Then wait for them.
+  - If the directory is already a collection, the dialog says it's
+    already registered, and the Create button is disabled. The person
+    can click **Open** beside the message to go to that collection, and
+    nothing changes.
   - After adding or removing scripts under this directory, use the
     `refresh-file` command, naming the new/removed file or the directory
     itself, so SourceMonkey picks up the change.
@@ -62,6 +81,11 @@ refresh command applies.
     the path, plus any individually-added local script pointing at it.
     Overlapping collections are re-scanned whole, which notices files
     added, renamed, or deleted.
+  - If the person reports an **Update file (requested from link):
+    Nothing was updated** dialog saying no local collection or installed
+    script covers the path, the directory was never added. Run `install-directory` for the
+    repo's scripts directory, and tell them to click **Create** (see
+    `install-directory`).
 
 * `refresh-local`: Re-scan every local collection, skipping the web ones.
   - Run `<open> "<control-page>?refresh_local"`

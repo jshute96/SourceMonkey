@@ -97,6 +97,7 @@ import { resolveScriptWorld, runsSandboxed, type InjectionWorld } from '../scrip
 import { scanStorageRows } from './storage-scan.js';
 import { cachedRows, sharedRows } from './row-cache.js';
 import { isScratchUrl, scratchRunOf } from './directories.js';
+import { isInjectionBlocked } from './install-block.js';
 import { readScriptsOn } from './scripts-switch.js';
 import {
   COLLECTION_PREFIX, COLLECTIONS_INDEX_KEY, SCRIPT_PREFIX, isStructuralKey, listedCollectionIds, listedCollectionRows,
@@ -1501,6 +1502,9 @@ export async function executeManualRun(
   documentId: string,
   injections: readonly ManualRunInjection[],
 ): Promise<void> {
+  // Callers refuse in a blocked copy. This is the backstop: these runs
+  // don't go through the global switch.
+  if (await isInjectionBlocked()) throw new Error('Script injection is blocked');
   await ensureWorldConfigured();
   const api = chrome.userScripts as unknown as UserScriptsExecute;
   for (const injection of injections) {
@@ -3584,7 +3588,13 @@ function partition<T>(items: readonly T[], test: (item: T) => boolean): [T[], T[
 
 // `timer`, when given, gets one mark per step: each is its own round
 // trip to Chrome, and a sync's register time is usually one of them.
-async function applyPlan(plan: RegistrationPlan, timer?: PhaseTimer): Promise<AppliedPlan> {
+async function applyPlan(wanted: RegistrationPlan, timer?: PhaseTimer): Promise<AppliedPlan> {
+  // Every registration goes through here, so this checks the block again,
+  // whatever the caller read. A blocked copy only unregisters.
+  const blocked = await isInjectionBlocked();
+  const plan = blocked
+    ? { ...wanted, specs: [], removeIds: [...wanted.removeIds, ...wanted.specs.map((s) => s.id)] }
+    : wanted;
   // Read alongside the Chrome calls below, which don't depend on it.
   // Never rejects (`readRejections` answers {} on failure), so nothing
   // is left unhandled if a call below throws first.
@@ -3649,7 +3659,9 @@ async function applyPlan(plan: RegistrationPlan, timer?: PhaseTimer): Promise<Ap
   await writeRejections(prior, next);
   timer?.mark('write rejections');
   logRecoveries(placed.filter((id) => prior[id] !== undefined));
-  return { placed, refused: new Set(refused.keys()) };
+  // Scripts dropped by the block count as refused, so callers don't record
+  // them as registered.
+  return { placed, refused: new Set([...refused.keys(), ...(blocked ? wanted.specs.map((s) => s.id) : [])]) };
 }
 
 // Rebuild and re-offer the specs for `ids`, updating the rejection map
@@ -3661,7 +3673,10 @@ async function reregisterScripts(ids: readonly string[]): Promise<void> {
   // `register`. Guarded and idempotent: a retry can run before this
   // worker's first sync has configured it.
   await ensureWorldConfigured();
-  const { scripts, collections, numbers } = await readAll();
+  const { scripts, collections: stored, numbers } = await readAll();
+  // Through the global switch, as the sync reads them.
+  scriptsOn = await readScriptsOn();
+  const collections = new Map([...stored].map(([id, row]) => [id, asSynced(row)]));
   const handlerVersion = chrome.runtime.getManifest().version;
   const wanted = new Set(ids);
   // Bodies for the scripts being retried only.

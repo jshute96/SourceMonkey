@@ -1,5 +1,5 @@
 // Which Playwright sm-dev drives browsers with, its own Chromium, and
-// what to say when that Chromium isn't installed.
+// what to say when that Chromium isn't installed or doesn't start.
 //
 // - sm-dev uses the Playwright the repo has (`@playwright/test`, an
 //   optional peer dependency), so the fixture and the repo's own specs
@@ -93,4 +93,30 @@ export function missingChromium(executable: string, install = REPO_INSTALL): str
   const have = installed.length ? `(Installed builds: ${installed.join(', ')}.)` : '(No Chromium builds are installed.)';
   return `${using} needs Chromium build ${build}, which isn't installed. ${have} `
     + `Install it with ${quoted(install)}.`;
+}
+
+/**
+ * Why Chromium didn't start, from Playwright's launch error. Its first
+ * line is generic ("Target page, context or browser has been closed", or
+ * "Failed to launch the browser process"), so this gives the first fatal
+ * error Chromium printed instead, from the browser logs that follow in
+ * the message. Without one, it keeps the first line.
+ */
+export function launchFailure(message: string): string {
+  const own = chromiumError(message)?.replace(/\.$/, '');
+  if (!own) return message.split('\n')[0].replace(/^browserType\.\w+: /, '').replace(/\.$/, '');
+  return own.startsWith('Socket path too long') ? `${own}. Set ${quoted('TMPDIR')} to a shorter directory.` : own;
+}
+
+// The browser's own stderr lines are `[pid=N][err] ...` in the logs
+// (the call log repeats them indented, after `  - `). Chromium's log
+// lines are `[pid:tid:time:LEVEL:file:line] text`; a missing shared
+// library is reported by the loader, without that prefix.
+function chromiumError(message: string): string | null {
+  const lines = [...message.matchAll(/^\[pid=\d+\]\[err\] (.*)$/gm)].map((m) => m[1]);
+  for (const line of lines) {
+    const fatal = /^\[[^\]]*:FATAL:[^\]]*\] (.*)$/.exec(line);
+    if (fatal) return fatal[1].trim();
+  }
+  return lines.find((line) => line.includes('error while loading shared libraries'))?.trim() ?? null;
 }

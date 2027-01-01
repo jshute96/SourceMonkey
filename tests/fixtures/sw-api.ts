@@ -354,8 +354,11 @@ export interface StoredScriptLike {
     httpLastModified?: string;
   }[];
   versionProbes?: {
-    kinds: string[];
+    kind: string;
     url: string;
+    checkUrl?: string;
+    versionUrl?: string;
+    checkError?: string;
     version?: string;
     error?: string;
     checkedAt: number;

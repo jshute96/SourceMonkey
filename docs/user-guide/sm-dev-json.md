@@ -822,7 +822,9 @@ JSON:
 }
 ```
 
-- The exit code still shows whether every page matched.
+- Read whether each page matched from `matches`. The exit code is 0
+  whether or not they match, and 1 for an invalid script or a failed
+  command.
 
 ### `validate`
 

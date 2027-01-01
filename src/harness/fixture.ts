@@ -21,7 +21,7 @@
 //
 // See docs/user-guide/writing-tests.md for the user-facing description.
 
-import { test as base, chromium, type BrowserContext, type CDPSession, type Worker } from '@playwright/test';
+import { test as base, chromium, type BrowserContext, type Browser, type CDPSession, type Page, type Worker } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { savePageHtml, userscriptLabel } from './save-html.js';
@@ -29,11 +29,13 @@ import { within } from './wait.js';
 import { companionFiles, loadSavedPage, routeSavedPage, savedPageUrl } from './saved-pages.js';
 
 import type { GmXhrEvent, GmXhrRequestPayload } from '../gm-xhr-types.js';
+import { ExtensionMissingError, UserScriptsOffError } from './extension-backend.js';
 import { ExtensionHost } from './extension-host.js';
 import { launchExtensionBrowser } from './extension-launch.js';
 import { ExtensionLink, linkRunId } from './extension-link.js';
 import { RUN_SCRIPT_LABEL } from '../userscript-header.js';
 import type { ConnectChoice, HostReports, SkipReport, ErrorReport, StartReport, RequestInterceptor } from './host.js';
+import { testBrowserUnusable } from './manager-advice.js';
 import { attachPage, type PageAttachment } from './page-watch.js';
 import {
   prepareScript,
@@ -160,6 +162,8 @@ export interface HarnessFixtures {
 }
 
 interface InternalFixtures {
+  // Closes the tabs the test opened, at its end.
+  _smTabs: void;
   // The test's connection to SourceMonkey, released at its end.
   _smLink: ExtensionLink;
   // The scripts the test loaded, and the request interception.
@@ -171,6 +175,26 @@ interface InternalFixtures {
 // page, before it lists the ones running.
 const SAVE_REPORT_WAIT_MS = 2000;
 
+/**
+ * Opens a test's link to SourceMonkey in `context`. The link's own
+ * errors about an unusable browser are advice for an sm-dev command, so
+ * they are replaced with ones for a repo's specs.
+ */
+export async function openTestLink(context: BrowserContext): Promise<ExtensionLink> {
+  try {
+    return await ExtensionLink.open(context, linkRunId('test'));
+  } catch (err) {
+    if (err instanceof UserScriptsOffError) throw new Error(testBrowserUnusable('scriptsOff'));
+    if (!(err instanceof ExtensionMissingError)) throw err;
+    // Over CDP, the browser's default context is listed first.
+    const first = context.browser()?.contexts()[0];
+    throw new Error(testBrowserUnusable(first && first !== context ? 'newContext' : 'missing'));
+  }
+}
+
+// The CDP address of each browser the harness started, for `context`.
+const endpoints = new WeakMap<Browser, string>();
+
 export const test = base.extend<HarnessFixtures & InternalFixtures>({
   // A browser of the worker's own, with the extension. Over CDP, so
   // `browser` is a Playwright `Browser` as specs expect.
@@ -178,6 +202,10 @@ export const test = base.extend<HarnessFixtures & InternalFixtures>({
     const launched = await launchExtensionBrowser({ headed: !headless, connectedElsewhere: true });
     try {
       const browser = await chromium.connectOverCDP(launched.endpoint);
+      endpoints.set(browser, launched.endpoint);
+      // The tests use connections of their own (`context`). Without a
+      // listener, this one would dismiss the dialogs a test answers.
+      browser.contexts()[0].on('dialog', () => undefined);
       await use(browser);
       await browser.close().catch(() => undefined);
     } finally {
@@ -186,22 +214,63 @@ export const test = base.extend<HarnessFixtures & InternalFixtures>({
   }, { scope: 'worker' }],
 
   // The browser's own context, where the extension is: one for the
-  // worker's tests, whose pages each test opens and closes.
+  // worker's tests, whose pages each test opens and closes. Each test
+  // reaches it over a connection of its own, because what a test sets on
+  // a context (`page.clock`, routes, init scripts) lasts as long as the
+  // connection, and Playwright can't take a fake clock off again. A
+  // `browser` a repo overrides is used as it is.
   context: async ({ browser }, use) => {
-    await use(browser.contexts()[0]);
+    const endpoint = endpoints.get(browser);
+    if (!endpoint) {
+      await use(browser.contexts()[0]);
+      return;
+    }
+    const connection = await chromium.connectOverCDP(endpoint);
+    const context = connection.contexts()[0];
+    try {
+      await use(context);
+    } finally {
+      // Only disconnects, since the browser wasn't launched here. Not
+      // `connection.close()`, which loses the test's Playwright trace.
+      await context.close().catch(() => undefined);
+    }
   },
 
-  // A page of the test's own, closed at its end with the tabs it opened,
-  // since the context outlives the test.
-  page: async ({ context }, use) => {
-    const before = new Set(context.pages());
-    const page = await context.newPage();
-    await use(page);
-    for (const p of context.pages()) if (!before.has(p)) await p.close().catch(() => undefined);
+  // Closes the tabs the test opened at its end, since the context
+  // outlives the test. Other new tabs are left open: in a repo's own
+  // browser they can be the person's, or another test run's. Separate
+  // from `page`, which a repo can override. The tabs `GM_openInTab`
+  // opens are closed by `attachment`, since Playwright doesn't tell who
+  // opened those.
+  _smTabs: async ({ context }, use) => {
+    const own = new Set<Page>();
+    const add = (p: Page): void => {
+      own.add(p);
+      // A link or `window.open`, a `noopener` one included.
+      p.on('popup', add);
+    };
+    const newPage = context.newPage;
+    context.newPage = async () => {
+      const p = await newPage.call(context);
+      add(p);
+      return p;
+    };
+    try {
+      await use();
+    } finally {
+      context.newPage = newPage;
+      for (const p of own) await p.close().catch(() => undefined);
+    }
+  },
+
+  // A page of the test's own, which `_smTabs` closes.
+  page: async ({ _smTabs, context }, use) => {
+    void _smTabs; // Named only to be set up first.
+    await use(await context.newPage());
   },
 
   _smLink: async ({ context }, use) => {
-    const link = await ExtensionLink.open(context, linkRunId('test'));
+    const link = await openTestLink(context);
     await use(link);
     await link.close();
   },
@@ -226,12 +295,24 @@ export const test = base.extend<HarnessFixtures & InternalFixtures>({
   // there, and watched for what they report. Set up with every test, so
   // a page a test serves without loading a script runs none of the
   // extension's either.
-  attachment: [async ({ page, host, _smLink }, use) => {
+  // `_smTabs` comes first, to see a repo's own `page` fixture open its tab.
+  attachment: [async ({ _smTabs, page, host, _smLink }, use) => {
+    void _smTabs;
     const tabId = await _smLink.claimPage(page);
+    // The test's tab and those opened from it, as the extension reports
+    // them. It reports all runs' tabs, so each is traced to its opener.
+    const own = new Set([tabId]);
+    _smLink.onEvent((event) => {
+      if (event.kind === 'tab-opened' && own.has(event.sourceTabId)) own.add(event.tabId);
+    });
     const attachment = await attachPage(page, host, { watchOnly: { extensionOrigin: _smLink.origin } });
     host.addTab(attachment, tabId);
     await use(attachment);
     await attachment.dispose();
+    // A round trip first, for the events already on their way.
+    await _smLink.tabOpen(tabId).catch(() => undefined);
+    own.delete(tabId);
+    for (const id of own) await _smLink.closeTab(id).catch(() => undefined);
   }, { auto: true }],
 
   loadUserscript: async ({ attachment, host, _smLink, _smLoaded, _smRequests }, use, testInfo) => {

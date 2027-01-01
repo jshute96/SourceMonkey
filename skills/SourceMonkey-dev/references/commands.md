@@ -40,8 +40,8 @@ sm-dev [global options] <command> [args] [-- <command> ...]
   - Every field:
     https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/sm-dev-json.md
 - `--` separates commands. They run in order and stop at the first
-  failure (a `match` or `validate` miss excepted).
-- Exit codes: 0 success, 1 a command failed (a check missed, no
+  failure (except a `validate` that finds an invalid script).
+- Exit codes: 0 success, 1 a command failed (an invalid script, no
   element, an `eval` threw, a `wait` gave up), 2 invalid command
   (`ERROR:`). A few commands still exit 0 when they fail, and `probe`
   reports a missing selector without failing: read the output.

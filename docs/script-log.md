@@ -157,9 +157,9 @@ Load pipeline (service-worker side, never carries a `tabId`):
 | `manual-update` | `emitScriptOutcomeLog` | The user clicked Update / Update All. |
 | `background-update` | same | An opportunistic check, triggered by a page navigation, or the daily background refresh. |
 | `add` | `emitInitialLoadLog` | The script was installed: the install line, and a failure on its first load. |
-| `extension-startup` | `ensureLoadStateInLogTab`, `ensureOutdatedInLogTab` | Restated after a browser restart — see below. |
+| `extension-startup` | `ensureLoadStateInLogTab`, `ensureVersionCheckInLogTab` | Restated after a browser restart — see below. |
 | `parser` | `ensureStartupLogsInLogTab`, the refresh paths, and `emitInitialLoadLog` | Parse-time diagnostics from `script.startupLogs`: at install, when new content lands, restated on a manual no-change refresh, and replayed at boot. |
-| `version-probe` | `probeOneScript` | An `@updateURL` / `@downloadURL` elsewhere declares a newer `@version`. |
+| `version-probe` | `probeOneScript` | The script's download URL, when elsewhere, has a newer `@version`, or couldn't be checked. |
 | `gm-resource` | the `sm:gm-resource-failed` report | The script asked for a `@resource` that didn't load. An error, once per name per document. |
 
 Registration:
@@ -547,12 +547,21 @@ tracked in `TODO.md`.
     as the probe's own entry.
 - **Update probes** (`src/extension/script-updater.ts`, source `version-probe`):
   - `Newer version <v> (current is <v>) available at <update|download> URL: <url>`
-    (info) — an `@updateURL` / `@downloadURL` declares a version
-    ahead of the copy we run. Emitted only when the newer version
-    *changes*, so an upstream that's been ahead for a month doesn't
-    add a row every check. Nothing is logged for a probe that fails,
+    (info) — the script's download URL, when that isn't its location,
+    has a version ahead of the copy we run. Emitted only when the newer
+    version *changes*, so an upstream that's been ahead for a month
+    doesn't add a row every check. Nothing is logged for a probe that
     finds nothing newer, or is skipped as still-fresh. See
     [updates.md](updates.md).
+  - `Could not check the version at <update|download> URL: <url>
+    (<error>)` (info) — the probe found no version. Emitted when the
+    error changes, and restated when Chrome starts. When both URLs were
+    read it gives each with its error (`probeFailureText`).
+  - When the script has both URLs, the entry ends with the update URL and
+    which of the two gave the version (`probeSourceText`), for debugging
+    a site whose two files disagree: `(version read from update URL:
+    <url>)`, or `(version read from download URL, since update URL gave
+    none: <url>)`. The `No longer outdated` entries about a URL do too.
 - **Parser** (`extractStartupLogs` in `src/script-build.ts`, replayed
   by `emitScriptOutcomeLog` in `src/extension/script-updater.ts` and
   `emitInitialLoadLog` in `src/extension/script-store.ts`):
@@ -633,8 +642,8 @@ tracked in `TODO.md`.
 - Per-tab badge transitions. Those are noisy and already visible.
 - `Checked for updates and found no change` on opportunistic checks
   (manual-only, as above).
-- Update probes that fail, find nothing newer, or are skipped as
-  still-fresh. A probe is an annotation; it can't change what runs.
+- Update probes that find nothing newer, or are skipped as still-fresh.
+  A probe is an annotation; it can't change what runs.
 - Anything for a collection with **no scripts under it**. A collection whose
   very first scan fails has nothing to write to — the reason lives on
   the collection row's `scanError` and the collections page renders it there.

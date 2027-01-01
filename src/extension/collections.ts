@@ -28,6 +28,8 @@
 import { keepScrollbarSpace, trackPageTop } from './page-top.js';
 import { scriptRowBytes } from './script-blobs.js';
 import { openDeleteDialog } from './delete-dialog.js';
+import { messageDialog } from './confirm-dialog.js';
+import { makeCopyButton } from './copy-button.js';
 import { DELETE_FILE_TITLE, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
 import { setGlyphButton, setGlyphButtonBusy } from './glyph.js';
 import type { DownloadsCopiesSetting } from './local-copy.js';
@@ -135,7 +137,6 @@ import {
   localRefreshTargets,
   pathRefreshTargets,
   refreshPathProblem,
-  REFRESH_FAILED_PREFIX,
   type CollectionScripts,
   type RefreshTargets,
 } from './refresh-targets.js';
@@ -166,10 +167,11 @@ import {
   isFileSchemeAccessAllowed,
   renderFileAccessBanner,
 } from './file-access.js';
-import { onReturnToPage, probeUserScriptsApi, renderUserScriptsBanner } from './user-scripts-access.js';
+import { onReturnToPage, probeUserScriptsApi, renderBlockedBanner, renderUserScriptsBanner } from './user-scripts-access.js';
+import { isInjectionBlocked } from './install-block.js';
 import { readScriptsOn, SCRIPTS_ON_KEY } from './scripts-switch.js';
 import {
-  POPUP_PILL_CLICK_HINT, SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE,
+  POPUP_PILL_CLICK_HINT, SCRIPTS_BLOCKED_HEADING, SCRIPTS_OFF_HEADING, TURN_OFF_ALL_TITLE, TURN_ON_ALL_TITLE,
 } from './popup-view.js';
 
 // The page needs its own copy of the cached GitHub token for the reads
@@ -277,7 +279,8 @@ scriptsOffBanner.querySelector('span')!.textContent = SCRIPTS_OFF_HEADING;
 
 function paintScriptsSwitch(on: boolean): void {
   scriptsSwitch.checked = on;
-  (scriptsSwitch.closest('label') as HTMLElement).title = on ? TURN_OFF_ALL_TITLE : TURN_ON_ALL_TITLE;
+  (scriptsSwitch.closest('label') as HTMLElement).title = scriptsSwitch.disabled ? SCRIPTS_BLOCKED_HEADING
+    : on ? TURN_OFF_ALL_TITLE : TURN_ON_ALL_TITLE;
   scriptsOffBanner.hidden = on;
   document.body.classList.toggle('scripts-off', !on);
 }
@@ -293,7 +296,15 @@ async function changeScriptsOn(on: boolean): Promise<void> {
 
 scriptsSwitch.addEventListener('change', () => void changeScriptsOn(scriptsSwitch.checked));
 document.getElementById('scripts-on-button')!.addEventListener('click', () => void changeScriptsOn(true));
-void readScriptsOn().then(paintScriptsSwitch);
+// The switch can't turn scripts on in a blocked copy. Its banner is the only
+// notice there: the other banners and the suggestions check for it too.
+void isInjectionBlocked().then(async (blocked) => {
+  if (blocked) {
+    scriptsSwitch.disabled = true;
+    scriptsOffBanner.replaceWith(renderBlockedBanner());
+  }
+  paintScriptsSwitch(await readScriptsOn());
+});
 
 // Resolved once the first render has finished painting, which is what
 // repaints wait for. `render()` empties the container and refills it
@@ -1426,7 +1437,7 @@ const OLD_TRIGGER_NAMES = {
 // See src/extension/refresh-targets.ts for the selection rules.
 //
 // `?auto_update` does what the daily background refresh would do now,
-// which is nothing if automatic updates are off.
+// which only checks for newer versions if automatic updates are off.
 //
 // `?add=<path-or-url>` does the equivalent of typing the value
 // into the Add field and clicking Add. Validates the input;
@@ -1480,11 +1491,9 @@ async function bootstrap(): Promise<void> {
   }
   const addArg = params.get('add');
   if (addArg !== null) {
-    await handleAddParam(addArg);
+    await handleAddParam(addArg, params.has('allow_empty'));
   }
-  // After `?add`, so a collection added by the same URL is included —
-  // and so a rejected `?update_file` message is the one left standing
-  // on the page's single error line.
+  // After `?add`, so a collection added by the same URL is included.
   const updateLocal = given('update_local');
   if (updateLocal) {
     await onRefreshSubset(localRefreshTargets(await readCollectionScripts()), updateLocal);
@@ -1542,10 +1551,12 @@ function scrollToHashCollectionIfPresent(): void {
 // create dialog prefilled. The URL is scrubbed
 // once the value was consumed; a canceled dialog leaves it in place,
 // so the user can copy/share/edit it.
-async function handleAddParam(raw: string): Promise<void> {
+// `allow_empty` means an empty directory is expected, so Create skips
+// the "no scripts found" warning for the location the link gave.
+async function handleAddParam(raw: string, allowEmpty: boolean): Promise<void> {
   addInput.value = raw;
-  const ok = await onAddViaDialog(raw, true);
-  if (ok) scrubQueryParams(['add']);
+  const ok = await onAddViaDialog(raw, true, { allowEmpty });
+  if (ok) scrubQueryParams(['add', 'allow_empty']);
 }
 
 // Every collection paired with the scripts it holds, which is what the
@@ -1568,23 +1579,90 @@ async function readCollectionScripts(): Promise<CollectionScripts[]> {
 // Drive a targeted refresh from a `?update_file=` query param.
 // Returns whether the param was consumed: a value we couldn't act on —
 // wrong shape, or naming somewhere no local collection or script covers
-// — stays in the URL (like a rejected `?add`) with the reason on the
-// page, so the caller can see what it asked for and fix it.
+// — stays in the URL (like a rejected `?add`), and a dialog names the
+// path and the reason, so the person can see what was asked and fix it.
 async function handleRefreshFileParam(raw: string, urlParam: string): Promise<boolean> {
   const path = raw.trim();
   const problem = refreshPathProblem(path);
   if (problem !== null) {
-    showPageError(`${REFRESH_FAILED_PREFIX}${problem}`);
+    refreshLinkFailed(path, problem);
     return false;
   }
   const targets = pathRefreshTargets(await readCollectionScripts(), path);
   if (targets.collectionIds.length === 0 && targets.scripts.length === 0) {
-    showPageError(`${REFRESH_FAILED_PREFIX}No local collection or script covers ${path}`);
+    refreshLinkFailed(path, nothingCoversPath());
     return false;
   }
   showPageError(null);
   await onRefreshSubset(targets, urlParam);
+  scrollToRefreshed([...targets.collectionIds, ...targets.scripts.map((s) => s.collectionId)]);
   return true;
+}
+
+// After a link's refresh, show what it did: the first row the refresh
+// added, updated, removed or failed, or else the first collection it
+// covered.
+// The page would otherwise open at the top, far from the rows it marked.
+function scrollToRefreshed(collectionIds: readonly string[]): void {
+  const sections = [...new Set(collectionIds)]
+    .map((id) => ({ id, section: findSection(id) }))
+    .filter((s): s is { id: string; section: HTMLElement } => !!s.section)
+    .sort((a, b) => (a.section.compareDocumentPosition(b.section) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  if (sections.length === 0) return;
+  for (const { section } of sections) {
+    const row = section.querySelector<HTMLElement>('.row-added, .row-updated, .row-removed, .row-failed');
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+  }
+  jumpToCollection(sections[0].id);
+}
+
+// What to do when no collection or script covers a `refresh_file` path.
+function nothingCoversPath(): HTMLElement[] {
+  const text = (tag: string, words: string): HTMLElement => {
+    const node = document.createElement(tag);
+    node.textContent = words;
+    return node;
+  };
+  const list = document.createElement('ul');
+  list.className = 'dlg-choices';
+  list.append(
+    text('li', 'Add a parent directory to create a directory collection.'),
+    text('li', 'Add a script filename to install it as a standalone script.'),
+  );
+  return [
+    text('p', 'No local collection or installed script covers this path.'),
+    text('p', 'You can use the Add field at the top of this page to:'),
+    list,
+  ];
+}
+
+// A `refresh_file` link that can't run. A dialog, not the page's error
+// line: the person didn't ask for it on this page, so it names the path
+// the link asked for, with a button to copy it, and why nothing was
+// updated. Not awaited, so the rest of the page's start-up goes on
+// behind it.
+function refreshLinkFailed(path: string, why: HTMLElement[] | string): void {
+  showPageError(null);
+  const asked = document.createElement('p');
+  asked.textContent = 'A link asked SourceMonkey to update this path:';
+  // The copy button follows the path's last character, as on one line,
+  // however the path wraps: that character and the button are kept
+  // together so the button never starts a line by itself.
+  const pathRow = document.createElement('div');
+  pathRow.className = 'dlg-path-row dlg-target-name';
+  if (!path) {
+    pathRow.textContent = '(no path given)';
+  } else {
+    const tail = document.createElement('span');
+    tail.className = 'dlg-path-tail';
+    tail.append(path.slice(-1), makeCopyButton({ label: 'Copy path to clipboard', text: () => path }));
+    pathRow.append(path.slice(0, -1), tail);
+  }
+  const reason = typeof why === 'string' ? [Object.assign(document.createElement('p'), { textContent: why })] : why;
+  void messageDialog('Update file (requested from link): Nothing was updated', { content: [asked, pathRow, ...reason] });
 }
 
 // Remove the given query params from the current URL via
@@ -1648,7 +1726,7 @@ async function render(startup = false): Promise<void> {
 
   // Surface the file:// access state up-front. Without the toggle on
   // chrome://extensions, every fetch we try will fail.
-  if (!(await isFileSchemeAccessAllowed())) {
+  if (!(await isInjectionBlocked()) && !(await isFileSchemeAccessAllowed())) {
     bannerSlot.appendChild(renderFileAccessBanner());
   }
   step('file access');
@@ -1724,7 +1802,8 @@ async function paintSuggestions(): Promise<void> {
   const mine = ++suggestionsPaints;
   let on: boolean;
   try {
-    on = (await chrome.storage.local.get(SHOW_SUGGESTIONS_KEY))[SHOW_SUGGESTIONS_KEY] !== false;
+    on = !(await isInjectionBlocked())
+      && (await chrome.storage.local.get(SHOW_SUGGESTIONS_KEY))[SHOW_SUGGESTIONS_KEY] !== false;
   } catch (err) {
     console.info('[SourceMonkey] could not read the suggestion setting:', describeError(err));
     return;
@@ -2279,7 +2358,7 @@ function fillNameCell(
   nameCell.appendChild(a);
   // A newer copy it hasn't loaded: UPDATE AVAILABLE for one found at an
   // http(s) script's URL (the same chip as a local file's edit), or
-  // OUTDATED for one at an `@updateURL` / `@downloadURL`. Either links
+  // OUTDATED for one at a download URL elsewhere. Either links
   // to the script page, which shows both versions.
   const chip = scriptUpdateChip(script);
   if (chip) nameCell.appendChild(updateChipElement(chip, viewerUrl(script.id)));
@@ -2468,7 +2547,12 @@ async function addSuggestedCollection(rawPath: string, name: string): Promise<vo
 // with a collection that now exists. Returns whether the input was
 // consumed — a canceled dialog leaves the field (and a `?add=` param)
 // as it was.
-async function onAddViaDialog(rawPath: string, jump: boolean): Promise<boolean> {
+// `link` is set when an `?add=` link asked for this, not the Add field.
+async function onAddViaDialog(
+  rawPath: string, jump: boolean, link?: { allowEmpty: boolean },
+): Promise<boolean> {
+  const fromLink = !!link;
+  const allowEmpty = !!link?.allowEmpty;
   const text = rawPath.trim();
   showPageError(null);
   if (text && isValidLocationShape(text) && isSingleFileInput(text)) {
@@ -2495,9 +2579,9 @@ async function onAddViaDialog(rawPath: string, jump: boolean): Promise<boolean> 
   // shape check is what says what's wrong with it. Only text with no
   // scheme and no leading slash reads as a name.
   let request: CollectionDialogRequest;
-  if (!text) request = { mode: 'create' };
-  else if (looksLikeLocation(text)) request = { mode: 'create', prefill: { location: text } };
-  else request = { mode: 'create', prefill: { name: text } };
+  if (!text) request = { mode: 'create', fromLink };
+  else if (looksLikeLocation(text)) request = { mode: 'create', prefill: { location: text }, fromLink, allowEmpty };
+  else request = { mode: 'create', prefill: { name: text }, fromLink };
   const outcome = await openCollectionDialog(request);
   if (!outcome) return false;
   addInput.value = '';
@@ -3604,6 +3688,7 @@ const STORAGE_BANNER_ID = 'storage-banner';
 
 async function syncStorageBanner(liveIds: ReadonlySet<string>): Promise<void> {
   document.getElementById(STORAGE_BANNER_ID)?.remove();
+  if (await isInjectionBlocked()) return;
   const banner = await buildStorageBanner(liveIds);
   if (!banner) return;
   banner.id = STORAGE_BANNER_ID;
@@ -3673,6 +3758,7 @@ const USER_SCRIPTS_BANNER_ID = 'user-scripts-banner';
 let userScriptsUsable: boolean | null = null;
 
 async function syncUserScriptsBanner(): Promise<void> {
+  if (await isInjectionBlocked()) return;
   const state = await probeUserScriptsApi();
   const wasUsable = userScriptsUsable;
   userScriptsUsable = state.usable;

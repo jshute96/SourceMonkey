@@ -78,6 +78,9 @@ Only an Update loads a new copy then.
     only after an Update. A page load doesn't fetch the manifest.
   - A failed check changes nothing. Only a refresh reports one.
   - Version probes (`OUTDATED`) run as before.
+- **The daily run and imports look for new copies the same way**, with
+  `checkOnly` in place of `automatic`: see [Checking without
+  loading](#checking-without-loading).
 
 ### Settings changes don't update scripts
 
@@ -239,7 +242,7 @@ nobody watching.
   automatic updates are off](#when-automatic-updates-are-off).
 - **What it refreshes**: the collections that allow it, including ones
   that are turned off, like Update All. sm-dev's test collections are
-  skipped.
+  skipped. The others are [only checked](#checking-without-loading).
 - **How**: the `scheduled` update mode.
   - It re-reads `@require` and `@resource` files, like Update All.
   - It makes an extension call every 20 seconds, so that Chrome doesn't
@@ -249,6 +252,24 @@ nobody watching.
 - **What it changes** is recorded in the [change
   history](change-history.md) as a background refresh, which lights the
   bell.
+
+### Checking without loading
+
+`checkForNewVersions` in `script-updater.ts` looks for newer versions of
+scripts and marks what it finds, but loads nothing.
+
+- **For each script** it checks:
+  - Its own http(s) location, for a new copy (`UPDATE AVAILABLE`).
+  - Its download URL, when that is elsewhere (`OUTDATED`).
+- **The daily run** uses it for the collections it doesn't refresh:
+  all of them when **Update scripts automatically** is off, else the ones
+  that don't allow automatic updates. Turned-off scripts are included.
+  - Scripts added to a folder, manifest or repository aren't found.
+  - Nothing is added to the change history, since nothing changed.
+- **An import** uses it for the scripts it wrote, whose text came from the
+  backup ([import.md](import.md)).
+- **It doesn't use the per-script gate.** A page load's check would join
+  it, and get a row nothing was loaded into.
 
 ### On the Options page
 
@@ -267,7 +288,7 @@ The worker saves what these show when a run ends (`smAutoRefreshResult`).
 - The counts match the history, so `failed` is scripts that started
   failing in that run. A script that was already failing is counted only
   in the table, as `still failing`.
-- A run that does nothing (automatic updates are off, no collection
+- A run that updates nothing (automatic updates are off, no collection
   allows it, or there is no network) leaves the last result in place.
 
 ### When it runs
@@ -290,9 +311,9 @@ The worker saves what these show when a run ends (`smAutoRefreshResult`).
 `collections.html?auto_update` does what the scheduled run would do at
 that moment, for debugging and tests.
 
-- It does nothing if automatic updates are off, no collection allows it,
-  or there is no network. The outcome is logged to the page's console and
-  the worker's.
+- It only checks for newer versions if automatic updates are off or no
+  collection allows it, and does nothing with no network. The outcome is
+  logged to the page's console and the worker's.
 - It doesn't change the schedule.
 
 ## Probe: what `@updateURL` / `@downloadURL` claim
@@ -317,33 +338,58 @@ its version number.
 
 ### What gets probed
 
-The distinct `@updateURL` / `@downloadURL` values that differ from the
-script's own `fileUrl`:
+One URL per script: its **download URL**, when that isn't the script's
+own `fileUrl`. `probeTarget` picks it.
 
-- Only absolute `http(s)` URLs. A relative one has no meaning for a
-  fixed upstream home, and a `file://` one would turn a header line
-  into a host-file read.
-- Compared canonically, so `https://h:443/x` and `https://h/x` are the
-  same URL.
-- Deduped, so the common Greasy Fork shape (`@downloadURL` = the
-  `.user.js` we installed from, `@updateURL` = its sibling `.meta.js`)
-  yields one target, not two.
+- **The download URL** is `@downloadURL`, or `@updateURL` when the script
+  has only that. A script with one of the two uses it as both, so it
+  has to name a whole `.user.js`.
+- **A download URL that isn't a `.user.js` is rejected** with an error,
+  unread, even when there is an `@updateURL`: we couldn't install it.
+- **`@updateURL` is a shortcut** (`checkUrl`) when the script has both:
+  usually a small `.meta.js` with the same `@version`, read in place of
+  the whole script.
+  - The two are assumed to describe one script, so their versions aren't
+    compared with each other.
+  - When it gives no version, the download URL is read instead.
+- **Only absolute `http(s)` URLs count.** A relative one has no meaning
+  for a fixed upstream home, and a `file://` one would turn a header line
+  into a host-file read. `@downloadURL none` counts as not having one.
+- **URLs are compared canonically**, so `https://h:443/x` and
+  `https://h/x` are the same URL.
 
-Our own source is never probed — the refresh that just ran already
-established what's there, and a probe would be a slower way to learn
-it.
+So the download URL decides what a newer version means:
+
+| Download URL | A newer version is | Found by |
+|---|---|---|
+| The script's location | An update (`UPDATE AVAILABLE` until it's loaded) | The refresh, or its check for a new copy |
+| Somewhere else | `OUTDATED` | The probe |
+
+A script loaded from its download URL is never probed, even when it has
+an `@updateURL`. This is the usual Greasy Fork install. Just after a
+release, the site can serve the new `.meta.js` and the old `.user.js`.
+Probing would then show OUTDATED for a script that the next refresh
+updates.
 
 ### When it runs
 
 Straight after a refresh, against the rows it produced, for `ok` rows
-only. Also straight after a single script is installed
-(`probeInstalledScript`), so an install of an outdated copy says so
-without an Update; not awaited by the install. A whole collection added
-at once waits for its first Update. How hard it tries is a
-`ProbePolicy`, passed explicitly:
+only.
+
+Also straight after scripts are added, so an outdated copy says so
+without an Update:
+
+- **An install, a collection added or restored from the history, or a
+  local copy** checks its scripts' download URLs (`checkNewScripts`).
+- **An import** also checks their locations ([Checking without
+  loading](#checking-without-loading)).
+- **The add doesn't wait** (`inBackground` in `worker-ops.ts`). The chips
+  appear as the results are saved.
+
+How hard a check tries is a `ProbePolicy`, passed explicitly:
 
 - **`force`** — an actual Update or Update All click,
-  and the check after an install. Ignores the interval; the user asked.
+  and the check after an add. Ignores the interval; the user asked.
 - **`if-stale`** (the default) — everything else, including the
   opportunistic navigation check *and the reload fast path*. Probes
   only when the stored answer has aged past `PROBE_MIN_INTERVAL_MS`
@@ -357,11 +403,11 @@ and a userscript re-registration pass, per script per reload.
 
 Staleness rules:
 
-- A target the script *newly* declares makes the set stale regardless
-  of age, so adding an `@updateURL` gets checked on the next pass.
-- A stored row whose URL is *no longer* a target also makes the set
-  stale, so a dropped header sheds its row instead of reporting
-  OUTDATED against a URL the script doesn't name.
+- A new download URL or `@updateURL` makes the result stale regardless
+  of age, so it is checked on the next pass.
+- A stored row for a URL that is *no longer* the target is ignored
+  (`storedProbe`) and removed by the next check. A dropped header then
+  can't keep reporting OUTDATED.
 - A failed probe still records `checkedAt`, so an unreachable host
   isn't retried on every navigation.
 - `PROBE_SCRIPTS_CONCURRENCY` caps how many scripts probe at once, so
@@ -372,10 +418,6 @@ Staleness rules:
     sees, not just background load. It was tuned much lower for the
     fire-and-forget per-script caller until measurement showed the
     collection paths paying for it.
-  - A per-script cap on probe URLs sits inside it
-    (`PROBE_URLS_PER_SCRIPT_CONCURRENCY`) but never binds: a script has
-    at most two targets. It is a guard against a future third target
-    kind, not a working limit.
 
 Awaited by the collection-level entry points, not by the per-script one:
 
@@ -390,27 +432,34 @@ Awaited by the collection-level entry points, not by the per-script one:
 
 ### What it records
 
-One `VersionProbe` per target on `StoredScript.versionProbes`:
-`{kinds, url, version?, error?, checkedAt}`.
+At most one `VersionProbe` in `StoredScript.versionProbes`:
+`{url, kind, checkUrl?, version?, versionUrl?, error?, checkError?,
+checkedAt}`. `kind` is the header that named `url`, and `versionUrl` is
+the `@updateURL` when `version` came from there. Pages read it with
+`scriptProbe`.
 
-- `error` says why the latest attempt produced nothing new: the fetch
-  failed, the response had no metadata block, or it had one with no
-  `@version`.
+- `error` says why the latest attempt produced nothing new: the URL
+  isn't a `.user.js`, the fetch failed, the response had no metadata
+  block, or it had one with no `@version`.
+- `checkError` is the same for the `@updateURL`, when it gave nothing.
 - `version` survives a later failure, so the two fields can coexist.
   Retracting a verdict because the host 500'd this afternoon would flap
   the OUTDATED chip off and on and re-log the transition each time it
   recovered. The viewer keeps showing the version and moves the failure
   into the row's tooltip.
-- Every failure reads `could not fetch`: the shared byte-fetcher
-  reports network errors, non-2xx, timeouts, and over-cap bodies
-  identically, so the row says "we couldn't check", not why.
+- **What `error` holds** is a message to show as it is:
+  - `Unable to fetch: ` and the reason (`describeFetchFailure`, shared
+    with `@require`), or that the server returned a web page.
+  - `Invalid script: ` and the parser's error (`splitHeaderBody`), or
+    that the URL isn't a `.user.js`, as the install page puts it.
+  - `Script at URL has no @version` (`NO_PROBED_VERSION`).
 
 The probe response may be a bare `.meta.js` or a whole `.user.js` —
 managers accept either at an `@updateURL`, and `parseHeader` reads the
 metadata block wherever it sits.
 
 Split across two modules so display code stays off the fetch stack:
-`src/version-probe.ts` is pure (targets, verdict, staleness, types) and
+`src/version-probe.ts` is pure (target, stored result, staleness, types) and
 is what `script-display.ts` / `collections.ts` / `script-details.ts`
 import; `src/extension/version-probe-fetch.ts` does the fetching and is reached
 only from `script-updater.ts`.
@@ -443,7 +492,7 @@ found a newer version; hovering gives the version and the URL
 - **On a script's row, it links to the script page**, in a new tab as
   the script's name does. So does the row's `UPDATE AVAILABLE` chip. The
   page shows both versions, and offers `DIFF` and `Install…` or
-  `Update` where there is a whole script to load.
+  `Update`.
 - **A chip, not a status**: the Status cell still shows how the script
   runs, so an outdated script logging errors still shows `ERROR`.
 - **The same place as `UPDATE AVAILABLE`**, the teal chip for a newer
@@ -457,10 +506,6 @@ found a newer version; hovering gives the version and the URL
 - **Also shown** after the Location on the script page, after the
   location in the other-versions table, and as the versions menu's
   pill.
-- **The download URL takes precedence** in the tooltip and the Log entry
-  (`outdatedProbe`): when its copy is newer than ours, it is the one
-  named, even if the update URL claims a later version. It serves the
-  script itself, so it is the copy `Install…` would get.
 - **The Log entries** are plain `info`, with no `state`.
 - Running *ahead* of the published version is normal for a local edit,
   so it gets no chip — only a details row.
@@ -470,32 +515,16 @@ found a newer version; hovering gives the version and the URL
 
 ### Script viewer
 
-Under the `Version` row, two rows per probe: the URL, then `Version at
-URL` under it.
+Under the `Version` row, two rows for the probe: the download URL, then
+`Version at URL` under it.
 
-- The URL row's label is `Update URL` or `Download URL`, which names the
-  header, so the version row's label can stay short. One URL named by
-  BOTH headers is labeled `Update URL`, not spelled out as both:
-  `@updateURL` is the header that means "check here for a new version",
-  so it names what we did, and the combined form would be a long label
-  for a distinction nobody can act on.
-- **A probe only gets a row when it has something to say**, so any row
-  present is one to act on. These cases are dropped:
-  - Its version matches ours **and** the latest check succeeded — the
-    expected state of an up-to-date script.
-  - It is an update URL that found the same version as the download
-    URL, and both checks succeeded (`withoutRepeatedUpdateProbe`).
-    - The download URL's rows stay, since they can offer `DIFF` and
-      `Install…`.
-    - The usual case is a local copy of a Greasy Fork script: it names
-      both URLs and loads from neither.
-    - Both URLs are still checked, and both show when their versions
-      differ or either check failed.
-  - It is an update URL that found the same version as the new copy at
-    the script's own URL, shown in the `Version at URL` row with
-    `Update` (automatic updates are off).
-    - The usual case is a script installed from its download URL, which
-      isn't probed.
+- The URL row's label is `Download URL`, or `Update URL` when that is the
+  only one the script has. It names the header, so the version row's
+  label can stay short.
+- **The probe only gets rows when it has something to say**, so any row
+  present is one to act on. It gets none when its version matches ours
+  **and** the latest check succeeded, the expected state of an up-to-date
+  script.
 - Otherwise, each of these earns a row:
   - **The versions differ** (`newer` / `older`).
   - **Ours is a local edit of theirs** (`edited`): our `@version` is
@@ -508,12 +537,12 @@ URL` under it.
     worth seeing. The `Version` row above then reads `<none>`, so both
     halves of the comparison are on screen.
   - **The latest check failed**, whatever the version says — see below.
-- **Any probe carrying an `error` keeps its row**, because this row is
-  the failure's *only* surface: probes run downstream of the refresh and
-  can't set a status or a `refreshError` (see `runVersionProbes`), and
-  nothing logs them. Two shapes of that:
+- **Any probe carrying an `error` keeps its row**, because this row
+  and a Log entry are all that show the failure: probes run downstream of
+  the refresh and can't set a status or a `refreshError` (see
+  `runVersionProbes`). Two shapes of that:
   - never resolved a version at all — a permanently broken
-    `@updateURL`, which would otherwise read as up to date;
+    download URL, which would otherwise read as up to date;
   - resolved one earlier and is failing now — the host went away after
     a good check, which is the more common way this breaks.
 - Value and tooltip split by which of the two is the news:
@@ -525,23 +554,23 @@ URL` under it.
   - no version at all → value is the error.
   - The tooltip reads `Last check failed: …` whenever there's an error
     the value isn't already showing.
+- An error shown as the value is red, like the Status row's errors,
+  except for a missing `@version`: that script was read.
 - The `(Newer)` case is highlighted; nothing else is — an upstream we
   can't rank is not "newer".
 - **The URL row's text and tooltip show the URL decoded.** Its copy
   button gives it with its `%` escapes, as the Location row's does.
 - **A `(Newer)` probe is tinted like the OUTDATED chip**, in a lighter
   magenta: the URL, and the version under it.
-- **Buttons after the value**, when the URL serves a whole script and
-  the versions differ:
+- **Buttons after the value**, when the versions differ:
   - `DIFF` opens the compare page with that URL as the preview side
     (`compare.html?preview=<url>&other=<id>&as=<update|download>`),
     labeled with the row's own label.
   - `Install…`, on a `(Newer)` row only, opens the install preview for
     the URL. It installs as another copy: the copy on screen keeps
     updating from its own location.
-  - A URL serves a whole script when it is an `@downloadURL`, or an
-    `@updateURL` whose path doesn't end in `.meta.js` (the usual
-    header-only form).
+  - Only a `.user.js` ever has a version here, so there is always a
+    script to open.
 
 Preview mode shows no probe rows. A not-yet-installed script hasn't
 been probed, and rendering a row would imply we had checked.

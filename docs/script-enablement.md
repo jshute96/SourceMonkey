@@ -148,8 +148,8 @@ still turns the other copies off, working ones included.
 ## The global switch
 
 One switch turns script injection off, from the toolbar popup's header, the
-collections page's, and a button on the install and update page
-(`src/extension/scripts-switch.ts`).
+collections page's, and a button on the welcome page (`src/welcome.html`).
+Its code is in `src/extension/scripts-switch.ts`.
 
 - **Stored** as `smScriptsOn` in `chrome.storage.local`: `false` when
   off, absent when on. Written by the worker (`setScriptsOn`).
@@ -201,8 +201,9 @@ it back on (`src/extension/install-pause.ts`).
   `chrome.management.getSelf()`, which needs no permission.
 - **Unpacked copies never pause** (`development`): reloading one sends
   `install` again. sm-dev and the tests use unpacked copies.
-- **No stored value prevents a pause.** So a policy install pauses again on
-  each update, even after the user turned scripts back on.
+- **No stored value prevents a pause.**
+- **`admin` and `sideload` copies are also [blocked](#blocked-copies)**, so
+  turning the switch back on doesn't run scripts there.
 - **Data in storage** means the `firstRunComplete` flag, a collection or a
   script. It's checked before the first-run code sets the flag.
 - **`preloaded` turns collections off** with the plain flag write
@@ -219,7 +220,7 @@ these are true:
 - The event is an install or an update.
 - Chrome reports the install type as `admin` or `sideload`.
 - The platform and language settings are a combination that looks like
-  a bot install (`shouldUninstall`).
+  a bot install (`isBotInstall` in `src/extension/install-block.ts`).
 
 How it works:
 
@@ -230,9 +231,69 @@ How it works:
   same extension, so the next update uninstalls it.
 - **It uses `chrome.management.uninstallSelf()`**, which needs no
   permission and shows no prompt.
-- **Chrome refuses for most policy installs.** Those copies stay installed,
-  with the switch off, and try again on the next update.
+- **Chrome doesn't let an extension that a policy installed uninstall
+  itself.** Such a copy stays installed, [blocked](#blocked-copies) from
+  running scripts, and tries again on the next update.
 - No page opens when Chrome accepts.
+
+## Blocked copies
+
+Installing SourceMonkey by a policy or by another program isn't supported.
+Such a copy never runs scripts (`isInjectionBlocked` in
+`src/extension/install-block.ts`).
+
+- **Which copies**: Chrome reports the install type as `admin` or
+  `sideload`, on any platform.
+- **Unpacked copies aren't blocked**: Chrome reports `development` for
+  them, including the ones sm-dev and the tests load.
+- **No stored value lifts it.** The check asks only Chrome, once for each
+  worker or page.
+  - If Chrome doesn't answer, the copy isn't blocked, and the next check
+    asks again.
+
+### What is blocked
+
+Each way to start a script checks the block:
+
+| Way to start a script | What happens in a blocked copy |
+|---|---|
+| Page loads, from scripts registered with Chrome | The sync treats every collection as off, so it registers no scripts and unregisters any it finds. `applyPlan`, which makes all registrations, checks the block again. |
+| A registered script asking the worker whether to run (`handleCheckPending`) | The worker tells it not to run. This includes reloads with only one script. |
+| **Run now** on a manual script | The run is refused with an error (`tryManualRun`). |
+| Injecting code into an open page (`executeManualRun`) | Throws an error. Manual runs and the fallback for sandboxed pages use this. |
+
+A new way to start a script needs to use one of these, or call
+`isInjectionBlocked` itself.
+
+**A normal copy can become blocked**, when a policy or another program adds
+the same extension later:
+
+- Its scripts stay registered until the worker next starts and syncs.
+- Until then, a `document-start` script that doesn't ask the worker first
+  can still run.
+- Scripts already running in open pages keep running until those pages
+  reload.
+
+### What the pages show
+
+A red "Script injection is blocked." banner says why, and how to get a copy
+that runs scripts. No other notice about running scripts matters until
+that's fixed, so this banner replaces them:
+
+- **The popup** shows it in place of everything below the header.
+- **The collections page** hides the suggested scripts, and its banners about
+  Chrome settings to turn on and collections that couldn't be saved. The
+  collections stay listed.
+- **The welcome page** shows it in place of the script injection status and
+  its **Turn on** button, and hides the banner about allowing user scripts
+  in Chrome's settings.
+- **The script install page and the pages for installed scripts** show it at
+  the top. Everything else on them stays, and scripts can still be installed.
+- **The toolbar tooltip** has `Script injection is blocked.` as its only
+  status line.
+
+The [global switch](#the-global-switch) in the header of the popup and the
+collections page is disabled.
 
 ## Active times
 

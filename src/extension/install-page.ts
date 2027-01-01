@@ -1,4 +1,5 @@
-// Opens the page about a new install or an update (src/welcome.html).
+// Opens the welcome page (src/welcome.html) after SourceMonkey itself is
+// installed or updated.
 // Runs in the service worker. Design: docs/storage.md#first-run.
 
 import { assertWorkerContext } from '../run-context.js';
@@ -34,7 +35,7 @@ export async function showInstallPage(page: InstallPage): Promise<void> {
     await chrome.storage.local.set({ [INSTALL_PAGE_KEY]: page });
   } catch (err) {
     // Storage may be full. Then this is the only try.
-    console.info('[SourceMonkey] could not save that the install page is still to open:', describeError(err));
+    console.info('[SourceMonkey] could not save that the welcome page is still to open:', describeError(err));
     await openPage(page).catch(logNotOpened);
     return;
   }
@@ -42,7 +43,7 @@ export async function showInstallPage(page: InstallPage): Promise<void> {
 }
 
 function logNotOpened(err: unknown): void {
-  console.info('[SourceMonkey] could not open the install page yet:', describeError(err));
+  console.info('[SourceMonkey] could not open the welcome page yet:', describeError(err));
 }
 
 // In the tab left from an earlier install or update, if there is one, so

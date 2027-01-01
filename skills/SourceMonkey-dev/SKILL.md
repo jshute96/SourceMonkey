@@ -1,6 +1,6 @@
 ---
 name: SourceMonkey-dev
-description: Develop, debug and test userscripts with SourceMonkey's sm-dev tool and Playwright harness. Run a script in a real browser behind real GM_* APIs, drive and inspect the page, read the script's state, work from saved pages, go beyond sm-dev over raw CDP, and turn the result into specs. Use when writing, debugging or testing a userscript in a repo with the `sourcemonkey` dev dependency. Also use to test any script end to end, yours or someone else's, from a file, URL, directory, manifest or page of links: run it on its site and report whether it works, checking untrusted scripts for safety first.
+description: "Develop, debug and test userscripts with SourceMonkey's sm-dev tool and Playwright harness. Run a script in a real browser behind real GM_* APIs, drive and inspect the page, read the script's state, work from saved pages, go beyond sm-dev over raw CDP, and turn the result into specs. Use when writing, debugging or testing a userscript in a repo with the `sourcemonkey` dev dependency. Also use to test any script end to end, yours or someone else's, from a file, URL, directory, manifest or page of links: run it on its site and report whether it works, checking untrusted scripts for safety first."
 ---
 
 # Userscript development with SourceMonkey
@@ -58,7 +58,7 @@ Where to look:
 - The `SourceMonkey-userscripts` skill: what to build and how, from a
   request to a working script, with tips for things sites do that break
   scripts. 
-- The`install-in-SourceMonkey` skill: installs a script in the person's
+- The `install-in-SourceMonkey` skill: installs a script in the person's
   own browser.
 - The `SourceMonkey-friction` skill, when installed: log where these
   tools got in the way once the task is done.
@@ -155,6 +155,12 @@ A line picks one browser mode:
 - `--existing-browser`: connect to the browser already on port 9233
   (or `--browser PORT`), such as the person's own. Their tabs are left
   alone, and only the run's own tabs are touched.
+
+Port 9233 is the default in all repos. When a repo keeps a browser of
+its own with its own persistent profile, such as one signed in for its
+specs, choose a unique port for that profile, to avoid connecting to the
+wrong browser accidentally. Record the port in the repo's instructions,
+and pass it with `--browser PORT`.
 
 The run needs SourceMonkey in the browser, with "Allow User Scripts" on.
 
@@ -313,6 +319,9 @@ $R status
 
 - `match` names the rule that matched or excluded each URL. It is
   cheap: run it after any header edit.
+  - It exits with 0 whether or not the URLs match, and with 1 for an
+    invalid script. To act on the answer in a script, read `matches`
+    from its `--json` output.
 - `status` shows, for each tab, whether each script is running there
   (`T1: Running`). `Expected, Not running` means it should have started
   and didn't.
@@ -701,11 +710,13 @@ $R wait selector --frame F2 '.ready'   # Wait for an element inside F2
 
 ### Multi-step sequences
 
-Commands on one line run in order and stop at the first failure (a
-`click` with no element, an `eval` that threw, a `wait` that gives up),
-like `&&`. A `match` or `validate` miss doesn't stop them, nor does an
-`eval` or `cdp` call cut off by a navigation it set off. To check for
-an element that may not be there, use `probe`, which doesn't fail.
+Commands given to one `sm-dev` call, split by `--` or one per line with
+`--stdin`, run in order and stop at the first failure (a `click` with
+no element, an `eval` that threw, a `wait` that gives up), like `&&`.
+Within that call, a `validate` that finds an invalid script doesn't
+stop them, nor does an `eval` or `cdp` call cut off by a navigation it
+set off. To check for an element that may not be there, use `probe`,
+which doesn't fail.
 
 Keep sm-dev's stderr: that's where a mistyped command says what was
 wrong. To keep output short, filter stdout (`| tail`, `| grep`) or send
@@ -900,8 +911,8 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
 - Specs need the repo's `sourcemonkey` dev dependency. A global
   `sm-dev` doesn't provide the fixture.
 - [references/specs.md](references/specs.md) has the rest: mapping
-  sm-dev commands to the fixture, network requests, and pages with no
-  site behind them.
+  sm-dev commands to the fixture, network requests, pages with no
+  site behind them, and specs that need a login.
 
 ## Testing under other managers
 
@@ -935,7 +946,9 @@ When asked to test a script rather than develop it ("test this script",
 - It tests under SourceMonkey unless asked for Tampermonkey, Violentmonkey or
   multiple of them.
 
-Get the scripts and their docs with:
+Get the scripts and their docs with the command below.
+`${CLAUDE_SKILL_DIR}` in it is the directory holding this SKILL.md. If your
+agent doesn't set it, use that directory's path.
 
 ```sh
 node "${CLAUDE_SKILL_DIR}/scripts/gather-scripts.mjs" --out <temp dir> <source>...
