@@ -15,6 +15,7 @@ import { managerFixCommand, managerUnusable } from './manager-advice.js';
 import { fetchManager, fetchedDir, fetchedVersion } from './manager-fetch.js';
 import { MANAGERS, managerFlag, type ManagerName } from './managers.js';
 import { cmd, id as idRole, message, quoted, SM_DEV_PREFIX, ui, url } from './output-style.js';
+import { realpath } from './project-copy.js';
 import { rebuildAdvice } from './rebuild-advice.js';
 
 // A line of sm-dev's own, as a note, without its `[sm-dev] ` prefix.
@@ -108,7 +109,11 @@ async function install(o: ManagerActionOptions, managers: InstalledManager[], co
     version = fetchedVersion(o.manager) ?? (await fetchManager(o.manager, (line) => o.note(withoutPrefix(line)))).version;
     dir = fetchedDir(o.manager);
   }
-  const ours = copies.find((m) => m.path !== undefined && path.resolve(m.path) === path.resolve(dir));
+  // Chrome reports an unpacked extension's path with symlinks resolved,
+  // such as macOS's /var/folders as /private/var/folders. Both sides are
+  // resolved before comparing.
+  const real = (p: string): string => realpath(p) ?? path.resolve(p);
+  const ours = copies.find((m) => m.path !== undefined && real(m.path) === real(dir));
   const copy = ours ?? copies[0];
   if (copy) {
     if (ours && version !== null && ours.version !== version) {
