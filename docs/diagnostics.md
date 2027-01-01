@@ -38,6 +38,7 @@ it, shared with the header diagnostics.
 | "No `@name`" / "No `@match` or `@include`" | the `// ==UserScript==` marker |
 | unknown `@grant` (a warning) | the first offending `@grant` line |
 | a `@match` Chrome's grammar refuses (a warning) | the `@match` line that declared it |
+| an `@include` or `@exclude` regex with flags (a warning) | the header line that declared it |
 | `@match <pattern> uses "*" inside its host, so this script would never run…` | the first offending `@match` line, when no pattern is usable |
 | `@require` that won't load (the script is invalid) | the header line that declared it |
 | `@resource` that won't load (a warning, or an error over the size limit; the script still runs) | the header line that declared it |
@@ -49,7 +50,7 @@ so a rewording can't quietly stop matching what compares against them:
 |----------|--------|
 | `UNTERMINATED_METADATA_BLOCK`, `NO_METADATA_BLOCK`, `USERSTYLE_NOT_SUPPORTED` | `userscript-header.ts` |
 | `NO_NAME`, `NO_MATCH_OR_INCLUDE`, `SYNTAX_ERROR_PREFIX` | `script-build.ts` |
-| `ignoredMatchMessage`, `unusableMatchMessage` | `url-match.ts` |
+| `ignoredMatchMessage`, `unusableMatchMessage`, `regexFlagsMessage` | `url-match.ts` |
 
 The same rule covers anything that *recognizes* a message rather than
 prints it. The corpus validator (`validate-corpus.mjs`) groups its

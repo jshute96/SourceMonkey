@@ -41,6 +41,7 @@ import { resolveWorld } from './script-world.js';
 import {
   ignoredMatchMessage,
   matchPatternProblem,
+  regexFlagsMessage,
   unusableMatchMessage,
 } from './url-match.js';
 import type { VersionProbe } from './version-probe.js';
@@ -441,6 +442,18 @@ export function extractStartupLogs(
     const line = headerTagLine(header, 'match', pattern);
     if (line !== undefined) log.location = { file: relativePath, line };
     logs.push(log);
+  }
+  // A regex with flags matches nothing, so an `@include` never runs the
+  // script and an `@exclude` never stops it.
+  for (const tag of ['include', 'exclude'] as const) {
+    for (const pattern of getValues(header, tag)) {
+      const message = regexFlagsMessage(tag, pattern);
+      if (message === null) continue;
+      const log: StartupLog = { level: 'warn', message };
+      const line = headerTagLine(header, tag, pattern);
+      if (line !== undefined) log.location = { file: relativePath, line };
+      logs.push(log);
+    }
   }
   return logs;
 }
