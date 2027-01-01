@@ -84,16 +84,17 @@ test.describe('userscript viewer details panel', () => {
 
     const row = page.locator('#header-summary dt', { hasText: 'Network access' })
       .locator('+ dd');
+    const buttons = 'AskAllowDeny';
     await expect(row.locator('li')).toHaveText([
-      'api.example.org', '*.cdn.example.net', 'self', 'All sites:Ignored', 'foo*.com',
+      `api.example.org${buttons}`, `*.cdn.example.net${buttons}`, `self${buttons}`, `foo*.com${buttons}`,
+      `All other sites${buttons}`,
     ]);
-    await expect(row.locator('li b')).toHaveText('All sites');
-    await expect(row.locator('.connect-answer')).toHaveAttribute('title',
-      'SourceMonkey ignores `@connect *` and asks before each new site instead. You can allow all sites from that prompt.');
-    // No prompt answers yet, so only the declared list has a heading.
+    // The declared sites are allowed; `*` allows nothing.
+    await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Allow', 'Allow', 'Allow', 'Ask']);
+    // Nothing undeclared, so only the declared list has a heading.
     await expect(row.locator('.list-heading')).toHaveText(['Declared in @connect:']);
     // Each host links to its site, like a Match pattern, with an icon
-    // beside it. `*` reads "All sites: Ignored", with no icon. The rest name no
+    // beside it. `*` reads "All other sites", with no icon. The rest name no
     // single site, so they stay plain text, and the globe's tooltip says
     // what `self` covers.
     await expect(row.locator('.pattern-icon')).toHaveCount(4);

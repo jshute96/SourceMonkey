@@ -78,6 +78,9 @@ import { formatBytes, pendingGoneMessage, pendingUpdateHint, scriptOutdatedProbe
 import { dlog } from '../debug-log.js';
 import { startPhaseTimer, resetPhaseTotals, reportPhaseTotals } from '../phase-timing.js';
 import { githubTokenLogSuffix } from '../github-auth.js';
+import { getConnectGrants } from './connect-grants.js';
+import { declaredSites, declaredState } from './connect-permissions.js';
+import type { ParsedHeader } from '../userscript-header.js';
 import { getScriptLogLabel } from './script-log-id.js';
 import { appendScriptLog, logScriptEvent, type AppendLogInput } from './script-log.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
@@ -617,7 +620,10 @@ async function runAllCollectionsCheck(
       const prior = priorByCollectionId.get(id);
       if (prior) pairs.push([[...prior.scripts.values()], refreshed]);
     }
-    onChanges?.(await recordHistory(() => refreshEntries(pairs, trigger, triggerDetail)));
+    // On its own line: inside `onChanges?.(...)`, it would be skipped when
+    // there is no `onChanges`.
+    const recorded = await recordHistory(() => refreshEntries(pairs, trigger, triggerDetail));
+    onChanges?.(recorded);
   }
   const allScripts = [...result.values()].flatMap((r) => r.scripts);
   timer.mark('summarize');
@@ -1062,6 +1068,7 @@ export function emitScriptOutcomeLog(
       source,
       message: dependenciesOnly ? 'Loaded new content for its @require or @resource files' : `Loaded new content${size}`,
     });
+    if (prior && !dependenciesOnly) void logNewConnectSites(scriptId, prior.header, next.header, source);
     // The new content's `@version` caught up with a probe that had been
     // ahead of us. The probes ride along unchanged on the refreshed row
     // (see `preserveConcurrentEdits` in script-store.ts), so the comparison is
@@ -1097,6 +1104,29 @@ export function emitScriptOutcomeLog(
     for (const entry of next.startupLogs ?? []) {
       logScriptEvent(scriptId, startupLogEntry(entry));
     }
+  }
+}
+
+// An update that added `@connect` sites the user hasn't allowed: they
+// start as Ask (`grantsAfterUpdate`), which the Log explains.
+async function logNewConnectSites(
+  scriptId: string, prev: ParsedHeader | null, next: ParsedHeader | null, source: string,
+): Promise<void> {
+  if (!prev) return;
+  const before = new Set(declaredSites(prev).map((s) => s.key));
+  const added = declaredSites(next).filter((s) => !before.has(s.key));
+  if (added.length === 0) return;
+  try {
+    const grants = await getConnectGrants(scriptId);
+    const asked = added.filter((s) => declaredState(grants, next, s.key) === 'ask').map((s) => s.value);
+    if (asked.length === 0) return;
+    logScriptEvent(scriptId, {
+      level: 'info', source,
+      message: `The new version adds @connect sites that need your permission: ${asked.join(', ')}. `
+        + "Manage connect permissions on the script's page.",
+    });
+  } catch (err) {
+    console.info(`[SourceMonkey] could not check the script's new @connect sites: ${describe(err)}`);
   }
 }
 

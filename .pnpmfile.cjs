@@ -25,7 +25,7 @@
 // this hook sees only package.json. scripts/pack-npm.sh puts it in the
 // packed file.
 const NPM_DESCRIPTION = 'Developer tools for building and testing userscripts, using a real browser and the SourceMonkey extension: '
-  + 'the sm-dev command-line tool, Playwright test fixture, and skills for agentic development';
+  + 'the sm-dev command-line tool and a Playwright test fixture';
 
 module.exports = {
   hooks: {

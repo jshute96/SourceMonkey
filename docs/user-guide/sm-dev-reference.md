@@ -1433,9 +1433,9 @@ on files only, with no run or browser.
 - `reload` and the other loads don't wait on a script the manager has
   disabled, since it never starts.
 - Per tab:
-  - `menu T2` lists T2's commands, and `menu T2.M1` fires one there
-    without switching tabs. `menu all` shows all tabs in turn, each
-    under a `Tab T<n>: <url>` heading.
+  - `menu T2` lists T2's commands. `menu T2.M1` or `menu M1 --tab T2`
+    fires one there without switching tabs. `menu all` shows all tabs in
+    turn, each under a `Tab T<n>: <url>` heading.
   - `values T2` shows the scripts running on T2. `values all` is all
     scripts' values, as `values` alone is.
   - `scripts T2.3` picks script 3 and tab T2 together.

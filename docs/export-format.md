@@ -440,6 +440,7 @@ Per collection, in the collections page's order:
 | `enabled` | The collection's on/off |
 | `local_files` | Whether local files stand in for its `@require` / `@resource` URLs |
 | `auto_refresh` | Whether the daily background refresh includes it. Absent means `true` |
+| `trust_connect` | Whether new `@connect` sites start as allowed ([connect-permissions.md](connect-permissions.md#trusted-collections)). Absent when it was never set, which means the default for its kind |
 
 Per script, in each collection's order:
 
@@ -451,6 +452,21 @@ Per script, in each collection's order:
 | `location` | Where it loads from: a URL, or an absolute file path. `null` for an imported script with no location |
 | `relative_path` | In a directory, manifest or GitHub collection: its path there, as the collection's scan names it (so an import restoring the collection keeps the row its next refresh matches). Absent in a scripts collection |
 | `enabled` | Its own flag, whatever its collection's |
+| `connect` | Its [`@connect` permissions](connect-permissions.md#permissions). Absent when it declares no sites and has none set |
+
+`connect` has the state of each site, `allow`, `ask` or `deny`:
+
+```json
+{
+  "declared": { "api.example.com": "allow", "ads.example.com": "deny" },
+  "hosts": { "cdn.example.net": "allow" },
+  "other_sites": "deny"
+}
+```
+
+- `declared`: each site in `@connect`, and denied ones it used to
+  declare. `hosts`: other sites the user allowed or denied.
+- `other_sites`: all other sites. Absent means `ask`.
 
 ### `.options.json`
 

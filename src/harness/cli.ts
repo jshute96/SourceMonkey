@@ -1700,16 +1700,15 @@ function ownVersion(): string {
 // the command line doesn't show it again.
 let updateShown = false;
 
-// `--version`: the package's version and directory, where `skills/` and
-// the built extension (`dist/`) are. A newer version goes to stderr, so
-// a pipe reading the version gets only that.
+// `--version`: the package's version and directory, where the built
+// extension (`dist/`) is. A newer version goes to stderr, so a pipe
+// reading the version gets only that.
 function printVersion(): void {
   const version = ownVersion();
-  const skills = path.join(PACKAGE_DIR, 'skills');
   const update = availableUpdate(version);
   updateShown = update !== null;
   if (lineJson) {
-    print(jsonResult('version', { version, dir: PACKAGE_DIR, skills_dir: skills, ...(update ? { update: updateJson(update) } : {}) } satisfies VersionData));
+    print(jsonResult('version', { version, dir: PACKAGE_DIR, ...(update ? { update: updateJson(update) } : {}) } satisfies VersionData));
     return;
   }
   print(S.ui`sm-dev ${version} from ${S.url(PACKAGE_DIR)}`);

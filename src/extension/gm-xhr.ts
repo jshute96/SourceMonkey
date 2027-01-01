@@ -202,9 +202,12 @@ export async function runXhr(
     return { kind: 'abort' };
   }
   // Timeout: setTimeout that aborts the controller. We track the
-  // timer so we can clear it on completion.
+  // timer so we can clear it on completion, and the time left on it so
+  // it can stop while the user answers a connection prompt.
   let timeoutFired = false;
   let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  let timeoutLeft = request.timeout && request.timeout > 0 ? request.timeout : null;
+  let timeoutStartedAt = 0;
   let headerStallFired = false;
   let headerStallTimer: ReturnType<typeof setTimeout> | null = null;
   // Every path out of an aborted controller decides the terminal event
@@ -221,12 +224,21 @@ export async function runXhr(
     }
     return { kind: 'abort' };
   };
-  if (request.timeout && request.timeout > 0) {
+  const startTimeout = (): void => {
+    if (timeoutLeft == null) return;
+    timeoutStartedAt = Date.now();
     timeoutTimer = setTimeout(() => {
       timeoutFired = true;
       controller.abort();
-    }, request.timeout);
-  }
+    }, timeoutLeft);
+  };
+  const pauseTimeout = (): void => {
+    if (timeoutTimer == null || timeoutLeft == null) return;
+    clearTimeout(timeoutTimer);
+    timeoutTimer = null;
+    timeoutLeft = Math.max(0, timeoutLeft - (Date.now() - timeoutStartedAt));
+  };
+  startTimeout();
   const clearHeaderStall = (): void => {
     if (headerStallTimer != null) {
       clearTimeout(headerStallTimer);
@@ -343,8 +355,16 @@ export async function runXhr(
     // prevented here.) We only check on actual redirects — an
     // un-redirected response is on the host the initial check already
     // approved.
-    const refusal = res.redirected && checkFinalUrl ? await checkFinalUrl(res.url, controller.signal) : null;
-    // Aborted (or timed out) while the check asked the user.
+    //
+    // The check may ask the user, whose time to answer doesn't count
+    // against the script's `timeout`, as for the prompt before a request.
+    let refusal: string | null = null;
+    if (res.redirected && checkFinalUrl && !controller.signal.aborted) {
+      pauseTimeout();
+      refusal = await checkFinalUrl(res.url, controller.signal);
+      startTimeout();
+    }
+    // Aborted while the check asked the user, or timed out before it.
     if (controller.signal.aborted) return terminalAbortEvent();
     if (refusal !== null) return { kind: 'error', message: refusal };
     // A push that fails means the page is gone; said in our words.

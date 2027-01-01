@@ -63,7 +63,8 @@ test('adds the button', async ({ page, loadUserscript, gm, reports }) => {
 - In a hidden browser, WebGL may be missing, so a page with a map or 3D
   view can time out with nothing wrong in the script. Check with
   `!!document.createElement('canvas').getContext('webgl2')`, and use a
-  visible browser (`--headed`) for those pages.
+  visible browser (`--headed`) for those pages. See
+  [test-browser-differences.md](test-browser-differences.md#webgl-3d-views-maps-and-games).
 - Fixture reference:
   [writing-tests.md](https://github.com/jshute96/SourceMonkey/blob/main/docs/user-guide/writing-tests.md)
   has the rest: `serveHtml` options, `saveHtml`.

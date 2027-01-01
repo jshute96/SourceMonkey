@@ -538,6 +538,18 @@ export function ignoredMatchMessage(problem: MatchPatternProblem): string {
   return `Ignoring @match ${problem.pattern}, which ${problem.what}${fix}`;
 }
 
+// The warning for an `@include` or `@exclude` written as a regex with
+// flags (`/example\.com/i`), or null for any other pattern. A regex has
+// to end at its `/`, so one with flags is read as a glob, and a glob
+// starting with `/` matches no URL.
+export function regexFlagsMessage(tag: 'include' | 'exclude', pattern: string): string | null {
+  const flags = /^\/.+\/([dgimsuvy]+)$/.exec(pattern)?.[1];
+  if (!flags) return null;
+  const named = `the regex flag${flags.length === 1 ? '' : 's'} "${flags}"`;
+  const why = flags.includes('i') ? ', since matching already ignores case' : '';
+  return `Ignoring @${tag} ${pattern}, which has ${named}; end the pattern at its last "/"${why}`;
+}
+
 // The pieces `unusableMatchMessage` is built from, kept separate so the
 // recognizer below can be derived from the same strings rather than
 // from a copy of the wording.

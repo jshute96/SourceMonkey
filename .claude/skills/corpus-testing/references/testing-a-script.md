@@ -87,7 +87,7 @@ short and kebab-case, with a one-sentence description, and report it. The import
 defines it.
 
 ```json
-{ "results": [ ... ], "newTags": { "needs-webgl": "Draws with WebGL, which the test browser lacks" } }
+{ "results": [ ... ], "newTags": { "firefox-only-api": "Uses a browser API that only Firefox has" } }
 ```
 
 ## Finishing

@@ -8,13 +8,14 @@
 //
 // URL parameters pick the starting filters: `?collection=<id>` and
 // `?script=<id>`. `?copies=0` leaves out the script's other copies.
+// `?update=<from>-<to>` shows only the changes one update made.
 
 import { fitLabels } from './fit-labels.js';
 import { keepScrollbarSpace, trackPageTop } from './page-top.js';
 import {
-  isHistoryKey, isUnseenNews, readHistory, scriptChangeMatcher,
+  formatUpdateWindow, inUpdate, isHistoryKey, isUnseenNews, parseUpdateWindow, readHistory, scriptChangeMatcher,
   type CollectionRef, type HistoryAction, type HistoryEntry, type HistoryOperation, type HistoryTrigger,
-  type ScriptChange, type ScriptChangeKind,
+  type ScriptChange, type ScriptChangeKind, type UpdateWindow,
 } from './change-history.js';
 import { getAllScriptMetas, getCollections, describeError, probeCollectionLocation, type StoredCollection } from './script-store.js';
 import type { ScriptMeta } from '../script-build.js';
@@ -146,6 +147,8 @@ interface FilterState {
   scriptId: string;
   // Whether a chosen script's other copies are listed with it.
   copies: boolean;
+  // Show only the changes one update made. Set only by a link.
+  update: UpdateWindow | null;
   menus: Record<MenuKey, Set<string>>;
 }
 
@@ -161,6 +164,7 @@ const filters: FilterState = {
   collectionId: params.get('collection') ?? '',
   scriptId: params.get('script') ?? '',
   copies: params.get('copies') !== '0',
+  update: parseUpdateWindow(params.get('update')),
   menus: allChecked(),
 };
 
@@ -189,6 +193,7 @@ const collectionSelect = document.getElementById('filter-collection') as HTMLSel
 const scriptSelect = document.getElementById('filter-script') as HTMLSelectElement;
 const copiesBox = document.getElementById('show-copies') as HTMLInputElement;
 const menuLine = document.getElementById('menu-line')!;
+const updateBtn = document.getElementById('filter-update') as HTMLButtonElement;
 const clearBtn = document.getElementById('clear-filters') as HTMLButtonElement;
 const entriesEl = document.getElementById('entries')!;
 const menuButtons = new Map<MenuKey, HTMLButtonElement>();
@@ -276,7 +281,7 @@ function buildMenuButtons(): void {
     const def = MENUS[key];
     fitLabels(btn, [def.label, ...[...def.items.keys()].map((n) => countLabel(def, n))]);
     menuButtons.set(key, btn);
-    menuLine.insertBefore(btn, menuLine.querySelector('.spacer'));
+    menuLine.insertBefore(btn, updateBtn);
   }
 }
 
@@ -359,7 +364,7 @@ function menuNarrowed(key: MenuKey): boolean {
 
 function anyNarrowed(): boolean {
   return filters.search !== '' || filters.collectionId !== '' || filters.scriptId !== ''
-    || (Object.keys(MENUS) as MenuKey[]).some(menuNarrowed);
+    || filters.update !== null || (Object.keys(MENUS) as MenuKey[]).some(menuNarrowed);
 }
 
 function countLabel(def: (typeof MENUS)[MenuKey], count: number): string {
@@ -383,6 +388,8 @@ function paintFilterControls(): void {
   scriptSelect.classList.toggle('filter-active', filters.scriptId !== '');
   copiesBox.checked = filters.copies;
   copiesBox.disabled = filters.scriptId === '';
+  updateBtn.hidden = filters.update === null;
+  if (filters.update) updateBtn.textContent = `Update at ${formatTime(filters.update.to).slice(11)} \u00d7`;
   clearBtn.disabled = !anyNarrowed();
 }
 
@@ -404,7 +411,8 @@ function renderFiltered(): void {
 function writeUrl(): void {
   const url = new URL(location.href);
   for (const [name, value] of [['collection', filters.collectionId], ['script', filters.scriptId],
-    ['copies', filters.scriptId && !filters.copies ? '0' : '']]) {
+    ['copies', filters.scriptId && !filters.copies ? '0' : ''],
+    ['update', filters.update ? formatUpdateWindow(filters.update) : '']]) {
     if (value) url.searchParams.set(name, value);
     else url.searchParams.delete(name);
   }
@@ -433,6 +441,10 @@ copiesBox.addEventListener('change', () => {
   filters.copies = copiesBox.checked;
   filtersChanged();
 });
+updateBtn.addEventListener('click', () => {
+  filters.update = null;
+  filtersChanged();
+});
 clearBtn.addEventListener('click', () => {
   clearTimeout(searchTimer);
   filters.search = '';
@@ -440,6 +452,7 @@ clearBtn.addEventListener('click', () => {
   filters.collectionId = '';
   filters.scriptId = '';
   filters.copies = true;
+  filters.update = null;
   filters.menus = allChecked();
   closeMenu();
   fillSelects();
@@ -478,6 +491,7 @@ function locationIncludes(location: string, needle: string): boolean {
 }
 
 function scriptPasses(s: ScriptChange, collectionMatchesSearch: boolean, isSelected: ((s: ScriptChange) => boolean) | null): boolean {
+  if (filters.update && !inUpdate(s, filters.update)) return false;
   if (!filters.menus.change.has(changeGroup(s.change))) return false;
   if (!filters.menus.location.has(locationKind(s.location))) return false;
   if (isSelected && !isSelected(s)) return false;
@@ -491,7 +505,7 @@ function scriptPasses(s: ScriptChange, collectionMatchesSearch: boolean, isSelec
 // Script-level filters that are narrowed: an entry with no script
 // passing them is hidden.
 function scriptFiltersNarrowed(): boolean {
-  return menuNarrowed('change') || menuNarrowed('location') || filters.scriptId !== '';
+  return menuNarrowed('change') || menuNarrowed('location') || filters.scriptId !== '' || filters.update !== null;
 }
 
 // ---------- Rendering ----------

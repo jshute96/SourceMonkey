@@ -174,6 +174,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/history.ts` | Change history page controller: filters, checkbox menus, the entry and script rows, collapsing, Install and Re-add collection |
 | `src/extension/history-recorder.ts` | Wraps an add, remove, install, move or import so it is recorded in the change history, from reads before and after it |
 | `src/extension/auto-refresh-result.ts` | The last daily refresh's result, overall and per collection, and its wording |
+| `src/extension/update-result.ts` | What an Update button did: how each script changed, the counts, and their wording |
 | `src/extension/auto-refresh-options.ts` | The Options page's automatic refresh status, and its table of collections |
 | `src/extension/collection-settings.ts` | A collection's on/off settings, with their defaults and backup names, and the global automatic refresh setting |
 | `src/extension/change-history.ts` | The change history's entries: the before/after diff, merging nearby changes, chunked storage with its cap, the bell's unseen count |
@@ -238,6 +239,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/file-access.ts` | "Allow access to file URLs" probe plus the shared "File access is disabled." banner, and the "Open extension settings" line the banners share |
 | `src/extension/github-provider.ts` | GitHub-only provider integration: URL parsing, default-branch resolution, blob→raw rewrite, Contents-API recursive dir scanner, per-script raw/display URL builders |
 | `src/extension/structural-keys.ts` | Storage key layout of the collection index, collection and script rows, `touchesStructuralRows`, the listed collections among stored rows, the pending-removals and active-times keys |
+| `src/extension/store-lock.ts` | The one lock that the store's read-and-write sections take turns on |
 | `src/extension/script-store.ts` | Persistent userscript store (chrome.storage.local) plus load/refresh pipeline, addCollection / createCollection / installScript / moveScript / setCollectionOptions / probeCollectionLocation, refreshAllCollections, the enable write that stamps active times, membership reconcile, first-run flag, removals that finish after an interruption |
 | `src/extension/auto-refresh.ts` | The daily background refresh: its alarm, catching up on a missed run, and which collections it covers |
 | `src/extension/script-updater.ts` | Single entry point for refresh; rate-limits opportunistic background checks, and mirrors every load/refresh outcome into the per-script Log |
@@ -260,7 +262,8 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/worker-client.ts` | Page side of the worker's operations: each page write, sent to the worker over a port |
 | `src/extension/worker-ops.ts` | Worker side of those operations: the table of what pages may ask it to run, and the port listener |
 | `src/extension/concurrency.ts` | Bounded fan-out helper plus the nested per-collection / per-script, probe, and directory-scan limits |
-| `src/extension/connect-grants.ts` | The user's answers about a script's undeclared `@connect` hosts, allowed or denied, kept in local storage |
+| `src/extension/connect-grants.ts` | Reads and changes each script's stored connect permissions in local storage |
+| `src/extension/connect-permissions.ts` | Which of Allow, Ask or Deny applies to a host, and how updates, installs and backups change it |
 | `src/extension/connect-prompt.ts` | Connection prompt, worker side: opens the window, holds requests on its answer, saves it, reports to sm-dev |
 | `src/extension/connect-prompt-page.ts` | Connection prompt window controller: fills it from the query string and sends the answer to the worker |
 | `src/extension/refresh-error.ts` | Session-storage map of collections whose last refresh was read but could not be saved, plus its shared message |
@@ -465,6 +468,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/layout-metrics.spec.ts` | Guards the whole-pixel vertical metrics behind uniform checkbox rendering on collections, viewer, and Options |
 | `tests/e2e/header-first-paint.spec.ts` | The collections page's header controls are in its HTML in finished form, so its script doesn't shift them |
 | `tests/e2e/live-updates.spec.ts` | Live watchers: collections page + viewer follow `storage.local` writes from another origin without a reload (issue #10) |
+| `tests/e2e/update-results.spec.ts` | What the Update buttons show on the collections and script pages, and the history filter for one update |
 | `tests/e2e/refresh-highlights.spec.ts` | After a refresh: new vs updated rows, red over either when broken, and the inert ghost a dropped script leaves |
 | `tests/e2e/repaint-rows.spec.ts` | Collections page repaints only changed script rows; collection changes and renames repaint all |
 | `tests/e2e/user-scripts-banner.spec.ts` | "User scripts are not allowed." banners via the real toggle: collections page recheck and sync, popup bar, lost world settings |
@@ -540,6 +544,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/version-probe.spec.ts` | E2E for update probes: newer/older upstream, unreachable probe, own-URL skip, OUTDATED chip + viewer rows |
 | `tests/unit/collection-display.test.mjs` | Unit tests for collection-display helpers: type classification, manifest flag, short-name inference, effective display name |
 | `tests/unit/auto-refresh.test.mjs` | Unit tests for when the daily refresh runs: the window, missed and late runs, no network |
+| `tests/unit/update-result.test.mjs` | Unit tests for what an Update button says it did |
 | `tests/unit/auto-refresh-result.test.mjs` | Unit tests for the Options page's summary of the last daily refresh |
 | `tests/unit/collection-settings.test.mjs` | Unit tests for collection settings' defaults and backup names |
 | `tests/unit/change-history.test.mjs` | Unit tests for the change history: script diff, entries from snapshots, the bell's count, append, merging and retention |
@@ -584,6 +589,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/local-known-paths.spec.ts` | Page-load checks read the script and known stand-ins without listing; Update still finds new or nearer ones |
 | `tests/e2e/options-local-roots.spec.ts` | Options-page local-file-override roots box: hydration, saving, format complaints, missing-directory warnings |
 | `tests/e2e/options-history.spec.ts` | Options-page History section (the retention setting, deleting old or all history), and the GitHub token's Show button |
+| `tests/e2e/options-first-paint.spec.ts` | The Options page stays hidden until its stored settings are filled in, for a second at most |
 | `tests/e2e/options-storage-usage.spec.ts` | Options-page storage-usage table: per-kind rows, totals against Chrome's quota, repaint on change |
 | `tests/e2e/requires.spec.ts` | End-to-end `@require` coverage: file:// / HTTP relative path prefetch, `.js` suffix + traversal rejection, cross-script dedup, manual-vs-opportunistic refresh policy |
 | `tests/e2e/log-stack-mapping.spec.ts` | Log tab maps `err.stack` lines back to the `@require`/body they came from; clicks and the CSV export follow that mapping |
@@ -650,7 +656,9 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/gm-xhr-headers.spec.ts` | E2E tests for `GM_xmlhttpRequest` header surgery — overrides reach the wire, URL tag stays inside the browser, rule torn down after |
 | `tests/e2e/gm-xhr-binary.spec.ts` | E2E tests for `GM_xmlhttpRequest` binary path — arraybuffer/blob/document via base64 wire reconstruction |
 | `tests/e2e/gm-xhr-options.spec.ts` | E2E tests for `GM_xmlhttpRequest` request bodies, charsets, `context`, `GM.xmlHttpRequest`'s Promise, `redirect`, callback errors |
-| `tests/e2e/gm-connect.spec.ts` | E2E tests for `@connect` gating — the connection prompt, its answers and its reopening, own-origin and relative URLs, rules, redirects, local files, revoking |
+| `tests/e2e/gm-connect.spec.ts` | E2E tests for `@connect` gating — the connection prompt, its answers and its reopening, own-origin and relative URLs, rules, redirects, local files, the permission buttons, updates and installs |
+| `tests/unit/connect-grants.test.mjs` | Unit tests for changing stored connect permissions while an update is being written |
+| `tests/unit/connect-permissions.test.mjs` | Unit tests for connect permissions — which state applies, updates that add sites, install page choices |
 | `tests/unit/gm-connect.test.mjs` | Unit tests for `@connect` parsing/matching and `decideConnect` — wildcard, self, bare host, subdomain, own origin, `data:`, `file:` and unsupported URLs |
 | `tests/unit/gm-download.test.mjs` | Unit tests for the `GM_download` SW dispatcher (URL/name validation, terminal events, timeout, abort, progress polling) |
 | `tests/unit/gm-xhr-headers.test.mjs` | Unit tests for XHR header classification, DNR rule building, and per-request URL tagging |
@@ -793,6 +801,7 @@ Released as plugins in the SourceMonkey-skills repo by `scripts/release-skills.m
 | `skills/SourceMonkey-dev/references/specs.md` | Writing Playwright specs with the harness fixture: example, sm-dev-to-fixture mapping, network requests |
 | `skills/SourceMonkey-dev/references/other-managers.md` | Testing scripts under Violentmonkey with sm-dev: how to start, how the run's scripts are kept, what differs |
 | `skills/SourceMonkey-dev/references/testing-scripts.md` | Testing any script end to end: safety check, live run, judging, blame, logins, batches |
+| `skills/SourceMonkey-dev/references/test-browser-differences.md` | Why a script or site can fail in a run but work in a person's browser, by situation, and what to do |
 | `skills/SourceMonkey-dev/references/test-results-format.md` | The JSON results format that testing produces, for callers to read or import |
 | `skills/SourceMonkey-dev/scripts/gather-scripts.mjs` | Turns files, URLs, directories, manifests and pages of links into local script copies, docs and dependencies, as JSON |
 | `skills/SourceMonkey-userscripts/SKILL.md` | Writing userscripts: the workflow from request to installed script, triage, header defaults, coding guidelines, and an index of topic references |

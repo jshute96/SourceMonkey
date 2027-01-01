@@ -279,7 +279,7 @@ test.describe('toolbar popup', () => {
     // Enable Beta as well: the banner says the mix changed.
     await popup.locator('.row', { hasText: 'Beta' }).locator('input[type="checkbox"]').check();
     await expect(popup.locator('.row', { hasText: 'Beta' }).locator('.pill')).toHaveText('Reload to run');
-    await expect(popup.locator('.banner-row.reload')).toContainText('Reload required: Enabled scripts changed');
+    await expect(popup.locator('.banner-row.reload')).toContainText('Reload required: Scripts changed');
     expect(await order()).toEqual(before);
 
     // The banner's Reload settles both.
@@ -616,7 +616,10 @@ test.describe('toolbar popup', () => {
     const items = popup.getByRole('menuitem');
     await expect(items.first()).toHaveText('Reload page');
     await items.first().click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.alpha).catch(() => null)).toBe('ran');
+    // Reads that fail mid-reload are retried. If they keep failing, the
+    // poll shows the last error.
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.alpha)
+      .catch((err: Error) => `Reading the page failed: ${err.message}`)).toBe('ran');
     expect(popup.isClosed()).toBe(false);
     await popup.close();
     await page.close();

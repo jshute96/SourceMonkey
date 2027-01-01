@@ -254,6 +254,35 @@ test('extractStartupLogs warns once per unusable @match, each on its own line', 
   ]);
 });
 
+test('extractStartupLogs warns about an @include or @exclude regex with flags', () => {
+  const header = parseHeader(`// ==UserScript==
+// @name X
+// @include /example\\.com/i
+// @include /example\\.org/
+// @include https://example.com/a/i
+// @exclude /private/gi
+// @exclude /public/g
+// ==/UserScript==
+`);
+  assert.deepEqual(extractStartupLogs(header, 'x.user.js'), [
+    {
+      level: 'warn',
+      message: 'Ignoring @include /example\\.com/i, which has the regex flag "i"; end the pattern at its last "/", since matching already ignores case',
+      location: { file: 'x.user.js', line: 3 },
+    },
+    {
+      level: 'warn',
+      message: 'Ignoring @exclude /private/gi, which has the regex flags "gi"; end the pattern at its last "/", since matching already ignores case',
+      location: { file: 'x.user.js', line: 6 },
+    },
+    {
+      level: 'warn',
+      message: 'Ignoring @exclude /public/g, which has the regex flag "g"; end the pattern at its last "/"',
+      location: { file: 'x.user.js', line: 7 },
+    },
+  ]);
+});
+
 test('extractStartupLogs notes when GM_xmlhttpRequest is granted with no @connect', () => {
   // Both spellings are one API, so one row, on the first one's line.
   const header = parseHeader(`// ==UserScript==

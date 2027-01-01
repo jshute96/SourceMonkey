@@ -311,7 +311,7 @@ Added by the popup's view (details in
 
 - **Count** — the popup's rows that have a status, so it agrees with
   the lines below.
-  - Scripts enabled since the page loaded count (`PENDING`).
+  - Scripts installed or enabled since the page loaded count (`PENDING`).
   - Ones disabled or removed since that never started don't.
   - In a tab an sm-dev run controls, the scripts its claim kept out
     don't (`countsOnBadge`).

@@ -11,7 +11,8 @@ import { isSettling, runsHere, skippedOnDocument, type BadgeRow, type RowStatus,
 import type { VersionCopy } from './version-copies.js';
 
 // The badge's statuses, plus the ones only the popup shows:
-//   - PENDING: enabled since the page loaded; a reload would run it.
+//   - PENDING: installed or enabled since the page loaded; a reload would
+//     run it.
 //   - STILL_RUNNING: disabled since the page loaded (its own box or its
 //     collection's), or removed since, but still running in this
 //     document.
@@ -307,7 +308,7 @@ export const POPUP_STATUS_TOOLTIPS: Record<PopupStatus, string> = {
   UNEXPECTED: 'Started on this page, but its rules don\'t match this page',
   NOT_LOADED: 'Not run on this page load',
   UNTRACKED: 'This page loaded before SourceMonkey started, so its status is unknown. Reload to restart.',
-  PENDING: 'Enabled since this page loaded. Reload to run it.',
+  PENDING: 'Installed or enabled since this page loaded. Reload to run it.',
   STILL_RUNNING: 'Disabled since this page loaded. It keeps running until a reload.',
   WARNING: 'Running on this page, with warnings',
   INVALID: 'The script failed to load, so it can\'t run',
@@ -367,6 +368,7 @@ function notLoadedReason(state: TabMatchState, nameOf: (id: string) => string): 
 // What a reload would settle, by the statuses of the rows shown.
 export interface BannerCauses {
   updated?: boolean;
+  // Enabled or installed since the page loaded; nothing tells which.
   enabled?: boolean;
   disabled?: boolean;
   // A reload may well settle these too: a script that should be running
@@ -383,14 +385,15 @@ export interface BannerCauses {
   loadedWithoutUserscripts?: boolean;
 }
 
-// The reload banner's text, naming the most specific cause.
+// The reload banner's text, naming the most specific cause, or
+// `Scripts changed` for a mix of script changes.
 export function bannerText(c: BannerCauses): string | null {
   // First: it explains every other cause there may be.
   if (c.loadedBefore) return 'Reload required: Page loaded before SourceMonkey started';
   if (c.loadedWithoutUserscripts) return 'Reload required: Page loaded while user scripts were disabled';
-  if (c.enabled && (c.disabled || c.removed)) return 'Reload required: Enabled scripts changed';
-  if (c.enabled) return 'Reload required: Scripts enabled';
-  if (c.disabled && c.removed) return 'Reload required: Scripts disabled and removed';
+  // No one of these outranks another, so a mix gets a wording true of all.
+  if ([c.enabled, c.updated, c.disabled, c.removed].filter(Boolean).length > 1) return 'Reload required: Scripts changed';
+  if (c.enabled) return 'Reload required: New scripts to run';
   if (c.disabled) return 'Reload required: Scripts disabled';
   if (c.removed) return 'Reload required: Scripts removed';
   if (c.updated) return 'Reload required: Scripts updated';

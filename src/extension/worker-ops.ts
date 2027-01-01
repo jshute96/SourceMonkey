@@ -8,7 +8,7 @@
 // bodies).
 
 import {
-  addCollection, clearScriptValues, createCollection, describeError, importScripts, installScript, withoutBodies,
+  addCollection, clearScriptValues, createCollection, describeError, getScriptMeta, importScripts, installScript, withoutBodies,
   type AddCollectionResult, type ImportRequest, type InstallTarget, type NewCollectionSpec, type ScriptMeta, type StoredScript,
   moveCollection, moveScript, reconcileScriptMembership, removeCollection, removeScript, setCollectionOptions,
   setScriptsEnabled,
@@ -25,7 +25,10 @@ import {
   updateScript, type UpdateMode,
 } from './script-updater.js';
 import type { ProbePolicy } from '../version-probe.js';
-import { forgetDeniedHost, revokeConnectHost } from './connect-grants.js';
+import type { ParsedHeader } from '../userscript-header.js';
+import { applyConnectChoices, setConnectSite } from './connect-grants.js';
+import type { ConnectChoices, ConnectState } from './connect-permissions.js';
+import { settleConnectPrompts } from './connect-prompt.js';
 import { clearScriptLog } from './script-log.js';
 import { peekValues } from './value-store.js';
 import { DEBUG_LOGGING_KEY } from '../debug-log.js';
@@ -108,8 +111,21 @@ const WORKER_OPS = {
     return result;
   }),
   setCollectionOptions,
-  revokeConnectHost,
-  forgetDeniedHost,
+  // The script's page: one site's state, or with `site` null, that of
+  // all other sites.
+  async setConnectSite(scriptId: string, site: string | null, state: ConnectState): Promise<void> {
+    await setConnectSite(scriptId, async () => (await getScriptMeta(scriptId))?.header, site, state);
+    const script = await getScriptMeta(scriptId);
+    if (script) await settleConnectPrompts(script);
+  },
+  // The install page, once it has updated an installed version. One
+  // whose update failed still has its old sites, so it is left alone.
+  async applyConnectChoices(scriptId: string, choices: ConnectChoices, had?: string[]): Promise<void> {
+    const script = await getScriptMeta(scriptId);
+    if (!script || script.status !== 'ok' || script.refreshError) return;
+    await applyConnectChoices(scriptId, async () => (await getScriptMeta(scriptId))?.header, choices, had);
+    await settleConnectPrompts((await getScriptMeta(scriptId)) ?? script);
+  },
   clearScriptLog,
   clearScriptValues,
   // `null` removes the setting.
@@ -179,9 +195,9 @@ const WORKER_OPS = {
     return result;
   }),
   installScript: recorded('install-script', async (
-    rec, rawLocation: string, target: InstallTarget,
+    rec, rawLocation: string, target: InstallTarget, connect?: { header: ParsedHeader | null; choices: ConnectChoices },
   ): Promise<AddCollectionResult> => {
-    const result = await installScript(rawLocation, target);
+    const result = await installScript(rawLocation, target, connect);
     touchAdded(rec, result);
     inBackground(() => checkNewScripts(addedScriptIds(result)));
     return result;
@@ -214,8 +230,8 @@ const WORKER_OPS = {
 
   // ---------- Local copy and site icons ----------
   // After the page has written the files: it alone can download.
-  registerLocalCopy: recorded('local-copy', async (rec, downloadsDir: string, fileName: string) => {
-    const registered = await registerLocalCopy(downloadsDir, fileName, (id) => rec.collections.add(id));
+  registerLocalCopy: recorded('local-copy', async (rec, downloadsDir: string, fileName: string, copyOf: string) => {
+    const registered = await registerLocalCopy(downloadsDir, fileName, copyOf, (id) => rec.collections.add(id));
     inBackground(() => checkNewScripts([registered.script.id]));
     return registered;
   }),

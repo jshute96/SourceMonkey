@@ -1,6 +1,6 @@
 # Change history
 
-> **Status:** built, except for the parts listed in [Not built yet](#not-built-yet).
+> **Status:** built.
 
 A persistent record of what changed in the collections: collections
 added and removed, and scripts added, updated, moved and removed.
@@ -68,6 +68,7 @@ interface ScriptChange {
   triggerDetail?: string;      // the URL parameter, for `url`
   time: number;            // of the latest, when `count` is set
   count?: number;          // how many updates the row stands for, if more than one
+  since?: number;          // epoch ms of the first of them, when `count` is set
   scriptId: string;
   name: string;
   namespace?: string;
@@ -341,8 +342,10 @@ the latest change:
       the same `@namespace` + `@name`.
   - The Collection dropdown shows the script's collection but doesn't
     limit the list.
-- **After Update All** with changes, a dismissible banner shows how
-  many scripts changed, with a link to the history (not built yet).
+- **After an update on the collections page**, the counts in its result
+  link to the changes that update made
+  ([storage.md](storage.md#update-results)). A single collection's link
+  has the collection filter too.
 
 ## The viewer page
 
@@ -393,8 +396,18 @@ The filters take two lines:
   search box, both dropdowns and every menu.
 - **When a filter changes the results**, the page goes back to the top.
   Otherwise it stays where it was scrolled.
+- **One update**: an `Update at 14:32 ×` button at the end of the second
+  line, only when a link asked for one update's changes. Using it clears
+  that filter and keeps the others.
+  - The filter is the time the update ran, `?update=<from>-<to>` in epoch
+    ms (`inUpdate`).
+  - A later update can [join the same row](#merging), which moves the
+    row's time. Such a row still matches if its first update (`since`)
+    was by the time the linked one ended.
+  - So a script updated both before and after the linked update, in one
+    row, is listed even if that update didn't change it.
 - The page's URL carries the filters (`?collection=`, `?script=`,
-  and `?copies=0` for **Show other copies** unchecked), so the
+  `?update=`, and `?copies=0` for **Show other copies** unchecked), so the
   launch points link straight to a filtered view.
 
 ### Entries
@@ -487,7 +500,3 @@ elsewhere.
   ends with `(showing 2)`.
 - The page draws the newest 200 entries that pass the filters, and
   **Show all** draws the rest. The whole new section is always drawn.
-
-## Not built yet
-
-- The banner after Update All.

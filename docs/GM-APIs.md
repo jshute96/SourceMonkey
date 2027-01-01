@@ -425,7 +425,8 @@ Architecture:
   of the response's Content-Type, else UTF-8, as XMLHttpRequest does.
   The decoder is made when the headers arrive.
 - Timeout: SW-side `setTimeout` that calls
-  `controller.abort()`. A shadow flag distinguishes timeout from
+  `controller.abort()`. It pauses while a prompt about a redirect's
+  target waits for the user. A shadow flag distinguishes timeout from
   user-initiated abort so the right callback fires.
 - There is no default `timeout`, so a second SW-side timer
   (`XHR_HEADER_STALL_MS`) bounds the wait for *response headers* only —
@@ -604,8 +605,8 @@ re-check say the same thing:
   `blob:`).
 - `localFileRefusedMessage`: a `file:` URL.
 
-None of them blames the `@connect` rules, which never refuse a request
-themselves. Two other failures have messages of their own:
+None of them blames the `@connect` rules, since only the user's choices
+refuse a site. Two other failures have messages of their own:
 
 - A URL that won't parse.
 - A failure to evaluate the rules at all, which carries `Internal

@@ -919,9 +919,21 @@ export async function runConsoleCommand(
       if (timeoutMs === null) return false;
       // A label quoted as a whole is just that, even `all` or `T2.x`.
       const label = unquoteWhole(text);
+      // The tab `--tab` names beside a command (`menu M1 --tab T2`), else
+      // the current one.
+      let on = tab;
+      if (parsed.tab !== undefined) {
+        if (!label.quoted && (text === 'all' || /^[Tt]\d+(\.|$)/.test(text))) {
+          ctx.out(`${MISTAKE_PREFIX}The ${quoted('menu')} command takes one tab`);
+          return false;
+        }
+        const named = pickTab(ctx, parsed.tab);
+        if (!named) return false;
+        on = named;
+      }
       if (label.quoted) {
-        if (blockedByDialog([tab])) return false;
-        return fireMenu(ctx, tab, label.text, timeoutMs);
+        if (blockedByDialog([on])) return false;
+        return fireMenu(ctx, on, label.text, timeoutMs);
       }
       if (ctx.json && (text === 'all' || !text || /^[Tt]\d+$/.test(text))) {
         const which = text === 'all' ? ctx.tabs() : [text ? pickTab(ctx, text) : tab];
@@ -934,7 +946,7 @@ export async function runConsoleCommand(
         printPerTab(ctx, tab, (t) => menuLines(ctx, t), 'None registered');
         return;
       }
-      const ref = tabRef(ctx, text, tab, true);
+      const ref = tabRef(ctx, text, on, true);
       if (!ref) return false;
       if (!ref.rest) {
         const lines = menuLines(ctx, ref.tab);

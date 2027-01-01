@@ -7,8 +7,10 @@
 // The tests answer it in its window, by closing the window, or through
 // the worker as sm-dev does.
 
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
@@ -220,6 +222,32 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await choose(await prompted, 'allow-all');
     await expect(page.locator('body')).toHaveAttribute('data-sm-text', 'second');
     expect(await sm.pendingConnectPrompts()).toEqual([]);
+    await page.close();
+  });
+
+  test('Allow all sites keeps the settings of single sites, and answers only the prompts it covers', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    await install(sm, fixtureServer.baseUrl, ['a.example.net', 'b.example.net', 'free.example.org'].map((host) => `
+      GM_xmlhttpRequest({ url: 'http://${host}/', onerror: () => {} });`).join(''), ['self', 'a.example.net', 'b.example.net', 'c.example.net']);
+    // None of these are to reach the network, allowed or not.
+    await extensionContext.route(/example\.(net|org)/, (route) => route.abort());
+    const id = (await allScripts(sm))[0].id;
+    const key = `connectGrants:${id}`;
+    // `self` covers none of the hosts asked about.
+    const declared = { self: 'ask', 'a.example.net': 'ask', 'b.example.net': 'ask', 'c.example.net': 'deny' };
+    await extensionContext.serviceWorkers()[0].evaluate(
+      ([k, row]) => chrome.storage.local.set({ [k as string]: row }), [key, { hosts: [], denied: ['d.example.org'], declared }] as const);
+
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    const hosts = async () => (await sm.pendingConnectPrompts()).map((p) => p.host).sort();
+    await expect.poll(hosts).toEqual(['a.example.net', 'b.example.net', 'free.example.org']);
+    const first = (await sm.pendingConnectPrompts()).find((p) => p.host === 'a.example.net')!;
+    await sm.answerConnectPrompt(first.promptId, 'allow-all');
+    await expect.poll(hosts).toEqual(['b.example.net']);
+    expect(await extensionContext.serviceWorkers()[0].evaluate(async (k) => (await chrome.storage.local.get(k))[k], key))
+      .toEqual({ hosts: ['a.example.net'], denied: ['d.example.org'], allHosts: true, declared });
     await page.close();
   });
 
@@ -574,6 +602,66 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await page.close();
   });
 
+  test('a prompt for a redirect does not count against the request\'s timeout', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    const otherHost = dataServer.baseUrl.replace('127.0.0.1', 'localhost');
+    dataServer.setRoute('/moved', 'moved-body', { contentType: 'text/plain' });
+    dataServer.setRedirect('/redirect', `${otherHost}/moved`);
+    await install(sm, fixtureServer.baseUrl, `
+      GM_xmlhttpRequest({
+        url: ${JSON.stringify(`${dataServer.baseUrl}/redirect`)},
+        timeout: 1500,
+        onload: (r) => { document.body.dataset.smText = r.responseText; },
+        ontimeout: () => { document.body.dataset.smTimeout = '1'; },
+      });
+    `, ['127.0.0.1']);
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect.poll(async () => (await sm.pendingConnectPrompts()).map((p) => p.host)).toEqual(['localhost']);
+    // Longer than the timeout: the prompt stays, and so does the request.
+    await page.waitForTimeout(2000);
+    const [waiting] = await sm.pendingConnectPrompts();
+    expect(waiting?.host).toBe('localhost');
+    await sm.answerConnectPrompt(waiting.promptId, 'allow');
+    await expect(page.locator('body')).toHaveAttribute('data-sm-text', 'moved-body');
+    expect(await page.locator('body').getAttribute('data-sm-timeout')).toBeNull();
+    await page.close();
+  });
+
+  test('the timeout runs again once a redirect\'s prompt is answered', async ({
+    extensionContext, fixtureServer, sm,
+  }) => {
+    // Answers with headers and part of a body, and never finishes.
+    const stuck = createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.write('part');
+    });
+    await new Promise<void>((resolve) => { stuck.listen(0, '127.0.0.1', resolve); });
+    try {
+      dataServer.setRedirect('/redirect', `http://localhost:${(stuck.address() as AddressInfo).port}/stuck`);
+      await install(sm, fixtureServer.baseUrl, `
+        GM_xmlhttpRequest({
+          url: ${JSON.stringify(`${dataServer.baseUrl}/redirect`)},
+          timeout: 1500,
+          onload: () => { document.body.dataset.smText = 'loaded'; },
+          ontimeout: () => { document.body.dataset.smTimeout = '1'; },
+        });
+      `, ['127.0.0.1']);
+      const page = await extensionContext.newPage();
+      await page.goto(`${fixtureServer.baseUrl}/target.html`);
+      await expect.poll(async () => (await sm.pendingConnectPrompts()).map((p) => p.host)).toEqual(['localhost']);
+      const [waiting] = await sm.pendingConnectPrompts();
+      await sm.answerConnectPrompt(waiting.promptId, 'allow');
+      await expect(page.locator('body')).toHaveAttribute('data-sm-timeout', '1');
+      expect(await page.locator('body').getAttribute('data-sm-text')).toBeNull();
+      await page.close();
+    } finally {
+      stuck.closeAllConnections();
+      stuck.close();
+    }
+  });
+
   test('a data: URL loads with no @connect and no prompt', async ({ extensionContext, fixtureServer, sm }) => {
     await install(sm, fixtureServer.baseUrl, requestBody('data:text/plain,hi'));
     const page = await extensionContext.newPage();
@@ -602,33 +690,81 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await page.close();
   });
 
-  test('the script page shows @connect * as ignored, then as allowed once the user allows all sites', async ({
-    extensionContext, extensionId, sm,
-  }) => {
-    await install(sm, 'https://example.com', '', ['api.example.com', '*']);
-    const scriptId = (await allScripts(sm))[0].id;
-    const viewer = await extensionContext.newPage();
-    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
-    const row = viewer.locator('#header-summary dt:text-is("Network access") + dd');
-    await expect(row.locator('li')).toHaveText(['api.example.com', 'All sites:Ignored']);
+  const buttonState = (row: Locator, site: string) => row.locator('.connect-permission', { hasText: site })
+    .locator('button[aria-pressed="true"]');
+  const press = (row: Locator, site: string, name: string) => row.locator('.connect-permission', { hasText: site })
+    .getByRole('button', { name, exact: true }).click();
+  const networkRow = (page: Page) => page.locator('#header-summary dt:text-is("Network access") + dd');
 
-    await extensionContext.serviceWorkers()[0].evaluate(async ({ id }) => {
-      await chrome.storage.local.set({ [`connectGrants:${id}`]: { hosts: ['127.0.0.1'], allHosts: true } });
-    }, { id: scriptId });
-    // On the declared line only. The single host is still undeclared.
-    await expect(row.locator('li')).toHaveText(
-      ['api.example.com', 'All sites:AllowedReset', '127.0.0.1:AllowedReset']);
-    await expect(row.locator('.list-heading')).toHaveText(['Declared in @connect:', 'Undeclared in @connect:']);
-    await row.locator('.connect-answer', { hasText: 'All sites' }).getByRole('button', { name: 'Reset' }).click();
-    await expect(row.locator('li')).toHaveText(['api.example.com', 'All sites:Ignored', '127.0.0.1:AllowedReset']);
+  function storedGrants(context: BrowserContext, id: string): Promise<unknown> {
+    return context.serviceWorkers()[0].evaluate(
+      async (key) => (await chrome.storage.local.get(key))[key] ?? null, `connectGrants:${id}`);
+  }
+
+  test('the script page sets each site to Ask, Allow or Deny', async ({
+    extensionContext, extensionId, fixtureServer, sm,
+  }) => {
+    dataServer.setRoute('/x', 'body', { contentType: 'text/plain' });
+    await install(sm, fixtureServer.baseUrl, requestBody(`${dataServer.baseUrl}/x`), ['127.0.0.1', '*']);
+    const id = (await allScripts(sm))[0].id;
+    const viewer = await extensionContext.newPage();
+    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
+    const row = networkRow(viewer);
+    await expect(row.locator('.list-heading')).toHaveText(['Declared in @connect:']);
+    await expect(buttonState(row, '127.0.0.1')).toHaveText('Allow');
+    await expect(buttonState(row, 'All other sites')).toHaveText('Ask');
+    await expect(row.getByTitle('Block connecting to this site')).toHaveCount(1);
+    await expect(row.getByTitle('Block connecting to all other sites')).toHaveCount(1);
+
+    // Deny: refused without asking. The button keeps the focus.
+    await press(row, '127.0.0.1', 'Deny');
+    await expect(buttonState(row, '127.0.0.1')).toHaveText('Deny');
+    await expect(buttonState(row, '127.0.0.1')).toBeFocused();
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /Connecting to 127\.0\.0\.1 was denied/);
+    expect(await sm.pendingConnectPrompts()).toEqual([]);
+
+    // Ask: prompts though it's declared, and allowing it on the script's
+    // page answers the prompt.
+    await press(row, '127.0.0.1', 'Ask');
+    await expect(buttonState(row, '127.0.0.1')).toHaveText('Ask');
+    await page.reload();
+    await expect.poll(async () => (await sm.pendingConnectPrompts()).length).toBe(1);
+    await press(row, '127.0.0.1', 'Allow');
+    await expect(page.locator('body')).toHaveAttribute('data-sm-text', 'body');
+    expect(await sm.pendingConnectPrompts()).toEqual([]);
+    // Back to the defaults, so nothing is stored.
+    expect(await storedGrants(extensionContext, id)).toBeNull();
+    await page.close();
     await viewer.close();
   });
 
-  test('the script page lists an allowed host under Network access, and can take it back', async ({
+  test('Deny for all other sites refuses an undeclared one without asking', async ({
+    extensionContext, extensionId, fixtureServer, sm,
+  }) => {
+    await install(sm, fixtureServer.baseUrl, requestBody(`${dataServer.baseUrl}/x`), ['*']);
+    const id = (await allScripts(sm))[0].id;
+    const viewer = await extensionContext.newPage();
+    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
+    // With no other site listed, it isn't "other".
+    await expect(networkRow(viewer).locator('li')).toHaveText(['All sitesAskAllowDeny']);
+    await expect(networkRow(viewer).getByTitle('Allow connecting to all sites without asking')).toHaveText('Allow');
+    await press(networkRow(viewer), 'All sites', 'Deny');
+    await expect(buttonState(networkRow(viewer), 'All sites')).toHaveText('Deny');
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /was denied/);
+    expect(await sm.pendingConnectPrompts()).toEqual([]);
+    await page.close();
+    await viewer.close();
+  });
+
+  test('the script page lists undeclared sites the user answered about, and can change or remove them', async ({
     extensionContext, extensionId, sm,
   }) => {
     await install(sm, 'https://example.com', '', ['api.example.com']);
-    const scriptId = (await allScripts(sm))[0].id;
+    const id = (await allScripts(sm))[0].id;
     // Favicon lookups: one for the allowed host, as a control that the
     // route sees them, and none for the denied one. The regex covers a
     // lookup that only names the host in its query, too.
@@ -638,40 +774,155 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
       return route.abort();
     });
     expect(await sm.answerConnectPrompt('none', 'allow')).toBe(false);
-    await extensionContext.serviceWorkers()[0].evaluate(async ({ id }) => {
-      await chrome.storage.local.set({
-        [`connectGrants:${id}`]: { hosts: ['cdn.example.net'], allHosts: true, denied: ['tracker.example.org'] },
-      });
-    }, { id: scriptId });
+    await extensionContext.serviceWorkers()[0].evaluate(async (key) => {
+      await chrome.storage.local.set({ [key]: { hosts: ['cdn.example.net'], allHosts: true, denied: ['tracker.example.org'] } });
+    }, `connectGrants:${id}`);
 
     const viewer = await extensionContext.newPage();
-    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
-    const row = viewer.locator('#header-summary dt:text-is("Network access") + dd');
-    await expect(row).toContainText('api.example.com');
-    const answer = (text: string) => row.locator('.connect-answer', { hasText: text });
+    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
+    const row = networkRow(viewer);
     await expect(row.locator('.list-heading')).toHaveText(['Declared in @connect:', 'Undeclared in @connect:']);
-    await expect(answer('All sites')).toHaveText('All sites:AllowedReset');
-    await expect(answer('cdn.example.net')).toHaveText('cdn.example.net:AllowedReset');
-    await expect(answer('tracker.example.org')).toHaveText('tracker.example.org:DeniedReset');
+    await expect(row.locator('li')).toHaveText([
+      'api.example.comAskAllowDeny', 'cdn.example.netAllowDeny✕', 'tracker.example.orgAllowDeny✕', 'All other sitesAllowDeny✕',
+    ]);
+    await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Allow', 'Deny', 'Allow']);
     // The denied host is still linked, but keeps the globe.
-    await expect(answer('tracker.example.org').locator('a.site-icon-inner'))
+    await expect(row.locator('.connect-permission', { hasText: 'tracker' }).locator('a.site-icon-inner'))
       .toHaveAttribute('href', 'https://tracker.example.org/');
     await expect.poll(() => contacted.some((u) => u.includes('cdn.example.net'))).toBe(true);
     expect(contacted.filter((u) => u.includes('tracker.example.org'))).toEqual([]);
-    const allowReset = answer('cdn.example.net').getByRole('button', { name: 'Reset' });
-    await expect(allowReset).toHaveAttribute('title', 'Clear this approval. The next request will prompt again.');
-    await allowReset.click();
-    await expect(row).not.toContainText('cdn.example.net');
-    await answer('All sites').getByRole('button', { name: 'Reset' }).click();
-    await expect(row).not.toContainText('All sites');
-    const denyReset = answer('tracker.example.org').getByRole('button', { name: 'Reset' });
-    await expect(denyReset).toHaveAttribute('title', 'Clear this denial. The next request will prompt again.');
-    await denyReset.click();
-    await expect(row).not.toContainText('tracker.example.org');
-    await expect(row).toContainText('api.example.com');
-    const left = await extensionContext.serviceWorkers()[0].evaluate(
-      ({ id }) => chrome.storage.local.get(`connectGrants:${id}`), { id: scriptId });
-    expect(left).toEqual({});
+
+    await press(row, 'cdn.example.net', 'Deny');
+    await expect(buttonState(row, 'cdn.example.net')).toHaveText('Deny');
+    for (const host of ['cdn.example.net', 'tracker.example.org']) {
+      await press(row, host, `Remove the permission for ${host}`);
+      await expect(row).not.toContainText(host);
+    }
+    await press(row, 'All other sites', 'Remove the permission for All other sites');
+    await expect(row.locator('li')).toHaveText(['api.example.comAskAllowDeny']);
+    expect(await storedGrants(extensionContext, id)).toBeNull();
     await viewer.close();
+  });
+
+  test('a collection that is not trusted starts new sites as Ask, and a trusted one allows them', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    const write = (name: string, connect: string[]) => scriptsDir.write({
+      relativePath: `${name}.user.js`,
+      meta: { name, match: ['https://example.com/*'], grant: ['GM_xmlhttpRequest'], connect },
+      body: '',
+    });
+    const grantsOf = async (name: string) => storedGrants(extensionContext, (await allScripts(sm))
+      .find((s) => s.relativePath === `${name}.user.js`)!.id);
+    write('one', ['a.example.net']);
+    const added = (await sm.addCollection(scriptsDir.path))!;
+    write('one', ['a.example.net', 'b.example.net']);
+    await sm.updateCollection(added.id, 'manual');
+    expect(await grantsOf('one')).toBeNull();
+
+    // The setting is on for a directory, and is turned off in its dialog.
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/collections.html`);
+    const dialog = page.locator('dialog.collection-dialog');
+    await page.locator(`section.collection[data-collection-id="${added.id}"] button.edit-collection`).click();
+    const trust = dialog.getByLabel('Trust script updates in this collection');
+    await expect(trust).toBeChecked();
+    // Saving without changing it stores nothing, so the default still applies.
+    const stored = () => page.evaluate(async (key) => (
+      (await chrome.storage.local.get(key))[key] as { trustConnect?: boolean }).trustConnect ?? null, `collection:${added.id}`);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await stored()).toBe(null);
+    await page.locator(`section.collection[data-collection-id="${added.id}"] button.edit-collection`).click();
+    await trust.uncheck();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await stored()).toBe(false);
+
+    write('one', ['a.example.net', 'b.example.net', 'c.example.net']);
+    write('two', ['d.example.net']);
+    await sm.updateCollection(added.id, 'manual');
+    expect(await grantsOf('one')).toEqual({
+      hosts: [], declared: { 'a.example.net': 'allow', 'b.example.net': 'allow', 'c.example.net': 'ask' },
+    });
+    expect(await grantsOf('two')).toEqual({ hosts: [], declared: { 'd.example.net': 'ask' } });
+    await page.close();
+  });
+
+  test('a site an update adds starts as Ask, and is allowed for a new script', async ({
+    extensionContext, extensionId, fixtureServer, sm,
+  }) => {
+    dataServer.setRoute('/x', 'body', { contentType: 'text/plain' });
+    const body = requestBody(`${dataServer.baseUrl}/x`);
+    await install(sm, fixtureServer.baseUrl, body, ['api.example.com']);
+    const { id, collectionId } = (await allScripts(sm))[0];
+    await sm.setCollectionOptions(collectionId, { trustConnect: false });
+    scriptsDir.write({
+      relativePath: 'a.user.js',
+      meta: {
+        name: 'ConnectTest', match: [`${fixtureServer.baseUrl}/*`], runAt: 'document-end',
+        grant: ['GM_xmlhttpRequest'], connect: ['api.example.com', '127.0.0.1'],
+      },
+      body: `${body}\n// changed`,
+    });
+    await sm.updateCollection(collectionId, 'manual');
+    await sm.syncNow();
+    expect(await storedGrants(extensionContext, id)).toEqual({
+      hosts: [], declared: { 'api.example.com': 'allow', '127.0.0.1': 'ask' },
+    });
+    const page = await extensionContext.newPage();
+    await page.goto(`${fixtureServer.baseUrl}/target.html`);
+    await expect.poll(async () => (await sm.pendingConnectPrompts()).map((p) => p.host)).toEqual(['127.0.0.1']);
+    const [waiting] = await sm.pendingConnectPrompts();
+    await sm.answerConnectPrompt(waiting.promptId, 'allow');
+    await expect(page.locator('body')).toHaveAttribute('data-sm-text', 'body');
+    // The answer shows on the declared site, not as a second entry.
+    const viewer = await extensionContext.newPage();
+    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}#log`);
+    await expect(networkRow(viewer).locator('li')).toHaveText([
+      'api.example.comAskAllowDeny', '127.0.0.1AskAllowDeny']);
+    await expect(buttonState(networkRow(viewer), '127.0.0.1')).toHaveText('Allow');
+    await expect.poll(async () => JSON.stringify(await sm.getScriptLog(id)))
+      .toContain('The new version adds @connect sites that need your permission: 127.0.0.1.');
+    await page.close();
+    await viewer.close();
+  });
+
+  test('the install page sets what a new script may connect to', async ({ extensionContext, extensionId, sm }) => {
+    const source = (connect: string[], version: string) => [
+      '// ==UserScript==', '// @name Installed', `// @version ${version}`, '// @match https://example.com/*',
+      '// @grant GM_xmlhttpRequest', ...connect.map((c) => `// @connect ${c}`), '// ==/UserScript==', ''].join('\n');
+    dataServer.setRoute('/s.user.js', source(['a.example.net', 'b.example.net'], '1'), { contentType: 'text/javascript' });
+    const url = `${dataServer.baseUrl}/s.user.js`;
+    const preview = await extensionContext.newPage();
+    const open = () => preview.goto(`chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(url)}`);
+    await open();
+    const row = networkRow(preview);
+    await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Allow']);
+    await press(row, 'b.example.net', 'Deny');
+    await expect(buttonState(row, 'b.example.net')).toHaveText('Deny');
+    // All are highlighted, whatever their state.
+    await expect(row.locator('.connect-highlight')).toHaveText(['a.example.net', 'b.example.net']);
+    await preview.locator('#install-btn').click();
+    await preview.waitForURL(/script=/);
+    const id = (await allScripts(sm))[0].id;
+    expect(await storedGrants(extensionContext, id)).toEqual({
+      hosts: [], declared: { 'a.example.net': 'allow', 'b.example.net': 'deny' },
+    });
+
+    // A newer version there: the known sites keep their Allow and Deny, and
+    // the new ones are Ask. Updating takes the Allow chosen here, and
+    // leaves the other new site as Ask.
+    dataServer.setRoute('/s.user.js',
+      source(['a.example.net', 'b.example.net', 'c.example.net', 'd.example.net'], '2'), { contentType: 'text/javascript' });
+    await open();
+    await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Deny', 'Ask', 'Ask']);
+    await press(row, 'c.example.net', 'Allow');
+    await preview.locator('#other-versions').getByRole('button', { name: 'Update' }).first().click();
+    await expect.poll(() => storedGrants(extensionContext, id)).toEqual({
+      hosts: [],
+      declared: { 'a.example.net': 'allow', 'b.example.net': 'deny', 'c.example.net': 'allow', 'd.example.net': 'ask' },
+    });
+    await preview.close();
   });
 });

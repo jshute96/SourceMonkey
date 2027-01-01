@@ -1,15 +1,19 @@
 # `@connect` permissions
 
 How SourceMonkey decides whether a script's `GM_xmlhttpRequest` may
-reach a site, and how it asks the user about sites the script's
-`@connect` lines don't cover.
+reach a site. Each site is set to Allow, Ask or Deny for the script, on
+the install page, on the script's page, or by answering a prompt.
 
-- Policy and messages: [`src/gm-connect.ts`](../src/gm-connect.ts)
+- What the states mean and how updates change them:
+  [`src/extension/connect-permissions.ts`](../src/extension/connect-permissions.ts)
+- `@connect` rules, URL checks and messages: [`src/gm-connect.ts`](../src/gm-connect.ts)
 - Prompt, worker side: [`src/extension/connect-prompt.ts`](../src/extension/connect-prompt.ts)
 - Prompt window: [`src/connect-prompt.html`](../src/connect-prompt.html),
   [`src/extension/connect-prompt-page.ts`](../src/extension/connect-prompt-page.ts)
-- Stored answers: [`src/extension/connect-grants.ts`](../src/extension/connect-grants.ts)
-- Tests: `tests/e2e/gm-connect.spec.ts`, `tests/unit/gm-connect.test.mjs`
+- Stored permissions: [`src/extension/connect-grants.ts`](../src/extension/connect-grants.ts)
+- Buttons on both pages: `addConnect` in [`src/extension/script-details.ts`](../src/extension/script-details.ts)
+- Tests: `tests/e2e/gm-connect.spec.ts`, `tests/unit/gm-connect.test.mjs`,
+  `tests/unit/connect-permissions.test.mjs`
 
 Related: [GM-APIs.md](GM-APIs.md) (the rest of `GM_xmlhttpRequest`),
 [supported-GM-APIs.md](user-guide/supported-GM-APIs.md#connect-gating) (what a
@@ -18,19 +22,167 @@ access row).
 
 ## Overview
 
-A request goes ahead when:
+A request always goes ahead when:
 
-- a `@connect` rule in the script's header covers its host (grammar
-  below), or
-- it goes to the requesting page's own origin, whatever the rules say,
-  or
+- it goes to the requesting page's own origin, or
 - it is a `data:` URL, which holds its own content and contacts no
   site.
 
-Any other http(s) host gets the **connection prompt**: the user is
-asked, and the answer is kept for the script (or not, for the one-time
-choices). Any other kind of URL (`ws:`, `blob:`) is refused, and so is
-a `file:` URL (see [Local files](#local-files)).
+Any other http(s) request depends on the script's permission for its
+host:
+
+- **Allow**: the request goes ahead.
+- **Ask**: the **connection prompt** asks the user, and the answer is
+  kept for the script (or not, for the one-time choices).
+- **Deny**: the request fails without asking.
+
+Any other kind of URL (`ws:`, `blob:`) is refused, and so is a `file:`
+URL (see [Local files](#local-files)).
+
+## Permissions
+
+A script has a permission for:
+
+- each site its `@connect` lines declare (`self` counts as one),
+- each other host the user answered about, and
+- **All other sites**.
+
+### Which one applies
+
+The most specific one that covers the host (`connectState`):
+
+1. The user's answer about that very host.
+2. The declared site with the longest name that covers it.
+3. `self`, if the host is one of the script's own.
+4. All other sites, which is Ask until the user changes it.
+
+So `example.com` can be allowed with `ads.example.com` denied, and a
+declared site set to Ask still asks when all other sites are allowed.
+
+### Defaults
+
+- A new script's declared sites are allowed.
+- **A site an update adds starts as Ask**, so an update can't give
+  itself access to a new site (`grantsAfterUpdate`), unless its
+  collection is [trusted](#trusted-collections). This applies to all
+  updates: automatic ones, Update, an edited local file, and a backup
+  imported over an installed script. The script's Log names the sites.
+  - The new permissions are written in the same storage write as the new
+    version, so it never runs with access to them.
+  - A site removed by one update and added back by another is new again.
+  - A broken version in between doesn't reset this: the last known sites
+    are kept to compare against.
+- Exceptions, which don't start as Ask:
+  - `self`, since the script already runs on those sites.
+  - A site that an earlier choice covers in full, such as
+    `api.example.com` when `example.com` is allowed or denied. It gets
+    the same state.
+  - A site whose own host the user denied in a prompt, which is denied.
+  - Scripts an sm-dev run pushes, which are the developer's own edits.
+- A denied site the script no longer declares stays denied, and is
+  listed as undeclared. A denied `self` isn't listed or used while
+  undeclared, but is still denied if an update brings it back.
+
+### Trusted collections
+
+**Trust script updates in this collection**, in a collection's dialog,
+decides whether sites new to the user start as Allow (`trustConnect` on
+the collection's row, read by `trustsNewSites`).
+
+- It's on by default for directory, manifest and GitHub collections, and
+  off for scripts collections.
+  - Adding a directory or manifest is a choice to take whatever scripts
+    it has. In a scripts collection, each script was installed on its
+    own.
+- With it on, sites that updates add are allowed. An earlier choice that
+  covers a site, such as Deny for its parent domain or for all other
+  sites, still decides it.
+- It never applies to `@connect *`, which is [ignored](#connect--is-ignored)
+  in trusted collections too. Only the user can allow all other sites.
+- With it off, sites that updates add start as Ask. So do all the sites,
+  apart from `self`, of a script that a refresh finds in a directory or
+  manifest.
+- In a scripts collection, it applies only to updates. A script
+  installed there gets the install page's permissions, or the defaults.
+- It applies when a script or update arrives. Changing it, or moving a
+  script to another collection, doesn't change permissions the scripts
+  already have.
+
+### The buttons
+
+The Network access row shows each site with its state's button held
+down.
+
+- Declared sites have **Ask**, **Allow** and **Deny**.
+- An undeclared host has **Allow**, **Deny** and **✕**. Ask would be the
+  same as having no entry, so ✕ removes the entry.
+- All other sites is a declared site if the script has `@connect *`.
+  Otherwise it is an undeclared one, listed only once it is allowed or
+  denied, such as by **Allow all sites** in a prompt. With no site
+  beside it, it reads **All sites**.
+- Choosing Allow or Deny on the script's page also answers an open
+  prompt for that site.
+
+### The install page
+
+The page shows the same buttons, and highlights all the sites in
+yellow, whatever their state. `initialChoices` sets the starting states:
+
+- With no version of the script installed, the declared sites are Allow.
+- Otherwise, each site gets what the installed versions have set for it,
+  leaving out Ask. If they all allow it, it's Allow. If they all deny it,
+  it's Deny. If they disagree, or none has a setting, it's Ask.
+  - A version that doesn't have the site counts as its setting for all
+    other sites.
+  - All other sites is combined the same way.
+  - `self` is Allow when no version has a setting for it.
+  - A broken version counts too, by its stored permissions.
+- Undeclared sites that the installed versions allow or deny are listed
+  too. If the versions disagree about one, it isn't listed, and whatever
+  covers it (a declared site, or all other sites) is Ask rather than
+  Allow.
+
+What the buttons do then depends on the action:
+
+- **Install** gives the new copy the states as shown. They are stored
+  with the script's first row, before its text is read. If the file
+  gained a site since the page read it, that site is Ask.
+- **Update** applies Allow and Deny to the updated version. Ask leaves
+  what that version had, and a site new to it stays Ask, even in a
+  trusted collection. This happens after the update succeeds
+  (`applyConnectChoices`).
+
+### Other ways to add a script
+
+- Make local copy gives a new copy the original's permissions.
+- A directory or manifest collection's setting decides for the scripts
+  found in it ([above](#trusted-collections)). Permissions of the
+  script's other installed versions aren't looked at.
+- A SourceMonkey backup lists each script's permissions
+  ([export-format.md](export-format.md#script_manifestjson)), and an
+  import can use them ([import.md](import.md#the-dialog)).
+  - For an existing script, a site the backup doesn't list keeps its
+    state, declared or not (`withBackupGrants`). All other sites gets
+    the backup's state.
+  - A script from another manager's backup gets the defaults.
+
+### Storage
+
+One `connectGrants:<id>` row per script (`ConnectGrants`):
+
+- `hosts` and `denied` hold answers about single hosts. `allHosts` or
+  `denyOthers` holds the state of all other sites.
+- `declared` holds the states of the `@connect` sites. Without it, all
+  of them are allowed, which is also what a row from an older
+  SourceMonkey means. With it, a site it doesn't list is Ask.
+- `example.com` and `*.example.com` cover the same hosts, so they share
+  one entry (`connectKey`).
+- With all defaults, there is no row.
+- Changes take the store's lock
+  ([storage.md](storage.md#write-serialization-mutate)), since an update
+  writes this row too. They read the script's header under the lock as
+  well: an older header would drop the states of sites that an update
+  just added.
 
 ## `@connect *` is ignored
 
@@ -38,12 +190,11 @@ a `file:` URL (see [Local files](#local-files)).
   each site its other `@connect` lines don't cover.
 - Honoring it would give a script every site the user is signed in to,
   and an update could add it with nobody noticing.
-- **Allow all sites** in the prompt gives the same reach (close to
-  what VM allows every script), but only the user can choose it.
-- The script's page shows the line as `All sites: Ignored`, or
-  `All sites: Allowed` with a Reset button after that answer.
-- An update that adds a specific host is still accepted silently (see
-  [Known limitations](#known-limitations)).
+- **Allow all sites** in the prompt, or Allow for this line on the
+  script's page, gives the same reach (close to what VM allows every
+  script), but only the user can choose it.
+- The script's page shows the line as **All other sites**, or **All
+  sites** when it lists no others.
 
 ## Compared with the reference managers
 
@@ -86,6 +237,8 @@ A script can still use a file of its own through `@resource` (see
 - Exact origin match (scheme, host and port), http(s) only. A
   `file:` page can't request local files either (see
   [Local files](#local-files)).
+- A trailing dot is dropped from hosts (`example.com.` is
+  `example.com`), so it can't get around a Deny.
 - `self` covers the page's host too (any port), on top of the
   script's `@match` / `@include` hosts.
 - A relative request URL is resolved in the page, against
@@ -95,7 +248,8 @@ A script can still use a file of its own through `@resource` (see
 ## The connection prompt
 
 Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
-`connect-prompt-page.ts`. Answers: `connect-grants.ts`.
+`connect-prompt-page.ts`. Answers: `connect-grants.ts`. It opens for a
+host whose permission is Ask, declared or not.
 
 - A small popup window of the extension's own, not something drawn in
   the page, so the page can neither fake nor click it. No button
@@ -115,8 +269,14 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
     `chrome.storage.local`, across refreshes and updates, until reset or
     the script is removed. **Allow all sites** does the same for all
     hosts. **Deny** keeps the site the same way, as a denial. Each
-    answer about a site replaces the other, and Allow all sites clears
-    all denials.
+    answer about a site replaces the other. Allow all sites sets
+    All other sites, so sites with their own Allow, Ask or Deny keep it.
+    If the prompt is about a site set to Ask, the host it names is
+    allowed as well, so the prompt doesn't come right back.
+  - An answer covers just the host asked about, even when the declared
+    site covering it is wider. An answer about the very host a
+    declared site names shows on that site. Pressing the held button
+    there applies it to the whole site, subdomains included.
 - One window per (script, host). Requests that arrive while it is up
   wait on the same answer. Cancel (or closing) keeps nothing, so a
   script that retries at once reopens it; Deny is the answer that
@@ -157,10 +317,14 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
   the worker restarted and lost track of the window. The worker takes
   answers only from the prompt page itself.
 - A request aborted (or whose tab closed) while it waits stops waiting
-  at once. The request's own `timeout` starts only in `runXhr`, after
-  the prompt is answered. `reserveXhr` makes it abortable
-  before `runXhr` starts, and the post-redirect check is given the
-  request's abort signal too.
+  at once. `reserveXhr` makes it abortable before `runXhr` starts, and
+  the post-redirect check is given the request's abort signal too.
+- Time spent on a prompt doesn't count against the request's own
+  `timeout`:
+  - It starts only in `runXhr`, after a prompt for the first URL is
+    answered.
+  - It pauses during the post-redirect check, and resumes with the time
+    that was left.
 - The Log tab (`gm-xhr` source) gets:
   - an info entry when a prompt opens, naming the request (without its
     query string);
@@ -169,10 +333,8 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
   - a warning when a kept denial blocks a request, once per site for
     each page the script runs on (keyed by the page's document), so a
     retrying script doesn't fill the log.
-- The script's page lists the answers under Network access (as
-  `Undeclared in @connect:`, except Allow all sites for a script that
-  declares `*`), each with a Reset button that clears it (see
-  [script-viewer.md](script-viewer.md)).
+- The script's page lists the answers under Network access (see
+  [The buttons](#the-buttons)).
 - sm-dev shows each prompt as a dialog and answers it with `dialog`
   commands (see [sm-dev-dialogs.md](sm-dev-dialogs.md)).
 
@@ -181,7 +343,7 @@ Worker side: `connect-prompt.ts`. Window: `connect-prompt.html` and
 Grammar (lower-case before matching):
 
 - `*` — [ignored](#connect--is-ignored): it matches no host.
-- `self` — allow the script's own `@match`/`@include` hosts (and
+- `self` — the script's own `@match`/`@include` hosts (and
   `*.host` subdomains in those globs contribute `host`).
 - `example.com` — that host **and** any subdomain, as TM documents
   (`@connect example.com` covers `api.example.com`). Matched on whole
@@ -199,8 +361,10 @@ Grammar (lower-case before matching):
 
 - In `handleXhrStart`, before `fetch`. The SW reads the script's
   stored header once (`loadConnectPolicy`), and `decideConnect`
-  answers `allow`, `ask`, `unsupported`, `local-file` or `invalid` for a
-  URL. An `ask` goes to the user's standing answer or the prompt.
+  answers `allow`, `ask`, `deny`, `unsupported`, `local-file` or
+  `invalid` for a URL. An `ask` goes to the prompt.
+- The script's permissions are read for each check, so a change applies
+  to the next request.
 - A refused request ships an `error` event back to the page, so the
   userscript's `onerror` catches it.
 - The same check runs on the post-redirect URL. `fetch` follows
@@ -235,7 +399,4 @@ if real reports come in.
 - **One prompt window per site**, up to 3 per script. One window
   listing several sites would be kinder (see TODO.md).
 - **An answer covers one exact host**, not its subdomains. Allow all
-  sites covers them all.
-- **The prompt asks per request, not at install.** Nothing yet reviews
-  the `@connect` hosts a script declares when it is installed or
-  gains new ones in an update (see TODO.md).
+  sites covers them, unless a declared site set to Ask or Deny does.

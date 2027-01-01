@@ -213,7 +213,7 @@ T1.1  Connection permission
     Cancel           dialog cancel                   Fails this request
     Allow            dialog click Allow              Allows the host for this script from now on
     Deny             dialog click Deny               Fails the script's requests to the host from now on
-    Allow all sites  dialog click "Allow all sites"  Allows all hosts for this script from now on
+    Allow all sites  dialog click "Allow all sites"  Allows all hosts without their own setting from now on
 ```
 
 - **`Opened`** names the command that was running when the dialog

@@ -51,6 +51,9 @@ Where to look:
   a script end to end, with
   [references/test-results-format.md](references/test-results-format.md)
   for its JSON results. See [Testing a script](#testing-a-script-end-to-end).
+- [references/test-browser-differences.md](references/test-browser-differences.md):
+  why a script or site can fail in a run but work in a person's browser
+  (bot checks, WebGL, hidden tabs), and what to do.
 - `sm-dev help`: the authoritative, current reference. Alone it
   lists the topics; `help <topic>`, `help <command>` or
   `help <command> <subcommand>` (`help script save`) shows one,
@@ -186,7 +189,11 @@ Google, Amazon, Vimeo, IMDb, parts of YouTube).
 - The block page still loads, so `start` reports the script as
   started on it. Check the page (`eval document.title`, `screenshot`)
   before believing a result.
-- Use `--open-browser` for those sites from the start.
+- Use `--headed` for those sites from the start, or `--open-browser` if the
+  script needs a login. If a bot check still stops it, see
+  [Sites that block the test browser](references/test-browser-differences.md#sites-that-block-the-test-browser).
+- Other things can fail only in a test browser, such as scripts that use WebGL.
+  See [references/test-browser-differences.md](references/test-browser-differences.md).
 
 In the shared `--open-browser` browser:
 
@@ -644,7 +651,7 @@ $R savehtml pages/some-page.html              # the DOM, with the URL recorded
   `tab T1` switches back. Page commands take another tab with `--tab`:
   `click '.x' --tab T2`, `eval --tab T2 location.href`,
   `open <url> --tab T2`, `wait selector '.x' --tab T2`; and
-  `menu T2.M1`.
+  `menu T2.M1` or `menu M1 --tab T2`.
 - `closetab` closes the current tab; `closetab T2 T3` or `closetab all`
   close others. A page that asks first ("Leave site?") shows its
   dialog, answered with `dialog accept` (leave) or `dialog cancel`;

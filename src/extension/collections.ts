@@ -126,6 +126,11 @@ import {
   readRefreshErrors,
   type RefreshErrorMap,
 } from './refresh-error.js';
+import { plural } from './auto-refresh-result.js';
+import {
+  busyLongEnough, classifyChange, collectionText, countChanges, noCounts, updateAllText,
+  type ResultText, type UpdateCounts,
+} from './update-result.js';
 import { iconRefFromHeader } from '../script-icon.js';
 import { preloadSiteIcons, renderSiteIconInto } from './site-icon.js';
 import {
@@ -181,6 +186,7 @@ installGithubAuthListener();
 const githubTokenReady = loadGithubAuthToken();
 
 const bannerSlot = document.getElementById('banner-slot')!;
+const updateAllBox = document.getElementById('update-all-result')!;
 const collectionsEl = document.getElementById('collections')!;
 
 // The heights the sticky layout needs (see the "Sticky layout" CSS in
@@ -1977,7 +1983,6 @@ async function renderCollectionSection(collection: StoredCollection): Promise<HT
   // leak `container:file` etc. — skip the tooltip in that case.
   if (!isContainerCollection(collection.path)) nameEl.title = collection.path;
   heading.appendChild(nameEl);
-  header.appendChild(heading);
 
   const buttons = document.createElement('div');
   buttons.className = 'collection-buttons';
@@ -2039,6 +2044,15 @@ async function renderCollectionSection(collection: StoredCollection): Promise<HT
     ]));
     buttons.appendChild(menuBtn);
   }
+
+  // What the last update of this collection did (`paintCollectionResult`).
+  const result = document.createElement('span');
+  result.className = 'update-result';
+  result.setAttribute('role', 'status');
+  const title = document.createElement('div');
+  title.className = 'collection-title';
+  title.append(heading, result);
+  header.appendChild(title);
 
   header.appendChild(buttons);
   section.appendChild(header);
@@ -2910,12 +2924,15 @@ async function onRemoveCollection(id: string, section: HTMLElement, btn: HTMLBut
 // Callers are click handlers whose `void` would drop a rejection
 // silently, leaving the user watching a button finish with no
 // explanation.
+//
+// Returns what changed, or null if the refresh itself failed.
 async function refreshAndHighlight(
   collectionIds: readonly string[],
   label: string,
   run: () => Promise<unknown>,
-): Promise<void> {
+): Promise<UpdateCounts | null> {
   try {
+    const counts = noCounts();
     // Snapshot the prior scripts so we can highlight rows that
     // actually changed after the refresh lands.
     const priors = new Map<string, ScriptMeta[]>();
@@ -2924,11 +2941,20 @@ async function refreshAndHighlight(
       priors.set(id, before?.scripts ?? []);
     }));
     await run();
+    // Read here, since the storage event for them can come after the
+    // results are painted.
+    currentRefreshErrors = await readRefreshErrors();
     await repaintPage();
     for (const id of collectionIds) {
       const section = findSection(id);
       if (!section) continue;
       const after = await getCollectionWithScriptMeta(id);
+      countChanges(
+        counts, priors.get(id) ?? [], after?.scripts ?? [],
+        // The history leaves out sm-dev's test collections.
+        !(after && isSmDevCollection(after.collection.path)),
+      );
+      if (after?.collection.scanError || refreshErrorText(id)) counts.unread++;
       applyChangeHighlights(
         section,
         priors.get(id) ?? [],
@@ -2939,19 +2965,126 @@ async function refreshAndHighlight(
         after ? localFileScope(after.collection) : { enabled: false },
       );
     }
+    return counts;
   } catch (err) {
     console.info(`[SourceMonkey] ${label} failed`, err);
     await repaintPage();
+    return null;
   }
 }
 
+// ---------- Update results ----------
+//
+// Update All's result is in a box under the header bar, and stays until
+// its × is used: closing it by itself would move the page. A
+// collection's is in its header, until its next update. Both are only
+// in the DOM, like the row highlights.
+
+// Fill `el` with a result. The changes link to the history page, showing
+// only this update, when it recorded any.
+function appendResult(el: HTMLElement, text: ResultText, historyHref: string | null): void {
+  if (text.changes && historyHref) {
+    const a = document.createElement('a');
+    a.href = historyHref;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.title = 'Show these changes in the history';
+    a.textContent = text.changes;
+    el.append(a);
+  } else {
+    el.append(text.changes);
+  }
+  if (text.changes && text.failures) el.append(', ');
+  if (text.failures) el.append(failureText(text.failures));
+}
+
+function failureText(text: string): HTMLElement {
+  const span = document.createElement('span');
+  span.className = 'update-failed';
+  span.textContent = text;
+  return span;
+}
+
+function paintUpdateAllRunning(): void {
+  const spinner = document.createElement('span');
+  spinner.className = 'busy-spinner';
+  paintUpdateAllBox([spinner], ['Updating\u2026']);
+}
+
+function paintUpdateAllResult(counts: UpdateCounts | null, started: number, ended: number): void {
+  const body = document.createElement('span');
+  if (!counts) {
+    body.append(failureText('Update failed'));
+  } else {
+    const text = updateAllText(counts);
+    if (!text.changes && !text.failures) body.append('No changes');
+    else appendResult(body, text, counts.recorded ? historyUrl({ update: { from: started, to: ended } }) : null);
+  }
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'update-box-close';
+  close.textContent = '\u00d7';
+  close.title = 'Close';
+  close.setAttribute('aria-label', 'Close');
+  close.addEventListener('click', () => { updateAllBox.replaceChildren(); });
+  paintUpdateAllBox([], [body], close);
+}
+
+function paintUpdateAllBox(before: Node[], body: (Node | string)[], close?: HTMLElement): void {
+  const text = document.createElement('span');
+  text.className = 'update-box-text';
+  const title = document.createElement('strong');
+  title.textContent = 'Update all: ';
+  text.append(title, ...body);
+  updateAllBox.replaceChildren(...before, text, ...(close ? [close] : []));
+}
+
+// Looked up at each paint, since the section can be removed while its
+// update runs.
+function collectionResultEl(id: string): HTMLElement | null {
+  return findSection(id)?.querySelector<HTMLElement>(':scope > .collection-header .update-result') ?? null;
+}
+
+function paintCollectionResult(id: string, counts: UpdateCounts | null, started: number, ended: number): void {
+  const el = collectionResultEl(id);
+  if (!el) return;
+  el.replaceChildren();
+  // The section's message line has the reason.
+  if (!counts || counts.unread > 0) {
+    el.append(failureText('Update failed'));
+    return;
+  }
+  const text = collectionText(counts);
+  if (!text.changes && text.failures) {
+    el.append(failureText(`Update failed: ${plural(counts.failed, 'script')}`));
+    return;
+  }
+  el.append('Updated: ');
+  if (!text.changes) el.append('No changes');
+  else {
+    appendResult(el, text, counts.recorded
+      ? historyUrl({ collection: id, update: { from: started, to: ended } }) : null);
+  }
+}
+
+// How many times Update All has started on this page.
+let updateAllRuns = 0;
+
 async function onRefreshCollection(id: string, btn: HTMLButtonElement): Promise<void> {
   setGlyphButtonBusy(btn, true, REFRESH_COLLECTION_LABELS);
+  collectionResultEl(id)?.replaceChildren('Updating\u2026');
+  const started = Date.now();
+  const shown = busyLongEnough();
+  const updateAllsBefore = updateAllRuns;
   try {
     // Goes through script-updater so a background opportunistic check
     // already in flight for this collection coalesces with our click
     // instead of doing redundant work.
-    await refreshAndHighlight([id], 'collection refresh', () => updateCollection(id, 'manual'));
+    const counts = await refreshAndHighlight([id], 'collection refresh', () => updateCollection(id, 'manual'));
+    const ended = Date.now();
+    await shown;
+    // An Update All started meanwhile reports on this collection too.
+    if (updateAllRuns === updateAllsBefore) paintCollectionResult(id, counts, started, ended);
   } finally {
     setGlyphButtonBusy(btn, false, REFRESH_COLLECTION_LABELS);
   }
@@ -2978,6 +3111,13 @@ async function onAutoRefresh(): Promise<void> {
 // history records as a URL launch; null for a click.
 async function onRefreshAll(urlParam: string | null): Promise<void> {
   setRefreshAllBusy(true);
+  updateAllRuns++;
+  paintUpdateAllRunning();
+  // Results of single collections' updates are about to be out of date.
+  for (const el of document.querySelectorAll('.collection-header .update-result')) el.replaceChildren();
+  const started = Date.now();
+  const shown = busyLongEnough();
+  let counts: UpdateCounts | null = null;
   try {
     // Inside the try, and inside a flow that swallows: the click
     // handler's `void` would turn a throw from this read into an
@@ -2988,7 +3128,7 @@ async function onRefreshAll(urlParam: string | null): Promise<void> {
     // keeps going, so anything `refreshAndHighlight` catches broke
     // outside that loop. It repaints anyway: whatever DID save should
     // show, and any recorded per-collection reason goes up with it.
-    await refreshAndHighlight(
+    counts = await refreshAndHighlight(
       collections.map((c) => c.id),
       'refresh all',
       () => (urlParam ? updateAllCollections('manual', 'force', 'url', urlParam) : updateAllCollections('manual')),
@@ -2996,6 +3136,9 @@ async function onRefreshAll(urlParam: string | null): Promise<void> {
   } catch (err) {
     console.info('[SourceMonkey] refresh all failed', err);
   } finally {
+    const ended = Date.now();
+    await shown;
+    paintUpdateAllResult(counts, started, ended);
     setRefreshAllBusy(false);
   }
 }
@@ -3105,37 +3248,6 @@ function applyChangeHighlights(
     if (change.failed) row.classList.add('row-failed');
   }
   addTombstones(section, prior, new Set(next.map((s) => s.id)), localFiles);
-}
-
-interface RowChange {
-  // What to say happened, or null when the row changed without there
-  // being an update to announce (a fresh refresh failure, a file that
-  // vanished out from under a row that stayed).
-  kind: 'added' | 'updated' | null;
-  failed: boolean;
-}
-
-function classifyChange(
-  prior: ScriptMeta | undefined,
-  next: ScriptMeta,
-): RowChange | null {
-  const failed = next.status !== 'ok';
-  if (!prior) return { kind: 'added', failed };
-  // A fresh refresh failure (the cached body keeps running, so status
-  // stays `ok` and loadedAt doesn't move) still deserves a red flash so
-  // the user notices the collection went stale.
-  if (next.refreshError && next.refreshError !== prior.refreshError) {
-    return { kind: null, failed: true };
-  }
-  // Recovery: a row that WAS refresh-failed and now isn't reads as an
-  // update even when the body is unchanged (HTTP 304 / size+mtime skip,
-  // which preserve loadedAt) — otherwise the row would silently drop its
-  // red highlight with no "it came back" confirmation.
-  if (prior.refreshError && !next.refreshError) return { kind: 'updated', failed };
-  const reread = next.loadedAt !== prior.loadedAt;
-  const statusChanged = next.status !== prior.status;
-  if (!reread && !statusChanged) return null;
-  return { kind: 'updated', failed };
 }
 
 // ---------- Tombstones (dropped scripts) ----------

@@ -93,7 +93,8 @@ function describeOutcome(id: string, outcome: CollectionOutcome): (Node | string
   return [error, ...counts];
 }
 
-export function initAutoRefreshStatus(): void {
+// Resolves once the status and the table show what is stored.
+export function initAutoRefreshStatus(): Promise<void> {
   const count = document.getElementById('auto-refresh-count')!;
   const toggle = document.getElementById('auto-refresh-toggle') as HTMLButtonElement;
   const table = document.getElementById('auto-refresh-collections')!;
@@ -171,5 +172,5 @@ export function initAutoRefreshStatus(): void {
     if (Object.keys(changes).some((k) => k === AUTO_REFRESH_KEY || k === AUTO_REFRESH_RESULT_KEY
       || k === COLLECTIONS_INDEX_KEY || k.startsWith(COLLECTION_PREFIX))) void repaint();
   });
-  void repaint();
+  return repaint();
 }

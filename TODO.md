@@ -982,30 +982,18 @@ Adding any of these is a catalog entry + a body — nothing structural.
 
 ## `@connect` follow-ups
 
-- **Connection policy and modes.** The prompt asks per request; the
-  wider policy is still open:
-  - What to do with the `@connect` hosts a script declares at install,
-    and with new ones an update adds. Accept them by default, show them
-    for review, let the user revoke one?
-  - A global strictness setting (ask / allow / deny undeclared hosts),
-    with care: TM's per-request prompting is a known annoyance.
+- **A global strictness setting** (ask / allow / deny undeclared hosts),
+  with care: TM's per-request prompting is a known annoyance.
+- **Update from the install page sends its permissions separately.**
+  They are applied after the update, so closing the tab in between loses
+  them, and in a trusted collection a new site set to Deny there is
+  allowed. Sending them with the update would fix it.
+- **Tampermonkey's denied hosts in backups.** Its `use_blockers` could be
+  read and written as denied sites.
 - **Several prompts at once.** A script that reaches several new hosts
   together opens a window per host, and requests past the third fail
   until the user answers. One window listing them would be kinder,
   above all for scripts written for `@connect *`.
-- **A request's `timeout` runs while a redirect prompt waits** (497346,
-  538825). When a request redirects to a host that needs permission, a
-  user who answers after the timeout finds the prompt closed and the
-  request failed.
-  - `runXhr` in `src/extension/gm-xhr.ts` starts the timer before the
-    fetch, and it keeps running during `checkFinalUrl`, which opens the
-    prompt. The prompt before a request is sent doesn't count against
-    the timeout.
-  - Possible fix: pause the timer while `checkFinalUrl` waits for the
-    user, then resume it with the time that was left.
-  - `docs/connect-permissions.md` describes only the prompt before the
-    request, as if the timeout never overlapped a prompt. Update it
-    along with the fix.
 - **An answer covers one exact host.** "Allow cdn.example.com" doesn't
   cover `img.cdn.example.com`. Consider offering the parent domain.
 - **`self` subdomain handling.** TM/VM treat `self` as "the
@@ -1084,30 +1072,12 @@ See [docs/harness-design.md](docs/harness-design.md).
     stop signal is dropped, but sending SIGCONT still runs readline's
     resume path.
 
-## Skills packaged in the sourcemonkey npm package
+## Setup step for packaged skills
 
-The `sourcemonkey` package (and so `sm-dev`) still ships the skills, for
-linking into an agent's skills directory. That install method is
-deprecated as of 2026-12-31. The user guide now installs the skills as
-plugins, from a separate skills release repo
-([agentic-development-setup.md](docs/user-guide/agentic-development-setup.md#installing-the-skills)).
-
-Drop the packaged skills once that repo is published:
-
-- Remove `skills` from `files` in `package.json`. That also ends pnpm's
-  prompt, on install, to let the package provide agent skills.
-- Remove `skills_dir` from `sm-dev --version` (`cli.ts`, `json-output.ts`,
-  `docs/user-guide/sm-dev-json.md`, `docs/sm-dev-design.md`) and its test
-  in `tests/unit/harness/cli-args.test.mjs`.
-- Drop the mentions of the packaged skills that are left:
-  - `docs/releasing.md`, which says the `sourcemonkey` package still
-    holds them.
-  - `skills/SourceMonkey-dev/references/commands.md`, which says
-    `sm-dev --version` gives the package directory "which holds
-    `skills/`".
-  - The `pnpm-workspace.yaml` permission that declines the packaged
-    skills, in step 2 of
-    `skills/userscript-collections/references/setup.md`.
+`sourcemonkey` 0.6.2 and earlier include the skills, and pnpm prompts to
+install them. Once installs reliably get 0.6.3 or later, remove the
+`pnpm-workspace.yaml` permission that declines them, in step 2 of
+`skills/userscript-collections/references/setup.md`.
 
 ## sm-dev runs: follow-ups
 
@@ -2104,5 +2074,3 @@ The user guides are in `docs/user-guide/`, linked from the README.
   - Differences from Tampermonkey that users notice, such as editing
     scripts as local copies instead of in the browser.
   - The trust and update model in one place.
-- Maybe a `sm-dev skills install` command, to replace the `ln -s`
-  commands in [agentic-development.md](docs/user-guide/agentic-development.md).

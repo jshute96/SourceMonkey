@@ -9,6 +9,7 @@ import {
   addingScripts,
   buildImportRequest,
   collectionScripts,
+  connectDiffers,
   contentText,
   DEFAULT_CHOICES,
   hereTitle,
@@ -129,23 +130,23 @@ test('the choices decide each script', () => {
   // Edited in the other manager: kept as its text.
   assert.deepEqual(newer[1], { kind: 'install' });
   // A copy that loads from its location takes the newer text too.
-  assert.deepEqual(newer[2], { kind: 'update', text: true, values: false, enabled: false });
-  assert.deepEqual(newer[3], { kind: 'update', text: true, values: false, enabled: false });
+  assert.deepEqual(newer[2], { kind: 'update', text: true, values: false, enabled: false, connect: false });
+  assert.deepEqual(newer[3], { kind: 'update', text: true, values: false, enabled: false, connect: false });
   assert.deepEqual(newer[4], { kind: 'skip' });
 
   // Values and enabled state apply whatever the text choice.
   const all = act({ existing: { values: true, enabled: true } });
-  assert.deepEqual(all[2], { kind: 'update', text: true, values: true, enabled: false });
-  assert.deepEqual(all[3], { kind: 'update', text: true, values: false, enabled: true });
-  assert.deepEqual(all[4], { kind: 'update', text: false, values: true, enabled: false });
+  assert.deepEqual(all[2], { kind: 'update', text: true, values: true, enabled: false, connect: false });
+  assert.deepEqual(all[3], { kind: 'update', text: true, values: false, enabled: true, connect: false });
+  assert.deepEqual(all[4], { kind: 'update', text: false, values: true, enabled: false, connect: false });
   assert.deepEqual(act({ existing: { text: 'leave' } }).slice(2).map((a) => a.kind), ['skip', 'skip', 'skip']);
-  assert.deepEqual(act({ existing: { text: 'leave', enabled: true } })[3], { kind: 'update', text: false, values: false, enabled: true });
-  assert.deepEqual(act({ existing: { text: 'always' } })[4], { kind: 'update', text: true, values: false, enabled: false });
+  assert.deepEqual(act({ existing: { text: 'leave', enabled: true } })[3], { kind: 'update', text: false, values: false, enabled: true, connect: false });
+  assert.deepEqual(act({ existing: { text: 'always' } })[4], { kind: 'update', text: true, values: false, enabled: false, connect: false });
   // Always replaces a stored copy's text even when it's the same.
   const same = planImport(backup([backupScript(0, 'Kept')]), [copy('k', 'Kept', { stored: true, contentHash: 'h0' })], ['h0']);
   assert.equal(same[0].here, 'same');
   assert.deepEqual(actionFor(same[0], { ...DEFAULT_CHOICES, existing: { ...DEFAULT_CHOICES.existing, text: 'always' } }),
-    { kind: 'update', text: true, values: false, enabled: false });
+    { kind: 'update', text: true, values: false, enabled: false, connect: false });
 });
 
 test('the request carries what each kept row needs', () => {
@@ -296,7 +297,7 @@ test('a restore takes its collection\'s scripts whatever their match; scripts co
   assert.deepEqual(request.installs, []);
   assert.equal(request.named, undefined);
   // A restore follows its own section's choices, not the New section's.
-  const own = buildImportRequest(b, plan, new Set(), { ...DEFAULT_CHOICES, restore: { values: false, enabled: false } },
+  const own = buildImportRequest(b, plan, new Set(), { ...DEFAULT_CHOICES, restore: { values: false, enabled: false, connect: false } },
     { newCollectionName: 'Imported' }, planned, new Set(['d']));
   assert.deepEqual(own.restores.map((r) => [r.enabled, r.installs.map((i) => [i.linkTo, i.values])]), [[true, [[undefined, undefined]]]]);
 
@@ -315,4 +316,34 @@ test('a restore takes its collection\'s scripts whatever their match; scripts co
   assert.equal(picked.restores, undefined);
   assert.equal(picked.named, undefined);
   assert.deepEqual(picked.installs.map((i) => i.name), ['OnWeb', 'Loose', 'Kept']);
+});
+
+test('connect permissions replace an existing script\'s only when they differ and the option is on', () => {
+  const h = parseHeader('// ==UserScript==\n// @name P\n// @namespace ns\n// @connect a.com\n// @connect b.com\n// ==/UserScript==\n');
+  const saved = { hosts: [], declared: { 'a.com': 'deny' } };
+  const planned = (connect) => planImport(
+    backup([backupScript(0, 'P', { connect: saved })]), [copy('p', 'P', { header: h, connect, contentHash: 'h0' })], ['h0'])[0];
+  const on = { ...DEFAULT_CHOICES, existing: { ...DEFAULT_CHOICES.existing, connect: true } };
+  // `b.com`, which the backup doesn't list, isn't a difference.
+  const same = planned({ hosts: [], declared: { 'a.com': 'deny', 'b.com': 'ask' } });
+  assert.equal(connectDiffers(same), false);
+  assert.deepEqual(actionFor(same, on), { kind: 'skip' });
+  const differs = planned({ hosts: [] });
+  assert.equal(connectDiffers(differs), true);
+  assert.deepEqual(actionFor(differs, DEFAULT_CHOICES), { kind: 'skip' });
+  assert.deepEqual(actionFor(differs, on), { kind: 'update', text: false, values: false, enabled: false, connect: true });
+});
+
+test('connect permissions are sent with new text, for the sites it adds', () => {
+  const head = (version, ...sites) => `// ==UserScript==\n// @name P\n// @namespace ns\n// @version ${version}\n${
+    sites.map((c) => `// @connect ${c}\n`).join('')}// ==/UserScript==\n`;
+  const saved = { hosts: [], declared: { 'a.com': 'allow', 'b.com': 'allow' } };
+  const planned = planImport(
+    backup([backupScript(0, 'P', { version: '2.0', text: head('2.0', 'a.com', 'b.com'), connect: saved })]),
+    [copy('p', 'P', { stored: true, header: parseHeader(head('1.0', 'a.com')), connect: { hosts: [] } })], ['h0'])[0];
+  const act = (text) => actionFor(planned, { ...DEFAULT_CHOICES, existing: { ...DEFAULT_CHOICES.existing, text, connect: true } });
+  assert.equal(connectDiffers(planned), true);
+  assert.deepEqual(act('newer'), { kind: 'update', text: true, values: false, enabled: false, connect: true });
+  // Without the new text, they change nothing.
+  assert.deepEqual(act('leave'), { kind: 'skip' });
 });

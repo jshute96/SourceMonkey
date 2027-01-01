@@ -16,8 +16,7 @@ ships. All the parts share that version number.
 - **The npm packages**, published to npm and also attached to the
   GitHub release as `.tgz` files:
   - `sourcemonkey`: sm-dev and the Playwright test fixture, for a
-    userscript repo to install as a dev dependency. It also still holds
-    the agent skills, which are now released as plugins instead.
+    userscript repo to install as a dev dependency.
   - `sm-dev`: a small wrapper that depends on `sourcemonkey`, so
     `npx sm-dev` works.
 - **The GitHub release** itself, with notes giving the install

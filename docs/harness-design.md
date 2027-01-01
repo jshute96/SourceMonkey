@@ -94,8 +94,7 @@ up-front check before a push:
     `userscript-header` are importable too.
     - Only the modules the harness imports are in `lib/`, so only those
       are importable.
-  - `files` for the built outputs and `skills` (the agent skill ships
-    beside the code), and `bin: { "sm-dev": ... }`.
+  - `files` for the built outputs, and `bin: { "sm-dev": ... }`.
   - A `prepack` script that runs the build, so `pnpm pack` packs fresh
     `lib/` and `dist/`.
   - A `prepublishOnly` script, which refuses a manual `pnpm publish`:
@@ -118,9 +117,6 @@ up-front check before a push:
     - `scripts/pack-npm.sh` packs it with
       `packages/sourcemonkey/README.md` as its README, since pnpm only
       packs the repo's own.
-  - The skills run their scripts by path, so those have to be
-    executable. `pnpm pack` clears that mode on all files but `bin`, and
-    `scripts/pack-npm.sh` sets it again.
 - `packages/sm-dev/` is a second package, `sm-dev`, that only depends
   on `sourcemonkey` and runs its CLI.
   - It exists because `npx sm-dev` looks up a package named `sm-dev`.

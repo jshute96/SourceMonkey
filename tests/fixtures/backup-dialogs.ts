@@ -44,6 +44,7 @@ export interface ImportChoicesInput {
   existing?: 'leave' | 'newer' | 'always';
   existingValues?: boolean;
   existingEnabled?: boolean;
+  existingConnect?: boolean;
   // Check (or clear) all the backup's collections the import can
   // restore or add to.
   restore?: boolean;
@@ -68,6 +69,7 @@ export async function chooseImport(page: Page, choices: ImportChoicesInput): Pro
     [choices.restoreValues, 'restore-values'], [choices.restoreEnabled, 'restore-enabled'],
     [choices.newValues, 'new-values'], [choices.newEnabled, 'new-enabled'],
     [choices.existingValues, 'existing-values'], [choices.existingEnabled, 'existing-enabled'],
+    [choices.existingConnect, 'existing-connect'],
   ];
   for (const [on, id] of boxes) if (on !== undefined) await page.locator(`${d} #import-${id}`).setChecked(on);
   if (choices.restore !== undefined) {

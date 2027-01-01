@@ -312,6 +312,10 @@ How requests are checked:
   - SourceMonkey remembers **Allow**, **Allow all sites** and **Deny**
     for that script. **Allow once** and **Cancel** apply only to the
     requests waiting.
+- You can set any site to **Ask**, **Allow** or **Deny** on the script's
+  page. A site that an update adds to `@connect` can start as **Ask**.
+  See
+  [Network access](using-sourcemonkey.md#network-access).
 - A `data:` URL never needs `@connect`, since it contacts no site.
 - A request to a local file (a `file:` URL) or any other kind of URL
   is always refused.

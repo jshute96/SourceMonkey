@@ -9,7 +9,8 @@
 // everything is read defensively, and one unreadable script becomes a
 // problem to report while the rest still import.
 
-import { togglesFromBackup, type CollectionToggles } from './collection-settings.js';
+import { connectFromBackup, type ConnectGrants } from './connect-permissions.js';
+import { togglesFromBackup, type FilledToggles } from './collection-settings.js';
 import { strFromU8, unzipSync, type Unzipped } from '../vendor/fflate.js';
 import { getValue, parseHeader, type ParsedHeader } from '../userscript-header.js';
 import { distillRequires, distillResources, type PushedFile } from '../external-files.js';
@@ -40,6 +41,9 @@ export interface BackupScript {
   foreignId?: string;
   // Its stored GM values, decoded. Absent when the file has none for it.
   values?: Record<string, unknown>;
+  // From SourceMonkey: its connect permissions. Absent when the backup
+  // has none, or is from before they were included.
+  connect?: ConnectGrants;
   // `@require` / `@resource` bodies the file holds, by the ref the
   // header declares.
   files: Record<string, PushedFile>;
@@ -54,7 +58,7 @@ export interface BackupScript {
 }
 
 // A collection in SourceMonkey's export (`collections` in its manifest).
-export interface BackupCollection extends Required<CollectionToggles> {
+export interface BackupCollection extends FilledToggles {
   uuid: string;
   name: string;
   kind: 'directory' | 'manifest' | 'scripts';
@@ -323,6 +327,7 @@ function readZip(bytes: Uint8Array): ParsedBackup {
         location,
         foreignId: stringOr(smEntry?.uuid, '') || stringOr(meta.uuid, '') || undefined,
         values,
+        connect: connectFromBackup(smEntry?.connect),
         userModified: opts.user_modified != null && opts.user_modified !== false,
         collection: stringOr(smEntry?.collection, '') || undefined,
         relativePath: stringOr(smEntry?.relative_path, '') || undefined,
@@ -450,6 +455,7 @@ function script(args: {
   location?: string | null;
   foreignId?: string;
   values?: Record<string, unknown>;
+  connect?: ConnectGrants;
   userModified?: boolean;
   collection?: string;
   relativePath?: string;
@@ -479,6 +485,7 @@ function script(args: {
   if (location) out.location = location;
   if (args.foreignId) out.foreignId = args.foreignId;
   if (args.values) out.values = args.values;
+  if (args.connect) out.connect = args.connect;
   if (args.userModified) out.userModified = true;
   if (args.collection) out.collection = args.collection;
   if (args.relativePath) out.relativePath = args.relativePath;

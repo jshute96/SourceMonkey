@@ -290,10 +290,9 @@ import {
   connectTooManyPromptsMessage,
   connectUnansweredMessage,
   decideConnect,
-  extractSelfHosts,
   gmXhrError,
   localFileRefusedMessage,
-  parseConnectRules,
+  pageHostOf,
   unsupportedUrlMessage,
 } from '../gm-connect.js';
 import { getValue } from '../userscript-header.js';
@@ -303,6 +302,7 @@ import {
   answerConnectPrompt,
   askConnect,
   CONNECT_PROMPT_WAIT_MS,
+  logStandingDenial,
   MAX_PROMPTS_PER_SCRIPT,
   onConnectPromptWindowRemoved,
   resetConnectPromptsForTests,
@@ -313,9 +313,11 @@ import {
   CONNECT_ANSWER_MESSAGE,
   CONNECT_PROMPT_ALIVE_MESSAGE,
   CONNECT_PROMPT_PAGE,
+  getConnectGrants,
   type ConnectAnswerMessage,
   type ConnectChoice,
 } from './connect-grants.js';
+import { connectState } from './connect-permissions.js';
 import {
   closeGmTab,
   dropOriginator as dropOriginatorTabs,
@@ -3294,7 +3296,7 @@ async function logMissingScripts(tabId: number, documentId: string): Promise<voi
   if (settleBy !== undefined && record?.currentDocId === documentId) notifyPopup(tabId);
 }
 
-// A connection prompt closed without an answer is a denial.
+// A connection prompt closed without an answer is a cancel.
 chrome.windows.onRemoved.addListener((windowId) => onConnectPromptWindowRemoved(windowId));
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -4529,14 +4531,23 @@ async function loadConnectPolicy(
       return { reason: 'Internal error: this script\'s header is not available, so @connect could not be checked' };
     }
     const header = script.header;
-    const rules = parseConnectRules(header);
-    const selfHosts = extractSelfHosts(header);
     // `origin` over `url`: an about:blank or srcdoc frame has the
     // origin of the page that made it, but no URL of its own.
     const pageOrigin = sender.origin ?? originOf(sender.url);
     const startedAt = Date.now();
+    const pageHost = pageHostOf(pageOrigin);
     const check: ConnectCheck = async (url, method, signal) => {
-      const decision = decideConnect(url, rules, selfHosts, pageOrigin);
+      // Read for each check: the user can change them at any time.
+      const grants = await getConnectGrants(scriptId);
+      const decision = decideConnect(url, (host) => connectState(grants, header, host, pageHost), pageOrigin);
+      const request = {
+        scriptId,
+        scriptName: getValue(header, 'name') ?? script.relativePath,
+        url,
+        method,
+        tabId,
+        ...(sender.documentId ? { documentId: sender.documentId } : {}),
+      };
       switch (decision.verdict) {
         case 'allow':
           return null;
@@ -4546,17 +4557,16 @@ async function loadConnectPolicy(
           return unsupportedUrlMessage(decision.scheme);
         case 'local-file':
           return localFileRefusedMessage();
+        case 'deny':
+          logStandingDenial({ ...request, host: decision.host });
+          return connectDeniedMessage(decision.host);
         case 'ask': {
           const outcome = await askConnect({
-            scriptId,
-            scriptName: getValue(header, 'name') ?? script.relativePath,
+            ...request,
             host: decision.host,
-            url,
-            method,
-            tabId,
+            ...(pageHost ? { pageHost } : {}),
             // A redirect can come long after the click.
             userAction: userAction && Date.now() - startedAt < USER_ACTION_MS,
-            ...(sender.documentId ? { documentId: sender.documentId } : {}),
             ...(signal ? { signal } : {}),
           });
           if (outcome === 'allow') return null;

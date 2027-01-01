@@ -146,7 +146,11 @@ test('a command about tabs takes its tab as its argument or as --tab, once', () 
   const first = (r) => r.error.split('\n')[0];
   assert.equal(first(typed('reload', 'T1 --tab T2')), 'The `reload` command takes one tab.');
   assert.equal(first(typed('frames', 'F3 --tab T2')), 'The `frames` command takes at most one argument.');
-  assert.equal(first(typed('menu', 'M1 --tab T2')), 'The `menu` command takes one argument.');
+  // menu's --tab can go beside a command, as the tab it's on.
+  assert.deepEqual(typed('menu', 'M1 --tab T2'), { flags: {}, tab: 'T2', words: [], text: 'M1' });
+  assert.deepEqual(typed('menu', "--tab T2 'Toggle dark'"), { flags: {}, tab: 'T2', words: [], text: "'Toggle dark'" });
+  assert.equal(first(typed('menu', 'M1 --tab all')), 'The `menu` command fires on one tab. Name it, as in `--tab T2`.');
+  assert.equal(first(typed('values', 'x --tab T2')), 'The `values` command takes one argument.');
   // --tab all is the all argument, where one is taken.
   assert.deepEqual(typed('wait', '--tab all'), { flags: {}, words: ['all'] });
   assert.deepEqual(typed('reload', '--tab=ALL').words, ['all']);

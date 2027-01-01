@@ -52,7 +52,7 @@ export function withEarlierOutcomes(
   return { ...result, collections };
 }
 
-function plural(n: number, noun: string): string {
+export function plural(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;
 }
 

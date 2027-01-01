@@ -69,6 +69,7 @@ import {
   selectedInstallChoice,
   type InstallChoice,
   type RelatedVersionsActions,
+  type RowUpdate,
 } from './related-versions.js';
 import { enableTitle, watchSoloModifier } from './solo-click.js';
 import { openCollectionDialog } from './collection-dialog.js';
@@ -78,6 +79,7 @@ import { openDeleteDialog } from './delete-dialog.js';
 import { removalVerb, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
 import { confirmDialog } from './confirm-dialog.js';
 import { setGlyphButton, setGlyphButtonBusy } from './glyph.js';
+import { busyLongEnough, scriptOutcome, versionResult } from './update-result.js';
 import type { DownloadsCopiesSetting } from './local-copy.js';
 import { deletableCopyPath, readCopiesSetting } from './local-delete.js';
 import { computeLogIds } from './script-log-id.js';
@@ -212,8 +214,8 @@ import { stackLayout } from '../composed-source.js';
 import { buildRequireSourceUrl, buildSourceUrl } from '../script-source-url.js';
 import { startPhaseTimer } from '../phase-timing.js';
 import {
-  installScript, updateScript,
-  clearScriptLog, enableWithin, forgetDeniedHost, removeDeletedCopy, removeScript, revokeConnectHost, setScriptEnabledExclusive,
+  applyConnectChoices, installScript, updateScript,
+  clearScriptLog, enableWithin, removeDeletedCopy, removeScript, setConnectSite, setScriptEnabledExclusive,
   setScriptsEnabled, turnOffOtherCopies,
 } from './worker-client.js';
 import { CodeTabsView, type CodeTab } from './code-tabs.js';
@@ -230,8 +232,10 @@ import {
 import {
   connectGrantsKey,
   getConnectGrants,
-  type ConnectGrants,
 } from './connect-grants.js';
+import {
+  declaredSites, grantsFromChoices, initialChoices, type ConnectChoices, type ConnectGrants, type ConnectState,
+} from './connect-permissions.js';
 import { installSelectAll } from './select-all.js';
 
 // The preview's fetch runs in the page, so the page needs its own copy
@@ -274,6 +278,7 @@ const controlsRowEl = document.getElementById('meta-row')!;
 const enableLabelEl = document.getElementById('enable-label') as HTMLLabelElement;
 const enableCheckboxEl = document.getElementById('enable-checkbox') as HTMLInputElement;
 const metaActionsEl = document.getElementById('meta-actions')!;
+const updateResultEl = document.getElementById('update-result')!;
 const refreshBtn = document.getElementById('refresh-btn') as HTMLButtonElement;
 const installedNoteEl = document.getElementById('installed-note')!;
 const removedRowEl = document.getElementById('removed-row')!;
@@ -551,7 +556,7 @@ async function rehydrateAfterStorageChange(): Promise<void> {
   const collection = await getCollection(script.collectionId);
   if (scriptId !== wanted) return;
   cacheCollection(collection);
-  await refreshConnectAnswers(wanted);
+  await refreshConnectGrants(wanted);
   // One read of the whole store for both the log label and the versions
   // table, rather than one each (each was measured at 200 to 400 ms on a
   // 10 MB store). Read last, just before the paint, so a paint started
@@ -662,7 +667,7 @@ async function loadStored(): Promise<void> {
   if (scriptId !== wanted) return;
   cacheCollection(collection);
   await refreshLogId(wanted);
-  await refreshConnectAnswers(wanted);
+  await refreshConnectGrants(wanted);
   if (scriptId !== wanted) return;
   // Hydrate the max log level and any registration rejection before
   // render() so the first paint of the Status row already reflects
@@ -683,16 +688,16 @@ async function loadStored(): Promise<void> {
   tabsView.applyHash(true);
 }
 
-// The user's answers to the connection prompt for the script shown,
+// The connect permissions of the script shown,
 // for the Network access row. Read along with the Log ID, so `render`
 // stays synchronous.
-let currentConnectAnswers: ConnectGrants | null = null;
+let currentConnectGrants: ConnectGrants | null = null;
 
-async function refreshConnectAnswers(id: string): Promise<void> {
+async function refreshConnectGrants(id: string): Promise<void> {
   try {
-    currentConnectAnswers = await getConnectGrants(id);
+    currentConnectGrants = await getConnectGrants(id);
   } catch {
-    currentConnectAnswers = null;
+    currentConnectGrants = null;
   }
 }
 
@@ -777,23 +782,60 @@ function versionRowActions(script: StoredScript): VersionRowActions {
 }
 
 async function onRefresh(): Promise<void> {
-  if (!scriptId) return;
+  // The details panel's Update button comes here too, and isn't disabled
+  // while an update runs.
+  if (!scriptId || refreshBtn.disabled) return;
   // Same capture as `loadStored`: the user can pick another copy from
   // the panel while the refetch is in flight.
   const wanted = scriptId;
   setGlyphButtonBusy(refreshBtn, true, REFRESH_LABELS);
+  // The table shows this copy as updating too, which disables its own
+  // Update buttons meanwhile.
+  versionUpdates.clear();
+  versionUpdates.set(wanted, { state: 'updating' });
+  updateResultEl.className = 'update-result';
+  updateResultEl.textContent = REFRESH_LABELS.busy;
+  const shown = busyLongEnough();
+  const prior = currentScript;
+  let result = '';
+  let failed = false;
   try {
+    // Not awaited: it reads the whole store, and the update needn't wait.
+    if (lastRelatedPaint) void repaintRelatedVersions(lastRelatedPaint);
     const next = await refreshShownScript(wanted);
     if (!next) return;
+    const outcome = scriptOutcome(prior ?? undefined, next);
+    failed = outcome === 'failed';
+    // The Status row has the reason for a failure.
+    result = failed ? 'Update failed'
+      : outcome === 'unchanged' ? 'Updated: No changes'
+        : versionResult(headerVersion(prior), headerVersion(next));
     await refreshLogId(wanted);
-    await refreshConnectAnswers(wanted);
+    await refreshConnectGrants(wanted);
     render(next);
     // Re-anchor highlight + URL after the repaint. Scroll skipped so
     // an Update doesn't yank the user's scroll position.
     tabsView.applyHash(false);
+  } catch (err) {
+    console.info('[SourceMonkey] update failed:', describeError(err));
+    setMessage(`Could not update this script: ${describeError(err)}`, 'error');
+    result = 'Update failed';
+    failed = true;
   } finally {
+    await shown;
+    // Another copy picked meanwhile has no result of its own.
+    if (scriptId === wanted) {
+      updateResultEl.textContent = result;
+      updateResultEl.classList.toggle('update-failed', failed);
+    }
     setGlyphButtonBusy(refreshBtn, false, REFRESH_LABELS);
+    versionUpdates.clear();
+    if (lastRelatedPaint) void repaintRelatedVersions(lastRelatedPaint);
   }
+}
+
+function headerVersion(script: ScriptMeta | null | undefined): string | undefined {
+  return (script?.header && getValue(script.header, 'version')) || undefined;
 }
 
 // Refresh `wanted`, the copy this page is showing. Shared by the page's
@@ -876,8 +918,8 @@ async function refreshShownScript(wanted: string): Promise<StoredScript | null> 
   return next;
 }
 
-// A connection grant the worker couldn't change. The Connections list
-// redraws from storage, so it still shows what is saved.
+// A connect permission the worker couldn't change. The row is drawn from
+// storage, so it still shows what is saved.
 function logGrantFailure(err: unknown): void {
   console.info('[SourceMonkey] could not change a connection permission:', describeError(err));
 }
@@ -1076,12 +1118,13 @@ function render(script: StoredScript, snapshot?: StoreSnapshot): void {
     versionProbe: scriptProbe(script),
     pendingVersion: pendingVersionFor(script),
     versionActions: versionRowActions(script),
-    ...(currentConnectAnswers ? {
+    ...(currentConnectGrants ? {
       connect: {
-        grants: currentConnectAnswers,
+        grants: currentConnectGrants,
         // The storage change repaints the row.
-        revoke: (host: string | null) => void revokeConnectHost(script.id, host).catch(logGrantFailure),
-        forgetDenied: (host: string) => void forgetDeniedHost(script.id, host).catch(logGrantFailure),
+        set: (site: string | null, state: ConnectState) => {
+          void setConnectSite(script.id, site, state).catch(logGrantFailure);
+        },
       },
     } : {}),
   });
@@ -1545,6 +1588,7 @@ async function showSelectedScript(): Promise<void> {
   // A log read still in flight belongs to the copy being left.
   logPaintEpoch++;
   setMessage('');
+  updateResultEl.textContent = '';
   // NOT `relatedVersionsMessage`: it reports what happened to one ROW
   // ("Could not update <copy>"), and the table it belongs to is
   // exactly what this navigation leaves standing.
@@ -1690,14 +1734,39 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
       // shown copy in its turn. (A preview has no `scriptId`, so the
       // mode test only says so in words.)
       const shown = args.mode === 'installed' ? scriptId : null;
+      versionUpdates.clear();
+      updateResultEl.textContent = '';
+      refreshBtn.disabled = true;
+      for (const id of ids) versionUpdates.set(id, { state: 'updating' });
+      const longEnough = busyLongEnough();
+      // Not awaited: it reads the whole store, and the update needn't wait.
+      void repaintRelatedVersions(args);
+      const results = new Map<string, RowUpdate>();
       for (const id of ids) {
+        const was = snapshot.scripts.find((s) => s.id === id)?.header ?? null;
         try {
+          const prior = await getScriptMeta(id);
+          // A broken version's sites are only in its stored permissions.
+          const had = was ? declaredSites(was).map((s) => s.key) : Object.keys((await getConnectGrants(id)).declared ?? {});
           if (id === shown) await refreshShownScript(id);
           else await updateScript(id, 'manual', 'force');
+          const next = await getScriptMeta(id);
+          const outcome = next && scriptOutcome(prior ?? undefined, next);
+          if (outcome === 'updated') {
+            results.set(id, { state: outcome, title: versionResult(headerVersion(prior), headerVersion(next)) });
+          } else if (outcome === 'unchanged') {
+            results.set(id, { state: outcome });
+          }
+          // An update from the install page takes the permissions set there.
+          if (args.mode === 'preview' && previewConnect) await applyConnectChoices(id, previewConnect, had);
         } catch (err) {
           failures.push(`${describeRelatedScript(snapshot.scripts, id)}: ${describeError(err)}`);
         }
       }
+      await longEnough;
+      refreshBtn.disabled = false;
+      versionUpdates.clear();
+      for (const [id, outcome] of results) versionUpdates.set(id, outcome);
       // Name which copies failed. With several rows in the table,
       // "Update failed" alone leaves the user no way to tell which one
       // to look at — see docs/diagnostics.md#wording.
@@ -1767,6 +1836,7 @@ async function paintRelatedVersions(args: RelatedVersionsPaint, given?: StoreSna
     version: args.header ? getValue(args.header, 'version') : undefined,
     canDeleteFile: (row, collection) => deletableCopyPath(row, collection, copiesSetting ?? null) !== null,
     message: relatedVersionsMessage,
+    updates: versionUpdates,
   });
 
   // A pending restore that found no row leaves focus on <body>, since
@@ -2042,6 +2112,10 @@ let removedHereDetail: string[] = [];
 // on a repaint — a storage change caused by the very refresh that
 // failed must not erase the report of that failure.
 let relatedVersionsMessage = '';
+
+// What the panel's Update buttons are doing to each copy, or last did.
+// Kept across repaints, until the next update.
+const versionUpdates = new Map<string, RowUpdate>();
 
 // A repaint the panel owes to a storage echo, held back while the user
 // is working a control that a rebuild would destroy.
@@ -2901,7 +2975,46 @@ function renderPreviewDetails(): void {
       onActivate: openRawSource,
     },
     size: formatBytes(new TextEncoder().encode(previewText).length),
+    ...(previewConnect && !previewInvalid ? {
+      connect: {
+        grants: grantsFromChoices(previewHeader, previewConnect),
+        set: setPreviewConnect,
+        highlight: true,
+      },
+    } : {}),
   });
+}
+
+// The connect permissions the install page shows, for the script it
+// installs or updates. Null until `wireInstallButtons` has looked up the
+// installed versions they start from.
+let previewConnect: ConnectChoices | null = null;
+// What the user set on this page, which a later look at the installed
+// versions keeps. By site, with null for all other sites.
+const previewConnectSet = new Map<string | null, ConnectState>();
+
+function setPreviewConnect(site: string | null, state: ConnectState): void {
+  previewConnectSet.set(site, state);
+  applyPreviewConnectSet();
+  renderPreviewDetails();
+}
+
+function applyPreviewConnectSet(): void {
+  if (!previewConnect) return;
+  const sites = new Map(previewConnect.sites);
+  for (const [site, state] of previewConnectSet) {
+    if (site === null) previewConnect.allSites = state;
+    else sites.set(site, state);
+  }
+  previewConnect.sites = [...sites];
+}
+
+async function readPreviewConnect(related: RelatedVersions): Promise<void> {
+  const versions = await Promise.all(allRelatedRows(related).map(async ({ script }) => (
+    { header: script.header ?? null, grants: await getConnectGrants(script.id) })));
+  previewConnect = initialChoices(previewHeader, versions);
+  applyPreviewConnectSet();
+  renderPreviewDetails();
 }
 
 // Whether any copy of the previewed script is installed, which gives
@@ -2993,6 +3106,9 @@ async function wireInstallButtons(): Promise<void> {
   previewInstalledStatus = null;
 
   const related = await findRelatedHere();
+  // Before anything here offers to install, so what it installs with is
+  // on screen.
+  await readPreviewConnect(related);
   const existing = related.sameLocation[0]?.script;
 
   // Recorded before any early return: the parse-check warning describes
@@ -3146,7 +3262,8 @@ async function doInstall(
     // a github blob URL the raw input would cost a second Contents-API
     // round trip that can fail after the user has already clicked
     // Install.
-    const result = await installScript(previewLocation, target);
+    const result = await installScript(
+      previewLocation, target, previewConnect ? { header: previewHeader, choices: previewConnect } : undefined);
     if (!result) {
       // Raced another tab (or the same URL under a different spelling
       // that normalizes to an already-installed one). Re-run the

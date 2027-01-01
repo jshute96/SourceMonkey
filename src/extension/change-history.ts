@@ -59,6 +59,8 @@ export interface ScriptChange extends ChangeOrigin {
   time: number;
   // How many updates this row stands for, when more than one.
   count?: number;
+  // When the first of those was, in epoch ms.
+  since?: number;
   scriptId: string;
   name: string;
   namespace?: string;
@@ -144,11 +146,32 @@ export const HISTORY_MERGE_MS = 60 * 60 * 1000;
 
 const EMPTY_META: HistoryMeta = { nextId: 1, firstChunk: 0, seenId: 0 };
 
-// The history page, filtered to a collection or a script.
+// When one update ran, in epoch ms, to show only its changes.
+export interface UpdateWindow { from: number; to: number }
+
+// Whether a script change was made in an update. Later updates that
+// joined the row moved its time on, so such a row matches if it began by
+// the end of this one.
+export function inUpdate(change: ScriptChange, { from, to }: UpdateWindow): boolean {
+  return change.time >= from && (change.since ?? change.time) <= to;
+}
+
+// `?update=<from>-<to>`.
+export function parseUpdateWindow(param: string | null): UpdateWindow | null {
+  const m = /^(\d{1,15})-(\d{1,15})$/.exec(param ?? '');
+  return m ? { from: Number(m[1]), to: Number(m[2]) } : null;
+}
+
+export function formatUpdateWindow({ from, to }: UpdateWindow): string {
+  return `${from}-${to}`;
+}
+
+// The history page, filtered to a collection, a script or one update.
 export const HISTORY_PAGE = 'history.html';
-export function historyUrl(filter: { collection?: string; script?: string } = {}): string {
+export function historyUrl({ update, ...filter }: { collection?: string; script?: string; update?: UpdateWindow } = {}): string {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v);
+  if (update) params.set('update', formatUpdateWindow(update));
   const q = params.toString();
   return q ? `${HISTORY_PAGE}?${q}` : HISTORY_PAGE;
 }
@@ -379,7 +402,7 @@ export function mergeEntries(prev: HistoryEntry, next: NewHistoryEntry, time: nu
     if (s.change === 'failed') return { ...s, time };
     const { oldVersion: _version, oldHash: _hash, ...latest } = s;
     return {
-      ...latest, time, count: (old.count ?? 1) + 1,
+      ...latest, time, count: (old.count ?? 1) + 1, since: old.since ?? old.time,
       ...(old.oldVersion ? { oldVersion: old.oldVersion } : {}),
       ...(old.oldHash ? { oldHash: old.oldHash } : {}),
     };

@@ -14,15 +14,12 @@
 //     Multi-label public suffixes (`co.uk`) are not special-cased.
 //   - `*.example.com` — `example.com` itself OR any subdomain.
 //
-// SW-side validation: when a script issues `GM_xmlhttpRequest`, the
-// SW pulls the script's stored header, parses out the `@connect`
-// lines, and rejects the request if the URL's host doesn't satisfy
-// any of them.
-//
-// A host no rule covers isn't refused outright: the extension asks the
-// user, and remembers the answer per script (see `decideConnect` and
-// docs/connect-permissions.md). Violentmonkey doesn't enforce @connect
-// at all.
+// Each `@connect` site is allowed, asked about or denied, as the user
+// has it set for the script, and the user is asked about a host no rule
+// covers (`src/extension/connect-permissions.ts`,
+// docs/connect-permissions.md). The worker checks each
+// `GM_xmlhttpRequest` against that. Violentmonkey doesn't enforce
+// @connect at all.
 
 import { getValues, type ParsedHeader } from './userscript-header.js';
 
@@ -37,7 +34,7 @@ export const CONNECT_BUTTONS = [
   { choice: 'cancel', label: 'Cancel', title: 'Deny this request one time', does: 'Fails this request' },
   { choice: 'allow', label: 'Allow', title: 'Allow access to this site every time', does: 'Allows the host for this script from now on' },
   { choice: 'deny', label: 'Deny', title: 'Deny access to this site every time', does: 'Fails the script\'s requests to the host from now on' },
-  { choice: 'allow-all', label: 'Allow all sites', title: 'Allow this script all access to ALL sites', does: 'Allows all hosts for this script from now on' },
+  { choice: 'allow-all', label: 'Allow all sites', title: 'Allow this script all access to ALL sites, except for individual sites with their own setting', does: 'Allows all hosts without their own setting from now on' },
 ] as const;
 
 // Each entry is one parsed @connect line.
@@ -60,7 +57,7 @@ export function parseConnectEntry(raw: string): ConnectRule | null {
   if (t === '*') return { kind: 'wildcard' };
   if (t === 'self') return { kind: 'self' };
   if (t.startsWith('*.')) {
-    const host = t.slice(2);
+    const host = withoutRootDot(t.slice(2));
     if (!host) return null;
     return { kind: 'subdomain', host };
   }
@@ -70,12 +67,12 @@ export function parseConnectEntry(raw: string): ConnectRule | null {
   try {
     if (/^[a-z]+:\/\//.test(t)) {
       const u = new URL(t);
-      return { kind: 'host', host: u.hostname };
+      return { kind: 'host', host: withoutRootDot(u.hostname) };
     }
   } catch {
     // Fall through — treat the raw value as a host.
   }
-  return { kind: 'host', host: t };
+  return { kind: 'host', host: withoutRootDot(t) };
 }
 
 // Parse every `@connect` line from a header, dropping empties.
@@ -126,7 +123,7 @@ export function hostMatchesRule(
 // A bare `@connect` host that has no subdomains to cover: an IP
 // address (all-numeric dotted, or IPv6 with `:`), or a single label
 // (`localhost`, `com`).
-function isExactOnlyHost(host: string): boolean {
+export function isExactOnlyHost(host: string): boolean {
   return /^[\d.]+$/.test(host) || host.includes(':') || !host.includes('.');
 }
 
@@ -176,41 +173,42 @@ function extractHostFromPattern(pat: string): string | null {
   return host;
 }
 
-// What to do with a request to `url`, before any choice the user has
-// made about this script's hosts (those live in the extension, see
-// `connect-grants.ts`):
-//   - `allow`: a `@connect` rule covers the host, the request goes to
-//     the requesting page's own origin, or it is a `data:` URL, which
-//     holds its own content and contacts no site.
-//   - `ask`: an http(s) host nothing covers. The caller looks up the
-//     user's earlier answer for it, or asks.
+// Whether a script may connect to a site: it may, the user is asked
+// each time, or it may not.
+export type ConnectState = 'allow' | 'ask' | 'deny';
+
+// What to do with a request to `url`:
+//   - `allow`: the user's permissions for the script allow the host, the
+//     request goes to the requesting page's own origin, or it is a
+//     `data:` URL, which holds its own content and contacts no site.
+//   - `ask` or `deny`: an http(s) host they don't.
 //   - `unsupported`: any other kind of URL (`ws:`, `ftp:`, `blob:`),
-//     refused whatever the rules say.
-//   - `local-file`: a `file:` URL, refused whatever the rules say. With
-//     file access on, the extension can read the whole disk. See "Local
-//     files" in docs/connect-permissions.md, which also compares TM and
-//     VM.
+//     refused whatever the permissions.
+//   - `local-file`: a `file:` URL, refused whatever the permissions.
+//     With file access on, the extension can read the whole disk. See
+//     "Local files" in docs/connect-permissions.md, which also compares
+//     TM and VM.
 //   - `invalid`: the URL didn't parse.
 //
-// The page's own origin is allowed whatever the rules say, as
+// `stateOf` gives the script's permission for a host
+// (`connectState` in connect-permissions.ts). It is also given the host
+// of the page the script runs on, which `@connect self` covers.
+//
+// The page's own origin is allowed whatever the permissions, as
 // Tampermonkey 4 does: the page could already `fetch` it, so refusing
 // it protects nothing and breaks ordinary scripts. It is exact origin
 // equality (scheme, host and port), and http(s) only: a `file:`
 // page's requests to local files are refused as `local-file`.
-//
-// `pageOrigin` also joins `self`, which in Tampermonkey means the page
-// the script runs on, as well as the script's @match / @include hosts.
 export type ConnectDecision =
   | { verdict: 'allow' }
-  | { verdict: 'ask'; host: string }
+  | { verdict: 'ask' | 'deny'; host: string }
   | { verdict: 'unsupported'; scheme: string }
   | { verdict: 'local-file' }
   | { verdict: 'invalid'; reason: string };
 
 export function decideConnect(
   url: string,
-  rules: readonly ConnectRule[],
-  selfHosts: ReadonlySet<string>,
+  stateOf: (host: string) => ConnectState,
   pageOrigin?: string,
 ): ConnectDecision {
   let parsed: URL;
@@ -219,8 +217,9 @@ export function decideConnect(
   } catch {
     return { verdict: 'invalid', reason: `${url} is not a valid URL` };
   }
-  // The kind of URL comes before the rules, so a host rule can't cover
-  // `file://server/x` or `ws://example.com/`, which have hosts.
+  // The kind of URL comes before the permissions, so one for a host
+  // can't cover `file://server/x` or `ws://example.com/`, which have
+  // hosts.
   if (parsed.protocol === 'file:') return { verdict: 'local-file' };
   if (parsed.protocol === 'data:') return { verdict: 'allow' };
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
@@ -228,12 +227,21 @@ export function decideConnect(
   }
   const page = webOrigin(pageOrigin);
   if (page && parsed.origin === page.origin) return { verdict: 'allow' };
-  const host = parsed.hostname.toLowerCase();
-  const selfs = page ? new Set([...selfHosts, page.hostname]) : selfHosts;
-  for (const rule of rules) {
-    if (hostMatchesRule(host, rule, selfs)) return { verdict: 'allow' };
-  }
-  return { verdict: 'ask', host };
+  // `example.com.` is the same site as `example.com`, so a choice about
+  // one has to cover the other.
+  const host = withoutRootDot(parsed.hostname.toLowerCase());
+  const state = stateOf(host);
+  return state === 'allow' ? { verdict: 'allow' } : { verdict: state, host };
+}
+
+// The host of the page a request comes from, which `self` covers.
+export function pageHostOf(pageOrigin: string | undefined): string | undefined {
+  const page = webOrigin(pageOrigin);
+  return page ? withoutRootDot(page.hostname) : undefined;
+}
+
+function withoutRootDot(host: string): string {
+  return host.endsWith('.') ? host.slice(0, -1) : host;
 }
 
 // The page's origin when it is an http(s) one, else null.

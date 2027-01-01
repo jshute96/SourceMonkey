@@ -109,29 +109,7 @@
         color: #555;
       }
       .view-row:empty { display: none; }
-      /* A segmented control: the shared button surface (styles.css),
-         the segments joined edge to edge, and the chosen one held
-         down — pressed darker, sunk with an inset shadow — so which
-         state is in force reads as the button that stays pushed. */
-      .seg { display: inline-flex; }
-      .seg button {
-        font-size: 12.5px;
-        padding: 0 10px;
-        border-radius: 0;
-      }
-      .seg button:first-child { border-radius: 3px 0 0 3px; }
-      .seg button:last-child { border-radius: 0 3px 3px 0; }
-      .seg button + button { margin-left: -1px; }
-      .seg button.on {
-        background: var(--btn-bg-active);
-        border-color: #999;
-        box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.2);
-        font-weight: 600;
-        /* The pressed one stays on top so its darker border shows on
-           both sides where the segments overlap. */
-        position: relative;
-        z-index: 1;
-      }
+      .seg button { font-size: 12.5px; }
 
       /* ---- Tabs: one per file, each with its verdict chip ---- */
       /* The strip itself is shared with the viewer (styles.css). */

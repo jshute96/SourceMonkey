@@ -17,8 +17,7 @@ sm-dev [global options] <command> [args] [-- <command> ...]
   `--browser-type chrome|chromium`, `--manager sm|tm|vm`, `--headed`,
   `--headless`, `--mute`, `--nomute`, `--stdin`, `--interactive`,
   `--root DIR`, `--local DIR`, `--json`, `--version`.
-- `sm-dev --version` prints the version and the package directory,
-  which holds `skills/`.
+- `sm-dev --version` prints the version and the package directory.
 - Read the text output by default: it's shorter, and says what an
   empty answer means and where to look next.
 - Add `--json` when you'll parse the output, with `jq` or a script:
@@ -74,7 +73,7 @@ sm-dev [global options] <command> [args] [-- <command> ...]
 | Tab | `T1`, `targetId=<id>` (or 6+ chars of it) | Page commands take one as `--tab`: `click .x --tab T2` |
 | Installed script | `E1` | SourceMonkey's own number, the same in every run |
 | Collection | `C1`, its name or a unique piece, `id=<id>` | A run's test collection: its run, `D1` |
-| Menu command | `M1`, `T2.M1`, or its label | |
+| Menu command | `M1`, `T2.M1`, or its label | `menu` also takes `--tab T2` |
 | Element | CSS or Playwright selector, or a ref (`e4`, `f2e6`) | Refs from the latest `snapshot`. A selector in a frame: `--frame F2` |
 | Frame | `F2`, `T1.F2`, `frameId=<id>`; the top frame is its tab, `T1` | From `frames`; kept across the frame's reloads |
 | Page | URL, file, glob, or script number (its default page) | Scheme optional for hosts |

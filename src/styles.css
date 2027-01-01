@@ -245,7 +245,7 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 /* A collection's type bubble, at the size of the scripts' Type chips. */
 .import-table .import-kind .collection-type-bubble { --bubble-height: 14px; padding-inline: 5px; border-radius: 8px; font-size: 10px; }
 .import-table .import-version, .import-table .import-here, .import-table .import-values, .import-table .import-enabled,
-.import-table .import-type, .import-table .import-count { white-space: nowrap; }
+.import-table .import-connect, .import-table .import-type, .import-table .import-count { white-space: nowrap; }
 .import-table .import-skip { color: #888; }
 /* Existing scripts: a column whose option is off, and a difference the
    import will apply. */
@@ -348,6 +348,7 @@ dialog.sm-dialog.import-dialog { width: 920px; }
 .sm-dialog .dlg-hint { color: #666; font-size: 0.85em; }
 /* Under the checkbox it goes with, lined up with its text. */
 .sm-dialog .dlg-auto-refresh { margin: 3px 0 10px 19px; line-height: 17px; }
+.sm-dialog .dlg-hint-below { display: block; margin: 3px 0 10px; line-height: 17px; white-space: pre-line; }
 .sm-dialog .dlg-check.off { opacity: 0.5; cursor: default; }
 .sm-dialog .dlg-error-row {
   display: flex;
@@ -656,6 +657,15 @@ select.install-target {
 @media (prefers-reduced-motion: reduce) {
   .btn-glyph.spinning { animation: none; opacity: 0.55; }
 }
+
+/* ---- Update results (src/extension/update-result.ts) ---- */
+
+/* What an Update button did, beside it: a collection's header, and the
+   script page's controls row. */
+.update-result { font-weight: 600; color: #333; line-height: 16px; }
+.update-result:empty { display: none; }
+.update-result a { color: #1a56c4; }
+.update-failed { color: #b00; }
 
 /* ---- Page header bar (every extension page) ---- */
 
@@ -1123,3 +1133,27 @@ button.versions-btn:hover, button.versions-btn[aria-expanded="true"] {
 }
 .version-menu .vm-row:hover .vm-open, .version-menu .vm-row:focus-visible .vm-open, .version-menu .vm-open:focus-visible { visibility: visible; }
 .version-menu .vm-open-glyph { width: 14px; height: 14px; margin: auto; }
+
+/* A segmented control (the compare page's views, the script page's
+   connect permissions): the shared button surface, the segments joined
+   edge to edge, and the chosen one held down — pressed darker, sunk
+   with an inset shadow — so which state is in force reads as the button
+   that stays pushed. */
+.seg { display: inline-flex; }
+.seg button {
+  padding: 0 10px;
+  border-radius: 0;
+}
+.seg button:first-child { border-radius: 3px 0 0 3px; }
+.seg button:last-child { border-radius: 0 3px 3px 0; }
+.seg button + button { margin-left: -1px; }
+.seg button.on {
+  background: var(--btn-bg-active);
+  border-color: #999;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.2);
+  font-weight: 600;
+  /* The pressed one stays on top so its darker border shows on
+     both sides where the segments overlap. */
+  position: relative;
+  z-index: 1;
+}

@@ -23,10 +23,9 @@
 // `@grant` is the deliberate omission, and the reasoning is specific
 // to what our GM surface can actually do:
 //   - `GM_xmlhttpRequest` is the API that reaches other origins, and
-//     only the hosts its `@connect` lines name, or that the user allowed
-//     when asked (`connect-prompt.ts`), get past the page's own origin.
-//     The Network access row lists both, so it tells that story more
-//     precisely than a grant name would.
+//     only the sites the user allows it (`connect-permissions.ts`) get
+//     past the page's own origin. The Network access row lists them, so
+//     it tells that story more precisely than a grant name would.
 //   - Most of the rest act within reach the page already has: styles,
 //     elements, menu commands, resources, per-script storage.
 //   - `GM_download` and `GM_openInTab` genuinely do reach outside the
@@ -34,13 +33,14 @@
 //     omission trades away; see the TODO note in docs/script-viewer.md.
 
 import { openInNewTabAnchor } from './code-links.js';
-import type { ConnectGrants } from './connect-grants.js';
+import {
+  allSitesState, declaredSites, declaredState, declaresAllSites, formerDenials, type ConnectGrants, type ConnectState,
+} from './connect-permissions.js';
 import { makeCopyButton } from './copy-button.js';
 import { standInTag, tagLocalFile } from './file-changes.js';
 import { locationCell, type LocationRow } from './location-cell.js';
 import { PENDING_ONLINE_TOOLTIP, rowTooltip, type DetailsMode } from './details-tooltips.js';
 import { matchTargetInfo, sameDirLinkUrl, type MatchTarget } from '../match-targets.js';
-import { isConnectAll } from '../gm-connect.js';
 import { connectLinkUrl } from '../script-links.js';
 import { renderPatternIconInto } from './site-icon.js';
 import type { StoredCollection } from './script-store.js';
@@ -140,10 +140,10 @@ export interface DetailsModel {
   // The buttons on the version rows above. Without them, the rows show
   // only their values.
   versionActions?: VersionRowActions;
-  // The user's answers to the connection prompt for this script, listed
-  // under Network access after the `@connect` values, each with a button
-  // that takes it back. Installed scripts only.
-  connect?: ConnectAnswersRow;
+  // The script's connect permissions, set with the buttons in the
+  // Network access row. Without them, the row only lists the `@connect`
+  // sites.
+  connect?: ConnectPermissionsRow;
 }
 
 // A copy an Update would load, for the `Version on disk` or
@@ -169,11 +169,12 @@ export interface VersionRowActions {
   openRaw: (url: string) => void;
 }
 
-export interface ConnectAnswersRow {
+export interface ConnectPermissionsRow {
   grants: ConnectGrants;
-  // `host` null is "all sites".
-  revoke: (host: string | null) => void;
-  forgetDenied: (host: string) => void;
+  // `site` is a `connectKey` or a host, or null for all other sites.
+  set: (site: string | null, state: ConnectState) => void;
+  // Tint the sites, whatever their state, on the install page.
+  highlight?: boolean;
 }
 
 export function renderDetails(container: HTMLElement, model: DetailsModel): void {
@@ -181,6 +182,10 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
   // it through every add* helper would touch a dozen signatures to
   // deliver one value that can't vary within a single render.
   currentMode = model.mode ?? 'installed';
+  // The permission button just pressed, which the repaint it causes
+  // would otherwise take the keyboard focus from.
+  const focused = container.contains(document.activeElement)
+    ? (document.activeElement as HTMLElement).dataset.connectButton : undefined;
   container.replaceChildren();
   const dl = document.createElement('dl');
   const h = model.header;
@@ -276,7 +281,7 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
     // the reach the page already has, so `@connect` is where the
     // interesting part of an install decision lives. See
     // `docs/script-viewer.md`.
-    addConnect(dl, getValues(h, 'connect'), model.connect);
+    addConnect(dl, h, model.connect);
   }
 
   // Last of the "what does this actually pull in" group, under the
@@ -295,6 +300,10 @@ export function renderDetails(container: HTMLElement, model: DetailsModel): void
   }
 
   container.appendChild(dl);
+  if (focused !== undefined) {
+    [...container.querySelectorAll<HTMLElement>('[data-connect-button]')]
+      .find((b) => b.dataset.connectButton === focused)?.focus();
+  }
 }
 
 // What the Version row shows when the script declares no `@version`.
@@ -573,101 +582,112 @@ function addText(dl: HTMLDListElement, label: string, value: string | undefined)
   return appendRow(dl, label, document.createTextNode(value));
 }
 
-// `@connect` row: hosts and the wildcard/`self` forms, rendered like
-// the Match patterns above it (always bullets, each with its site's
-// icon and a link to it; see `connectValueNode`).
-//
-// The user's prompt answers follow in their own list, each with a
-// Reset button: a grant made in a hurry has to be as easy to find and
-// undo as the header lines are.
-function addConnect(dl: HTMLDListElement, values: string[], answers?: ConnectAnswersRow): void {
-  // An answer reads `host: Allowed [Reset]`; "All sites" is bold too,
-  // since it is a category rather than a host.
-  type Answer = { host: string | null; allowed: boolean; reset: () => void };
-  const items: Answer[] = [];
-  const allSites: Answer | undefined = answers?.grants.allHosts
-    ? { host: null, allowed: true, reset: () => answers.revoke(null) }
-    : undefined;
-  // `@connect *` grants nothing, but it is the line that asks for all
-  // sites, so an "Allow all sites" answer shows there, not a second time.
-  const declaresAll = values.some(isConnectAll);
-  if (answers) {
-    if (allSites && !declaresAll) items.push(allSites);
-    for (const host of answers.grants.hosts) items.push({ host, allowed: true, reset: () => answers.revoke(host) });
-    for (const host of answers.grants.denied ?? []) items.push({ host, allowed: false, reset: () => answers.forgetDenied(host) });
-  }
-  if (values.length === 0 && items.length === 0) return;
-  // Two lists, each under a heading and present only when non-empty:
-  // what the header declares, then what the user answered at the
-  // prompt (which only asks about hosts `@connect` doesn't cover).
-  // `@connect *` covers none, so answers about single hosts are listed
-  // as undeclared even beside it.
+// The Network access row: the sites `@connect` declares, then what else
+// the user allowed or denied (single sites, or all other sites), each
+// with buttons for its permission (docs/connect-permissions.md). Values
+// are rendered like the Match patterns above it (see `connectValueNode`).
+function addConnect(dl: HTMLDListElement, header: ParsedHeader, connect?: ConnectPermissionsRow): void {
+  const declared = declaredSites(header);
+  const wildcard = declaresAllSites(header);
   const cell = document.createElement('div');
   const addGroup = <T>(heading: string, list: readonly T[], make: (v: T) => Node): void => {
     if (list.length === 0) return;
     const h = document.createElement('div');
     h.className = 'list-heading';
     h.textContent = heading;
-    cell.append(h, bulletList(list, make));
+    // Never folded: these are permissions, so none should be hidden.
+    cell.append(h, bulletList(list, make, Infinity));
   };
-  const answerNode = (item: Answer): Node => {
-    const span = document.createElement('span');
-    span.className = 'connect-answer';
-    // One element for the label and its colon: the span is a flex row,
-    // so separate pieces would each get the gap, putting a space before
-    // the colon.
-    const label = document.createElement('span');
-    if (item.host === null) {
-      label.append(allSitesNode(), ':');
-    } else {
-      // A denied host gets no favicon fetch: opening this page must not
-      // contact a site the user refused.
-      label.append(connectValueNode(item.host, item.allowed), ':');
-    }
-    span.append(label);
-    const verdict = document.createElement('b');
-    verdict.textContent = item.allowed ? 'Allowed' : 'Denied';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = 'Reset';
-    btn.title = `Clear this ${item.allowed ? 'approval' : 'denial'}. The next request will prompt again.`;
-    const reset = item.reset;
-    btn.addEventListener('click', () => {
-      btn.disabled = true;
-      reset();
-    });
-    span.append(verdict, btn);
-    return span;
+  // `site` null is all other sites, which `@connect *` asks for. It is
+  // only "other" beside some site listed.
+  type Item = { site: string | null; value: string; declared: boolean };
+  const allSites = (isDeclared: boolean, alone: boolean): Item => (
+    { site: null, value: alone ? 'All sites' : 'All other sites', declared: isDeclared });
+  const items: Item[] = declared.map(({ key, value }) => ({ site: key, value, declared: true }));
+  if (!connect) {
+    if (wildcard) items.push(allSites(true, items.length === 0));
+    addGroup('Declared in @connect:', items, (i) => (i.site === null ? allSitesNode(i.value) : connectValueNode(i.value)));
+    if (items.length > 0) appendRow(dl, 'Network access', cell);
+    return;
+  }
+  const { grants } = connect;
+  const keys = new Set(declared.map((s) => s.key));
+  // An answer about a declared site's own host shows on that site.
+  const others: Item[] = [...new Set([...grants.hosts, ...grants.denied ?? [], ...formerDenials(grants, header)])]
+    .filter((h) => !keys.has(h))
+    .map((h) => ({ site: h, value: h, declared: false }));
+  const alone = items.length + others.length === 0;
+  if (wildcard) items.push(allSites(true, alone));
+  else if (allSitesState(grants) !== 'ask') others.push(allSites(false, alone));
+  const node = (item: Item): Node => {
+    const state = item.site === null ? allSitesState(grants)
+      : item.declared ? declaredState(grants, header, item.site)
+        : grants.hosts.includes(item.site) ? 'allow' : 'deny';
+    return permissionNode(item, state, connect);
   };
-  addGroup('Declared in @connect:', values, (v) => {
-    if (!isConnectAll(v)) return connectValueNode(v);
-    return allSites ? answerNode(allSites) : ignoredAllSitesNode();
-  });
-  addGroup('Undeclared in @connect:', items, answerNode);
-  appendRow(dl, 'Network access', cell);
+  addGroup('Declared in @connect:', items, node);
+  addGroup('Undeclared in @connect:', others, node);
+  if (items.length + others.length > 0) appendRow(dl, 'Network access', cell);
 }
 
-// A `@connect *` line the user hasn't answered with "Allow all sites".
-function ignoredAllSitesNode(): HTMLElement {
+const CONNECT_STATES: readonly { state: ConnectState; label: string; title: string }[] = [
+  { state: 'ask', label: 'Ask', title: 'Ask before connecting' },
+  { state: 'allow', label: 'Allow', title: 'Allow connecting to this site without asking' },
+  { state: 'deny', label: 'Deny', title: 'Block connecting to this site' },
+];
+
+// One site with its permission buttons, the current one held down. Ask
+// for something the script doesn't declare is the same as having no entry
+// for it, so that gets a button that removes the entry.
+function permissionNode(
+  item: { site: string | null; value: string; declared: boolean }, state: ConnectState, connect: ConnectPermissionsRow,
+): HTMLElement {
+  const { site, value } = item;
   const span = document.createElement('span');
-  span.className = 'connect-answer';
-  const all = document.createElement('b');
-  all.textContent = 'All sites';
-  const label = document.createElement('span');
-  label.append(all, ':');
-  const verdict = document.createElement('span');
-  verdict.textContent = 'Ignored';
-  span.append(label, verdict);
-  span.title = 'SourceMonkey ignores `@connect *` and asks before each new site instead. '
-    + 'You can allow all sites from that prompt.';
+  span.className = 'connect-permission';
+  // A denied site gets no favicon fetch: opening this page must not
+  // contact a site the user refused.
+  const name = site === null ? allSitesNode(value) : connectValueNode(value, state !== 'deny');
+  if (connect.highlight) name.classList.add('connect-highlight');
+  const seg = document.createElement('span');
+  seg.className = 'seg';
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', `Permission for ${value}`);
+  const removable = !item.declared;
+  const makeButton = (to: ConnectState, label: string, title: string): HTMLButtonElement => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = label;
+    btn.title = title;
+    btn.dataset.connectButton = `${to} ${site ?? ''}`;
+    btn.addEventListener('click', () => {
+      // For a declared site, the held button can show an answer about
+      // just its own host. Pressing it applies that to the whole site.
+      if (to !== state || item.declared) connect.set(site, to);
+    });
+    return btn;
+  };
+  for (const { state: to, label, title } of CONNECT_STATES) {
+    if (removable && to === 'ask') continue;
+    const btn = makeButton(to, label, site === null ? title.replace('this site', value.toLowerCase()) : title);
+    btn.setAttribute('aria-pressed', String(to === state));
+    btn.classList.toggle('on', to === state);
+    seg.append(btn);
+  }
+  span.append(name, seg);
+  if (removable) {
+    const clear = makeButton('ask', '✕', 'Remove this permission and ask next time');
+    clear.className = 'connect-clear';
+    clear.setAttribute('aria-label', `Remove the permission for ${value}`);
+    span.append(clear);
+  }
   return span;
 }
 
-// The bold "All sites" of an "Allow all sites" prompt answer.
-function allSitesNode(): HTMLElement {
-  const all = document.createElement('b');
-  all.textContent = 'All sites';
-  all.title = 'The script can access any site and act as you.';
+function allSitesNode(label: string): HTMLElement {
+  const all = document.createElement('span');
+  all.textContent = label;
+  all.title = `If allowed, the script can access any site${label === 'All sites' ? '' : ' not listed here'} and act as you.`;
   return all;
 }
 
@@ -831,12 +851,12 @@ function listNode<T>(values: readonly T[], make: (v: T) => Node): Node {
 // code box off the screen.
 const LIST_FOLD_AT = 10;
 
-// A `<ul>` of `values`, folded past `LIST_FOLD_AT`: the tail is hidden
+// A `<ul>` of `values`, folded past `foldAt`: the tail is hidden
 // behind a last bullet reading "(N more)", which swaps the whole list
 // in and turns into "(show fewer)". All items are rendered up front —
 // the fold is display only — so a per-item side effect (a favicon
 // fetch) happens once, whether or not the reader ever expands.
-function bulletList<T>(values: readonly T[], make: (v: T) => Node): HTMLUListElement {
+function bulletList<T>(values: readonly T[], make: (v: T) => Node, foldAt = LIST_FOLD_AT): HTMLUListElement {
   const ul = document.createElement('ul');
   const items: HTMLLIElement[] = [];
   for (const v of values) {
@@ -846,7 +866,7 @@ function bulletList<T>(values: readonly T[], make: (v: T) => Node): HTMLUListEle
     items.push(li);
   }
   // A "(1 more)" bullet takes the line it would save; show the item.
-  const hidden = items.slice(LIST_FOLD_AT);
+  const hidden = items.slice(foldAt);
   if (hidden.length < 2) return ul;
 
   const toggleLi = document.createElement('li');
@@ -877,7 +897,7 @@ function patternValueNode(pattern: string, scriptUrl: string | undefined): Node 
 // name no single site, so they stay plain text beside the globe.
 // `fetchIcon` false keeps the globe (still linked) instead of looking
 // up the site's favicon.
-function connectValueNode(value: string, fetchIcon = true): Node {
+function connectValueNode(value: string, fetchIcon = true): HTMLElement {
   const linkUrl = connectLinkUrl(value);
   const target = linkUrl && fetchIcon ? { origin: new URL(linkUrl).origin, linkUrl } : null;
   return siteCell(value, target, linkUrl, connectNoLinkTitle(value));
@@ -887,8 +907,8 @@ function connectValueNode(value: string, fetchIcon = true): Node {
 // to. The icon's generic "Unable to extract link" would read as a
 // fault for it, when it is just a broader rule. Any other unlinked
 // value (`foo*.com`) is read as a literal host that matches nothing, so
-// it keeps the generic tooltip. (`*` shows as "All sites", with no
-// icon; see `addConnect`.)
+// it keeps the generic tooltip. (`*` shows as "All other sites", with
+// no icon; see `addConnect`.)
 function connectNoLinkTitle(value: string): string | undefined {
   const v = value.trim().toLowerCase();
   if (v === 'self') return 'The sites in this script\'s @match and @include rules, and the page it is running on';

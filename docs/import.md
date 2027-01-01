@@ -199,7 +199,8 @@ Import.
   - Each has its own options, then a table of just what they apply
     to.
   - A line above each section and below the last sets them apart.
-- **Values and enabled state are options per section.** Scripts that
+- **Values, enabled state and connect permissions are options per
+  section**, each with a tooltip for what it controls. Scripts that
   arrive fresh (restored or new) take the backup's by default. For an
   existing script they'd overwrite what it has now, so they start off.
 - **Directory collections**, first, for an SM export with collections
@@ -221,10 +222,10 @@ Import.
   - The heading's checkbox checks or clears all that can be checked.
   - The scripts a new collection takes aren't listed in the New or
     Existing sections. Unchecked, it is skipped with all its scripts.
-  - Its options, on one line, both on: **Use from the backup:
-    Enabled state, Stored values.** Enabled state is for restored
-    collections and the scripts added to collections; off, they load
-    enabled.
+  - Its options, on one line, all on: **Use from the backup:
+    Enabled state, Stored values, Connect permissions.** Enabled
+    state is for restored collections and the scripts added to
+    collections; off, they load enabled.
 - The New and Existing tables have a checkbox per script (and one for
   all), a **Type** column and a **Values** column:
   - Type is the scheme chip the collections page shows (`http`,
@@ -254,8 +255,10 @@ Import.
     - When a collection already has that name, the choice shows the
       numbered name the import will give it ("… (2)"), worked out as
       the worker does (`freeCollectionName`).
-  - **Use from the backup: Enabled state, Stored values**, both on.
-    Without the enabled state, they load enabled, as any install does.
+  - **Use from the backup: Enabled state, Stored values, Connect
+    permissions**, all on. Without the enabled state, they load enabled,
+    as any install does. Without connect permissions, they get those of
+    any new script ([connect-permissions.md](connect-permissions.md#defaults)).
   - A script with a location (an http(s) URL or a file) is installed
     at it, starting from the file's text, and gets updates from there.
     Without one, it is kept as an imported script.
@@ -267,7 +270,7 @@ Import.
       lists those scripts.
 - **Existing scripts with changes:** Collection (the installed
   copy's), Name (a link to the installed copy an update goes to, in the
-  viewer), Version, Content, Enabled, Type, Values.
+  viewer), Version, Content, Enabled, Type, Values, Connect.
   - Rows are grouped by collection, in the page's order.
   - Each attribute column shows the installed copy's value, or
     `installed → backup` where the backup's differs: all the import
@@ -290,10 +293,14 @@ Import.
       `✓ (Same)`, or
       `✓ → ✓ (Different)`. The installed values come from the worker
       (`readScriptValues`).
-  - The Enabled and Values columns are grayed while their Replace
-    option is off. A difference the current choices will apply has a
-    light yellow cell: Version, Content and Type when the text is
-    replaced, Enabled and Values when their option is on.
+    - **Connect:** `Same` or `Different`, for whether the backup's
+      permissions are different from the installed ones, including for
+      sites only the backup's version declares (`connectDiffers`).
+      Blank when the backup has none.
+  - The Enabled, Values and Connect columns are grayed while their
+    Replace option is off. A difference the current choices will apply
+    has a light yellow cell: Version, Content and Type when the text is
+    replaced, and Enabled, Values and Connect when their option is on.
   - A row the current choices do nothing to is grayed, with its
     checkbox disabled; it keeps its check for when the choices change.
     Its tooltip says why.
@@ -311,12 +318,12 @@ Import.
     - These replace any script's text. One that loads from a URL or
       file runs the backup's text until its next refresh loads what its
       location has then, as it would after a first import.
-  - **Replace from the backup: Enabled state, Stored values**, both
-    off. Values are replaced whole, as TM and VM do.
-  - Values and enabled state apply to each checked row, whatever the
-    text choice.
+  - **Replace from the backup: Enabled state, Stored values, Connect
+    permissions**, all off. Values are replaced whole, as TM and VM do.
+  - Values, enabled state and permissions apply to each checked row,
+    whatever the text choice.
 - **Existing scripts with no changes:** those the same in every column
-  (code, type, enabled state, values), which never import.
+  (code, type, enabled state, values, permissions), which never import.
   - A line, "N existing scripts are exactly the same and will not be
     imported.", and a Show button for their table, hidden by default.
   - The table has the Existing columns, without checkboxes. Values
@@ -385,6 +392,7 @@ Import.
     copy elsewhere, or a ticked copy in its own collection, and the
     results list it with the new ones left off.
   - Values are replaced whole.
+  - Permissions are applied last, to the sites the script declares then.
 - **Afterwards** the worker checks the imported scripts for newer
   versions, without the dialog waiting ([updates.md](updates.md#checking-without-loading)).
   An old backup's script then shows `UPDATE AVAILABLE`.
