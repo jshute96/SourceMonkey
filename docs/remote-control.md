@@ -1,0 +1,333 @@
+# Remote control (design proposal)
+
+Status: proposed, not built.
+
+Remote control lets `sm-dev` talk to SourceMonkey in a person's everyday
+browser, without the Chrome DevTools Protocol (CDP) or a debugging port.
+The extension connects out to a small server on the same computer, and
+`sm-dev` sends it commands through that server.
+
+## Goals
+
+- Replace the `collections.html?add=...` and `?refresh_file=...` links that
+  the `install-in-SourceMonkey` skill opens, which can't report a result.
+- Run `sm-dev`'s `collection` and `script` commands on a browser that
+  wasn't started for `sm-dev`.
+- Give agents the status, errors and logs SourceMonkey already keeps for
+  installed scripts, so they can debug them.
+- Work with multiple browsers and profiles at once, including temp browsers
+  and tests.
+
+## Non-goals
+
+- **Controlling pages.** No clicking, navigating, evaluating code,
+  screenshots or page consoles. Commands act on SourceMonkey only.
+- **Hosting `sm-dev` runs.** Test collections and tab claims still need CDP.
+- **An MCP server.** Agents use `sm-dev` through its skill. MCP could be
+  added in front of the same calls if an agent that can't run commands
+  ever needs it.
+- **Access from other computers.**
+- **Reading stored values.** Scripts' `GM_setValue` data can hold tokens and
+  private data.
+- **Deleting collections.** That stays on the collections page. Commands can
+  turn a collection off.
+- **A read-only mode.** Approval covers both looking and changing.
+
+## Overview
+
+```mermaid
+flowchart LR
+    C1["sm-dev<br/>(any shell or agent)"]
+    C2["sm-dev"]
+    S["Remote control server<br/>(one per user)"]
+    B1["SourceMonkey<br/>in everyday Chrome"]
+    B2["SourceMonkey<br/>in another browser"]
+    C1 -- "Unix socket or<br/>named pipe" --> S
+    C2 --> S
+    B1 -- "WebSocket to<br/>127.0.0.1:port" --> S
+    B2 --> S
+```
+
+- Extensions can't listen on a port, so the browser side always connects
+  out. Once connected, messages go both ways.
+- `sm-dev` uses a local socket instead of the port, in a directory only the
+  user can open, as runs do
+  ([Records and sockets](sm-dev-design.md#records-and-sockets)). Web pages
+  can't reach it.
+
+## The server
+
+- **Started on demand.** An `sm-dev` command that needs the server starts
+  it in the background if it isn't running.
+- **Exits when idle**, 30 minutes after the last command. Connected
+  browsers alone don't keep it running.
+- **Port:** 27183 by default, bound to `127.0.0.1` only.
+- **Port in use:** the command fails, names the port and explains how to
+  choose another. It doesn't pick one by itself, since browsers wouldn't
+  know to look there.
+- **A thin relay.** It authenticates browsers, lists them and passes calls
+  through without interpreting them.
+  - Checkouts with different `sm-dev` versions share the server, so call
+    versions are checked between `sm-dev` and the extension, with
+    `SM_DEV_PROTOCOL`.
+  - The relay has its own version. An `sm-dev` that needs a newer relay
+    stops the running one once its calls finish, and starts its own.
+- Node has no built-in WebSocket server, so this adds the `ws` package.
+
+### Changing the port
+
+Only one program can use a port, so two people using the same computer at
+the same time need different ports.
+
+- `sm-dev remote port <number>` saves the port in the user's
+  `remote-control.json`, beside [the key](#the-key), and restarts the server
+  if it's running.
+- The connect page reads the port from that file, so browsers pick up the
+  change the next time `sm-dev` opens the page. A new port with the same key
+  doesn't need approval again.
+- The port can also be changed in Options.
+- Until the second person changes theirs, their browser may reach the first
+  person's server. It fails [the handshake](#the-handshake), and the browser
+  disconnects and waits longer before trying again.
+
+## Connecting
+
+Remote control is off until the person approves it. While it's off, the
+extension never tries to connect.
+
+### While the worker is awake
+
+- The service worker looks for the server when it starts, then every 5
+  seconds while it's awake.
+- It looks with a plain `fetch` to the port, and opens the WebSocket only if
+  something answers. A refused WebSocket is listed in
+  `chrome://extensions/?errors`, and a refused `fetch` isn't.
+- Looking doesn't keep an idle worker awake.
+- Once connected, the extension sends a ping every 20 seconds, which also
+  keeps the worker from stopping. This ends when the server exits.
+
+### While the worker is asleep
+
+Nothing outside Chrome can wake the worker directly, so `sm-dev` opens a
+page:
+
+1. `sm-dev` finds that the browser it needs isn't connected.
+2. It opens `connect-remote-control.html` in that browser.
+3. The page wakes the worker, which connects.
+4. The page closes itself, unless it needs approval or has an error to
+   show.
+
+The page opens in the profile whose window was last active, unless
+`sm-dev` passes `--profile-directory`. The extension can't tell `sm-dev`
+which directory its profile uses.
+
+The page's URL includes the id of the browser `sm-dev` wants, when it knows
+it. In any other profile, the page doesn't ask for approval. It names the
+browser `sm-dev` is looking for, and the command fails with a message asking
+the person to open SourceMonkey there.
+
+`sm-dev` waits a few seconds for an already awake worker first, when it
+knows the browser has connected before. That avoids opening a tab.
+
+## Pairing and trust
+
+### What could go wrong
+
+| Threat | Defense |
+|---|---|
+| Another computer connects to the server | The server listens only on `127.0.0.1`, which other computers can't reach. There's no option to change that |
+| Another user on the computer takes the port first and poses as the server | The server must prove it has the key before the extension sends anything |
+| Another user's program poses as a browser | The extension must prove it has the key too |
+| A web page connects to the server | The server accepts only SourceMonkey's extension origin, and the page has no key |
+| A web page opens the connect page | Chrome blocks it, since the page isn't in `web_accessible_resources` |
+| Another extension opens the connect page with a key file of its own | A new key always needs the person's approval, on a page showing the file's path |
+| A program passes the handshake between the extension and the real server | The proofs cover the address and port, which two programs can't share |
+
+Programs running as the same user are trusted. They can already read the
+key, change the browser's profile or edit local scripts.
+
+### Between `sm-dev` and the server
+
+On Linux and macOS, this connection needs no key or approval, because both
+ends run as the same user.
+
+- It uses a socket file in a directory only that user can open. Other users
+  and web pages can't connect to it.
+- It works both ways: `sm-dev` can trust the server too, since another user
+  couldn't have put a socket there. `sm-dev` checks the directory's owner and
+  permissions first, as it does for runs.
+- **Windows** has no socket files, so it uses a named pipe. Another user
+  could create a pipe with that name first, so there both ends also prove
+  they have [the key](#the-key), with the same handshake as browsers.
+- Only this connection accepts commands. Programs connecting to the port can
+  only be browsers, which receive commands and answer them.
+
+### The key
+
+The key is how the extension knows the server runs as our user.
+
+- On first use, `sm-dev` writes a random 256-bit key and the port to
+  `~/.config/sm-dev/remote-control.json`, readable only by the user.
+- The connect page's URL gives that file's path, never the key. Other users
+  can often see a program's command line, including URLs passed to Chrome.
+- The extension reads the file through its `file://` access. Chrome runs as
+  the user, so it can read the file and other users can't.
+- After approval, the extension keeps its own copy in
+  `chrome.storage.local`. Exports leave it out.
+
+Opening the page is itself evidence of the right user: another user can't
+open a tab in our running Chrome.
+
+### Approving
+
+The first time, the page shows the key file's path and the port, and
+explains that `sm-dev` and agents using it will be able to install, change
+and turn on scripts. The person clicks **Allow** or **Cancel**.
+
+- **Approval lasts** through restarts of the browser, the extension and
+  the server.
+- It covers all later commands. They don't ask again one by one.
+- **To stop it**, the person turns off remote control in Options, which
+  deletes that browser's copy of the key. A new key file revokes all
+  browsers at once.
+- Without "Allow access to file URLs", the page explains how to turn it on.
+  Local collections need that setting too.
+
+### The handshake
+
+Each side proves it has the key without sending it. `HMAC` is a keyed
+hash, and each nonce is a random number used once.
+
+1. Extension to server: `nonceE`.
+2. Server to extension: `nonceS` and
+   `HMAC(key, "server", address, nonceE, nonceS)`.
+3. The extension checks the proof. If it's wrong, it disconnects and
+   Options shows that another program is using the port.
+4. Extension to server:
+   `HMAC(key, "extension", address, nonceE, nonceS)`, then its browser
+   details and protocol version.
+
+`address` is the `127.0.0.1:port` each side is using.
+
+## Multiple browsers
+
+- Each install makes a random id and keeps it. It identifies the browser
+  across reconnects.
+- A browser also reports its type, version and system, and a **name** the
+  person can set in Options. Extensions can't read the Chrome profile's
+  name, so the name starts as the browser's type, such as `Chrome`, with a
+  number added if another browser has it (`Chrome-2`).
+- `sm-dev remote list` shows the connected browsers, and those seen before.
+- A second connection with the same id replaces the first, since a
+  restarted worker can reconnect before the server notices the old
+  connection ended.
+
+### The default browser
+
+Commands use the default browser unless they name another one. It's
+normally the Chrome profile the person uses every day.
+
+- The first browser approved becomes the default. Approving others later
+  doesn't change it.
+- `sm-dev remote default <name>` picks a different one.
+- The choice is saved by the browser's id in `remote-control.json`, so it
+  lasts through restarts and renames.
+- **Other browsers are never used in its place.** If the default isn't
+  connected, `sm-dev` tries to [wake it](#while-the-worker-is-asleep). If
+  that fails, the command fails, even when another browser is connected.
+- To use another browser, a command names it: `--remote=work`.
+
+### Temp browsers and tests
+
+- `sm-dev` already controls these over CDP, so it can set the key and port
+  directly, with no approval page.
+- They never become the default.
+- Tests use their own config directory, server and port, so they never
+  touch the person's.
+
+## Commands
+
+`--remote` runs a command on the default browser, and `--remote=<name>` on
+another one. The `=` is required, so a name can't be mistaken for a command.
+
+```
+sm-dev --remote collection list
+sm-dev --remote=work script list
+```
+
+### What it can do first
+
+| Commands | State today |
+|---|---|
+| `collection` list, show, enable, disable, update, rename | Exist over CDP |
+| `script` list, show, print, save, enable, disable, update, install, uninstall, move | Exist over CDP |
+| `collection add <path or url>` | New. Reports the existing collection if there is one |
+| Refresh whatever covers a path, as `?refresh_file=` does | New to `sm-dev`; the selection is in `refresh-targets.ts` |
+| A script's log | The worker has `getScriptLog`; needs a command that works without a run |
+| A script's status in open tabs | The worker has `scriptsOnTab`; needs a listing over all tabs |
+
+- New commands should work over CDP too, so they aren't tied to
+  `--remote`.
+- Logs are the ones the viewer's Log tab shows, including the URLs of pages
+  where the script ran. They last until the browser closes.
+- A script's status lists the open tabs it applies to, with their full
+  URLs, and whether it ran there.
+- Page commands and runs given `--remote` fail with an error naming the
+  options that do support them.
+
+### The calls
+
+- Over CDP, `sm-dev` sends functions for the worker to run
+  (`managerControl`). Extensions can't run code received as text, so remote
+  calls are a method name and JSON arguments.
+- The extension has a fixed list of the methods allowed. It leaves out
+  claims, run scripts, stored values and everything else in `self.SourceMonkey`.
+- `managed-changes.ts` already has most of them, and its changes return
+  only once Chrome's registrations match.
+- `managerControl` gets a second transport, so the commands themselves
+  don't change.
+- This adds to what `sm-dev` and the extension exchange, so it bumps the
+  protocol's minor version.
+
+## In the extension
+
+- **Options** gets a Remote control section: on or off, the port, this
+  browser's name, and whether it's connected.
+- **`connect-remote-control.html`** handles waking and approval.
+- **The service worker** owns the connection and runs the calls, since only
+  it writes storage ([worker-writes.md](worker-writes.md)).
+- Changes appear in the change history like any others.
+
+## The install skill
+
+`install-in-SourceMonkey` would use `sm-dev --remote` when `sm-dev` is
+available, and check the result. The links stay for people without it.
+
+## Experiments
+
+Tried on Linux on 2027-01-01, with small test extensions in Playwright's
+Chromium 161:
+
+| Question | Result |
+|---|---|
+| Is a refused connection listed in `chrome://extensions/?errors`? | A WebSocket is, even with its error handled. A caught `fetch` isn't. |
+| Do attempts keep the worker awake? | No. Workers trying every 5 seconds stopped after about 30 seconds, with either `fetch` or WebSocket. |
+| Does a ping every 20 seconds keep it awake? | Yes, for the 100 seconds tested. Without pings, the worker stopped and the connection closed after 30 seconds. |
+| Is connecting to `127.0.0.1` blocked? | No, with the `<all_urls>` host permission. |
+| Can the connect page read a private key file? | Yes, one readable only by the user, in a hidden directory. |
+| Which profile does the page open in? | The last active one, or the one `--profile-directory` names. |
+| Can a web page open the connect page? | No, neither by navigating to it nor with `window.open`. |
+
+Still to check:
+
+- Google Chrome itself, including whether it asks for local network
+  permission in a visible window.
+- Opening the page on macOS and Windows, and whether it takes focus.
+- Whether a browser installed as a Snap or Flatpak can read the key file.
+
+## Build order
+
+1. The server, handshake and connect page, with `sm-dev remote list`.
+2. The existing `collection` and `script` commands over `--remote`.
+3. `collection add` and refreshing by path, then the skill.
+4. Logs and status.
