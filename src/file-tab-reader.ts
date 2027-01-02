@@ -52,7 +52,31 @@ type FrameRead = { bytes: ArrayBuffer; contentType: string };
 
 // How long a file may take to start loading. One that Firefox would
 // download rather than show never does.
-const FRAME_START_MS = 2000;
+const FRAME_START_MS = 5000;
+
+// Frames at a time. More don't finish sooner, and each then takes longer:
+// with a hundred, over a second.
+const MAX_FRAMES = 8;
+let framesInUse = 0;
+const waiting: (() => void)[] = [];
+
+async function withFrameSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (framesInUse >= MAX_FRAMES) await new Promise<void>((resolve) => waiting.push(resolve));
+  else framesInUse += 1;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // A call into a tab that never answers must not keep its place.
+    return await Promise.race([work(), new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('The tab did not answer')), FRAME_LIFE_MS);
+    })]);
+  } finally {
+    clearTimeout(timer);
+    // Handed to the next in line, or given back.
+    const next = waiting.shift();
+    if (next) next();
+    else framesInUse -= 1;
+  }
+}
 
 // Long after any read is done.
 const FRAME_LIFE_MS = 10_000;
@@ -60,7 +84,8 @@ const FRAME_LIFE_MS = 10_000;
 // Runs in the tab. The sandbox stops an HTML file's scripts, and keeps a
 // file Firefox can't show from being downloaded. The closed shadow root
 // keeps the frame from scripts in the tab's own page, which could
-// otherwise point it at another file. Userscripts know it by its name
+// otherwise point it at another file, and so does its name, which they
+// can't guess. Userscripts know it by how the name starts
 // (userscript-prelude.js), and don't run in it.
 function addFrame(url: string, key: string, life: number): number {
   const host = document.createElement('div');
@@ -75,7 +100,7 @@ function addFrame(url: string, key: string, life: number): number {
   }, life);
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-same-origin');
-  frame.name = 'sourcemonkey-read';
+  frame.name = `sourcemonkey-read-${key}`;
   frame.src = url;
   host.attachShadow({ mode: 'closed' }).append(frame);
   document.documentElement.append(host);
@@ -91,12 +116,12 @@ function removeFrame(key: string): void {
 
 // Runs in the frame, which is blank until it shows the file. `no-store`, so
 // an edited file is never read from a cache.
-async function readOwnFile(url: string): Promise<FrameRead | 'blank' | null> {
+async function readOwnFile(): Promise<FrameRead | 'blank' | null> {
   if (location.protocol !== 'file:') return 'blank';
-  // The file asked for, never another one the frame was sent to.
-  if (location.href !== new URL(url).href) return null;
   try {
-    const response = await fetch(url, { cache: 'no-store' });
+    // Not the URL asked for: for a symbolic link to a folder, Firefox
+    // shows the folder it leads to, under that folder's URL.
+    const response = await fetch(location.href, { cache: 'no-store' });
     return { bytes: await response.arrayBuffer(), contentType: response.headers.get('content-type') ?? '' };
   } catch {
     return null;
@@ -105,7 +130,11 @@ async function readOwnFile(url: string): Promise<FrameRead | 'blank' | null> {
 
 // Reads a file through a frame in the tab: null when the file can't be
 // read. Rejects when the tab can't be used.
-async function readInTab(tabId: number, url: string): Promise<FrameRead | null> {
+function readInTab(tabId: number, url: string): Promise<FrameRead | null> {
+  return withFrameSlot(() => readInFrame(tabId, url));
+}
+
+async function readInFrame(tabId: number, url: string): Promise<FrameRead | null> {
   const key = crypto.randomUUID();
   try {
     const [added] = await chrome.scripting.executeScript({
@@ -121,7 +150,7 @@ async function readInTab(tabId: number, url: string): Promise<FrameRead | null> 
     while (Date.now() < deadline) {
       try {
         const [read] = await chrome.scripting.executeScript({
-          target: { tabId, frameIds: [frameId] }, func: readOwnFile, args: [url], injectImmediately: true,
+          target: { tabId, frameIds: [frameId] }, func: readOwnFile, injectImmediately: true,
         });
         const result = read?.result as FrameRead | 'blank' | null | undefined;
         if (result === null || typeof result === 'object') return result;
@@ -129,7 +158,7 @@ async function readInTab(tabId: number, url: string): Promise<FrameRead | null> 
       } catch {
         // Firefox refuses in the page it shows for a missing file. It can
         // also refuse briefly while the frame changes pages.
-        if (++refusals === 3) {
+        if (++refusals === 5) {
           // Rejects if it was the whole tab that went away.
           await chrome.scripting.executeScript({ target: { tabId }, func: () => {}, injectImmediately: true });
           return null;
@@ -146,12 +175,24 @@ async function readInTab(tabId: number, url: string): Promise<FrameRead | null> 
 }
 
 // A read of a file doesn't tell when it was modified, as Chrome's does
-// with a `Last-Modified` header, but its folder's listing does.
+// with a `Last-Modified` header, but its folder's listing does. Reads of
+// files in one folder that overlap share its listing.
+const listings = new Map<string, Promise<FrameRead | null>>();
+function listingOf(tabId: number, folder: string): Promise<FrameRead | null> {
+  const key = `${tabId} ${folder}`;
+  let listing = listings.get(key);
+  if (!listing) {
+    listing = readInTab(tabId, folder).finally(() => listings.delete(key));
+    listings.set(key, listing);
+  }
+  return listing;
+}
+
 async function modifiedTime(tabId: number, url: string): Promise<string> {
   try {
     const file = new URL(url);
     const name = decodeURIComponent(file.pathname.slice(file.pathname.lastIndexOf('/') + 1));
-    const listing = await readInTab(tabId, new URL('.', file).href);
+    const listing = await listingOf(tabId, new URL('.', file).href);
     if (!listing) return '';
     for (const row of new TextDecoder().decode(listing.bytes).split('\n')) {
       // `201: name size modified type`, each percent-encoded.
@@ -167,18 +208,11 @@ async function modifiedTime(tabId: number, url: string): Promise<string> {
 /**
  * `fetch` for a `file://` URL. Rejects as `fetch` does when the file
  * can't be read, and with `NoFileTabError` when no tab can read one.
+ *
+ * Takes no signal. Each read has a limit of its own, from when its turn
+ * comes: a caller's would count the wait for other reads too.
  */
-export function fetchThroughFileTab(url: string, signal?: AbortSignal): Promise<Response> {
-  if (!signal) return readThroughFileTab(url);
-  return new Promise((resolve, reject) => {
-    const stop = (): void => reject(new DOMException('The read was stopped', 'AbortError'));
-    if (signal.aborted) return stop();
-    signal.addEventListener('abort', stop, { once: true });
-    readThroughFileTab(url).then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
-  });
-}
-
-async function readThroughFileTab(url: string): Promise<Response> {
+export async function fetchThroughFileTab(url: string): Promise<Response> {
   let refused = false;
   for (const { id: tabId, isPage } of await fileTabs()) {
     let read: FrameRead | null;

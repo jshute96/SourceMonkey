@@ -303,7 +303,7 @@ export async function cannotReadLocalFiles(): Promise<boolean> {
 }
 
 export function fetchFileUrl(url: string, init?: RequestInit): Promise<Response> {
-  return isFirefox() ? fetchThroughFileTab(url, init?.signal ?? undefined) : fetch(url, init);
+  return isFirefox() ? fetchThroughFileTab(url) : fetch(url, init);
 }
 
 // A `file://` URL's text.

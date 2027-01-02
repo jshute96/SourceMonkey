@@ -199,6 +199,7 @@ import {
   collectionCanonicalUrl,
   type DirectoryListingCache,
   isContainerCollection,
+  isDirectoryListing,
   isAbsolutePath,
   isFileUrl,
   isFilesystemRoot,
@@ -310,7 +311,14 @@ async function canReadFileUrl(url: string): Promise<boolean> {
 // clearer one when the user types a path to an existing non-userscript
 // file.
 async function isReadableFile(absolutePath: string): Promise<boolean> {
-  return await canReadFileUrl(pathToFileUrl(absolutePath));
+  try {
+    const text = await fetchFileUrlText(pathToFileUrl(absolutePath));
+    // A folder's listing is served without the slash too. Only Firefox's
+    // can be told for certain from a file.
+    return !(isFirefox() && isDirectoryListing(text));
+  } catch {
+    return false;
+  }
 }
 
 // ---------- HTTP fetch (with conditional GETs) ----------

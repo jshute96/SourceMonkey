@@ -813,7 +813,7 @@
   /* Whether this is the hidden frame SourceMonkey reads a local file
      through in Firefox (file-tab-reader.ts). No script runs there. */
   function inFileReadFrame() {
-    try { return location.protocol === "file:" && window.name === "sourcemonkey-read" && window.top !== window; } catch (_e) { return false; }
+    try { return location.protocol === "file:" && /^sourcemonkey-read-/.test(window.name) && window.top !== window; } catch (_e) { return false; }
   }
 
   /* ---------- startup logs (page-console diagnostics) ---------- */

@@ -108,6 +108,10 @@ person has open on any local file or folder (`src/file-tab-reader.ts`).
 - **The frame is sandboxed**, so an HTML file's scripts don't run.
 - **It is in a closed shadow root**, so the tab's own page can't reach it.
 - **Userscripts don't run in it**, even ones that match `file:` pages.
+- **Only a few frames load at once**, and the rest wait, since each slows
+  the others down.
+- **A symbolic link to a folder** loads as the folder it leads to, under
+  that folder's URL.
 - **A file Firefox would download** rather than show, such as `.wasm` or
   one of an unknown type, can't be read.
 - **Tabs showing JSON, PDF, SVG or XML** don't count, since a frame can't

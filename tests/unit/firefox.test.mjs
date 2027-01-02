@@ -70,7 +70,7 @@ function fakeTabs(tabs, files = {}) {
           const real = { fetch: globalThis.fetch, location: globalThis.location };
           globalThis.location = { href: url, protocol: 'file:' };
           globalThis.fetch = async () => new Response(files[url], { headers: { 'content-type': url.endsWith('/') ? 'application/http-index-format' : 'text/plain' } });
-          try { return [{ result: await func(...args) }]; } finally { Object.assign(globalThis, real); }
+          try { return [{ result: await func(...(args ?? [])) }]; } finally { Object.assign(globalThis, real); }
         }
         if (func.name !== 'addFrame') return [{}];
         const frameId = nextFrame++;
@@ -95,10 +95,10 @@ test('a local read goes through a tab, and takes its modified time from the fold
   await assert.rejects(fetchThroughFileTab('file:///d/gone.js'), TypeError);
 });
 
-test('a local read stops when its caller gives up', async () => {
-  fakeTabs([{ id: 1 }]);
-  globalThis.chrome.scripting.executeScript = () => new Promise(() => {});
-  const stop = new AbortController();
-  setTimeout(() => stop.abort(), 10);
-  await assert.rejects(fetchThroughFileTab('file:///d/a.js', stop.signal), { name: 'AbortError' });
+test('more local reads than run at once all finish, after ones that fail', async () => {
+  fakeTabs([{ id: 1 }], { 'file:///d/a.js': 'x' });
+  const reads = await Promise.allSettled(Array.from({ length: 60 }, (_, i) => (
+    fetchThroughFileTab(i % 2 ? 'file:///d/a.js' : 'file:///d/gone.js')
+  )));
+  assert.deepEqual(reads.map((r) => r.status), reads.map((_, i) => (i % 2 ? 'fulfilled' : 'rejected')));
 });

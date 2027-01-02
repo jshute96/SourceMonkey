@@ -53,6 +53,7 @@
 // reached via a manifest.
 
 import { fetchFileUrl, fsMtimeFromLastModified, isFileUrl, isHttpUrl, readsFilesWithXhr } from './file-locations.js';
+import { isFirefox } from './browser.js';
 import { NoFileTabError } from './file-tab-reader.js';
 import { githubAuthHeaders } from './github-auth.js';
 import { mustHopToWorker, readHttpViaWorker, replyBytes } from './http-read.js';
@@ -496,7 +497,8 @@ async function fetchFileBytesFetch(
   opts: FetchBytesOptions,
 ): Promise<FetchedBytes | FetchFailure> {
   const controller = new AbortController();
-  const timer = setTimeout(
+  // In Firefox, reads wait their turn and have a limit of their own.
+  const timer = isFirefox() ? undefined : setTimeout(
     () => controller.abort(),
     opts.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS,
   );

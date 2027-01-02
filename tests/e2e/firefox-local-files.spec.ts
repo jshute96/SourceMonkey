@@ -174,7 +174,7 @@ test.describe('no tab that can read local files', () => {
       await chrome.scripting.executeScript({
         target: { tabId: tab!.id! }, args: [folder],
         func: async (from: string) => {
-          for (const [file, name] of [['read', 'sourcemonkey-read'], ['other', 'other']]) {
+          for (const [file, name] of [['read', 'sourcemonkey-read-1'], ['other', 'other']]) {
             const frame = document.createElement('iframe');
             frame.setAttribute('sandbox', 'allow-same-origin');
             frame.name = name!;
@@ -191,6 +191,25 @@ test.describe('no tab that can read local files', () => {
     await expect.poll(async () => Object.keys(await sm.getGmValues(script.id))).toContain('other.txt');
     await extensionContext.pages()[0]!.waitForTimeout(300);
     expect(Object.keys(await sm.getGmValues(script.id))).toEqual(['other.txt']);
+  });
+
+  test('a folder that is a symbolic link is read, as are many folders at once', async ({ sm }) => {
+    for (let i = 0; i < 60; i++) {
+      dir.write({ relativePath: `sub${i}/s.user.js`, meta: { name: `s${i}`, match: ['https://e.com/*'] }, body: '' });
+    }
+    const link = `${dir.path}-link`;
+    fs.symlinkSync(dir.path, link, 'junction');
+    try {
+      const added = await Promise.all([sm.addCollection(dir.path), sm.addCollection(link)]);
+      await sm.updateAllCollections('manual');
+      for (const collection of added) {
+        const got = (await sm.getCollectionWithScripts(collection!.id))!;
+        expect(got.collection.scanError).toBeUndefined();
+        expect(got.scripts.filter((s) => s.status === 'ok' && !s.refreshError)).toHaveLength(61);
+      }
+    } finally {
+      fs.rmSync(link);
+    }
   });
 
   test('a local page can\'t reach the frame a file is read through', async ({ extensionContext, sm }) => {
