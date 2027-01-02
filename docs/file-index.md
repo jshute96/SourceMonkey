@@ -143,7 +143,7 @@ stay directly in `src/` so the extension's URLs have no folder in them.
 | `src/popup.html` | Toolbar popup markup ("Active scripts"): header bar with a ⋯ menu (popup.ts adds the global switch), banners, script area |
 | `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), history retention, local search-roots box + file-access banner slot, Downloads-folder field, remote control, GitHub auth token, storage-usage table with links to the debug pages |
 | `src/welcome.html` | Page about a new install or an update: a release notes link, whether scripts are on, safety advice, removing the extension |
-| `src/connect-remote-control.html` | Page sm-dev opens to have remote control allowed, or to wake the worker |
+| `src/connect-remote-control.html` | Page that pairs the browser with sm-dev, shows its name and default setting, or wakes the worker |
 | `src/userscript.html` | Userscript viewer markup: header bar, status box (banner + versions panel), controls row, install callout + preview actions, details panel, tab strip, code box, log pane |
 | `src/compare.html` | Compare page markup: header bar, the fields table slot, view controls, tab strip, diff box |
 | `src/connect-prompt.html` | Connection prompt window markup: the standard header bar, the script and site, and the one-time and kept choices |
@@ -264,7 +264,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/worker-client.ts` | Page side of the worker's operations: each page write, sent to the worker over a port |
 | `src/extension/remote-control.ts` | Worker side of remote control: finds and checks sm-dev's server, runs its calls, and changes the settings |
 | `src/extension/remote-settings.ts` | Remote control's stored settings and connection status, as pages read them |
-| `src/extension/connect-remote-control.ts` | Controller for the remote control page: reads sm-dev's key file, asks for approval, connects |
+| `src/extension/connect-remote-control.ts` | Controller for the remote control page: reads sm-dev's key file, asks for approval, connects, saves the name and default |
 | `src/extension/worker-ops.ts` | Worker side of those operations: the table of what pages may ask it to run, and the port listener |
 | `src/extension/concurrency.ts` | Bounded fan-out helper plus the nested per-collection / per-script, probe, and directory-scan limits |
 | `src/extension/connect-grants.ts` | Reads and changes each script's stored connect permissions in local storage |

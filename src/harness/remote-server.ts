@@ -205,9 +205,9 @@ export class RemoteServer {
     this.browsers.get(info.id)?.socket.close(CLOSE_REPLACED);
     const connected: Connected = { socket, info, waiting: new Map() };
     this.browsers.set(info.id, connected);
-    noteBrowser(this.config, info, Date.now());
+    const { name } = noteBrowser(this.config, info, Date.now());
     this.save();
-    send({ type: 'ready' });
+    send({ type: 'ready', name });
 
     // Nothing for three pings: its worker is gone without closing.
     let quiet: NodeJS.Timeout;
@@ -221,6 +221,12 @@ export class RemoteServer {
       const message = parse<BrowserToServer>(String(data));
       if (message?.type === 'ping') send({ type: 'pong' });
       if (message?.type === 'opened') this.tellWaits({ id: info.id, kind: 'opened', new: message.new === true });
+      if (message?.type === 'default') {
+        // Turned down by the first browser, which connecting made it.
+        if (message.on) this.config.default = info.id;
+        else if (this.config.default === info.id) delete this.config.default;
+        this.save();
+      }
       if (message?.type !== 'result') return;
       const call = connected.waiting.get(message.id);
       connected.waiting.delete(message.id);

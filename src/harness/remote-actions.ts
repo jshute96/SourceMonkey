@@ -5,8 +5,8 @@
 import { compareProtocol, managerControl } from './extension-link.js';
 import { jsonResult, type RemoteListData } from './json-output.js';
 import type { ManagerControl } from './manager-commands.js';
-import { heading, message, name as nameRole, quoted, ui } from './output-style.js';
-import { changePort, openConnectPage, openRemote, RemoteClient } from './remote-client.js';
+import { heading, message, name as nameRole, quoted, ui, url as urlRole } from './output-style.js';
+import { changePort, connectPageUrl, openInBrowser, openRemote, RemoteClient, remoteConfigUrl } from './remote-client.js';
 import { browserNamed, loadRemoteConfig, portGiven, type RemoteConfig } from './remote-config.js';
 import type { ListedBrowser } from './remote-server.js';
 
@@ -28,7 +28,7 @@ interface RemoteOutput {
 export async function remoteAction(verb: string | undefined, words: string[], o: RemoteOutput): Promise<boolean> {
   const [word] = words;
   switch (verb) {
-    case 'connect': return connect(o);
+    case 'connect': return connect(word, o);
     case 'list': return list(o);
     case 'default': return setDefault(given(word, 'remote default <name>'), o);
     case 'forget': return forget(given(word, 'remote forget <name>'), o);
@@ -45,21 +45,46 @@ function given(word: string | undefined, usage: string): string {
   return word;
 }
 
-async function connect(o: RemoteOutput): Promise<boolean> {
+// The next browser whose connection page opens, or `wanted` when given:
+// another command could have one opening too. Null when none does in time.
+async function nextOpened(client: RemoteClient, wanted: string | null): Promise<{ id: string; already: boolean } | null> {
+  for (const until = Date.now() + APPROVE_WAIT_MS; ;) {
+    const found = await client.nextBrowser(Math.max(0, until - Date.now()));
+    if (!found || wanted === null || found.id === wanted) return found;
+  }
+}
+
+// Pairs a browser, or with `name`, opens the connection page in one that
+// is paired.
+async function connect(name: string | undefined, o: RemoteOutput): Promise<boolean> {
+  const wanted = name === undefined ? null : known(await loadRemoteConfig(), name, ` To pair a new browser, use ${quoted('sm-dev remote connect')} without a name.`);
   const client = await RemoteClient.open();
   try {
+    // One that's connected opens the page itself, so it can't open in
+    // another profile. With no name, the person may mean another browser.
+    if (wanted !== null && await client.waitFor(wanted, client.awakeWait())) {
+      await client.call(wanted, 'openConnectPage', [remoteConfigUrl()]);
+      const shown = (await client.list()).find((b) => b.id === wanted)?.name ?? name!;
+      o.out(ui`Opened the connection page in ${nameRole(shown)}`);
+      return true;
+    }
     // Asked first, so a page that connects at once isn't missed.
-    const next = client.nextBrowser(APPROVE_WAIT_MS);
+    const next = nextOpened(client, wanted);
     next.catch(() => undefined);
-    await openConnectPage(null);
-    o.note('sm-dev opened a SourceMonkey page in your browser. If it asks for permission, click `Allow`.');
+    const url = await connectPageUrl(wanted, wanted !== null);
+    o.note(message(`Opening SourceMonkey's connection page in your browser.${wanted === null ? ` To pair the browser with sm-dev, click ${quoted('Allow')} there.` : ''}`));
+    o.note('If it does not open, or opens in the wrong browser or profile, paste this link into the address bar of the right one:');
+    o.note(ui`  ${urlRole(url)}`);
+    // The link still works when sm-dev can't start the browser.
+    await openInBrowser(url).catch((err: unknown) => o.note(message((err as Error).message)));
     const found = await next;
     const browser = found && (await client.list()).find((b) => b.id === found.id);
     if (browser) {
       o.out(ui`${found.already ? 'Already connected to' : 'Connected to'} ${nameRole(browser.name)}${browser.default ? ', the default browser for remote control' : ''}`);
+      if (found.already) o.note('Use the connection page to change its name or make it the default.');
       return true;
     }
-    o.note(message('No browser connected. If no SourceMonkey page opened, check that SourceMonkey is installed in the browser profile you used last.'));
+    o.note(message('No browser connected. If the page did not open, check that SourceMonkey is installed in that browser profile.'));
     return false;
   } finally {
     client.close();
@@ -107,11 +132,11 @@ async function list(o: RemoteOutput): Promise<boolean> {
   return true;
 }
 
-function known(config: RemoteConfig, name: string): string {
+function known(config: RemoteConfig, name: string, hint = ''): string {
   const id = browserNamed(config, name);
   if (id !== null) return id;
   const names = Object.values(config.browsers).map((b) => b.name);
-  throw new Error(`There is no browser named ${quoted(name)} for remote control. ${names.length > 0 ? `The ones set up are: ${names.join(', ')}.` : 'None is set up.'}`);
+  throw new Error(`There is no browser named ${quoted(name)} for remote control. ${names.length > 0 ? `The ones set up are: ${names.join(', ')}.` : 'None is set up.'}${hint}`);
 }
 
 // Through the server, which is what writes the browsers' part of the config.

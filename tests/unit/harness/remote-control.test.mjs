@@ -40,7 +40,7 @@ test('the config is made once, readable by its owner alone', async () => {
   assert.equal(one.key, two.key);
   assert.equal(one.port, 27183);
   if (process.platform !== 'win32') assert.equal(statSync(remoteConfigPath()).mode & 0o077, 0);
-  assert.deepEqual(parseRemoteConfig(readFileSync(remoteConfigPath(), 'utf8')), { key: one.key, port: 27183 });
+  assert.deepEqual(parseRemoteConfig(readFileSync(remoteConfigPath(), 'utf8')), { key: one.key, port: 27183, names: {} });
 });
 
 test('a damaged config is refused rather than replaced', async () => {
@@ -60,6 +60,16 @@ test('the first browser is the default, and names stay unique', async () => {
   assert.equal(note('b'), 'Chrome-2');
   assert.equal(browserNamed(config, 'WORK'), 'a');
   assert.equal(browserNamed(config, 'Chrome'), null);
+  // A rename is taken as written, and a taken name gets a number.
+  assert.equal(note('a', 'work'), 'work');
+  assert.equal(note('a', 'Work'), 'Work');
+  assert.equal(note('c', 'Work'), 'Work-2');
+  assert.equal(note('a', 'Home'), 'Home');
+  assert.equal(note('c', 'Work'), 'Work-2');
+  assert.equal(note('c', 'Play'), 'Play');
+  assert.equal(note('c', 'Work'), 'Work');
+  delete config.browsers.c;
+  assert.equal(note('a', 'Work'), 'Work');
   // Forgetting the default doesn't hand it to the next one that connects.
   const without = { ...config, browsers: { b: config.browsers.b } };
   delete without.default;
@@ -67,6 +77,9 @@ test('the first browser is the default, and names stay unique', async () => {
   assert.equal(without.default, undefined);
   await saveRemoteConfig(config);
   assert.deepEqual(await loadRemoteConfig(), config);
+  // What the connect page reads of it.
+  const shown = parseRemoteConfig(readFileSync(remoteConfigPath(), 'utf8'));
+  assert.deepEqual([shown.default, shown.names], ['a', { a: 'Work', b: 'Chrome-2' }]);
 });
 
 test('ports', () => {
@@ -154,13 +167,13 @@ test('stopping ends a wait for a browser', () => withServer(async () => {
 }));
 
 test('--remote is refused with the commands that can\'t use it', async () => {
-  for (const words of [['start', 'x.user.js'], ['list'], ['stop'], ['tabs']]) {
+  for (const words of [['start', 'x.user.js'], ['list'], ['stop'], ['tabs'], ['--headed', 'collection', 'list'], ['--open-browser', 'collection', 'list']]) {
     const { code, stderr } = await new Promise((resolve) => {
       const child = execFile(process.execPath, [CLI, '--remote', ...words], { env: { ...process.env, SM_DEV_RUNS_DIR: path.join(dir, 'runs') } },
         (_err, _out, text) => resolve({ code: child.exitCode, stderr: text }));
     });
     assert.equal(code, 2, words[0]);
-    assert.match(stderr, /doesn't work with `?--remote/);
+    assert.match(stderr, /doesn't work with `?--remote|not with `?--remote|can't be used with `?--remote|`?--open-browser`? flag can't/);
   }
 });
 

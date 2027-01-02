@@ -57,8 +57,8 @@ export interface HelloMessage { type: 'hello'; relay: number; nonce: string }
 export interface ChallengeMessage { type: 'challenge'; relay: number; nonce: string; proof: string }
 /** The connecting side's proof. A browser says what it is with it. */
 export interface AuthMessage { type: 'auth'; proof: string; browser?: RemoteBrowserInfo }
-/** The server took the proof. */
-export interface ReadyMessage { type: 'ready' }
+/** The server took the proof. `name` is what it calls the browser. */
+export interface ReadyMessage { type: 'ready'; name: string }
 
 /** A method to run in the extension, from `REMOTE_METHODS`. */
 export interface CallMessage { type: 'call'; id: number; method: string; args: unknown[] }
@@ -72,7 +72,9 @@ export type ServerToBrowser = ChallengeMessage | ReadyMessage | CallMessage | { 
  * it connected because of the page, by being approved or woken.
  */
 export interface OpenedMessage { type: 'opened'; new: boolean }
-export type BrowserToServer = HelloMessage | AuthMessage | ResultMessage | OpenedMessage | { type: 'ping' };
+/** The person chose, on the connect page, whether this browser is the default. */
+export interface DefaultMessage { type: 'default'; on: boolean }
+export type BrowserToServer = HelloMessage | AuthMessage | ResultMessage | OpenedMessage | DefaultMessage | { type: 'ping' };
 
 /**
  * The calls a remote sm-dev may make, as `self.SourceMonkey` names them.
@@ -84,7 +86,7 @@ export const REMOTE_METHODS = [
   'managed.onDisk', 'managed.setScriptEnabled', 'managed.setCollectionEnabled',
   'managed.refreshScript', 'managed.refreshCollection', 'managed.installScript',
   'managed.uninstallScript', 'managed.moveScript', 'managed.renameCollection',
-  'managed.addCollection', 'managed.refreshPath',
+  'managed.addCollection', 'managed.refreshPath', 'openConnectPage',
   'managed.scriptDetails', 'managed.scriptText', 'managed.scriptFiles', 'managed.scriptIcons',
 ] as const;
 
@@ -137,13 +139,19 @@ export function sameProof(a: string, b: unknown): boolean {
 export interface RemoteConfigFile {
   key: string;
   port: number;
+  /** The default browser's id. */
+  default?: string;
+  /** What the server calls each browser it knows, by id. */
+  names: Record<string, string>;
 }
 
-/** The key and port in the config file's text, or null when it isn't one. */
+/** What the connect page needs of the config file's text, or null when it isn't one. */
 export function parseRemoteConfig(text: string): RemoteConfigFile | null {
   try {
-    const { key, port } = JSON.parse(text) as Partial<RemoteConfigFile>;
-    return isHex256(key) && isPort(port) ? { key, port } : null;
+    const { key, port, default: chosen, browsers } = JSON.parse(text) as { key?: unknown; port?: unknown; default?: unknown; browsers?: Record<string, { name?: unknown } | null> };
+    if (!isHex256(key) || !isPort(port)) return null;
+    const names = Object.fromEntries(Object.entries(browsers ?? {}).flatMap(([id, b]) => (typeof b?.name === 'string' ? [[id, b.name]] : [])));
+    return { key, port, ...(typeof chosen === 'string' && Object.hasOwn(names, chosen) ? { default: chosen } : {}), names };
   } catch {
     return null;
   }

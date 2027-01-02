@@ -115,8 +115,9 @@ export interface HelpSection {
   /** What it covers, beside its name in the `help` index. */
   summary?: string;
   /**
-   * Lines before the rest, each wrapped to fit (`textLines`). '' is a
-   * blank line; `- ` or `1. `, after any spaces, starts a bullet; any
+   * Lines before the rest, each wrapped to fit (`proseLines`). '' is a
+   * blank line, which a line long enough to wrap gets by itself beside
+   * other prose; `- ` or `1. `, after any spaces, starts a bullet; any
    * other line starting with spaces is code, shown as is.
    */
   text?: string[];
@@ -444,7 +445,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     name: 'frames',
     summary: 'Work with frames',
     text: [
-      'A script runs in each frame (an `<iframe>` in the page) whose own URL it matches, unless it has `@noframes`. Each frame gets an ID, `F1`, `F2` and so on across the run, which it keeps when it reloads. The top frame goes by its tab\'s ID (`T1`).',
+      'A script runs in each frame (an `<iframe>` in the page) whose own URL it matches, unless it has `@noframes`. Each frame gets an ID, `F1`, `F2`, etc. across the run, which it keeps when it reloads. The top frame goes by its tab\'s ID (`T1`).',
       '',
       'Working in a frame:',
       '- `frames`: Show the frames tree, and the scripts running in each.',
@@ -841,24 +842,32 @@ export const HELP_SECTIONS: HelpSection[] = [
     summary: 'Manage SourceMonkey in your everyday browser',
     text: [
       'With `--remote`, the `collection` and `script` commands manage SourceMonkey in a browser you already use, without a debugging port. They can\'t see or control its pages.',
-      'Use `remote connect` once for each browser, and click `Allow` in the page it opens. The first browser becomes the default. Others are used only when named: `sm-dev --remote=NAME collection list`.',
-      'A browser\'s name can be changed in SourceMonkey\'s options, which can also turn remote control off.',
+      'Use `remote connect` once for each browser, to pair it with sm-dev. It opens a connection page in the browser, which explains what sm-dev will be able to do there. Pair the browser by clicking `Allow` on that page.',
+      'The first browser paired becomes the default, unless you choose otherwise on that page. Others are used only when named:',
+      '  sm-dev --remote=NAME collection list',
+      'SourceMonkey\'s options allow changing a browser\'s name and turning remote control off.',
       '',
     ],
     commands: [
       {
-        usage: 'remote connect',
+        usage: 'remote connect [name]',
         summary: 'Connect to SourceMonkey in your everyday browser.',
-        syntax: NONE,
-        about: 'Open a SourceMonkey page in the browser profile used last, to allow remote control there.',
+        syntax: { args: 'words', max: 1 },
+        about: [
+          'Pair a browser with sm-dev. Opens SourceMonkey\'s connection page in the browser profile used last, and prints a link for opening it in another.',
+          'With the name of a browser already paired, open the page there, to change its name or make it the default.',
+        ],
       },
       { usage: 'remote list', syntax: NONE, about: 'List the browsers set up for remote control, and which are connected.' },
-      { usage: 'remote default <name>', syntax: { args: 'words', max: 1 }, about: 'Choose the browser that `--remote` uses when it names none.' },
+      { usage: 'remote default <name>', syntax: { args: 'words', max: 1 }, about: 'Choose the browser that `--remote` uses when it is given no name.' },
       { usage: 'remote forget <name>', syntax: { args: 'words', max: 1 }, about: 'Remove a browser from the list, such as one you no longer use.' },
       {
         usage: 'remote port <number>',
         syntax: { args: 'words', max: 1 },
-        about: 'Use another port, for when a program or another person on this computer uses the default one (27183).',
+        about: [
+          'Save a different port for remote control to use from now on, for when a program or another person on this computer uses the default one (27183).',
+          'It is a saved setting, since sm-dev and the browsers must use the same port.',
+        ],
       },
       { usage: 'remote stop', syntax: NONE, about: 'Stop the background server that browsers connect to. It also stops by itself when unused, and starts when needed.' },
     ],
@@ -901,15 +910,16 @@ export const HELP_SECTIONS: HelpSection[] = [
             usage: 'collection add <location>',
             syntax: { args: 'words', max: 1 },
             about: [
-              'Add a directory, a manifest file or URL, or a GitHub directory URL as a collection, to stay. Its scripts run in all tabs.',
-              'A location that is already a collection is left as it is. To add one script, use `script install`.',
+              'Add a directory, a manifest file or URL, or a GitHub directory URL as a persistent collection (not a run\'s temporary one). Its scripts run in all tabs.',
+              'If the collection already exists, it isn\'t changed.',
+              'To add one script, use `script install`.',
             ],
-            options: [{ term: '--allow-empty', about: 'Add a directory that has no scripts yet.' }],
+            options: [{ term: '--allow-empty', about: 'Allow adding a directory that has no scripts yet.' }],
           },
           {
             usage: 'collection update-file <path>',
             syntax: { args: 'words', max: 1 },
-            about: 'Update the local collections and scripts that cover a file or directory, such as after adding or removing a script file.',
+            about: 'Update the local collections and scripts that cover a local file or directory, such as after adding or removing a script file. It doesn\'t take URLs: use `collection <collection> update` or `script <script> update` for those.',
           },
         ],
       },
@@ -974,12 +984,13 @@ export const HELP_SECTIONS: HelpSection[] = [
             options: [
               { term: '--tail N', about: 'Only the last `N` entries.' },
               { term: '--tail PERIOD', about: 'Only the last time period, e.g. `30s` or `5m`.' },
+              { term: '--out <file>', about: 'Write the log to a file instead.' },
             ],
           },
           {
             usage: 'script [script] tabs',
             syntax: NONE,
-            about: 'List the browser\'s open tabs that a script applies to, and whether it ran in each. Incognito tabs aren\'t listed.',
+            about: 'List the browser\'s open tabs that a script matches, with its status in each: running, not started, failed with an error, etc. Incognito tabs aren\'t listed.',
           },
           { usage: 'script [script] enable', syntax: NONE, about: 'Turn a script on. In a run, one of its own scripts too, in the run\'s tabs.' },
           { usage: 'script [script] disable', syntax: NONE, about: 'Turn a script off. In a run, one of its own scripts too, in the run\'s tabs.' },
@@ -992,7 +1003,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             usage: 'script install <file|url>',
             syntax: { args: 'words', max: 1 },
             about: [
-              'Install a `.user.js` file or URL in SourceMonkey, for every tab, to stay. (`load` adds one to the run instead, for its tabs only.)',
+              'Install a `.user.js` file or URL persistently in SourceMonkey, for all tabs. (`load` adds one to the run instead, for its tabs only.)',
               'Under Tampermonkey or Violentmonkey, it replaces the script with the same name and namespace.',
             ],
             options: [
@@ -1053,8 +1064,8 @@ export const HELP_SECTIONS: HelpSection[] = [
               {
                 term: '--remote[=NAME]',
                 about: [
-                  'For the `collection` and `script` commands: manage SourceMonkey in your everyday browser, without a debugging port. See `help remote`.',
-                  '(Default: the browser chosen with `remote default`)',
+                  'Manage SourceMonkey in your everyday browser, without a debugging port. Only the `collection` and `script` commands work with it. See `help remote`.',
+                  'Without a name, `--remote` uses the browser chosen with `remote default`.',
                 ],
               },
             ],
@@ -1303,6 +1314,19 @@ function aboutLines(about: string | string[], width: number): string[] {
   return (typeof about === 'string' ? [about] : about).flatMap((line) => wrap(line, width));
 }
 
+// Lines of text, each wrapped to fit. Prose that wraps is a paragraph, so
+// it gets a blank line between it and the prose beside it. Lists and code
+// stay with the text that introduces them, and code ends its paragraph.
+function proseLines(text: string[]): string[] {
+  const isProse = (line: string): boolean => line !== '' && !/^(\s|- |\d+\. )/.test(line);
+  const laid = text.map((line) => textLines(line, WIDTH));
+  return laid.flatMap((lines, i) => {
+    const before = text[i - 1];
+    const apart = i > 0 && isProse(text[i]) && (isProse(before) ? lines.length > 1 || laid[i - 1].length > 1 : /^\s+(?!- |\d+\. |\s)/.test(before));
+    return apart ? ['', ...lines] : lines;
+  });
+}
+
 // A term and its description, the description at `column`; a term too
 // long for that gets a line of its own. Spaces where a list of names
 // (`help commands`) has its bullet.
@@ -1326,7 +1350,7 @@ const sectionHeading = (section: HelpSection): string => `${section.title}${sect
 function sectionLines(section: HelpSection, depth: number): string[] {
   // A blank line after the heading before text, not before a list.
   const lines = [heading(sectionHeading(section), depth)];
-  if (section.text) lines.push('', ...section.text.flatMap((text) => textLines(text, WIDTH)), '');
+  if (section.text) lines.push('', ...proseLines(section.text), '');
   for (const item of section.items ?? []) lines.push(...itemLines(item.term, item.about, 0));
   for (const command of section.commands ?? []) {
     if (command.gap) lines.push('');
@@ -1828,7 +1852,7 @@ function commandBlock(name: string, subcommand?: string): string[] {
   const options = groups.length > 0 && rows.length === 1 ? ' [options]' : '';
   const lines = rows.map((command, i) => `${i === 0 ? 'Usage:' : '      '} ${quiet(`sm-dev ${command.usage}${options}`)}`);
   lines.push('');
-  if (rows.length === 1) lines.push(...aboutLines(rows[0].about, WIDTH));
+  if (rows.length === 1) lines.push(...proseLines([rows[0].about].flat()));
   else {
     for (const command of rows) {
       lines.push(...itemLines(command.usage, command.about, 0));
@@ -1844,6 +1868,6 @@ function commandBlock(name: string, subcommand?: string): string[] {
   for (const group of groups) lines.push(...list(group.title, group.options));
   const text = [...forms[0].section.text ?? []];
   while (text.at(-1) === '') text.pop();
-  if (text.length > 0) lines.push('', ...text.flatMap((line) => textLines(line, WIDTH)));
+  if (text.length > 0) lines.push('', ...proseLines(text));
   return lines;
 }

@@ -5,7 +5,7 @@ or on macOS or Windows.
 
 | Part | State |
 |---|---|
-| The server, handshake, connect page, Options section and `remote` commands | Built |
+| The server, handshake, connection page, Options section and `remote` commands | Built |
 | The existing `collection` and `script` commands over `--remote` | Built |
 | `collection add`, `collection update-file`, and the install skill | Built |
 | A script's log, and its status in open tabs | Built |
@@ -98,7 +98,7 @@ the same time need different ports.
 - `sm-dev remote port <number>` saves the port in the user's
   `remote-control.json`, beside [the key](#the-key), and restarts the server
   if it's running.
-- The connect page reads the port from that file, so browsers pick up the
+- The connection page reads the port from that file, so browsers pick up the
   change the next time `sm-dev` opens the page. A new port with the same key
   doesn't need approval again.
 - The port can also be changed in Options.
@@ -139,8 +139,8 @@ which directory its profile uses.
 
 The page's URL includes the id of the browser `sm-dev` wants, when it knows
 it. In any other profile, the page doesn't ask for approval. It names the
-browser `sm-dev` is looking for, and the command fails with a message asking
-the person to open SourceMonkey there.
+browser `sm-dev` is looking for, and gives a link to paste into that one's
+address bar. The command's error gives the same link.
 
 When the server started less than 6 seconds ago, a command first waits out
 that time for an awake worker to find it, which avoids opening a tab. After
@@ -159,8 +159,8 @@ that tab would close the window, and could quit the browser.
 | Another user on the computer takes the port first and poses as the server | The server must prove it has the key before the extension sends anything |
 | Another user's program poses as a browser | The extension must prove it has the key too |
 | A web page connects to the server | The server accepts only SourceMonkey's extension origin, and the page has no key |
-| A web page opens the connect page | Chrome blocks it, since the page isn't in `web_accessible_resources` |
-| Another extension opens the connect page with a key file of its own | A new key always needs the person's approval, on a page showing the file's path |
+| A web page opens the connection page | Chrome blocks it, since the page isn't in `web_accessible_resources` |
+| Another extension opens the connection page with a key file of its own | A new key always needs the person's approval, on a page showing the file's path |
 | A program passes the handshake between the extension and the real server | The proofs cover the address and port, which two programs can't share |
 
 Programs running as the same user are trusted. They can already read the
@@ -189,7 +189,7 @@ The key is how the extension knows the server runs as our user.
 
 - On first use, `sm-dev` writes a random 256-bit key and the port to
   `~/.config/sm-dev/remote-control.json`, readable only by the user.
-- The connect page's URL gives that file's path, never the key. Other users
+- The connection page's URL gives that file's path, never the key. Other users
   can often see a program's command line, including URLs passed to Chrome.
 - The extension reads the file through its `file://` access. Chrome runs as
   the user, so it can read the file and other users can't.
@@ -201,14 +201,22 @@ open a tab in our running Chrome.
 
 ### Approving
 
-`sm-dev remote connect` opens the page and waits up to 2 minutes for the
-person. Other commands never ask for approval: with no browser set up, they
-fail and name that command.
+`sm-dev remote connect` pairs a browser. It opens the page and waits up to 2
+minutes for the person. Other commands never ask for approval: with no
+browser set up, they fail and name that command.
+
+- It prints the page's link first, for when the page opens in the wrong
+  browser or profile, or doesn't open.
+- The link works in any browser with SourceMonkey, since it has no browser
+  id. The page shows it too.
 
 The first time, the page shows the key file's path and the port, and
 explains what `sm-dev` and agents using it will be able to do: change
 scripts, and see logs and the addresses of pages they run on. The person
 clicks **Allow** or **Cancel**.
+
+The page also asks for a name for the browser, and whether to make it
+[the default](#the-default-browser).
 
 - **Approval lasts** through restarts of the browser, the extension and
   the server.
@@ -220,6 +228,24 @@ clicks **Allow** or **Cancel**.
   connection, and never writes its key back.
 - Without "Allow access to file URLs", the page explains how to turn it on.
   Local collections need that setting too.
+
+### The page after pairing
+
+In a browser that is already paired, the same page shows its name and
+whether it's the default, with a Save button in place of Allow.
+
+| Opened by | What happens |
+|---|---|
+| `remote connect` | Starts Chrome, even if a browser is connected, since the person may want to pair another profile |
+| `remote connect <name>` | If that browser is connected, asks it to open the page itself (`openConnectPage`), so it can't open in the wrong profile. Otherwise starts Chrome |
+| Options | Uses the settings file's location saved when the browser was paired. It can pair the browser again after remote control was turned off |
+| A command waking the browser | Closes once connected, and shows no settings |
+
+- Options has the name and port too. Only the connection page has the default,
+  which is in `remote-control.json`. The extension can read that file, and the
+  server changes it when the extension asks.
+- When the server isn't running, the extension keeps the choice of default
+  (`makeDefault`) and sends it as it next connects.
 
 ### The handshake
 
@@ -255,10 +281,11 @@ hash, and each nonce is a random number used once.
 Commands use the default browser unless they name another one. It's
 normally the Chrome profile the person uses every day.
 
-- The first browser approved becomes the default. Approving others later
-  doesn't change it.
+- The page that pairs a browser has a checkbox for making it the default. It
+  starts checked only when there is no default.
+- A browser that is paired can become the default on the same page.
 - After the default is forgotten, there is none until the person chooses
-  one, unless no other browsers are set up.
+  one.
 - `sm-dev remote default <name>` picks a different one.
 - The choice is saved by the browser's id in `remote-control.json`, so it
   lasts through restarts and renames.
@@ -295,12 +322,12 @@ sm-dev --remote=work script list
 | `collection add <location>` | Reports the existing collection if there is one, and refuses a location it can't read |
 | `collection update-file <path>`, which updates whatever covers a path | Uses the same selection as the `?update_file=` link (`refresh-targets.ts`) |
 | `script <script> log` | SourceMonkey's log of the script in this browser session |
-| `script <script> tabs` | The open tabs it applies to, and its state in each |
+| `script <script> tabs` | The open tabs it matches, and its state in each |
 
 - All of them work over CDP too.
 - Logs are the ones the viewer's Log tab shows, including the URLs of pages
   where the script ran. They last until the browser closes.
-- A script's status lists the open tabs it applies to, with their full
+- A script's status lists the open tabs it matches, with their full
   URLs, and whether it ran there.
 - Incognito tabs are left out of both. A log entry is marked as it is
   written, since the tab may be closed by the time the log is read.
@@ -325,9 +352,11 @@ sm-dev --remote=work script list
 - **Settings** are in the `remoteControl` row of `chrome.storage.local`, and
   the connection's state is in `remoteControlStatus` in
   `chrome.storage.session` ([storage.md](storage.md)).
-- **Options** gets a Remote control section: on or off, the port, this
-  browser's name, and whether it's connected.
-- **`connect-remote-control.html`** handles waking and approval.
+- **Options** has a Remote control section: on or off, the port, this
+  browser's name, whether it's connected, and a button for the connection
+  page.
+- **`connect-remote-control.html`** is the connection page, which handles
+  waking, approval, and the browser's name and default.
 - **The service worker** owns the connection and runs the calls, since only
   it writes storage ([worker-writes.md](worker-writes.md)).
 - Changes appear in the change history like any others.
@@ -349,9 +378,9 @@ Chromium 161:
 | Do attempts keep the worker awake? | No. Workers trying every 5 seconds stopped after about 30 seconds, with either `fetch` or WebSocket. |
 | Does a ping every 20 seconds keep it awake? | Yes, for the 100 seconds tested. Without pings, the worker stopped and the connection closed after 30 seconds. |
 | Is connecting to `127.0.0.1` blocked? | No, with the `<all_urls>` host permission. |
-| Can the connect page read a private key file? | Yes, one readable only by the user, in a hidden directory. |
+| Can the connection page read a private key file? | Yes, one readable only by the user, in a hidden directory. |
 | Which profile does the page open in? | The last active one, or the one `--profile-directory` names. |
-| Can a web page open the connect page? | No, neither by navigating to it nor with `window.open`. |
+| Can a web page open the connection page? | No, neither by navigating to it nor with `window.open`. |
 
 ## Open questions
 
@@ -364,14 +393,14 @@ Chromium 161:
 
 ### To decide
 
-- **Focus.** Opening the connect page may bring Chrome to the front. This is
+- **Focus.** Opening the connection page may bring Chrome to the front. This is
   accepted for now.
 - **Browsers other than Google Chrome.** `sm-dev` opens the page in Google
   Chrome. `SM_DEV_REMOTE_BROWSER` names another program, for all browsers at
   once. Each browser's own program could be remembered instead.
 - **The profile to open.** The page opens in the profile used last. When
-  that isn't the one wanted, the command fails and the person switches by
-  hand. `sm-dev` could be told the profile's directory.
+  that isn't the one wanted, the person pastes the link into the right one.
+  `sm-dev` could be told the profile's directory.
 - **Memory before the handshake.** `ws` has one message size limit for a
   whole connection, set high for scripts with their files. A program on the
   same computer without the key can make the server hold one 256 MB message

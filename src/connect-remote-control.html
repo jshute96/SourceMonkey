@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>SourceMonkey | Remote control</title>
+    <title>SourceMonkey | Remote control connection</title>
     <link rel="icon" href="icons/icon-48.png" />
     <link rel="stylesheet" href="styles.css" />
     <style>
@@ -17,6 +17,11 @@
       .actions button { font: inherit; padding: 0 14px; cursor: pointer; }
       #allow { font-weight: 600; }
       #status.err { color: #b00020; }
+      label { display: block; margin: 0 0 10px; line-height: 20px; }
+      #name { font: inherit; width: 14em; padding: 0.3em 0.4em; margin-left: 6px; }
+      .hint { color: #666; }
+      #link { margin-top: 16px; }
+      #link-url { overflow-wrap: anywhere; }
       [hidden] { display: none !important; }
     </style>
   </head>
@@ -24,7 +29,7 @@
     <header class="page-header">
       <div class="page-header-inner">
         <img class="page-icon" src="icons/icon-48.png" alt="" />
-        <h1><span class="brand">SourceMonkey |</span> Remote control</h1>
+        <h1><span class="brand">SourceMonkey |</span> Remote control connection</h1>
       </div>
     </header>
     <div class="page-body">
@@ -36,18 +41,28 @@
           <li>See your collections and scripts, and the addresses of open pages that scripts run on.</li>
           <li>Read the scripts' logs. These include the addresses of pages they ran on since the browser started, and whatever the scripts log. Incognito pages are left out.</li>
         </ul>
-        <p>This applies until you turn it off in SourceMonkey's options. Allow it only if you just ran sm-dev, or asked an agent to.</p>
+        <p>This applies until you turn it off in SourceMonkey's options. Allow it only if you just ran sm-dev, asked an agent to, or came here from the options page.</p>
         <dl>
           <dt>Settings file</dt><dd id="config"></dd>
           <dt>Port</dt><dd id="port"></dd>
         </dl>
+      </div>
+      <div id="settings" hidden>
+        <label>Name for this browser <input id="name" type="text" autocomplete="off" spellcheck="false" maxlength="60" /></label>
+        <label><input id="default" type="checkbox" /> Use this browser when <code>sm-dev --remote</code> is given no name <span id="default-note" class="hint"></span></label>
         <div class="actions">
           <button id="allow" type="button">Allow</button>
           <button id="cancel" type="button">Cancel</button>
+          <button id="save" type="button">Save</button>
         </div>
       </div>
       <div id="file-access"></div>
       <p id="status" role="status"></p>
+      <div id="link" hidden>
+        <p id="link-about"></p>
+        <p><code id="link-url"></code></p>
+        <button id="link-copy" type="button">Copy link</button>
+      </div>
     </div>
     <script type="module" src="extension/connect-remote-control.js"></script>
   </body>

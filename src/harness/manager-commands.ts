@@ -52,7 +52,7 @@ export interface ManagerControl {
   scriptsOn?(): Promise<boolean>;
   /** SourceMonkey's log of a script in this browser session, oldest first. Absent when the manager doesn't give one. */
   scriptLog?(id: string): Promise<LogEntry[]>;
-  /** The open tabs a script applies to or ran in. Absent when the manager doesn't give them. */
+  /** The open tabs a script matches or ran in. Absent when the manager doesn't give them. */
   scriptTabs?(id: string): Promise<ManagedScriptTab[]>;
   /** What the disk says of local scripts and collections; null for an extension older than 1.5. */
   onDisk(): Promise<ManagedOnDisk | null>;
@@ -782,6 +782,18 @@ async function scriptLog(ctx: ManagerContext, picked: ManagedScript, collection:
   let entries = await attempt(`read the log of ${scriptShown(picked, ctx.run)}`, ctx.manager.scriptLog(picked.id));
   if (tail && 'lines' in tail) entries = entries.slice(-tail.lines);
   else if (tail) entries = entries.filter((e) => (e.lastAt ?? e.timestamp) > Date.now() - tail.micros / 1000);
+  const shownEntry = (e: LogEntry): string => {
+    const text = `${e.level === 'info' ? '' : `${e.level.toUpperCase()}: `}${indentLines(e.message, '    ')}`;
+    return ui`${dim(`${logTimestamp(e.timestamp)} ${e.source}${e.tabId !== undefined ? ` (tab ${e.tabId})` : ''}:`)} ${e.level === 'error' ? asError(text) : text}`;
+  };
+  if (typeof flags['--out'] === 'string') {
+    const target = path.resolve(ctx.cwd, flags['--out']);
+    const shown = shownPath(target, ctx.cwd);
+    await writing(shown, () => writeFile(target, entries.map((e) => `${plainLine(shownEntry(e))}\n`).join('')));
+    if (ctx.json) ctx.out(jsonResult('script log', { script: scriptJson(picked, collection, ctx.run), out: target } satisfies J.ScriptLogData));
+    else ctx.out(ui`Wrote ${url(shown)} (${entries.length} log ${entries.length === 1 ? 'entry' : 'entries'})`);
+    return true;
+  }
   if (ctx.json) {
     ctx.out(jsonResult('script log', {
       script: scriptJson(picked, collection, ctx.run),
@@ -794,10 +806,7 @@ async function scriptLog(ctx: ManagerContext, picked: ManagedScript, collection:
     return true;
   }
   if (entries.length === 0) ctx.out(ui`No log entries for ${scriptMarked(picked, ctx.run)}`);
-  for (const e of entries) {
-    const text = `${e.level === 'info' ? '' : `${e.level.toUpperCase()}: `}${indentLines(e.message, '    ')}`;
-    ctx.out(ui`${dim(`${logTimestamp(e.timestamp)} ${e.source}${e.tabId !== undefined ? ` (tab ${e.tabId})` : ''}:`)} ${e.level === 'error' ? asError(text) : text}`);
-  }
+  for (const e of entries) ctx.out(shownEntry(e));
   return true;
 }
 
@@ -813,7 +822,7 @@ async function scriptTabs(ctx: ManagerContext, picked: ManagedScript, collection
     return true;
   }
   if (tabs.length === 0) {
-    ctx.out(picked.enabled ? ui`No open tabs that ${scriptMarked(picked, ctx.run)} applies to` : ui`${scriptMarked(picked, ctx.run)} is disabled, and runs in no open tabs`);
+    ctx.out(picked.enabled ? ui`No open tabs that ${scriptMarked(picked, ctx.run)} matches` : ui`${scriptMarked(picked, ctx.run)} is disabled, and runs in no open tabs`);
   }
   for (const t of tabs) {
     ctx.out(ui`${url(t.url)}${t.framesOnly ? ' (in iframes)' : ''}: ${t.status === 'NOT_LOADED' ? 'Not loaded on this page' : OTHER_STATUS[t.status] ?? t.status}`);

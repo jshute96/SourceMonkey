@@ -114,6 +114,7 @@ export const importScripts = op('importScripts');
 // ---------- Remote control ----------
 export const allowRemoteControl = op('allowRemoteControl');
 export const wakeRemoteControl = op('wakeRemoteControl');
+export const saveRemoteConnection = op('saveRemoteConnection');
 export const changeRemoteControl = op('changeRemoteControl');
 export const turnOffRemoteControl = op('turnOffRemoteControl');
 

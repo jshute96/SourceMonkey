@@ -985,7 +985,7 @@ async function targetRun(wanted: string | undefined): Promise<RunRecord> {
 function checkedRunId(typed: string, flag = '--run '): string {
   const id = runIdOf(typed);
   if (id) return id;
-  if (/^\d+$/.test(typed)) throw new UsageError(`Runs are named D1, D2 and so on. Did you mean ${quoted(`${flag}D${typed}`)}?`);
+  if (/^\d+$/.test(typed)) throw new UsageError(`Runs are named D1, D2, etc. Did you mean ${quoted(`${flag}D${typed}`)}?`);
   // A name of one's own that only lacks the leading D.
   const withD = runIdOf(`D${typed}`) ? ` Did you mean ${quoted(`${flag}D${typed}`)}?` : '';
   throw new UsageError(`The run ID ${typed} is not valid. Run IDs are D and then letters, digits, _ or -.${withD}`);
@@ -2002,10 +2002,11 @@ function takeGlobalFlags(argv: string[]): GlobalFlags {
   const modes = [[lineTempBrowser, '--temp-browser'], [lineOpenBrowser, '--open-browser'], [lineExistingBrowser, '--existing-browser'], [lineRemote, '--remote']] as const;
   const given = modes.filter(([on]) => on).map(([, name]) => name);
   if (given.length > 1) throw new UsageError(`The ${quoted(given[0])} flag can't be used with ${given.slice(1).map((f) => quoted(f)).join(' or ')}`);
-  if (lineExistingBrowser) {
+  if (lineExistingBrowser || lineRemote) {
+    const mode = lineRemote ? '--remote' : '--existing-browser';
     const launching = [[lineHeaded !== undefined, lineHeaded ? '--headed' : '--headless'], [lineMuted !== undefined, lineMuted ? '--mute' : '--nomute'], [lineBrowserType !== undefined, '--browser-type']] as const;
     for (const [on, name] of launching) {
-      if (on) throw new UsageError(`The ${quoted(name)} flag only applies when sm-dev launches the browser, so not with ${quoted('--existing-browser')}`);
+      if (on) throw new UsageError(`The ${quoted(name)} flag only applies when sm-dev launches the browser, so not with ${quoted(mode)}`);
     }
   }
   if (lineRemote) {

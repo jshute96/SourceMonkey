@@ -338,7 +338,7 @@ test('piped stdin is commands with none on the line, or with --stdin, checked in
   const noD9 = { code: 1, stdout: '', stderr: 'There is no run D9. Use `sm-dev list` to see the runs.\n' };
   assert.deepEqual(piped('status\n', '--run', 'D9'), noD9);
   assert.deepEqual(piped('status\n', '--run=D9', '--stdin'), noD9);
-  assert.deepEqual(piped('status\n', '--run', '9'), { code: 2, stdout: '', stderr: 'ERROR: Runs are named D1, D2 and so on. Did you mean `--run D9`?\n' });
+  assert.deepEqual(piped('status\n', '--run', '9'), { code: 2, stdout: '', stderr: 'ERROR: Runs are named D1, D2, etc. Did you mean `--run D9`?\n' });
   // A line-wide flag goes first.
   assert.deepEqual(piped('', 'list', '--stdin'), {
     code: 2, stdout: '', stderr: 'ERROR: The --stdin flag is for the whole command line, so it goes first, before any command: `sm-dev --stdin <command>`\n',
@@ -404,7 +404,7 @@ test('commands sent to a run, and stop, refuse what they can\'t act on', () => {
   const noD9 = { code: 1, stdout: '', stderr: 'There is no run D9. Use `sm-dev list` to see the runs.\n' };
   assert.deepEqual(piped('status\n', '--run', 'D9'), noD9);
   assert.deepEqual(piped('status\n', '--run=D9', '--stdin'), noD9);
-  assert.deepEqual(piped('status\n', '--run', '9'), { code: 2, stdout: '', stderr: 'ERROR: Runs are named D1, D2 and so on. Did you mean `--run D9`?\n' });
+  assert.deepEqual(piped('status\n', '--run', '9'), { code: 2, stdout: '', stderr: 'ERROR: Runs are named D1, D2, etc. Did you mean `--run D9`?\n' });
   // A line-wide flag goes first.
   assert.deepEqual(piped('', 'list', '--stdin'), {
     code: 2, stdout: '', stderr: 'ERROR: The --stdin flag is for the whole command line, so it goes first, before any command: `sm-dev --stdin <command>`\n',
@@ -477,7 +477,7 @@ test('commands sent to a run, and stop, refuse what they can\'t act on', () => {
   const noD9 = { code: 1, out: 'There is no run D9. Use `sm-dev list` to see the runs.' };
   assert.deepEqual(cli('--run', 'D9', 'status'), noD9);
   assert.deepEqual(cli('--run=d9', 'status'), noD9);
-  assert.deepEqual(cli('--run', '9', 'status'), { code: 2, out: 'ERROR: Runs are named D1, D2 and so on. Did you mean `--run D9`?' });
+  assert.deepEqual(cli('--run', '9', 'status'), { code: 2, out: 'ERROR: Runs are named D1, D2, etc. Did you mean `--run D9`?' });
   assert.deepEqual(cli('--run', 'x', 'status'), { code: 2, out: 'ERROR: The run ID x is not valid. Run IDs are D and then letters, digits, _ or -. Did you mean `--run Dx`?' });
   // Only when the name with a D is a valid one.
   assert.deepEqual(cli('--run', 'a.b', 'status'), { code: 2, out: 'ERROR: The run ID a.b is not valid. Run IDs are D and then letters, digits, _ or -.' });
@@ -492,7 +492,7 @@ test('commands sent to a run, and stop, refuse what they can\'t act on', () => {
   });
   // stop and attach take a run by its ID.
   assert.deepEqual(cli('stop', 'D9'), noD9);
-  assert.deepEqual(cli('stop', '9'), { code: 2, out: 'ERROR: Runs are named D1, D2 and so on. Did you mean `stop D9`?' });
+  assert.deepEqual(cli('stop', '9'), { code: 2, out: 'ERROR: Runs are named D1, D2, etc. Did you mean `stop D9`?' });
   assert.deepEqual(cli('stop', 'x'), { code: 2, out: 'ERROR: The run ID x is not valid. Run IDs are D and then letters, digits, _ or -. Did you mean `stop Dx`?' });
   assert.deepEqual(cli('stop', 'D1', 'D2'), { code: 2, out: 'ERROR: The `stop` command takes at most one argument.' });
   // An unknown name is said to be one, whatever flags come with it.

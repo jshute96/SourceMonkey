@@ -426,8 +426,8 @@ Options include:
 - **Downloads folder**: the folder under Downloads where
   [local copies](#making-local-editable-copies-of-scripts) go.
 - **Remote control**: whether `sm-dev` can manage this browser's
-  collections and scripts, with this browser's name and port for it, and a
-  button to turn it off. See
+  collections and scripts, with this browser's name and port for it, and
+  buttons to open the connection page and to turn it off. See
   [Your everyday browser](sm-dev-reference.md#your-everyday-browser---remote).
 - **GitHub authentication**: a GitHub token, to load scripts from
   private repos and to raise GitHub's limit on how many requests

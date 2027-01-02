@@ -119,6 +119,11 @@ export class RemoteClient {
     return await this.ask({ op: 'wait', browser, ms }) as boolean;
   }
 
+  /** How long to wait for a browser whose worker is awake: a server that has run for longer would have it. */
+  awakeWait(): number {
+    return Math.max(0, AWAKE_WAIT_MS - this.uptime);
+  }
+
   /** The next browser whose connect page opens, once connected. `already`: it was before. */
   async nextBrowser(ms: number): Promise<{ id: string; already: boolean } | null> {
     return await this.ask({ op: 'next', ms }) as { id: string; already: boolean } | null;
@@ -183,27 +188,39 @@ export async function changePort(port: number): Promise<void> {
 
 // ---------- Opening the connect page ----------
 
+/** The config file's URL, which the connect page reads the key from. */
+export function remoteConfigUrl(): string {
+  return pathToFileURL(path.resolve(remoteConfigPath())).href;
+}
+
 /**
- * Opens SourceMonkey's connect page in the person's browser. `browser` is
- * the id of the one wanted: in any other, the page says so rather than
- * asking for approval.
- * - Its URL gives the config file's path and never the key, since other
- *   users can see a program's command line.
- * - Google Chrome opens it in the profile used last.
+ * The address of SourceMonkey's connect page. It gives the config file's
+ * path and never the key, since other users can see a program's command
+ * line.
+ * - `browser`: the id of the one wanted. In any other, the page says so
+ *   rather than asking for approval.
+ * - `stay`: show the browser's settings, rather than closing once it has
+ *   connected.
  */
-export async function openConnectPage(browser: string | null): Promise<void> {
+export async function connectPageUrl(browser: string | null, stay = false): Promise<string> {
   const url = new URL(`${await sourceMonkeyOrigin()}/connect-remote-control.html`);
-  url.searchParams.set('config', pathToFileURL(path.resolve(remoteConfigPath())).href);
+  url.searchParams.set('config', remoteConfigUrl());
   if (browser !== null) url.searchParams.set('browser', browser);
+  if (stay) url.searchParams.set('stay', '1');
+  return url.href;
+}
+
+/** Opens the connect page in the person's browser. Google Chrome opens it in the profile used last. */
+export async function openInBrowser(url: string): Promise<void> {
   const chosen = process.env.SM_DEV_REMOTE_BROWSER?.trim();
   const chrome = chosen || chromeCandidates().find((f) => existsSync(f));
   if (!chrome) {
-    throw new Error(`Google Chrome isn't installed where sm-dev looks for it. Set ${quoted('SM_DEV_REMOTE_BROWSER')} to the browser's program, or open this page in the browser: ${url.href}`);
+    throw new Error(`Google Chrome isn't installed where sm-dev looks for it. Set ${quoted('SM_DEV_REMOTE_BROWSER')} to the browser's program, or open this link in the browser: ${url}`);
   }
   // On macOS, starting Chrome's program again doesn't reach the one
   // that's running, and `open` does.
   const app = process.platform === 'darwin' ? /^(.*\.app)\/Contents\/MacOS\//.exec(chrome)?.[1] : undefined;
-  const [file, args] = app ? ['open', ['-a', app, url.href]] : [chrome, [url.href]];
+  const [file, args] = app ? ['open', ['-a', app, url]] : [chrome, [url]];
   await new Promise<void>((resolve, reject) => {
     const child = spawn(file, args, { detached: true, stdio: 'ignore' });
     child.once('error', (err) => reject(new Error(`Could not start ${file}: ${err.message}`)));
@@ -245,10 +262,10 @@ export async function openRemote(name: string | undefined): Promise<RemoteTarget
 }
 
 async function wake(client: RemoteClient, id: string, name: string): Promise<void> {
-  // A server that has run for longer would have it, if it were awake.
-  if (await client.waitFor(id, Math.max(0, AWAKE_WAIT_MS - client.uptime))) return;
-  await openConnectPage(id);
+  if (await client.waitFor(id, client.awakeWait())) return;
+  const url = await connectPageUrl(id);
+  await openInBrowser(url);
   if (await client.waitFor(id, WAKE_WAIT_MS)) return;
   throw new Error(`${name} did not connect. sm-dev opened a SourceMonkey page in the browser profile used last, which shows what is wrong. `
-    + `If that was another profile, switch to ${name} and run the command again.`);
+    + `If that was another profile, paste this link into the address bar in ${name}, then run the command again: ${url}`);
 }

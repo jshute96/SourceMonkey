@@ -16,7 +16,7 @@ import {
 import { assertWorkerContext } from '../run-context.js';
 import { SM_DEV_PROTOCOL } from '../sm-dev-protocol.js';
 import {
-  readRemoteSettings, REMOTE_CONTROL_KEY, REMOTE_STATUS_KEY, type RemoteSettings, type RemoteStatus,
+  browserBrand, CONNECT_PAGE, isConfigUrl, readRemoteSettings, REMOTE_CONTROL_KEY, REMOTE_STATUS_KEY, type RemoteSettings, type RemoteStatus,
 } from './remote-settings.js';
 import { describeError } from './script-store.js';
 
@@ -37,7 +37,7 @@ let status: RemoteStatus = { state: 'off' };
 let nextLook = 0;
 
 function setStatus(next: RemoteStatus): void {
-  if (next.state === status.state && next.problem === status.problem) return;
+  if (next.state === status.state && next.problem === status.problem && next.name === status.name) return;
   status = next;
   // For Options. Gone with the browser session, as the connection is.
   chrome.storage.session.set({ [REMOTE_STATUS_KEY]: next }).catch((err: unknown) => {
@@ -114,35 +114,36 @@ async function tryToConnect(): Promise<void> {
   }
   const ws = new WebSocket(`ws://${address}/`);
   socket = ws;
-  const accepted = await handshake(ws, key, address);
+  const name = await handshake(ws, key, address);
   // Turned off, or its settings changed, meanwhile.
   if (socket !== ws || settings?.key !== key || settings.port !== port) {
     ws.close();
     return;
   }
-  if (!accepted) {
+  if (name === null) {
     ws.close();
     nextLook = Date.now() + WRONG_SERVER_WAIT_MS;
     setStatus({ state: 'waiting', problem: `The program on port ${port} is not the sm-dev server that was allowed. It may be another person's.` });
     return;
   }
-  serve(ws);
+  serve(ws, name);
 }
 
-// Both sides prove they have the key, the server first. False when it
-// didn't, or didn't take this side's proof.
-function handshake(ws: WebSocket, key: string, address: string): Promise<boolean> {
+// Both sides prove they have the key, the server first. What it calls this
+// browser, or null when it didn't prove it, or didn't take this side's
+// proof.
+function handshake(ws: WebSocket, key: string, address: string): Promise<string | null> {
   return new Promise((resolve) => {
     const nonce = randomHex();
-    const finish = (accepted: boolean): void => {
+    const finish = (name: string | null): void => {
       clearTimeout(timer);
       ws.onmessage = null;
       ws.onclose = null;
-      resolve(accepted);
+      resolve(name);
     };
-    const timer = setTimeout(() => finish(false), HANDSHAKE_TIMEOUT_MS * 2);
+    const timer = setTimeout(() => finish(null), HANDSHAKE_TIMEOUT_MS * 2);
     ws.onopen = () => send(ws, { type: 'hello', relay: RELAY_VERSION, nonce });
-    ws.onclose = () => finish(false);
+    ws.onclose = () => finish(null);
     ws.onerror = () => undefined;
     let proved = false;
     ws.onmessage = (event) => {
@@ -150,20 +151,21 @@ function handshake(ws: WebSocket, key: string, address: string): Promise<boolean
         const message = parse(event.data);
         if (message?.type === 'challenge' && !proved && isHex256(message.nonce)) {
           const expected = await remoteProof(key, 'server', address, nonce, message.nonce);
-          if (!sameProof(expected, message.proof)) return finish(false);
+          if (!sameProof(expected, message.proof)) return finish(null);
           proved = true;
           send(ws, { type: 'auth', proof: await remoteProof(key, 'client', address, nonce, message.nonce), browser: browserInfo() });
-        } else if (message?.type === 'ready' && proved) finish(true);
-        else finish(false);
+        } else if (message?.type === 'ready' && proved) finish(String(message.name ?? ''));
+        else finish(null);
       })();
     };
   });
 }
 
-function serve(ws: WebSocket): void {
+function serve(ws: WebSocket, name: string): void {
   connected = true;
   nextLook = 0;
-  setStatus({ state: 'connected' });
+  setStatus({ state: 'connected', name });
+  sendDefault();
   const ping = setInterval(() => send(ws, { type: 'ping' }), REMOTE_PING_MS);
   ws.onmessage = (event) => {
     const message = parse(event.data);
@@ -214,15 +216,11 @@ function disconnect(): void {
 
 /** This browser as the server lists it. */
 function browserInfo(): RemoteBrowserInfo {
-  const data = (navigator as { userAgentData?: { platform?: string; brands?: { brand: string; version: string }[] } }).userAgentData;
-  const brands = data?.brands ?? [];
-  // A Chromium-based browser lists Chromium, a made-up brand, and its own.
-  const own = brands.find((b) => b.brand !== 'Chromium' && !/not.*brand/i.test(b.brand)) ?? brands.find((b) => b.brand === 'Chromium');
+  const data = (navigator as { userAgentData?: { platform?: string } }).userAgentData;
   return {
     id: settings!.id,
     name: settings!.name,
-    type: own?.brand.replace(/^Google /, '') ?? 'Chrome',
-    version: own?.version ?? '',
+    ...browserBrand(),
     os: data?.platform ?? '',
     extension: chrome.runtime.getManifest().version,
     protocol: SM_DEV_PROTOCOL,
@@ -233,8 +231,18 @@ function browserInfo(): RemoteBrowserInfo {
 
 async function write(next: RemoteSettings): Promise<void> {
   assertWorkerContext('change the remote control settings');
-  await chrome.storage.local.set({ [REMOTE_CONTROL_KEY]: next });
+  // At once, so `sendDefault` doesn't write back what this replaces.
   settings = next;
+  await chrome.storage.local.set({ [REMOTE_CONTROL_KEY]: next });
+}
+
+// Sends the choice of default made on the connect page, if there is one:
+// now, or as this browser next connects.
+function sendDefault(): void {
+  if (settings?.makeDefault === undefined || !socket || !connected) return;
+  const { makeDefault, ...rest } = settings;
+  send(socket, { type: 'default', on: makeDefault });
+  write(rest).catch((err: unknown) => console.info('[SourceMonkey] could not save the remote control settings:', describeError(err)));
 }
 
 /** Connects now, unless it is already, for the connect page: what came of it. */
@@ -248,12 +256,17 @@ async function connectNow(fresh: boolean): Promise<RemoteStatus> {
   return status;
 }
 
+// A name as the person wrote it, cut to what the server takes.
+const nameGiven = (name: string): string => name.trim().slice(0, 60);
+
 /** The person allowed the sm-dev whose key this is, on the connect page. */
-export async function allowRemoteControl(key: string, port: number): Promise<RemoteStatus> {
-  if (!isHex256(key) || !isPort(port)) throw new Error('Internal error: The remote control key or port is not valid');
+export async function allowRemoteControl(
+  key: string, port: number, chosen: { config: string; name: string; makeDefault: boolean },
+): Promise<RemoteStatus> {
+  if (!isHex256(key) || !isPort(port) || !isConfigUrl(chosen.config)) throw new Error('Internal error: The remote control key or port is not valid');
   const before = await readRemoteSettings();
   disconnect();
-  await write({ id: before?.id ?? crypto.randomUUID(), name: before?.name ?? '', key, port });
+  await write({ id: before?.id ?? crypto.randomUUID(), name: nameGiven(chosen.name), key, port, config: chosen.config, makeDefault: chosen.makeDefault });
   return connectNow(true);
 }
 
@@ -261,14 +274,44 @@ export async function allowRemoteControl(key: string, port: number): Promise<Rem
  * The connect page is open and this key is allowed already: connects, at
  * `port` if that has changed.
  */
-export async function wakeRemoteControl(key: string, port: number): Promise<RemoteStatus> {
+export async function wakeRemoteControl(key: string, port: number, config: string): Promise<RemoteStatus> {
   const now = await readRemoteSettings();
-  if (!now?.key || now.key !== key || !isPort(port)) throw new Error('Internal error: Remote control is not allowed with this key');
+  if (!now?.key || now.key !== key || !isPort(port) || !isConfigUrl(config)) throw new Error('Internal error: Remote control is not allowed with this key');
   if (now.port !== port) {
     disconnect();
-    await write({ ...now, port });
-  } else settings = now;
+    await write({ ...now, port, config });
+  } else if (now.config !== config) await write({ ...now, config });
+  else settings = now;
   return connectNow(false);
+}
+
+/** The connect page, in a browser that is allowed: its name, and whether to make it the default. */
+export async function saveRemoteConnection(name: string, makeDefault: boolean): Promise<RemoteStatus> {
+  const now = await readRemoteSettings();
+  if (!now?.key) throw new Error('Remote control is off in this browser');
+  const next = nameGiven(name);
+  await write({ ...now, name: next, ...(makeDefault ? { makeDefault } : {}) });
+  // The server learns a name as this browser connects again.
+  if (next !== now.name) disconnect();
+  nextLook = 0;
+  await attempt;
+  if (!connected) await connect();
+  sendDefault();
+  return status;
+}
+
+/** sm-dev asked for the connect page here, to show this browser's settings. */
+export async function openConnectPage(config: unknown): Promise<void> {
+  const now = await readRemoteSettings();
+  if (!now || !isConfigUrl(config)) throw new Error('Internal error: The remote control settings file is not valid');
+  const url = `${chrome.runtime.getURL(CONNECT_PAGE)}?${new URLSearchParams({ config, browser: now.id, stay: '1' })}`;
+  const open = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+  if (open?.id === undefined || open.incognito) {
+    await chrome.windows.create({ url, focused: true });
+    return;
+  }
+  await chrome.tabs.create({ url, windowId: open.id });
+  await chrome.windows.update(open.id, { focused: true });
 }
 
 /** Options: the browser's name or port. */
@@ -278,7 +321,7 @@ export async function changeRemoteControl(change: { name?: string; port?: number
   if (change.port !== undefined && !isPort(change.port)) throw new Error('The port must be a number from 1024 to 65535');
   await write({
     ...now,
-    ...(change.name !== undefined ? { name: change.name.trim().slice(0, 60) } : {}),
+    ...(change.name !== undefined ? { name: nameGiven(change.name) } : {}),
     ...(change.port !== undefined ? { port: change.port } : {}),
   });
   // The server learns either as it connects again.

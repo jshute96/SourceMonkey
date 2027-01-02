@@ -44,7 +44,7 @@ import { deleteHistory, HISTORY_RETENTION_KEY, markHistorySeen, type HistoryTrig
 import { keepingAlive, runAutoRefresh } from './auto-refresh.js';
 import { AUTO_REFRESH_KEY } from './collection-settings.js';
 import { recorded, touchAdded } from './history-recorder.js';
-import { allowRemoteControl, changeRemoteControl, turnOffRemoteControl, wakeRemoteControl } from './remote-control.js';
+import { allowRemoteControl, changeRemoteControl, saveRemoteConnection, turnOffRemoteControl, wakeRemoteControl } from './remote-control.js';
 
 // The settings a page may change: Options, the local copy's Downloads
 // folder, and whether the collections page shows its suggestion box.
@@ -217,6 +217,7 @@ const WORKER_OPS = {
   // ---------- Remote control ----------
   allowRemoteControl,
   wakeRemoteControl,
+  saveRemoteConnection,
   changeRemoteControl,
   turnOffRemoteControl,
 

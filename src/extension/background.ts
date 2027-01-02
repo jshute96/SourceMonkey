@@ -18,7 +18,7 @@
 
 import { installRowCache, rowCacheLoadsForTests } from './row-cache.js';
 import { installWorkerOps } from './worker-ops.js';
-import { installRemoteControl } from './remote-control.js';
+import { installRemoteControl, openConnectPage } from './remote-control.js';
 import { droppedBlobRefs, recordStoreFormat, type SweepResult } from './script-blobs.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
 import {
@@ -424,6 +424,9 @@ interface SourceMonkeyApi {
   // Whether the global switch has script injection on (protocol 3.3),
   // for sm-dev's `status`.
   managedScriptsOn: () => Promise<boolean>;
+  // Shows the remote control connect page, for `sm-dev remote connect
+  // <name>`. Takes sm-dev's config file's URL.
+  openConnectPage: (config: string) => Promise<void>;
   // A script's log for sm-dev's `script log`, without entries from
   // incognito tabs.
   managedScriptLog: (scriptId: string) => Promise<LogEntry[]>;
@@ -803,6 +806,7 @@ const api: SourceMonkeyApi = {
     return findMatchesForUrl(url);
   },
   managedScriptsOn: () => readScriptsOn(),
+  openConnectPage,
   managedScriptLog: (scriptId) => scriptLogForSmDev(scriptId),
   managedScriptTabs: async (scriptId) => {
     await ensureLoaded();

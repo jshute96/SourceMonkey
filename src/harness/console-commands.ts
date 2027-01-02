@@ -3092,7 +3092,7 @@ async function fireMenu(ctx: ConsoleContext, tab: ControlledTab, argument: strin
     await new Promise((r) => setTimeout(r, 100));
   }
   const elsewhere = numbered ? [] : elsewhereFor(ctx, tab, argument);
-  if (/^\d+$/.test(argument) && elsewhere.length === 0) ctx.out(`${MISTAKE_PREFIX}Menu commands are named M1, M2 and so on. Did you mean ${quoted(`M${argument}`)}?`);
+  if (/^\d+$/.test(argument) && elsewhere.length === 0) ctx.out(`${MISTAKE_PREFIX}Menu commands are named M1, M2, etc. Did you mean ${quoted(`M${argument}`)}?`);
   else if (elsewhere.length > 0) {
     ctx.out(`[sm-dev] "${argument}" is registered on ${listed(elsewhere.map(tabName))}, not ${tabName(tab)}. `
       + `Use ${quoted(`menu ${tabName(elsewhere[0])}.${argument}`)} to fire it ${elsewhere.length === 1 ? 'there' : 'on one of them'}.`);

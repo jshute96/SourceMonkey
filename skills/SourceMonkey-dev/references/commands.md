@@ -173,12 +173,12 @@ asked to.
 | --- | --- |
 | `script [script] enable` / `disable` | Turn one on or off. In a run, one of its own too |
 | `script [script] update` | Re-read it from its location; a run's own from disk, as `update` does |
-| `script [script] log` | SourceMonkey's log for one since the browser started, from all tabs except incognito ones (`--tail 20`, `--tail 5m`). No `console.log` messages |
-| `script [script] tabs` | The open tabs one applies to, and whether it ran in each |
-| `script install <file\|url>` | Install for every tab, to stay (`load` is for the run only). `--collection <C>`. Under VM, replacing the person's script of the same name needs `--force`: ask first |
+| `script [script] log` | SourceMonkey's log for one since the browser started, from all tabs except incognito ones (`--tail 20`, `--tail 5m`, `--out <file>`). No `console.log` messages |
+| `script [script] tabs` | The open tabs one matches, with its status in each |
+| `script install <file\|url>` | Install persistently, for all tabs (`load` is for the run only). `--collection <C>`. Under VM, replacing the person's script of the same name needs `--force`: ask first |
 | `script <script> uninstall`, `script [script] move <C>` | Remove one from, or move it between, container collections |
 | `collection <C> enable` / `disable` / `update`, `collection <C> rename <name>` | The same for a whole collection |
-| `collection add <dir\|manifest\|url>` | Add a collection, to stay. `--allow-empty` for a directory with no scripts yet |
+| `collection add <dir\|manifest\|url>` | Add a persistent collection. `--allow-empty` for a directory with no scripts yet |
 | `collection update-file <path>` | Update whatever covers a local file or directory, after adding or removing a script file |
 
 - `script uninstall` needs `--force` outside a temp browser.

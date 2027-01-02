@@ -311,17 +311,26 @@ debugging port. It works with the `collection` and `script` commands for
 what's installed. It can't start runs, or see or control pages.
 
 ```sh
-sm-dev remote connect                     # once: then click Allow in the page that opens
+sm-dev remote connect                     # once for each browser, to pair it
 sm-dev --remote collection list
 sm-dev --remote script install my-script.user.js
 sm-dev --remote=work script list          # a browser other than the default
 ```
 
-- SourceMonkey needs "Allow access to file URLs" on. The page that opens
+- `remote connect` opens SourceMonkey's connection page, which explains what
+  sm-dev will be able to do. Pair the browser by clicking **Allow** there.
+  - You can name the browser on that page, and choose whether it's the
+    default.
+  - If the page opens in the wrong browser or profile, paste the link that
+    sm-dev prints into the address bar of the right one.
+- SourceMonkey needs "Allow access to file URLs" on. The connection page
   explains how, if it's off.
-- The first browser you connect is the default. Others are used only when
-  you name them.
-- Name a browser, or turn remote control off, in SourceMonkey's Options.
+- Browsers other than the default are used only when you name them.
+- To change a browser's name or the default later, use
+  `remote connect <name>`, or **Connection page** in SourceMonkey's Options.
+  Options can also turn remote control off.
+- `--remote` can't be combined with the flags that choose or launch another
+  browser, or with `--run`.
 - If SourceMonkey is asleep, sm-dev opens a page in your browser to wake it,
   which then closes.
 - Google Chrome is the browser opened. To use another, set
@@ -329,11 +338,12 @@ sm-dev --remote=work script list          # a browser other than the default
 
 | Command | What it does |
 | --- | --- |
-| `remote connect` | Opens a page in the browser profile used last, to allow remote control there |
+| `remote connect` | Opens the connection page in the browser profile used last, to pair it |
+| `remote connect <name>` | Opens the connection page in a browser already paired |
 | `remote list` | Lists the browsers set up, and which are connected |
-| `remote default <name>` | Chooses the browser `--remote` uses when it names none |
+| `remote default <name>` | Chooses the browser `--remote` uses when it is given no name |
 | `remote forget <name>` | Removes a browser from the list |
-| `remote port <number>` | Uses another port, such as when another person on the computer uses the default one (27183) |
+| `remote port <number>` | Saves a different port to use from now on, such as when another person on the computer uses the default one (27183) |
 | `remote stop` | Stops the background server browsers connect to. It starts again when needed |
 
 ### A browser with SourceMonkey installed
@@ -672,7 +682,7 @@ What to open:
 
 - `--all`, with multiple scripts, opens each one's default page, one
   tab per distinct page, instead of only the first script's.
-  - The extra tabs are named T2, T3 and so on, and they stay open when
+  - The extra tabs are named T2, T3, etc., and they stay open when
     the run ends.
   - Scripts that got no tab are listed at the end, with the reason.
   - `--all` can't be combined with a URL.
@@ -1231,15 +1241,15 @@ do. Like the listings, they work with no run too, against `--browser`.
 | `collection <collection> enable` / `disable` | Turns a whole collection on or off |
 | `collection <collection> update` | Re-reads it from its location, and reports which scripts it updated |
 | `collection <collection> rename <name>` | Renames it |
-| `collection add <location>` | Adds a directory, a manifest file or URL, or a GitHub directory URL as a collection. `--allow-empty` adds a directory with no scripts yet |
-| `collection update-file <path>` | Updates the local collections and scripts that cover a file or directory, such as after adding or removing a script file |
+| `collection add <location>` | Adds a directory, a manifest file or URL, or a GitHub directory URL as a persistent collection. One that already exists isn't changed. `--allow-empty` allows a directory with no scripts yet |
+| `collection update-file <path>` | Updates the local collections and scripts that cover a local file or directory (not a URL), such as after adding or removing a script file |
 | `script [script] show` | Shows one script in full: header rules, status, files, values count, and in a run, what it does on each tab |
 | `script [script] print` | Prints its installed text |
-| `script [script] log` | Prints SourceMonkey's log for it since the browser started, from all tabs except incognito ones: errors, `GM_log` messages and updates, but not `console.log`. `--tail 20` or `--tail 5m` prints only the latest |
-| `script [script] tabs` | Lists the open tabs it applies to, and whether it ran in each. Incognito tabs aren't listed |
+| `script [script] log` | Prints SourceMonkey's log for it since the browser started, from all tabs except incognito ones: errors, `GM_log` messages and updates, but not `console.log`. `--tail 20` or `--tail 5m` prints only the latest. `--out <file>` writes it to a file |
+| `script [script] tabs` | Lists the open tabs it matches, with its status in each, such as running or failed with an error. Incognito tabs aren't listed |
 | `script [script] enable` / `disable` | Turns a script on or off; in a run, one of its own too |
 | `script [script] update` | Re-reads it from its location; one of the run's own from disk, as `update` does |
-| `script install <file\|url>` | Installs a `.user.js` file or URL for every tab, to stay. `--collection <collection>` picks the container collection. Under Violentmonkey, replacing your script with the same name and namespace needs `--force` |
+| `script install <file\|url>` | Installs a `.user.js` file or URL persistently, for all tabs. `--collection <collection>` picks the container collection. Under Violentmonkey, replacing your script with the same name and namespace needs `--force` |
 | `script <script> uninstall` | Removes a script from its container collection |
 | `script [script] move <collection>` | Moves a script to another container collection |
 

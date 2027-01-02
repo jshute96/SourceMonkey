@@ -18,6 +18,8 @@ export interface KnownBrowser {
   type: string;
   /** When it last connected or disconnected, in epoch ms. */
   seenAt: number;
+  /** The name set in the browser, which `name` is, or adds a number to. Empty when none is. */
+  given: string;
 }
 
 export interface RemoteConfig {
@@ -44,9 +46,9 @@ function parsed(text: string): RemoteConfig | null {
   const rest = JSON.parse(text) as Partial<RemoteConfig>;
   const browsers = Object.fromEntries(Object.entries(rest.browsers ?? {})
     .filter(([, b]) => typeof b?.name === 'string' && typeof b.type === 'string')
-    .map(([id, b]) => [id, { name: b.name, type: b.type, seenAt: Number(b.seenAt) || 0 }]));
+    .map(([id, b]) => [id, { name: b.name, type: b.type, seenAt: Number(b.seenAt) || 0, given: typeof b.given === 'string' ? b.given : '' }]));
   const chosen = rest.default;
-  return { ...base, ...(chosen !== undefined && Object.hasOwn(browsers, chosen) ? { default: chosen } : {}), browsers };
+  return { key: base.key, port: base.port, ...(chosen !== undefined && Object.hasOwn(browsers, chosen) ? { default: chosen } : {}), browsers };
 }
 
 /**
@@ -132,19 +134,17 @@ export async function saveRemoteConfig(config: RemoteConfig): Promise<void> {
  */
 export function noteBrowser(config: RemoteConfig, browser: Pick<RemoteBrowserInfo, 'id' | 'name' | 'type'>, now: number): KnownBrowser {
   if (Object.keys(config.browsers).length === 0) config.default = browser.id;
-  const wanted = browser.name.trim() || browser.type;
+  const given = browser.name.trim();
+  const wanted = given || browser.type;
   const before = config.browsers[browser.id];
   const taken = new Set(Object.entries(config.browsers).filter(([id]) => id !== browser.id).map(([, b]) => b.name.toLowerCase()));
-  // Keeps the number it has (`Chrome-2`), even once `Chrome` is free.
-  let name = before && new RegExp(`^${escaped(wanted)}(-\\d+)?$`, 'i').test(before.name) ? before.name : wanted;
+  // Until it is renamed, it keeps the number it has (`Chrome-2`), even once
+  // `Chrome` is free.
+  let name = before?.given === given ? before.name : wanted;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted}-${n}`;
-  const known = { name, type: browser.type, seenAt: now };
+  const known = { name, type: browser.type, seenAt: now, given };
   config.browsers[browser.id] = known;
   return known;
-}
-
-function escaped(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** The id of the known browser `name` names, by name in any case or by id. */

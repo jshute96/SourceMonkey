@@ -12,9 +12,12 @@ sm-dev` in SourceMonkey's own repo).
 
 1. Use `sm-dev remote list` to see whether their browser is set up. One
    listed as `not connected` is set up too: `--remote` wakes it.
-2. If it isn't, ask whether to set it up. If they agree, tell them to click
-   **Allow** in the page that opens, and run `sm-dev remote connect`. It
-   waits up to 2 minutes for them.
+2. If it isn't, ask whether to pair it with `sm-dev`. If they agree, tell
+   them a connection page will open, where they can read what it allows and
+   pair the browser by clicking **Allow**. Then run `sm-dev remote connect`,
+   which waits up to 2 minutes for them.
+   - It prints a link. Give it to them if the page doesn't open, or opens in
+     the wrong browser or profile.
 3. If they decline, or `sm-dev` isn't available or has no `remote` command,
    use the links in the rest of this skill.
 

@@ -47,7 +47,7 @@ Key spaces in `chrome.storage.local`:
 | `"historyMeta"`        | `HistoryMeta`       | The change history's next entry id, oldest chunk kept, and last entry seen (see [change-history.md](change-history.md#storage)). |
 | `"smHistoryRetentionDays"` | `number`          | How many days of change history to keep; absent means 180 (see [change-history.md](change-history.md#retention)). |
 | `"channelKey"`         | `{ key, version }`  | The random key our page-world code's events are named with, made again for each extension version (see [injection.md](injection.md#the-channel-key)). |
-| `"remoteControl"`      | `RemoteSettings`    | This browser's id, name and port for sm-dev's remote control, and the key while it's allowed. Backups leave it out (see [remote-control.md](remote-control.md)). |
+| `"remoteControl"`      | `RemoteSettings`    | This browser's id, name and port for sm-dev's remote control, the location of sm-dev's settings file, and the key while it's allowed. Backups leave it out (see [remote-control.md](remote-control.md)). |
 
 Key spaces in `chrome.storage.session` — everything here is dropped on
 browser shutdown, which is the point: each row describes the *current*

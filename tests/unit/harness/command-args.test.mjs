@@ -266,7 +266,7 @@ test('each subcommand takes its own flags and the command\'s shared ones, and no
     flag: '--file',
   });
   // Given before the subcommand, it is checked once the subcommand is known.
-  assert.equal(typed('script', '--out x enable').error.split('\n')[0], 'The `script enable` command has no `--out` flag. The `--out` flag is for `script print`.');
+  assert.equal(typed('script', '--out x enable').error.split('\n')[0], 'The `script enable` command has no `--out` flag. The `--out` flag is for `script print` and `script log`.');
   assert.deepEqual(typed('script', 'E4 print --file jq --json').flags, { '--file': 'jq', '--json': true });
   // The forms with no subcommand take the shared ones only.
   assert.match(typed('script', 'E4 --flat').error, /^The `script` command has no `--flat` flag\. The `--flat` flag is for `script save`\.$/m);

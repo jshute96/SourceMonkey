@@ -231,9 +231,12 @@
         <p class="settings-hint">
           Lets the <code>sm-dev</code> command, and coding agents that use it,
           manage the collections and scripts in this browser.<br />
-          To allow it, run <code>sm-dev remote connect</code>.
+          To pair this browser with it, run <code>sm-dev remote connect</code>.
         </p>
         <p id="remote-status" class="token-status" role="status"></p>
+        <div class="token-row">
+          <button id="remote-page" type="button" hidden>Connection page</button>
+        </div>
         <div id="remote-settings" hidden>
           <div class="token-row">
             <label for="remote-name">Browser name</label>

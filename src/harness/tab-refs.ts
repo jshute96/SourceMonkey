@@ -62,8 +62,8 @@ export function pickTab(ctx: ConsoleContext, input: string): ControlledTab | nul
   if (!m) {
     // A bare number is the likely slip, and has an obvious fix.
     ctx.out(/^\d+$/.test(arg)
-      ? `${MISTAKE_PREFIX}Tabs are named T1, T2 and so on. Did you mean ${quoted(`T${arg}`)}?`
-      : `${MISTAKE_PREFIX}${quoted(arg)} is not a tab. Tabs are named T1, T2 and so on; use ${quoted('tabs')} to list them.`);
+      ? `${MISTAKE_PREFIX}Tabs are named T1, T2, etc. Did you mean ${quoted(`T${arg}`)}?`
+      : `${MISTAKE_PREFIX}${quoted(arg)} is not a tab. Tabs are named T1, T2, etc. Use ${quoted('tabs')} to list them.`);
     return null;
   }
   const tab = ctx.tabs().find((t) => t.n === Number(m[1]));

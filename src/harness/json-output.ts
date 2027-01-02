@@ -673,8 +673,10 @@ export interface ScriptInstallData extends Pick<ScriptChangeData, 'turnedOff' | 
 /** `script log`: SourceMonkey's log of it in this browser session, as the script's Log tab shows. */
 export interface ScriptLogData {
   script: Script;
-  /** Oldest first. */
-  entries: ScriptLogEntry[];
+  /** Oldest first. Absent with `--out`. */
+  entries?: ScriptLogEntry[];
+  /** With `--out`: the file it was written to, as text. */
+  out?: string;
 }
 
 export interface ScriptLogEntry {
@@ -693,7 +695,7 @@ export interface ScriptLogEntry {
   lastTime?: string;
 }
 
-/** `script tabs`: the open tabs it applies to or ran in. */
+/** `script tabs`: the open tabs it matches or ran in. */
 export interface ScriptTabsData {
   script: Script;
   tabs: ScriptTab[];

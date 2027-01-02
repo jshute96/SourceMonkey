@@ -232,7 +232,7 @@ At the `> ` prompt (or on the `sm-dev` command line):
 > newtab --noscript https://example.com/account
 > savehtml saved/account.html
 
-# Install a script in the browser's manager, to stay.
+# Install a script persistently in the browser's manager.
 > script install https://example.com/my-script.user.js
 
 # List the scripts installed there.

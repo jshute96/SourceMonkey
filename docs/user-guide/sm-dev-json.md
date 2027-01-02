@@ -1382,12 +1382,13 @@ JSON:
 
 ### `script log`
 
-Syntax: `script [script] log [--tail N|PERIOD]`
+Syntax: `script [script] log [--tail N|PERIOD] [--out <file>]`
 
 ```ts
 interface ScriptLogData {
   script: Script;
-  entries: {             // oldest first
+  out?: string;          // with --out: the file it was written to, as text
+  entries?: {            // oldest first; absent with --out
     time: string;        // ISO 8601
     level: string;       // "info", "warning", "error"
     source: string;      // what made it: "gm-log", "script-wrapper", ...
@@ -1414,7 +1415,7 @@ interface ScriptTabsData {
     active?: true;       // in front in its window
     state: TabState;     // see Shared types
     message?: string;    // the error, for "error"
-    framesOnly?: true;   // it applies only to the page's iframes
+    framesOnly?: true;   // it matches only the page's iframes
   }[];
 }
 ```
