@@ -11,7 +11,7 @@
 // a <meta> CSP), so each page is served with `page.route`.
 
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import {
   waitForTabState, activeTabId, allScripts, type TabStateSnapshot,
@@ -97,9 +97,10 @@ test.describe('CSP sandbox pages', () => {
       await expect(html).toHaveAttribute('data-content-ran', '1');
       await expect(html).toHaveAttribute('data-main-ran', '1');
       const ids = scriptIdsByName(snap);
+      // Firefox runs page-world scripts here, so it needs no fallback.
       const log = await sm.getScriptLog(ids.MainWorld);
       expect(log.some((e) => e.level === 'warning')).toBe(false);
-      expect(log.some((e) => e.source === 'sandbox-fallback' && e.level === 'info')).toBe(true);
+      expect(log.some((e) => e.source === 'sandbox-fallback' && e.level === 'info')).toBe(!IN_FIREFOX);
       expect((await sm.getScriptLog(ids.ContentWorld)).some((e) => e.source === 'sandbox-fallback')).toBe(false);
       await page.close();
     });
@@ -177,7 +178,7 @@ test.describe('CSP sandbox pages', () => {
     );
     await expect(page.locator('html')).toHaveAttribute('data-main-ran', '1');
     const ids = scriptIdsByName(await sm.getTabState(tabId));
-    expect((await sm.getScriptLog(ids.MainWorld)).some((e) => e.source === 'sandbox-fallback')).toBe(true);
+    expect((await sm.getScriptLog(ids.MainWorld)).some((e) => e.source === 'sandbox-fallback')).toBe(!IN_FIREFOX);
     await page.close();
   });
 
@@ -231,7 +232,7 @@ test.describe('CSP sandbox pages', () => {
     await expect(page.locator('html')).toHaveAttribute('data-manual-ran', 'v');
     await expect.poll(async () => (await sm.getPopupView(tabId)).groups[0]?.rows[0]?.status).toBe('OK');
     // Its Log says why it ran isolated.
-    expect((await sm.getScriptLog(id)).some((e) => e.source === 'sandbox-fallback')).toBe(true);
+    expect((await sm.getScriptLog(id)).some((e) => e.source === 'sandbox-fallback')).toBe(!IN_FIREFOX);
     await page.close();
   });
 
@@ -271,6 +272,7 @@ test.describe('CSP sandbox pages', () => {
   test('probe: chrome.scripting.executeScript on a sandboxed page', async ({
     extensionContext, fixtureServer, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'This checks a Chrome limit');
     const page = await extensionContext.newPage();
     const url = `${fixtureServer.baseUrl}/sandboxed-probe.html`;
     await serveWithCsp(page, url, 'sandbox', 'html');

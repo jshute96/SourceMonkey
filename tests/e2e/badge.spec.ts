@@ -294,7 +294,7 @@ test.describe('badge', () => {
       pages.push(page);
     }
     const sw = await getServiceWorker();
-    const tabIds = await sw.evaluate(async (url) => (await chrome.tabs.query({ url: `${url}/target.html*` })).map((t) => t.id!), fixtureServer.baseUrl);
+    const tabIds = await sw.evaluate(async (url) => (await chrome.tabs.query({})).filter((t) => t.url?.startsWith(`${url}/target.html`)).map((t) => t.id!), fixtureServer.baseUrl);
     expect(tabIds).toHaveLength(3);
     for (const id of tabIds) await waitForTabState(sm, id, (s) => hasBadgeColor(s, GREEN), 'green before');
     // As a worker that just started: it hasn't drawn these tabs yet.

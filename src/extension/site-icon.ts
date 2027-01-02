@@ -1,4 +1,5 @@
 import { bytesToBase64, decodeDataUrl } from '../bytes.js';
+import { isFirefox } from '../browser.js';
 import type { IconSource } from '../sm-dev-protocol.js';
 import { fetchResourceBytes, isNotModified, resolveScriptResource } from '../file-loader.js';
 import { presentLocalFileCandidates } from '../local-file-overrides.js';
@@ -494,7 +495,8 @@ async function fetchChromeFaviconRaw(
   pageUrl: string,
   opts?: ChromeFaviconOptions,
 ): Promise<string | null> {
-  if (typeof chrome === 'undefined' || !chrome.runtime?.getURL) return null;
+  // Firefox has no such page.
+  if (typeof chrome === 'undefined' || !chrome.runtime?.getURL || isFirefox()) return null;
   let url: string;
   try {
     url = chromeFaviconUrl(pageUrl, opts);

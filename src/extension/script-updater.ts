@@ -68,7 +68,7 @@ import {
   type ProbePolicy,
   type VersionProbe,
 } from '../version-probe.js';
-import { isHttpUrl } from '../file-locations.js';
+import { cannotReadLocalFiles, isHttpUrl } from '../file-locations.js';
 import { versionRelation } from '../version-compare.js';
 import { isSmDevCollection } from './directories.js';
 import { runProbe } from './version-probe-fetch.js';
@@ -246,7 +246,13 @@ export function updateScript(
 ): Promise<StoredScript | null> {
   return gate(
     scriptState, scriptId, mode,
-    () => runScriptCheck(scriptId, mode, probe, parseCheck, batch, historyTrigger(mode, trigger)), null,
+    async () => {
+      if (mode === 'opportunistic' && await cannotReadLocalFiles()) {
+        const script = await getScriptMeta(scriptId);
+        if (script && !isHttpUrl(script.fileUrl)) return null;
+      }
+      return runScriptCheck(scriptId, mode, probe, parseCheck, batch, historyTrigger(mode, trigger));
+    }, null,
     getScriptLogLabel(scriptId),
     probe === 'force',
   );
@@ -570,7 +576,7 @@ async function runAllCollectionsCheck(
   timer.mark('snapshot');
   let result: Map<string, RefreshedCollection>;
   try {
-    result = await refreshAllCollections({ recheckFiles: fileRecheckMode(mode), ...(only ? { only } : {}) });
+    result = await refreshAllCollections({ recheckFiles: fileRecheckMode(mode), automatic: mode === 'scheduled', ...(only ? { only } : {}) });
   } catch (err) {
     const msg = describe(err);
     console.info(`[SourceMonkey] refresh all failed: ${msg}`);

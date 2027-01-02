@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { test, expect } from '../../../tests/fixtures/manager';
+import { test, expect, IN_FIREFOX } from '../../../tests/fixtures/manager';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -61,7 +61,8 @@ test.describe('examples / gm-info', () => {
     // `@homepageURL` folds into TM's `homepage` key.
     expect(info.script.homepage).toBe('https://github.com/jshute96/SourceMonkey');
     expect(info.script.updateURL).toBeNull();
-    expect(info.userAgentData.brands.length).toBeGreaterThan(0);
+    // Firefox has no `navigator.userAgentData`.
+    if (!IN_FIREFOX) expect(info.userAgentData.brands.length).toBeGreaterThan(0);
 
     await page.close();
   });

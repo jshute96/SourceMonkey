@@ -9,7 +9,12 @@
 // asks here whether the toggle is the reason, and shows a banner that
 // names it and links to the page that fixes it.
 //
+// Firefox has the same setting under another name, in its Add-ons
+// Manager, which an extension can't open (docs/firefox.md#local-files).
+//
 // Page-only — `chrome.extension` is not exposed to the service worker.
+
+import { isFirefox } from '../browser.js';
 
 // Whether the per-extension file-access toggle is on. Callback-style
 // API, so it gets a promise wrapper.
@@ -42,9 +47,23 @@ export function renderFileAccessBanner(): HTMLElement {
   explain.textContent = 'SourceMonkey can\'t read local files.';
   div.appendChild(explain);
 
-  div.appendChild(extensionSettingsFixLine('p', 'Allow access to file URLs'));
+  div.appendChild(isFirefox() ? firefoxFileAccessFixLine() : extensionSettingsFixLine('p', 'Allow access to file URLs'));
 
   return div;
+}
+
+function firefoxFileAccessFixLine(): HTMLElement {
+  const line = document.createElement('p');
+  const code = (text: string): HTMLElement => {
+    const el = document.createElement('code');
+    el.textContent = text;
+    return el;
+  };
+  line.append(
+    'Open ', code('about:addons'), ', select SourceMonkey, and turn on "', code('Access local files on your computer'),
+    '" under "Permissions and data".',
+  );
+  return line;
 }
 
 // The fix for a setting on the extension's details page, as a line of

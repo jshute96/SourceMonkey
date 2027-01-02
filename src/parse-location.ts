@@ -132,6 +132,9 @@ export function selectParseLocation(args: {
 const SCRIPT_ONLY_DIAGNOSTICS = [
   'Illegal return statement',
   'new.target expression is not allowed here',
+  // The same two in Firefox's words.
+  'return not in function',
+  'new.target only allowed within functions',
 ];
 
 function trustworthyRaw(probe: ParseProbeResult | null): ParseProbeResult | null {

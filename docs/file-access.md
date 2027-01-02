@@ -22,6 +22,9 @@ Tampermonkey's `@require file://…` feature uses this same mechanism.
 So the user types an **absolute path** instead of using a picker, and
 we read content via `file://` URLs.
 
+Firefox reads local files another way. See
+[firefox.md](firefox.md#local-files).
+
 ## Requirements
 
 For any reading to work the user must:

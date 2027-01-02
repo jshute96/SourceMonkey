@@ -10,6 +10,7 @@
 // the page in an ordinary tab; `&close=1` then has it close itself as
 // a popup would.
 
+import { isFirefox } from '../browser.js';
 import {
   POPUP_CHANGED_MESSAGE,
   POPUP_CLOSE_MESSAGE,
@@ -139,6 +140,7 @@ pageMenuBtn.addEventListener('click', () => {
 async function start(): Promise<void> {
   tabId = tabParam !== null ? Number(tabParam) : await activeTabId();
   if (tabId !== null) connectToWorker(tabId);
+  if (isFirefox() && tabId !== null) closeWithTab(tabId);
   // Names, enabled flags and the collection list live in storage. Only
   // those rows: the session area churns with every tab's state and
   // every Log entry, and the worker reports this tab's state itself.
@@ -240,7 +242,23 @@ function closeSoon(): void {
   } catch {
     // Disconnected; nothing is waiting on it.
   }
+  closePopup();
+}
+
+// Chrome closes a popup whose tab closes or is left; Firefox doesn't.
+function closeWithTab(id: number): void {
+  chrome.tabs.onRemoved.addListener((removed) => { if (removed === id) closeSoon(); });
+  chrome.tabs.onActivated.addListener((now) => {
+    void chrome.windows.getCurrent().then((w) => {
+      if (w.id === now.windowId && now.tabId !== id) closeSoon();
+    });
+  });
+}
+
+function closePopup(): void {
   window.close();
+  // Firefox ignores a close while the popup is still opening.
+  if (isFirefox()) setInterval(() => window.close(), 50);
 }
 
 // Run a click's action, logging rather than dropping a failure (the tab

@@ -8,6 +8,7 @@
 // Pure DOM helpers: everything takes the elements it operates on. No
 // chrome.* calls, no module state.
 
+import { canOpenInTab } from '../browser.js';
 import { appendWithSlashBreaks } from '../script-display.js';
 import { resolveScriptResource } from '../file-loader.js';
 import { matchTargetInfo, sameDirLinkUrl } from '../match-targets.js';
@@ -32,7 +33,8 @@ export function openInNewTabAnchor(
 ): HTMLAnchorElement {
   const a = document.createElement('a') as HTMLAnchorElement;
   a.className = 'code-link';
-  a.href = href;
+  // Without an `href` it is plain text.
+  if (canOpenInTab(href)) a.href = href;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   if (slashBreaks) {

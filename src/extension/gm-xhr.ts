@@ -149,6 +149,9 @@ class PageGoneError extends Error {
   }
 }
 
+// What `fetch` throws for a network failure, in Chrome and in Firefox.
+const NETWORK_FAILURES = ['Failed to fetch', 'NetworkError when attempting to fetch resource.'];
+
 // A request that got no response at all, said in our words.
 class UnreachableError extends Error {
   constructor(url: string) {
@@ -325,11 +328,11 @@ export async function runXhr(
     // request needs a tag too, for its `webRequest` event.
     const target = spec?.target ?? (manualRedirect ? redirectTaggedUrl(request.url) : request.url);
     if (manualRedirect) redirectWatch = watchRedirect(target, controller.signal);
-    // Chrome's message for a network failure is exactly "Failed to
-    // fetch"; other `TypeError`s (a header name `fetch` won't take)
+    // A network failure's message is exactly one of NETWORK_FAILURES;
+    // other `TypeError`s (a header name `fetch` won't take)
     // name their own problem and pass through.
     const res = await fetch(target, init).catch((err: unknown) => {
-      if (!controller.signal.aborted && err instanceof TypeError && err.message === 'Failed to fetch') {
+      if (!controller.signal.aborted && err instanceof TypeError && NETWORK_FAILURES.includes(err.message)) {
         throw new UnreachableError(request.url);
       }
       throw err;

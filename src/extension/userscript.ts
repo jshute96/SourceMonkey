@@ -182,6 +182,7 @@ import {
 } from './page-heading.js';
 import { installHomeLinkHandler, onScriptTabFocus, openExtensionTab, openTabBeside, stopAutoscroll, wireOpenButton } from './page-links.js';
 import { historyUrl } from './change-history.js';
+import { canOpenInTab, isFirefox } from '../browser.js';
 import { NOT_A_SINGLE_SCRIPT } from '../file-locations.js';
 import { MarkupResponseError } from '../markup-response.js';
 import { resolveScriptResource } from '../file-loader.js';
@@ -1506,6 +1507,13 @@ function rowForNewTab(from: Element, ev: MouseEvent): HTMLElement | null {
 }
 
 stopAutoscroll(versionsEl, (ev) => rowForNewTab(ev.target as Element, ev) !== null);
+// Firefox selects a table cell on Ctrl-click, which `openRowInNewTab`
+// would take for text the person selected.
+if (isFirefox()) {
+  versionsEl.addEventListener('mousedown', (ev: MouseEvent) => {
+    if ((ev.ctrlKey || ev.metaKey) && rowForNewTab(ev.target as Element, ev)) ev.preventDefault();
+  });
+}
 versionsEl.addEventListener('auxclick', (ev: MouseEvent) => {
   if (!scriptId || ev.button !== 1) return;
   const from = ev.target as Element | null;
@@ -2462,6 +2470,7 @@ async function loadPreview(): Promise<void> {
     // collapses to its bare path.
     previewLocation = canonicalCollectionInput(await normalizeCollectionInput(input));
     previewFileUrl = collectionCanonicalUrl(previewLocation);
+    viewSourceBtn.hidden = !canOpenInTab(previewFileUrl);
     text = await fetchSingleFileText(previewFileUrl);
   } catch (err) {
     // The URL answered with a web page, and we only came here because
@@ -2869,7 +2878,7 @@ function renderInvalidPreview(error: PreviewWarning): void {
 // drift on the wording or on the bypass.
 function offerContinueButton(): void {
   const target = continueTarget();
-  if (!target) return;
+  if (!target || !canOpenInTab(target)) return;
   // "page" is wrong for a local file, and this button's whole job is
   // to tell the user where they'll end up.
   if (isFileUrl(target)) continueBtn.textContent = 'Continue to file';

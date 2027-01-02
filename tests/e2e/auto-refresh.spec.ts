@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, EXTENSION_SCHEME } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 test.describe('automatic refresh', () => {
@@ -41,7 +41,7 @@ test.describe('automatic refresh', () => {
 
     // Turn it off for one collection, in its dialog.
     const page = await extensionContext.newPage();
-    const url = `chrome-extension://${extensionId}/collections.html`;
+    const url = `${EXTENSION_SCHEME}//${extensionId}/collections.html`;
     await page.goto(url);
     const dialog = page.locator('dialog.collection-dialog');
     const allow = dialog.getByLabel('Allow automatic updates');
@@ -77,7 +77,7 @@ test.describe('automatic refresh', () => {
     expect(changes).toEqual(['Included updated background']);
 
     // Options shows the run.
-    await page.goto(`chrome-extension://${extensionId}/options.html`);
+    await page.goto(`${EXTENSION_SCHEME}//${extensionId}/options.html`);
     const last = page.locator('#auto-refresh-last');
     await expect(last).toHaveText(
       /^Last automatic update: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\. 1 script updated\. See history\.$/,
@@ -90,11 +90,11 @@ test.describe('automatic refresh', () => {
     fs.rmSync(file);
     await page.goto(`${url}?auto_update`);
     await expect(page).toHaveURL(url);
-    await page.goto(`chrome-extension://${extensionId}/options.html`);
+    await page.goto(`${EXTENSION_SCHEME}//${extensionId}/options.html`);
     await expect(last).toContainText('1 script failed. See history.');
     await page.goto(`${url}?auto_update`);
     await expect(page).toHaveURL(url);
-    await page.goto(`chrome-extension://${extensionId}/options.html`);
+    await page.goto(`${EXTENSION_SCHEME}//${extensionId}/options.html`);
     await expect(last).toContainText('No changes.');
 
     // The table has each collection's setting and last automatic refresh.
@@ -129,14 +129,14 @@ test.describe('automatic refresh', () => {
 
     const options = await extensionContext.newPage();
     const page = await extensionContext.newPage();
-    const url = `chrome-extension://${extensionId}/collections.html`;
+    const url = `${EXTENSION_SCHEME}//${extensionId}/collections.html`;
     await page.goto(url);
     await page.locator(`section.collection[data-collection-id="${added.id}"] button.edit-collection`).click();
     const note = page.locator('dialog.collection-dialog .dlg-auto-refresh');
     await expect(note).toContainText('Automatic updates are enabled');
 
     // The open dialog follows the setting.
-    await options.goto(`chrome-extension://${extensionId}/options.html`);
+    await options.goto(`${EXTENSION_SCHEME}//${extensionId}/options.html`);
     const box = options.getByLabel('Update scripts automatically');
     await expect(box).toBeChecked();
     await box.uncheck();
@@ -162,12 +162,12 @@ test.describe('automatic refresh', () => {
     const goneId = (await sm.addCollection(gone.dir.path))!.id;
     const options = await extensionContext.newPage();
     const page = await extensionContext.newPage();
-    const url = `chrome-extension://${extensionId}/collections.html`;
+    const url = `${EXTENSION_SCHEME}//${extensionId}/collections.html`;
     const run = async (): Promise<void> => {
       await page.goto(`${url}?auto_update`);
       await expect(page).toHaveURL(url);
     };
-    await options.goto(`chrome-extension://${extensionId}/options.html`);
+    await options.goto(`${EXTENSION_SCHEME}//${extensionId}/options.html`);
     await options.getByRole('button', { name: 'Show collections' }).click();
     const last = options.locator('#auto-refresh-last');
     const row = (id: string) => options.locator('#auto-refresh-collections tbody tr')
@@ -182,6 +182,8 @@ test.describe('automatic refresh', () => {
 
     // Excluding one, from here, keeps its outcome and the focus on a link.
     const link = row(goneId).locator('a[href*="#collection-"]');
+    // In front: in Firefox only that tab's page has the focus.
+    await options.bringToFront();
     await link.focus();
     await sm.setCollectionOptions(keptId, { autoRefresh: false });
     await expect(row(keptId).getByRole('checkbox')).not.toBeChecked();

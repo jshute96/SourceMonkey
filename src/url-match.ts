@@ -613,6 +613,21 @@ export function includePattern(pattern: string, url: string): boolean {
   }
 }
 
+// A match pattern without its `:port`. Firefox takes a pattern with a
+// port and then never matches it, while one without matches every port.
+// So it registers these, and the wrapper's matcher checks the port.
+export function withoutPort(pattern: string): string {
+  return pattern.replace(/^([^:/]+:\/\/(?:\[[^\]]*\]|[^/:]*)):(?:\*|\d+)(?=\/)/, '$1');
+}
+
+// A glob as Firefox needs it registered. Firefox tests globs on the URL
+// without its `#part`, so what names one is left out, and the wrapper's
+// matcher applies the whole glob.
+export function withoutHash(glob: string): string {
+  const at = glob.indexOf('#');
+  return at === -1 ? glob : glob.slice(0, at) || '*';
+}
+
 // The glob to register with Chrome for a glob `@include`, which we read
 // ignoring case and Chrome tests case-sensitively. It must cover every
 // URL the `@include` does, and the wrapper's matcher narrows it.

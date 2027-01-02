@@ -211,12 +211,15 @@
      `connect`, nothing else — for talking to THAT extension. Taking it
      for our own channel would throw "must specify an Extension ID" on
      every call and leave no `onMessage` to hear replies on. `id` is a
-     string only in a real extension context (our USER_SCRIPT world). */
+     string only in a real extension context (our USER_SCRIPT world).
+     Firefox gives that world no `id`, but there `globalThis` isn't
+     `window`. This only tells our own worlds apart: a page can set up
+     either sign. */
   var _extensionId = null;
   try { _extensionId = chrome.runtime.id; } catch (_idE) {}
   var _sendMessage = null;
   try {
-    if (typeof _extensionId === "string" && typeof chrome.runtime.sendMessage === "function") {
+    if ((typeof _extensionId === "string" || (globalThis !== window && !!window.wrappedJSObject)) && typeof chrome.runtime.sendMessage === "function") {
       _sendMessage = chrome.runtime.sendMessage.bind(chrome.runtime);
     }
   } catch (_e) {}
@@ -549,6 +552,13 @@
           if (!msg || typeof msg !== "object") return;
           dispatchPush(msg);
         });
+      } else {
+        /* Firefox has no onMessage here. The SW calls these itself
+           (src/extension/tab-push.ts). */
+        if (!Object.prototype.hasOwnProperty.call(globalThis, "__smPushListeners")) {
+          Object.defineProperty(globalThis, "__smPushListeners", { value: [] });
+        }
+        globalThis.__smPushListeners.push(dispatchPush);
       }
     } catch (_pE) {}
   }
@@ -2304,7 +2314,10 @@
           var err = _ReflectApply(_frErrorGet, reader, []);
           return cb(new _Error(_String((err && err.message) || "The body could not be read")));
         }
-        try { cb(bytesToBase64(new _Uint8Array(buf))); } catch (e) { cb(e); }
+        /* Copied twice: in an isolated world in Firefox, the first is
+           still the page's object, which `bytesToBase64` can't put its
+           own `length` on. The second is ours. */
+        try { cb(bytesToBase64(new _Uint8Array(new _Uint8Array(buf)))); } catch (e) { cb(e); }
       }, opts]);
       _ReflectApply(_frReadAsArrayBuffer, reader, [blob]);
     } catch (e) {

@@ -46,6 +46,8 @@
 // status — and a frame with no SourceMonkey runtime just rejects the
 // send, which we swallow.
 
+import { pushToTab } from './tab-push.js';
+
 export const SM_URL_CHANGE_MSG = 'sm:url-change';
 
 // The subset of `chrome.webNavigation.onHistoryStateUpdated` details
@@ -101,12 +103,7 @@ export function urlChangeTarget(details: UrlChangeDetails): { frameId: number } 
 // have no GM runtime registered, so there is no receiving end.
 export function notifyUrlChange(details: UrlChangeDetails): void {
   if (!shouldNotifyUrlChange(details)) return;
-  void chrome.tabs
-    .sendMessage(
-      details.tabId,
-      { type: SM_URL_CHANGE_MSG, url: details.url },
-      urlChangeTarget(details),
-    )
+  void pushToTab(details.tabId, { type: SM_URL_CHANGE_MSG, url: details.url }, urlChangeTarget(details))
     .catch(() => undefined);
 }
 

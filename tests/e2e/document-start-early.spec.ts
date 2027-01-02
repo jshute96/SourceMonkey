@@ -4,7 +4,7 @@
 // browser sm-dev marks, that takes a claimed tab vouching for the
 // script's run (the skips there are sm-dev-claims.spec.ts's).
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir, renderUserscript } from '../fixtures/scripts-dir';
 import { activeTabId } from '../fixtures/sw-api';
 import { SM_DEV_MARKERS } from '../../lib/sm-dev-protocol.js';
@@ -91,6 +91,7 @@ test.describe('document-start runs before the page, in an sm-dev browser', () =>
   test.beforeEach(({ smDevMarked }) => smDevMarked);
 
   test('a run\'s own script, in a tab vouching for its run', async ({ extensionContext, fixtureServer, sm, getServiceWorker }) => {
+    test.skip(IN_FIREFOX, 'sm-dev drives Chromium only');
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/blank.html`);
     await sm.claimTab(await activeTabId(getServiceWorker), 'R1', 60_000);

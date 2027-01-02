@@ -276,6 +276,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 });
 
 export const expect = test.expect;
+export { IN_FIREFOX } from './extension';
 
 /**
  * Open `url`, a manager's toolbar popup, as a background tab. A popup

@@ -8,7 +8,7 @@
 // DOM insertion and a GM4 alias, on a load and on a reload swap. Nothing
 // the page saw may contain the key.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 // Runs first in the page's <head>. Every hook records what passes
@@ -122,7 +122,15 @@ test.describe('the channel key', () => {
       await expect(page.locator('body')).toHaveAttribute('data-fetched', /^\d+$/);
       await expect(page.locator('body')).toHaveAttribute('data-alias', /\d/);
       const key = await sm.channelKey();
-      const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+      // Read from the worker: the hooks break Playwright's own calls in
+      // Firefox's page.
+      const seen = IN_FIREFOX ? await extensionContext.serviceWorkers()[0].evaluate(async (url) => {
+        const tab = (await chrome.tabs.query({})).find((t) => t.url === url)!;
+        const [got] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id! }, world: 'MAIN', func: () => (window as unknown as { __seen: string[] }).__seen,
+        });
+        return got.result as string[];
+      }, url) : await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
       expect(seen.length).toBeGreaterThan(0);
       expect(seen.filter((s) => s.includes(key))).toEqual([]);
     };

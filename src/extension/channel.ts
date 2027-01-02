@@ -19,18 +19,13 @@
 // get hold of later (through `.caller`, or a stack trace's call sites)
 // and `toString`. See docs/injection.md#the-channel-key.
 
+import { inExtension } from '../browser.js';
 import { CHANNEL_KEY_PLACEHOLDER } from '../channel-placeholder.js';
 import { assertWorkerContext } from '../run-context.js';
 
 const STORAGE_KEY = 'channelKey';
 
 let key: string | null = null;
-
-// Whether this is the extension itself, rather than unit tests building
-// code under Node (with whatever `chrome` stub a test installs).
-function inExtension(): boolean {
-  return (globalThis as { location?: { protocol?: string } }).location?.protocol === 'chrome-extension:';
-}
 
 // The key, made and stored the first time, and again for each new
 // extension version: a key that leaked stops working at the next update,
@@ -40,6 +35,7 @@ function inExtension(): boolean {
 let loading: Promise<string> | null = null;
 export function loadChannelKey(): Promise<string> {
   if (key) return Promise.resolve(key);
+  // Unit tests build code under Node, with whatever `chrome` stub they install.
   if (!inExtension()) return Promise.resolve(CHANNEL_KEY_PLACEHOLDER);
   loading ??= readOrMakeKey().finally(() => { loading = null; });
   return loading;

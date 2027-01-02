@@ -27,7 +27,7 @@
 //     explaining it;
 //   - fixing the pattern clears the state with no further user action.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { hasBadgeColor, waitForTabState } from '../fixtures/sw-api';
 
@@ -42,6 +42,7 @@ const INVALID_PORT = /Invalid port/i;
 const BAD_PATTERN = 'https://rejected.example:notaport/*';
 
 test.describe('rejected registrations', () => {
+  test.skip(IN_FIREFOX, 'Firefox accepts every pattern SourceMonkey does');
   let dir: ScriptsDir;
   test.beforeEach(() => { dir = ScriptsDir.create('sourcemonkey-rejected-'); });
   test.afterEach(() => { dir.cleanup(); });

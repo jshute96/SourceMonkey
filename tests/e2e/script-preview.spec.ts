@@ -11,7 +11,7 @@
 // it warns rather than refusing, so it belongs with the other paths
 // that run the check, not with the install gate.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
@@ -175,8 +175,9 @@ test.describe('script preview', () => {
     // Local `.user.js` navigations are captured too, so this file needs
     // the same way out an http one gets — pointed at the `file://` form,
     // since the bare path the preview was opened with isn't navigable.
-    await expect(page.locator('#continue-btn')).toBeVisible();
-    await expect(page.locator('#continue-btn')).toHaveText('Continue to file');
+    // Firefox can't open one from here.
+    await expect(page.locator('#continue-btn')).toBeVisible({ visible: !IN_FIREFOX });
+    if (!IN_FIREFOX) await expect(page.locator('#continue-btn')).toHaveText('Continue to file');
     // The collection is still on screen — seeing what you actually got is
     // the point when a file isn't what you expected.
     await expect(page.locator('#content')).toContainText("console.log('unreachable')");

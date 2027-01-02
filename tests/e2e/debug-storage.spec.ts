@@ -50,7 +50,7 @@ test.describe('/debug/storage.html page', () => {
     // The script link opens its viewer; the collection link the collections page.
     await expect(groups.nth(0).locator('tr.group-head a').nth(1))
       .toHaveAttribute('href', `../userscript.html?script=${big.id}`);
-    await expect(groups.nth(0).locator('tr.group-head a').nth(0)).toHaveAttribute('href', /^chrome-extension:\/\/[^/]+\/collections\.html#collection-/);
+    await expect(groups.nth(0).locator('tr.group-head a').nth(0)).toHaveAttribute('href', /^(chrome|moz)-extension:\/\/[^/]+\/collections\.html#collection-/);
 
     // Sorting by script name puts Big first ascending, then flips.
     const scriptHeading = page.locator('th[data-sort="script"]');

@@ -12,6 +12,7 @@
 // the handle's `close()` and `onclose` still work after Chrome stops an
 // idle worker. Every export waits for the restore first.
 
+import { browserName } from '../browser.js';
 import { dropEntriesForOriginator } from './gm-originator-map.js';
 import { sessionMirror } from './session-mirror.js';
 import { hasAllowedScheme, WEB_SCHEMES } from './gm-url-scheme.js';
@@ -125,7 +126,7 @@ export async function openGmTab(
     if (created.id == null) {
       requestState.delete(payload.requestId);
       mirror.save();
-      return { ok: false, error: 'internal error: the tab opened but Chrome reported no id for it' };
+      return { ok: false, error: `internal error: the tab opened but ${browserName()} reported no id for it` };
     }
     const entry = requestState.get(payload.requestId);
     if (!entry) {

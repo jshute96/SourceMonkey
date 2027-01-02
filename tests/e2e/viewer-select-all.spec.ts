@@ -22,7 +22,8 @@ test.describe('viewer select-all', () => {
   }
 
   function selectedText(page: Page): Promise<string> {
-    return page.evaluate(() => window.getSelection()?.toString() ?? '');
+    // Firefox keeps the final newline.
+    return page.evaluate(() => window.getSelection()?.toString().replace(/\n$/, '') ?? '');
   }
 
   test('selects exactly the file from anywhere on the page', async ({

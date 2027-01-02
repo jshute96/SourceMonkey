@@ -176,7 +176,7 @@ test.describe('window.onurlchange', () => {
     expect(afterReplace[1].url).toBe(afterReplace[0].url);
 
     // Back to the un-hashed URL: a same-document traversal.
-    await page.goBack();
+    await page.evaluate(() => history.back());
     await expect
       .poll(() => page.evaluate(() => location.hash))
       .toBe('');

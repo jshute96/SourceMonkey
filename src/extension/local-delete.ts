@@ -9,6 +9,7 @@
 //
 // See docs/local-delete.md.
 
+import { browserName } from '../browser.js';
 import { isFileUrl, locationFsPath, nativePath } from '../file-locations.js';
 import {
   describeError,
@@ -235,7 +236,7 @@ export const SCRIPT_FILE = 'Script file';
 
 export function noDownloadRecord(subject: string, alsoOthers = false, watched = false): string {
   const files = alsoOthers ? 'files' : 'file';
-  return `${subject} is no longer in Chrome download history, so SourceMonkey cannot delete it.\n`
+  return `${subject} is no longer in ${browserName()} download history, so SourceMonkey cannot delete it.\n`
     + (watched
       ? `Delete the ${files} by hand, and Delete will then remove this script.`
       : `You can delete the ${files} by hand.`);

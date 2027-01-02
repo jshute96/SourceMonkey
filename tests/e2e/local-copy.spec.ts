@@ -9,7 +9,7 @@
 // artifacts directory, which hides exactly the file name and location
 // this feature reads back from `chrome.downloads`.
 
-import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
+import { testWithBrowserDownloads as test, expect, BROWSER, IN_FIREFOX } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
 import { UserscriptServer } from '../fixtures/userscript-server';
 import { ScriptsDir, appPath, fileUrl } from '../fixtures/scripts-dir';
@@ -105,7 +105,7 @@ test.describe('local copy of a script', () => {
     // Nothing copied yet: the destination is described, not known.
     await expect(page.locator(`${DIALOG} #copy-target`)).toContainText('Scripts copied in Downloads');
     await expect(page.locator(`${DIALOG} #copy-target`))
-      .toContainText("a SourceMonkey directory under Chrome's Downloads directory");
+      .toContainText(`a SourceMonkey directory under ${BROWSER}'s Downloads directory`);
     await expect(page.locator(FILE_NAME)).toHaveValue('hello.user.js');
     await expect(page.locator(`${DIALOG} .dlg-section`)).toHaveText('Updated headers in downloaded script');
     // The version the copy is edited from, beside the box that edits it.
@@ -485,7 +485,7 @@ test.describe('local copy of a script', () => {
           : { ...options, filename: 'bad:name.js' })) as typeof chrome.downloads.download;
     });
     await page.locator(CONFIRM).click();
-    await expect(page.locator(ERROR)).toContainText('was refused by Chrome');
+    await expect(page.locator(ERROR)).toContainText(`was refused by ${BROWSER}`);
 
     // Nothing registered, and nothing left on disk to be scanned in.
     const copiesDir = path.posix.join(appPath(downloadsDir!), 'SourceMonkey');
@@ -536,7 +536,8 @@ test.describe('local copy of a script', () => {
       await expect(status).toHaveText('Saved');
       expect(await saved()).toBe(stored);
     }
-    for (const bad of ['/', 'C:\\', 'Downloads', 'file://server/Downloads']) {
+    // Firefox drops the server from the last one.
+    for (const bad of ['/', 'C:\\', 'Downloads', ...(IN_FIREFOX ? [] : ['file://server/Downloads'])]) {
       await save(bad);
       await expect(status).toHaveText('The Downloads folder must be an absolute path');
       expect(await saved()).toBe('C:/Users/me/Saved files');

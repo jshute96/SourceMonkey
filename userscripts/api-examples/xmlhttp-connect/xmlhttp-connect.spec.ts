@@ -14,7 +14,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import { test, expect } from '../../../tests/fixtures/manager';
+import { test, expect, IN_FIREFOX } from '../../../tests/fixtures/manager';
 import { connectDeniedMessage } from '../../../lib/gm-connect.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +31,7 @@ test.describe('examples / xmlhttp-connect', () => {
   test('@connect: the own site and declared sites go, other sites ask, and Deny blocks them', async ({
     extensionContext, fixtureServer, setup,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     // TM's and VM's @connect UX both differ from SourceMonkey's: TM
     // prompts in its own way, VM doesn't check at all, and each has
     // its own messages. The prompt window and the denial message this

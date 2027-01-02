@@ -17,6 +17,7 @@
 //
 // See docs/storage.md#the-collection-dialog.
 
+import { canOpenInTab } from '../browser.js';
 import {
   COLLECTION_ALREADY_REGISTERED,
   COLLECTION_GONE,
@@ -52,9 +53,15 @@ import { dlog } from '../debug-log.js';
 import { previewUrl } from '../script-display.js';
 import { AUTO_REFRESH_KEY, readAutoRefresh, trustsNewSites } from './collection-settings.js';
 import { namedPageUrl, openExtensionTab, openNamedTab } from './page-links.js';
+import { onReturnToPage } from './user-scripts-access.js';
+import { NO_FILE_TAB } from '../file-tab-reader.js';
 import { setGlyphButton, setGlyphButtonLabel } from './glyph.js';
 import { makeCopyButton } from './copy-button.js';
 import { isAbsolutePath, isFileUrl, isContainerCollection, isHttpUrl, isManifestCollection, pathToFileUrl } from '../file-locations.js';
+
+// Set while the dialog is open, by the last one opened.
+let recheckLocation: (() => void) | null = null;
+onReturnToPage(() => { if (document.querySelector('dialog[open]')) recheckLocation?.(); });
 
 export interface CollectionDialogRequest {
   mode: 'create' | 'edit';
@@ -660,7 +667,9 @@ async function runDialog(
 
   // ---- wiring (replaced on every open, so stale closures can't fire) ----
   const syncOpenLocation = (): void => {
-    ui.openLocation.disabled = locationLink(ui.location.value) === '';
+    const link = locationLink(ui.location.value);
+    ui.openLocation.hidden = !canOpenInTab(link);
+    ui.openLocation.disabled = link === '';
     ui.copyLocation.disabled = ui.location.value.trim() === '';
     // Named by what the box holds: "Copy filename", "Open URL in a new tab".
     const noun = locationNoun(ui.location.value);
@@ -681,6 +690,13 @@ async function runDialog(
     warnedEmpty = false;
     forgetRefusals();
     syncOpenLocation();
+    refresh();
+  };
+  // Back from opening a local file, as the message asks.
+  recheckLocation = () => {
+    const verdict = verdicts.get(ui.location.value.trim());
+    if (verdict?.kind !== 'invalid' || verdict.message !== NO_FILE_TAB) return;
+    forgetRefusals();
     refresh();
   };
   ui.name.oninput = () => refresh();

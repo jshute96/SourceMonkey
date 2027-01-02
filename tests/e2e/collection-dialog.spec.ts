@@ -7,7 +7,7 @@
 // Every test takes the `sm` fixture even when it never calls it: `sm`
 // is what runs `resetAllState()` around each test.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
 import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
@@ -536,11 +536,16 @@ test.describe('collection dialog', () => {
     expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([scriptsDir.path]);
 
     // The open button shows the directory, as a file:// URL, in a new tab.
-    const opened = extensionContext.waitForEvent('page');
-    await dialog.locator('button.dlg-open-location').click();
-    const listing = await opened;
-    await expect.poll(() => listing.url()).toMatch(new RegExp(`^${fileUrl(scriptsDir.path)}/?$`));
-    await listing.close();
+    if (IN_FIREFOX) {
+      // It can't open one.
+      await expect(dialog.locator('button.dlg-open-location')).toBeHidden();
+    } else {
+      const opened = extensionContext.waitForEvent('page');
+      await dialog.locator('button.dlg-open-location').click();
+      const listing = await opened;
+      await expect.poll(() => listing.url()).toMatch(new RegExp(`^${fileUrl(scriptsDir.path)}/?$`));
+      await listing.close();
+    }
 
     // Blank → the inferred name (the path), as the Add field always did.
     await dialog.locator('#collection-dialog-name').fill('');

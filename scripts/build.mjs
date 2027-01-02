@@ -21,6 +21,8 @@
 //      code Chrome never loads. See docs/architecture.md#source-layout.
 //      With --watch, only the extension build runs, and after the
 //      swap, tsc keeps running and rebuilds dist/ in place on change.
+//   6. Copies dist/ -> dist-firefox/ with Firefox's manifest (see
+//      scripts/firefox-manifest.mjs). Skipped with --watch.
 //
 // Run with `pnpm run build`. Pass --watch to keep tsc running.
 //
@@ -35,6 +37,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, resolve, extname } from 'node:path';
 import { minify } from 'terser';
+import { firefoxManifest } from './firefox-manifest.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
@@ -260,7 +263,29 @@ if (!watch) await writeFile(resolve(lib, 'build-info.json'), JSON.stringify({ so
 // counts as an up-to-date build.
 const manifestTime = watch ? new Date(0) : buildStart;
 await utimes(resolve(dist, 'manifest.json'), manifestTime, manifestTime);
+// The Firefox build: the same files with a manifest of its own, and
+// without what only Chrome loads (docs/firefox.md). Watch mode skips it.
+const firefoxDist = resolve(buildDir, 'dist-firefox');
+if (!watch) {
+  await cp(dist, firefoxDist, { recursive: true });
+  await rm(resolve(firefoxDist, 'offscreen.html'));
+  // Pages name the browser; scripts use browserName() (src/browser.ts).
+  for (const page of ['options.html', 'welcome.html']) {
+    const file = resolve(firefoxDist, page);
+    await writeFile(file, (await readFile(file, 'utf8')).replace(/\bChrome\b/g, 'Firefox'));
+  }
+  // Chrome gives an extension's tabs its icon. Firefox needs a link to it.
+  for (const page of (await readdir(firefoxDist)).filter((name) => name.endsWith('.html'))) {
+    const file = resolve(firefoxDist, page);
+    const html = await readFile(file, 'utf8');
+    if (html.includes('rel="icon"')) continue;
+    await writeFile(file, html.replace('</title>', '</title>\n    <link rel="icon" href="icons/icon-48.png" />'));
+  }
+  const manifest = JSON.parse(await readFile(resolve(src, 'manifest.json'), 'utf8'));
+  await writeFile(resolve(firefoxDist, 'manifest.json'), JSON.stringify(firefoxManifest(manifest), null, 2) + '\n');
+}
 await swapIn(dist, resolve(root, 'dist'));
+if (!watch) await swapIn(firefoxDist, resolve(root, 'dist-firefox'));
 if (!watch) await swapIn(lib, resolve(root, 'lib'));
 await rm(buildDir, { recursive: true, force: true });
 

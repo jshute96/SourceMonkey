@@ -9,7 +9,7 @@
 // browser didn't download is one `chrome.downloads.removeFile` cannot
 // delete.
 
-import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
+import { testWithBrowserDownloads as test, expect, BROWSER, EXTENSION_SCHEME } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
 import { UserscriptServer } from '../fixtures/userscript-server';
 import { ScriptsDir, appPath } from '../fixtures/scripts-dir';
@@ -31,7 +31,7 @@ const ERROR = `${DIALOG} .dlg-error`;
 const CONFIRM = `${DIALOG} #delete-confirm-btn`;
 
 function viewerUrl(extensionId: string, scriptId: string): string {
-  return `chrome-extension://${extensionId}/userscript.html?script=${scriptId}`;
+  return `${EXTENSION_SCHEME}//${extensionId}/userscript.html?script=${scriptId}`;
 }
 
 // Which of the two trash cans a button is wearing (src/extension/delete-icon.ts).
@@ -323,7 +323,7 @@ test.describe('deleting a local copy', () => {
     await expect(page.locator(DIALOG)).toBeVisible();
     await expect(page.locator(GROUP(0))).toBeHidden();
     await expect(page.locator(GROUP(2)))
-      .toContainText('Not deleting files no longer in Chrome download history');
+      .toContainText(`Not deleting files no longer in ${BROWSER} download history`);
     await expect(page.locator(GROUP(2)).locator('li')).toHaveText('lib/util.js');
     // Only the script is going, and Delete is still offered: an
     // unreachable library is no reason to refuse it.
@@ -362,7 +362,7 @@ test.describe('deleting a local copy', () => {
     // Blocked: the message takes the slot the warning would use, and it
     // says "files" because the dependency was going with it.
     await expect(page.locator(ERROR)).toHaveText(
-      'Script file is no longer in Chrome download history, so SourceMonkey cannot delete it.\n'
+      `Script file is no longer in ${BROWSER} download history, so SourceMonkey cannot delete it.\n`
       + 'Delete the files by hand, and Delete will then remove this script.',
     );
     await expect(page.locator(ERROR)).not.toHaveClass(/warn/);
@@ -423,7 +423,7 @@ test.describe('deleting a local copy', () => {
     await expect(page.locator(DIALOG)).toBeVisible();
     // The script itself is fine to delete; only the dependency is left
     // for the user, under the heading that says why.
-    await expect(page.locator(GROUP(2))).toContainText('Not deleting files no longer in Chrome download history');
+    await expect(page.locator(GROUP(2))).toContainText(`Not deleting files no longer in ${BROWSER} download history`);
     await expect(page.locator(GROUP(2)).locator('li')).toHaveText('lib/util.js');
     await expect(page.locator(GROUP(0))).toBeHidden();
     await expect(page.locator(ERROR)).toHaveText('Delete will remove 1 file from disk.\nThis cannot be undone.');

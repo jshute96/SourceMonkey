@@ -7,6 +7,7 @@
 //
 // See docs/local-delete.md.
 
+import { browserName } from '../browser.js';
 import { effectiveDisplayName } from './collection-display.js';
 import { downloadsCopiesDir, readDownloadsCopiesSetting } from './local-copy.js';
 import {
@@ -510,7 +511,7 @@ function deleteWarning(plan: DeleteView | null): string {
 const DEP_GROUPS = [
   'Files used by this script only',
   'Not deleting files also used by other scripts',
-  'Not deleting files no longer in Chrome download history',
+  `Not deleting files no longer in ${browserName()} download history`,
   'Files already deleted',
 ] as const;
 

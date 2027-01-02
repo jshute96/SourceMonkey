@@ -103,6 +103,9 @@ with no browser. `tests/unit/harness/validate.test.mjs` spawns it over
   run. Set
   `SM_PRINT_WIRE_HEADERS=1` to print it to the console as well.
 
+`pnpm run test:firefox` runs the e2e specs in Firefox. See
+[firefox.md](firefox.md#testing).
+
 ### GitHub Actions
 
 `.github/workflows/tests.yml` runs the unit, e2e and sm-dev suites. Each

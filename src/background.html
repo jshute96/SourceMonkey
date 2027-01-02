@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>SourceMonkey background page</title>
+</head>
+<body>
+<!--
+  Firefox's background page. Chrome runs extension/background.js as a
+  service worker and never loads this. Firefox has no extension service
+  workers, so its manifest names this page instead (scripts/firefox-manifest.mjs).
+
+  Having a DOM, it holds the sandboxed parse page itself (parse-check.ts),
+  which Chrome needs an offscreen document for.
+-->
+<script type="module" src="extension/background.js"></script>
+</body>
+</html>

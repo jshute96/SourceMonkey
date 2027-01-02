@@ -60,6 +60,9 @@ The service worker is the only context that needs a relay, and it needs
 one for a single reason: **it has no DOM**, so it cannot host an iframe.
 That is the whole job of the offscreen document.
 
+In Firefox, the background page holds the sandboxed frame itself, with no
+offscreen document ([firefox.md](firefox.md#the-manifest)).
+
 ## What is checked
 
 The user program exactly as `wrapCombinedEntry` compiles it, as one

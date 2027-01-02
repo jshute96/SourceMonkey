@@ -25,11 +25,14 @@
 // write is in flight. The repaint is careful not to overwrite a control
 // whose spinner is up.
 
+import { browserName, isFirefox } from '../browser.js';
 import { keepScrollbarSpace, trackPageTop } from './page-top.js';
 import { scriptRowBytes } from './script-blobs.js';
 import { openDeleteDialog } from './delete-dialog.js';
 import { messageDialog } from './confirm-dialog.js';
+import { cannotReadLocalFiles, isFileUrl } from '../file-locations.js';
 import { makeCopyButton } from './copy-button.js';
+import { renderNoFileTabBanner } from './file-tab-banner.js';
 import { DELETE_FILE_TITLE, removeScriptTitle, setDeleteIcon } from './delete-icon.js';
 import { setGlyphButton, setGlyphButtonBusy } from './glyph.js';
 import type { DownloadsCopiesSetting } from './local-copy.js';
@@ -1536,7 +1539,9 @@ async function focusHashTarget(hash: string): Promise<void> {
   const section = document.getElementById(anchor);
   if (!section) return;
   history.replaceState(null, '', `#${anchor}`);
-  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Firefox drops a smooth scroll in a tab that isn't showing yet.
+  const behavior = isFirefox() && document.hidden ? 'instant' : 'smooth';
+  section.scrollIntoView({ behavior, block: 'start' });
   if (editId !== null) await onEditCollection(editId);
 }
 
@@ -3838,13 +3843,13 @@ async function buildStorageBanner(liveIds: ReadonlySet<string>): Promise<HTMLEle
 
   const explain = document.createElement('p');
   explain.textContent = full
-    ? 'Collections below were read successfully, but Chrome refused to '
+    ? `Collections below were read successfully, but ${browserName()} refused to `
       + 'store them, so their scripts are still running the last version '
       + 'that fit. Removing a collection you no longer need (or trimming '
       + 'a very large one) frees the space to save them.'
     // The non-full branch is genuinely unexplained, so it says so
     // rather than guessing a cause the reader would then chase.
-    : 'Collections below were read successfully, but Chrome refused to '
+    : `Collections below were read successfully, but ${browserName()} refused to `
       + 'store them, so their scripts are still running the last version '
       + 'that saved. Storage is not full, so the reason is in the message '
       + 'on each collection.';
@@ -3901,6 +3906,38 @@ onReturnToPage(() => {
     console.info('[SourceMonkey] user scripts recheck failed', describeError(err));
   });
 });
+
+// Firefox only: shown while there are local scripts and no tab to read
+// them through. Follows tabs opening and closing, without a reload.
+const NO_FILE_TAB_BANNER_ID = 'no-file-tab-banner';
+async function syncFileTabBanner(): Promise<void> {
+  const needed = !(await isInjectionBlocked()) && await isFileSchemeAccessAllowed() && await cannotReadLocalFiles()
+    && ((await getCollections()).some((c) => isAbsolutePath(c.path) || isFileUrl(c.path))
+      || (await getAllScriptMetas()).some((s) => isFileUrl(s.fileUrl)));
+  const old = document.getElementById(NO_FILE_TAB_BANNER_ID);
+  if (!needed) {
+    old?.remove();
+  } else if (!old) {
+    const banner = renderNoFileTabBanner();
+    banner.id = NO_FILE_TAB_BANNER_ID;
+    bannerSlot.appendChild(banner);
+  }
+}
+if (isFirefox()) {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const soon = (): void => {
+    timer ??= setTimeout(() => {
+      timer = null;
+      initialRenderDone.then(syncFileTabBanner).catch((err) => {
+        console.info('[SourceMonkey] local file tab check failed', describeError(err));
+      });
+    }, 200);
+  };
+  soon();
+  chrome.tabs.onUpdated.addListener((_id, change) => { if (change.url || change.status === 'complete' || change.discarded !== undefined) soon(); });
+  chrome.tabs.onRemoved.addListener(soon);
+  chrome.storage.local.onChanged.addListener((changes) => { if (touchesStructuralRows(Object.keys(changes))) soon(); });
+}
 
 function makeMessage(className: string, text: string): HTMLElement {
   const p = document.createElement('p');

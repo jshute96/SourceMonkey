@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/extension';
+import { test, expect, EXTENSION_SCHEME, IN_FIREFOX } from '../fixtures/extension';
 
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -9,6 +9,7 @@ test.describe('/debug/icons.html page', () => {
     extensionId,
     sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     // Requested for its reset-before-each-test: an icon an earlier test
     // cached (example.com, say) would otherwise be an extra row here.
     void sm;
@@ -44,7 +45,7 @@ test.describe('/debug/icons.html page', () => {
     );
 
     await page.goto(`chrome-extension://${extensionId}/debug/icons.html`);
-    await expect(page).toHaveURL(`chrome-extension://${extensionId}/debug/icons.html`);
+    await expect(page).toHaveURL(`${EXTENSION_SCHEME}//${extensionId}/debug/icons.html`);
     await expect(page.locator('header.page-header h1')).toContainText('SourceMonkey');
     await expect(page.locator('header.page-header h1')).toContainText('Debug');
     await expect(page.locator('header.page-header h1')).toContainText('Icons');

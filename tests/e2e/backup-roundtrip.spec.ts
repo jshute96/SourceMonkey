@@ -6,7 +6,7 @@
 //
 // GitHub and web scripts come from routes on made-up hosts, so nothing
 // here reaches the network.
-import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
+import { testWithBrowserDownloads as test, expect, IN_FIREFOX } from '../fixtures/extension';
 import type { BrowserContext, Page } from '@playwright/test';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import {
@@ -124,6 +124,7 @@ test.describe('backup round trip', () => {
   test('an export restored into an empty SourceMonkey gives back every collection and script', async ({
     extensionContext, extensionId, sm, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     await routeFakeHosts(extensionContext);
     const write = (d: ScriptsDir, rel: string, text: string): string => {
       const file = path.posix.join(d.path, rel);

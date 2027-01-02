@@ -140,6 +140,10 @@ export async function classifyLocation(input: string): Promise<LocationVerdict> 
   // Safe to strip: the shape check above refused everything that
   // collapses to `/`, so this can't eat `file://`'s own slashes.
   const url = collectionCanonicalUrl(value).replace(/\/+$/, '');
+  if (isFirefox() && !(await isFileSchemeAccessAllowed())) {
+    // Firefox then lists no local tabs either, which isn't the thing to fix.
+    return { kind: 'invalid', message: locationNotReadableMessage(canonicalCollectionInput(value), false) };
+  }
   // Directory first: Chrome serves a listing for a directory URL with
   // OR without the trailing slash, so a plain read can't tell the two
   // apart — but only a directory answers the slashed form at all.
@@ -180,6 +184,8 @@ export { githubRawToBlobUrl } from '../github-urls.js';
 import { githubAuthHeaders } from '../github-auth.js';
 import { decodeForDisplay, leafName } from '../script-display.js';
 import { mustHopToWorker, readHttpViaWorker } from '../http-read.js';
+import { isFirefox } from '../browser.js';
+import { NoFileTabError } from '../file-tab-reader.js';
 import {
   MarkupResponseError,
   isMarkupContentType,
@@ -193,6 +199,7 @@ import {
   collectionCanonicalUrl,
   type DirectoryListingCache,
   isContainerCollection,
+  isDirectoryListing,
   isAbsolutePath,
   isFileUrl,
   isFilesystemRoot,
@@ -286,12 +293,15 @@ function refuseMarkup(url: string, text: string): string {
 
 // Best-effort "can this file:// URL be read" probe. Returns false on
 // any error (including non-existence and permission failures) —
-// callers should only rely on a true result.
+// callers should only rely on a true result. Throws only when Firefox
+// has no tab to read through.
 async function canReadFileUrl(url: string): Promise<boolean> {
   try {
     await fetchFileUrlText(url);
     return true;
-  } catch {
+  } catch (err) {
+    // Says nothing about this file, and its message says what to do.
+    if (err instanceof NoFileTabError) throw err;
     return false;
   }
 }
@@ -301,7 +311,14 @@ async function canReadFileUrl(url: string): Promise<boolean> {
 // clearer one when the user types a path to an existing non-userscript
 // file.
 async function isReadableFile(absolutePath: string): Promise<boolean> {
-  return await canReadFileUrl(pathToFileUrl(absolutePath));
+  try {
+    const text = await fetchFileUrlText(pathToFileUrl(absolutePath));
+    // A folder's listing is served without the slash too. Only Firefox's
+    // can be told for certain from a file.
+    return !(isFirefox() && isDirectoryListing(text));
+  } catch {
+    return false;
+  }
 }
 
 // ---------- HTTP fetch (with conditional GETs) ----------

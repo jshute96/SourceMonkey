@@ -1,6 +1,7 @@
 // The welcome page (src/welcome.html), shown after SourceMonkey itself is
 // installed or updated. welcome-form.ts picks which of the two it's about.
 
+import { browserName } from '../browser.js';
 import { isCollectionEnabled } from './copy-rivals.js';
 import { isInjectionBlocked } from './install-block.js';
 import { openNamedTab, namedPageUrl, wireOpenButton } from './page-links.js';
@@ -147,9 +148,9 @@ async function removeExtension(): Promise<void> {
     if (/canceled by user/i.test(message)) return;
     console.info('[SourceMonkey] not removed:', message);
     problem.textContent = /cannot be modified by user/i.test(message)
-      ? 'Chrome did not allow SourceMonkey to be removed. '
+      ? `${browserName()} did not allow SourceMonkey to be removed. `
         + 'An administrator or another program set a policy that blocks uninstall.'
-      : `Chrome could not remove SourceMonkey: ${message}`;
+      : `${browserName()} could not remove SourceMonkey: ${message}`;
     problem.hidden = false;
   }
 }

@@ -4,10 +4,14 @@
 //
 // The toggle lives on `chrome://extensions`. While it's off nothing
 // injects, though matching still works (the badge counts scripts).
+// In Firefox it is a permission SourceMonkey asks for, which Firefox
+// grants only from a click, so the fix is a button there.
+//
 // Pages ask here, since Chrome tells them nothing when it changes:
 // turning it on or off changes `chrome.userScripts` in open pages at
 // once, with no event.
 
+import { browserName, isFirefox } from '../browser.js';
 import { extensionSettingsFixLine } from './file-access.js';
 import { SCRIPTS_BLOCKED_DETAIL, SCRIPTS_BLOCKED_HEADING, USER_SCRIPTS_OFF_HEADING } from './popup-view.js';
 
@@ -37,7 +41,28 @@ export async function probeUserScriptsApi(): Promise<UserScriptsState> {
 // The fix, as a line of the page's own: "Open extension settings and
 // enable "Allow User Scripts" for SourceMonkey."
 export function userScriptsFixLine(tag: 'p' | 'span'): HTMLElement {
-  return extensionSettingsFixLine(tag, 'Allow User Scripts');
+  return isFirefox() ? permissionLine(tag) : extensionSettingsFixLine(tag, 'Allow User Scripts');
+}
+
+// Firefox's: a button that asks for the permission. Reloads the page
+// once it's granted, since the page drew itself without it. The worker
+// hears of the grant itself (`installPermissionListener`).
+function permissionLine(tag: 'p' | 'span'): HTMLElement {
+  const line = document.createElement(tag);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'allow-user-scripts';
+  button.textContent = 'Allow user scripts';
+  button.addEventListener('click', () => {
+    // First thing in the click, or Firefox refuses to ask.
+    chrome.permissions.request({ permissions: ['userScripts'] }).then((granted) => {
+      if (granted) location.reload();
+    }).catch((err: unknown) => {
+      console.info('[SourceMonkey] could not ask for the user scripts permission:', err);
+    });
+  });
+  line.append(button);
+  return line;
 }
 
 // The banner for a page's body. `error` is the probe's.
@@ -58,7 +83,7 @@ export function renderUserScriptsBanner(error?: string): HTMLElement {
     // Only Chrome's own message is in code type.
     const message = document.createElement('code');
     message.textContent = error;
-    detail.append('Chrome reported: ', message);
+    detail.append(`${browserName()} reported: `, message);
     div.appendChild(detail);
   }
 

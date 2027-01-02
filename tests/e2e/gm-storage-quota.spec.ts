@@ -1,7 +1,7 @@
 // A GM value that can't be saved because storage is full puts an error
 // on the script's Log, once, naming how full storage is.
 
-import { expect, test } from '../fixtures/extension';
+import { expect, test, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 test.describe('GM value saves on a full storage quota', () => {
@@ -17,6 +17,7 @@ test.describe('GM value saves on a full storage quota', () => {
   test('a save refused for quota is logged on the script, once', async ({
     extensionContext, fixtureServer, getServiceWorker, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox sets no storage quota');
     // Two writes of a 300 KB value, a moment apart.
     scriptsDir.write({
       relativePath: 'big.user.js',

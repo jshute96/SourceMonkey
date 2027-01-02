@@ -17,6 +17,8 @@
 // Kept in one table rather than beside each `appendRow` call so the
 // whole set can be read — and copy-edited — as a unit.
 
+import { browserName } from '../browser.js';
+
 // Row labels whose text is fixed. `Version` is absent on purpose: it
 // depends on which mode is rendering (see `rowTooltip`), because a
 // preview has nothing installed to describe.
@@ -35,7 +37,7 @@ const FIXED: Readonly<Record<string, string>> = {
   Location: 'Where this script file lives, and where an update re-reads it from',
   Homepage: "The script's @homepage",
   'Log ID':
-    'How SourceMonkey labels this script in the Chrome console and in stack traces.\n'
+    `How SourceMonkey labels this script in the ${browserName()} console and in stack traces.\n`
     + 'The #E number distinguishes it from other scripts with the same filename.',
 
   Match: "Pages the script runs on, from its @match rules",

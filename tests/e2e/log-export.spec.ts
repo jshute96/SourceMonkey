@@ -6,7 +6,7 @@
 // the script's own name, that Copy reports success rather than
 // silently failing, and that neither offers to hand out an empty log.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import type { SmApi } from '../fixtures/sw-api';
 
@@ -33,7 +33,7 @@ test.describe('log export', () => {
   // sharing that worker — and which tests those are is
   // scheduling-dependent under parallelism.
   test.afterEach(async ({ extensionContext }) => {
-    await extensionContext.clearPermissions();
+    if (!IN_FIREFOX) await extensionContext.clearPermissions();
   });
 
   async function installWithLog(sm: SmApi): Promise<string> {
@@ -194,6 +194,7 @@ test.describe('log export', () => {
   test('Copy puts the same CSV on the clipboard, and both actions go quiet on an empty log', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't grant clipboard access in Firefox");
     // Without this the clipboard write sits pending on a permission
     // prompt headless Chrome never shows.
     await extensionContext.grantPermissions(['clipboard-read', 'clipboard-write']);

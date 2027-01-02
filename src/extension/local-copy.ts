@@ -9,7 +9,9 @@
 //
 // See docs/local-copy.md.
 
+import { browserName } from '../browser.js';
 import { base64ToBytes } from '../bytes.js';
+import { NoFileTabError } from '../file-tab-reader.js';
 import { assertWorkerContext } from '../run-context.js';
 import { MAX_SCAN_DEPTH } from '../collection-scan.js';
 import { collectionNameInUse } from './collection-display.js';
@@ -463,7 +465,8 @@ export async function checkExistingFiles(
     let entry = null;
     try {
       entry = await statFromListing(abs.slice(0, slash), abs.slice(slash + 1), cache);
-    } catch {
+    } catch (err) {
+      if (err instanceof NoFileTabError) throw err;
       // No listing, no file.
     }
     if (!entry || entry.isDir) continue;
@@ -551,7 +554,7 @@ async function downloadOne(relativePath: string, body: Blob, overwrite: boolean)
     } catch (err) {
       // Chrome's own wording ("Invalid filename") names neither the
       // file nor the step.
-      throw new Error(`Saving ${relativePath} was refused by Chrome: ${describeChromeError(err)}`);
+      throw new Error(`Saving ${relativePath} was refused by ${browserName()}: ${describeChromeError(err)}`);
     }
     const deadline = Date.now() + DOWNLOAD_TIMEOUT_MS;
     let accepted = false;
@@ -725,7 +728,7 @@ function savedElsewhere(path: string, asked: string, copiesDir: string | null): 
     // Chrome renamed around a file that appeared between the dialog's
     // check and the write. The copy is on disk under a name nobody
     // asked for, so it is not registered.
-    return `Chrome saved the copy as ${baseName(path)} instead of ${baseName(asked)}, `
+    return `${browserName()} saved the copy as ${baseName(path)} instead of ${baseName(asked)}, `
       + 'so it was not added as a script. Delete that file, or copy again to replace it.';
   }
   return `The copy was saved to ${path}, outside the collection directory, `

@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 import { allScripts } from '../fixtures/sw-api';
@@ -394,7 +394,7 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await setPromptsOpenable(extensionContext, false);
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
-    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /could not open its permission prompt .*: No window today/);
+    await expect(page.locator('body')).toHaveAttribute('data-sm-err', /could not open its permission prompt .*: No window today/i);
     expect(await sm.pendingConnectPrompts()).toEqual([]);
     await page.close();
   });
@@ -763,6 +763,7 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
   test('the script page lists undeclared sites the user answered about, and can change or remove them', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     await install(sm, 'https://example.com', '', ['api.example.com']);
     const id = (await allScripts(sm))[0].id;
     // Favicon lookups: one for the allowed host, as a control that the

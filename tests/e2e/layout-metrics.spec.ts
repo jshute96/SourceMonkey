@@ -13,7 +13,7 @@
 // equally uniform (the cards above it are still em-derived).
 
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 // Fractional part of each matched element's top edge, in CSS pixels.
@@ -114,6 +114,7 @@ test.describe('layout metrics', () => {
     extensionId,
     extensionContext,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox gives some rows half-pixel heights');
     const dir = makeDir();
     writeCopies(dir, 5);
     const collection = await sm.addCollection(dir.path);
@@ -182,6 +183,7 @@ test.describe('layout metrics', () => {
     extensionContext,
     sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lays these out at half pixels');
     void sm; // resets state between tests
     const page = await extensionContext.newPage();
     await page.goto(`chrome-extension://${extensionId}/options.html`);

@@ -41,6 +41,9 @@
 //      no DOM,             no eval)                no chrome.*)
 //      no eval)
 //
+// Firefox's background page has a DOM, so there it holds the iframe
+// itself, with no offscreen document between them.
+//
 // Considered and rejected: bundling a real parser (acorn, vendored the
 // way Prism is). It needs no offscreen machinery and runs synchronously
 // in the worker — but it parses a *Program* where our injected code is
@@ -59,8 +62,10 @@
 // still in place as the backstop, so a parse failure we miss here is
 // reported at run time exactly as it was before.
 
+import { isBackgroundPage } from '../browser.js';
 import { dlog } from '../debug-log.js';
 import { PARSE_CHECK_MSG, type ParseVerdict } from '../parse-check-protocol.js';
+import { createParseSandboxHost, type ParseSandboxHost } from './parse-sandbox-host.js';
 
 const OFFSCREEN_URL = 'offscreen.html';
 
@@ -85,14 +90,26 @@ let consecutiveFailures = 0;
 // keeps two concurrent refreshes from racing into that rejection.
 let creating: Promise<void> | null = null;
 
-
+// Firefox's background page drives its own sandbox frame.
+let ownSandbox: ParseSandboxHost | null = null;
+function ownSandboxHost(): ParseSandboxHost {
+  if (ownSandbox) return ownSandbox;
+  // Made together with the host, which has to hear the frame load. See
+  // offscreen.html for the attributes.
+  const frame = document.createElement('iframe');
+  frame.src = 'parse-sandbox.html';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  document.body.append(frame);
+  ownSandbox = createParseSandboxHost(frame);
+  return ownSandbox;
+}
 
 // True when this browser can run the check at all. Chrome gained
 // `chrome.offscreen` in 109; we don't support anything near that old,
 // but the guard also covers test environments and any future context
 // where the API is absent.
 export function parseCheckAvailable(): boolean {
-  return typeof chrome !== 'undefined' && !!chrome.offscreen;
+  return typeof chrome !== 'undefined' && (!!chrome.offscreen || isBackgroundPage());
 }
 
 // Reset the circuit breaker. Exposed for tests, which need a clean
@@ -142,12 +159,15 @@ export async function checkParses(sources: readonly string[]): Promise<ParseVerd
   if (!parseCheckAvailable()) return null;
   if (consecutiveFailures >= FAILURE_LIMIT) return null;
   try {
-    await ensureOffscreenDocument();
+    const inOwnFrame = isBackgroundPage();
+    if (!inOwnFrame) await ensureOffscreenDocument();
     // Correlating a reply with its request is the sandbox host's job
     // (`parse-sandbox-host.ts`) — this leg is a single awaited
     // sendMessage, so there is nothing here to mix up.
     const reply = await withTimeout(
-      chrome.runtime.sendMessage({ type: PARSE_CHECK_MSG, sources }),
+      inOwnFrame
+        ? ownSandboxHost().compile(sources).then((verdicts) => ({ verdicts }))
+        : chrome.runtime.sendMessage({ type: PARSE_CHECK_MSG, sources }),
       PARSE_TIMEOUT_MS,
     );
     const verdicts = (reply as { verdicts?: ParseVerdict[] } | undefined)?.verdicts;

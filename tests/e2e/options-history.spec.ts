@@ -1,7 +1,7 @@
 // The Options page's History section: how many days to keep, and deleting
 // old or all history (docs/change-history.md#retention).
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, EXTENSION_SCHEME } from '../fixtures/extension';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -27,6 +27,12 @@ test('sets the retention days, and deletes old or all history after asking', asy
   const page = await extensionContext.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   const days = page.locator('#history-days');
+  // Typed over, since `fill` adds to a number box in Firefox.
+  const setDays = async (n: string): Promise<void> => {
+    await days.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(n);
+  };
   const daysStatus = page.locator('#history-days-status');
   const deleteStatus = page.locator('#history-delete-status');
   const dialog = page.locator('dialog.confirm-dialog');
@@ -42,12 +48,12 @@ test('sets the retention days, and deletes old or all history after asking', asy
   await expect(dialog).toBeHidden();
 
   // Not a number of days.
-  await days.fill('0');
+  await setDays('0');
   await deleteOld.click();
   await expect(daysStatus).toHaveText('The number of days must be a whole number, 1 or more');
   await expect(dialog).toBeHidden();
 
-  await days.fill('30');
+  await setDays('30');
   await days.press('Enter');
   await expect(daysStatus).toHaveText('Saved');
   expect(await sw.evaluate(() => chrome.storage.local.get('smHistoryRetentionDays')))
@@ -82,7 +88,7 @@ test('sets the retention days, and deletes old or all history after asking', asy
     extensionContext.waitForEvent('page'),
     page.getByRole('button', { name: 'History', exact: true }).click(),
   ]);
-  await expect(history).toHaveURL(`chrome-extension://${extensionId}/history.html`);
+  await expect(history).toHaveURL(`${EXTENSION_SCHEME}//${extensionId}/history.html`);
   await history.close();
   await page.close();
 });

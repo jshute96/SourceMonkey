@@ -212,11 +212,14 @@
      `externally_connectable` has `chrome.runtime.sendMessage` in MAIN
      world too (for talking to that extension), and calling it without
      an extension id throws — so the presence of `sendMessage` alone is
-     the wrong test. Same rule in wrapper-gm-runtime.js. */
+     the wrong test. Firefox gives our world no `id`, but there
+     `globalThis` isn't `window`. This only tells our own worlds apart:
+     a page can set up either sign. Same rule in
+     wrapper-gm-runtime.js. */
   function hasOwnRuntimeChannel() {
     try {
       return typeof chrome !== "undefined" && !!chrome.runtime &&
-        typeof chrome.runtime.id === "string" &&
+        (typeof chrome.runtime.id === "string" || (globalThis !== window && !!window.wrappedJSObject)) &&
         typeof chrome.runtime.sendMessage === "function";
     } catch (_e) { return false; }
   }
@@ -807,6 +810,12 @@
     return false;
   }
 
+  /* Whether this is the hidden frame SourceMonkey reads a local file
+     through in Firefox (file-tab-reader.ts). No script runs there. */
+  function inFileReadFrame() {
+    try { return location.protocol === "file:" && /^sourcemonkey-read-/.test(window.name) && window.top !== window; } catch (_e) { return false; }
+  }
+
   /* ---------- startup logs (page-console diagnostics) ---------- */
 
   /* Whether this document is the tab's top frame. Reading `window.top`
@@ -844,6 +853,10 @@
     /* Matcher check first — if we don't match, mark inactive so the
        combined entry's reg.run call is a no-op. Async listeners
        aren't installed either: this URL isn't ours. */
+    if (inFileReadFrame()) {
+      entry.matched = false;
+      return entry;
+    }
     if (cfg.matching) {
       entry.matched = matchScript(location.href, cfg.matching);
       if (!entry.matched) return entry;

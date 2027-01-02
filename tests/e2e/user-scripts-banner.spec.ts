@@ -9,11 +9,15 @@
 // brings it back, without a reload.
 
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
+import { firefoxControls } from '../fixtures/firefox-launch';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { activeTabId, hasBadgeColor } from '../fixtures/sw-api';
 
 const BANNER = 'User scripts are not allowed';
+const FIX = IN_FIREFOX
+  ? 'Allow user scripts'
+  : 'Open extension settings and enable "Allow User Scripts" for SourceMonkey.';
 
 // The details page's switch. Playwright's CSS locators reach into its
 // shadow roots.
@@ -21,6 +25,13 @@ const BANNER = 'User scripts are not allowed';
 // fixture's state, which later tests in the worker rely on. The row's
 // state is its `checked` property.
 async function openToggle(page: Page, extensionId: string): Promise<{ flip: () => Promise<void>; restore: () => Promise<void> }> {
+  if (IN_FIREFOX) {
+    // There it is an optional permission, with no page to click it on.
+    const { allowUserScripts } = firefoxControls(page.context());
+    let on = true;
+    const flip = async (): Promise<void> => { on = !on; await allowUserScripts(on); };
+    return { flip, restore: async () => { if (!on) await flip(); } };
+  }
   await page.goto(`chrome://extensions/?id=${extensionId}`);
   const toggle = page.locator('#allow-user-scripts');
   const isOn = (): Promise<boolean> => toggle.evaluate((e) => (e as HTMLElement & { checked: boolean }).checked);
@@ -34,6 +45,13 @@ async function openToggle(page: Page, extensionId: string): Promise<{ flip: () =
     if (!(await isOn())) await flip();
   };
   return { flip, restore };
+}
+
+// `syncNow` reads back the registrations at its end, which fails with the
+// API gone. Firefox's permission leaves it there.
+async function syncWhileOff(sm: { syncNow(): Promise<unknown> }): Promise<void> {
+  if (IN_FIREFOX) await sm.syncNow();
+  else await expect(sm.syncNow()).rejects.toThrow('userScripts.getScripts');
 }
 
 // Headless tabs stay visible and focused, so send the event coming back
@@ -65,14 +83,14 @@ test.describe('user-scripts banner', () => {
       // The routine case: no "Chrome reported" line, since Chrome gave
       // no error, only a missing API.
       await expect(banner.locator('.banner-detail')).toHaveCount(0);
-      await expect(banner.locator('p').last()).toHaveText(
-        'Open extension settings and enable "Allow User Scripts" for SourceMonkey.',
-      );
+      await expect(banner.locator('p').last()).toHaveText(FIX);
       // `chrome://` can't be an <a> navigation, so a handler opens it,
       // but the address still has to be the right one.
-      await expect(banner.locator('a.chrome-text-link')).toHaveAttribute(
-        'href', `chrome://extensions/?id=${extensionId}`,
-      );
+      if (!IN_FIREFOX) {
+        await expect(banner.locator('a.chrome-text-link')).toHaveAttribute(
+          'href', `chrome://extensions/?id=${extensionId}`,
+        );
+      }
       await page.close();
     } finally {
       await restore();
@@ -100,7 +118,7 @@ test.describe('user-scripts banner', () => {
       // Run that sync now, before the toggle goes back on. `syncNow`
       // then fails reading back the registrations, which is expected
       // with the API gone.
-      await expect(sm.syncNow()).rejects.toThrow('userScripts.getScripts');
+      await syncWhileOff(sm);
 
       await flip();
       await returnToTab(page);
@@ -149,7 +167,7 @@ test.describe('user-scripts banner', () => {
       await install.waitForTimeout(300);
       await expect(install.locator('#user-scripts-off')).toBeHidden();
       await install.close();
-      await expect(sm.syncNow()).rejects.toThrow('userScripts.getScripts');
+      await syncWhileOff(sm);
 
       await flip();
       await returnToTab(page);
@@ -203,10 +221,8 @@ test.describe('user-scripts banner', () => {
       await expect(pill).toHaveText('Not loaded');
       await expect(pill).toHaveAttribute('title', /^Not run: user scripts are disabled\n/);
       const bar = popup.locator('.banner-row.user-scripts-off');
-      await expect(bar).toHaveText(
-        'User scripts are not allowed.Open extension settings and enable "Allow User Scripts" for SourceMonkey.',
-      );
-      await expect(bar.locator('a.chrome-text-link')).toHaveAttribute('href', `chrome://extensions/?id=${extensionId}`);
+      await expect(bar).toHaveText(`User scripts are not allowed.${FIX}`);
+      if (!IN_FIREFOX) await expect(bar.locator('a.chrome-text-link')).toHaveAttribute('href', `chrome://extensions/?id=${extensionId}`);
       await expect(popup.locator('.banner-row.reload')).toHaveCount(0);
       await popup.close();
 

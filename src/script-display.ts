@@ -192,7 +192,8 @@ export function formatBytes(size: number): string {
 // One unit on both sides, since `10,106 KB of 10 MB` reads as over the
 // limit at a glance. Rounded DOWN, so a store that still has room never
 // reads as `10.0 MB of 10 MB (100%)`.
-export function formatStorageUsage(used: number, quota: number): string {
+export function formatStorageUsage(used: number, quota: number | null): string {
+  if (quota === null) return `${(used / 1024).toLocaleString(undefined, { maximumFractionDigits: 0 })} KB`;
   const tenths = Math.floor((used / (1024 * 1024)) * 10) / 10;
   const percent = Math.floor((used / quota) * 100);
   return `${tenths.toFixed(1)} MB of ${formatQuota(quota)} (${percent}%)`;

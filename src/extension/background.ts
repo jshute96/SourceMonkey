@@ -16,6 +16,8 @@
 // extension via `serviceWorker.evaluate(...)` — MV3 service workers
 // can't be triggered from a Playwright toolbar click.
 
+import { browserName, isFirefox } from '../browser.js';
+import { pushToTab } from './tab-push.js';
 import { installRowCache, rowCacheLoadsForTests } from './row-cache.js';
 import { installWorkerOps } from './worker-ops.js';
 import { droppedBlobRefs, recordStoreFormat, type SweepResult } from './script-blobs.js';
@@ -102,6 +104,7 @@ import {
   lastSyncKindForTests,
   resetRejectionRetryGate,
   setBeforeSync,
+  syncAfterPermissionGrant,
   syncRegistrations,
   userScriptsUsable,
   unregisterAllRegistrations,
@@ -2064,6 +2067,14 @@ const pendingActionClicks = new Map<number, PendingActionClick>();
 const canceledPopups = new Map<number, number>();
 const CANCELED_POPUP_TTL_MS = 2000;
 
+// Firefox only: the tab whose popup was taken back last. Firefox's
+// popup loads later than Chrome's, once the double click has already
+// made the collections page the active tab, and connects for that one.
+function canceledElsewhere(): number | undefined {
+  if (!isFirefox()) return undefined;
+  return [...canceledPopups].sort(([, a], [, b]) => b - a)[0]?.[0];
+}
+
 // Tabs whose popup closed without counting as a second click, by when.
 // Chrome takes a click on the icon while the popup shows, closing it and
 // reporting nothing, so that close may be the first click of a double
@@ -2511,9 +2522,10 @@ chrome.runtime.onConnect.addListener((port) => {
     popupClosingOnPurpose(tabId);
   });
   // A double click took this popup back while it was still opening.
-  const canceledAt = canceledPopups.get(tabId);
-  if (canceledAt !== undefined) {
-    canceledPopups.delete(tabId);
+  const canceledTab = canceledPopups.has(tabId) ? tabId : canceledElsewhere();
+  const canceledAt = canceledTab === undefined ? undefined : canceledPopups.get(canceledTab);
+  if (canceledTab !== undefined && canceledAt !== undefined) {
+    canceledPopups.delete(canceledTab);
     if (Date.now() - canceledAt < CANCELED_POPUP_TTL_MS) postPopupClose(port);
   }
   port.onDisconnect.addListener(() => {
@@ -2817,7 +2829,7 @@ async function dispatchMenuCommand(
   // can name a command in more than one of them.
   // For `pushWorld`, in a worker the pick started.
   await ensureLoaded();
-  const sends = (await menuCommandGroup(tabId, scriptId, entry)).map((c) => chrome.tabs.sendMessage(tabId, {
+  const sends = (await menuCommandGroup(tabId, scriptId, entry)).map((c) => pushToTab(tabId, {
     type: 'sm:gm-menu-fire',
     smWorld: pushWorld(scriptId), smScript: scriptId,
     scriptId,
@@ -3014,7 +3026,7 @@ async function tryManualRun(tabId: number, scriptId: string): Promise<ManualRunR
   );
   let injections = await build(false);
   // validateHeader keeps a script with no usable pattern from being `ok`.
-  if (!injections) return { ok: false, error: 'Internal error: This script has no page pattern Chrome can use' };
+  if (!injections) return { ok: false, error: `Internal error: This script has no page pattern ${browserName()} can use` };
   const name = scriptDisplayName(script);
 
   // Count the run on the document it's for, in the tab's queue, before
@@ -3086,7 +3098,7 @@ async function tryManualRun(tabId: number, scriptId: string): Promise<ManualRunR
       current = (await chrome.webNavigation.getFrame({ tabId, frameId: 0 }) as { documentId?: string } | null)?.documentId;
     } catch { /* closed */ }
     if (current !== counted.documentId) return { ok: false, error: MANUAL_RUN_PAGE_CHANGED };
-    const error = `Chrome could not run this script on this page: ${describeError(err)}`;
+    const error = `${browserName()} could not run this script on this page: ${describeError(err)}`;
     console.info(`[SourceMonkey] manual run of ${getScriptLogLabel(scriptId)} on tab ${tabId} failed: ${describeError(err)}`);
     logScriptEvent(scriptId, { level: 'error', source: 'manual-run', tabId, message: error });
     await inTabQueue(tabId, async () => {
@@ -3349,7 +3361,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     // For `pushWorld`, in a worker this event started.
     await ensureLoaded();
     emitSmDevEvent({ kind: 'tab-closed', scriptId: taken.scriptId, requestId: taken.requestId });
-    void chrome.tabs.sendMessage(taken.originatorTabId, {
+    void pushToTab(taken.originatorTabId, {
       type: 'sm:gm-tab-closed',
       smWorld: pushWorld(taken.scriptId), smScript: taken.scriptId,
       requestId: taken.requestId,
@@ -4437,7 +4449,7 @@ async function handleXhrStart(
   // and `chrome.tabs.sendMessage` with no frameId hands it to every
   // frame in the tab, scripts in frames included (docs/frames.md). Only
   // the frame that asked needs it.
-  const deliver = (event: GmXhrEvent | GmXhrStreamEvent): Promise<unknown> => chrome.tabs.sendMessage(tabId, {
+  const deliver = (event: GmXhrEvent | GmXhrStreamEvent): Promise<unknown> => pushToTab(tabId, {
     type: 'sm:gm-xhr-event',
     smWorld: pushWorld(payload.scriptId), smScript: payload.scriptId,
     id: payload.id,
@@ -4472,7 +4484,7 @@ async function sendXhrError(
   message: string,
 ): Promise<void> {
   try {
-    await chrome.tabs.sendMessage(tabId, {
+    await pushToTab(tabId, {
       type: 'sm:gm-xhr-event',
       smWorld: pushWorld(scriptId), smScript: scriptId,
       id,
@@ -4674,7 +4686,7 @@ async function deliverNotificationEvent(chromeId: string, event: 'clicked' | 'cl
   // The click may have started this worker, and `pushWorld` reads the index.
   await ensureLoaded();
   emitSmDevEvent({ kind: 'notification', op: event, scriptId: taken.scriptId, tabId: taken.originatorTabId, requestId: taken.requestId });
-  void chrome.tabs.sendMessage(taken.originatorTabId, {
+  void pushToTab(taken.originatorTabId, {
     type: 'sm:gm-notification-event',
     smWorld: pushWorld(taken.scriptId), smScript: taken.scriptId,
     requestId: taken.requestId,
@@ -4816,7 +4828,7 @@ function sendDownloadEvent(
       message: `GM_download ${reason} (${url})`,
     });
   }
-  void chrome.tabs.sendMessage(tabId, {
+  void pushToTab(tabId, {
     type: 'sm:gm-download-event',
     smWorld: pushWorld(scriptId), smScript: scriptId,
     requestId,
@@ -5111,13 +5123,13 @@ function describeValueFailure(
 ): string {
   const reason = err instanceof Error ? err.message : String(err);
   if (kind === 'load') {
-    return `This script's stored values could not be read, so its changes to them were refused (Chrome reported: ${reason}).`;
+    return `This script's stored values could not be read, so its changes to them were refused (${browserName()} reported: ${reason}).`;
   }
   const lost = 'The values that could not be saved are kept only in memory, and will be lost.';
   if (usage && usage.used >= usage.quota * STORAGE_NEARLY_FULL) {
     return `This script's stored values could not be saved, because SourceMonkey's storage is nearly full: ${formatStorageUsage(usage.used, usage.quota)}. ${lost}`;
   }
-  return `This script's stored values could not be saved (Chrome reported: ${reason}). ${lost}`;
+  return `This script's stored values could not be saved (${browserName()} reported: ${reason}). ${lost}`;
 }
 
 async function loadSnapshotForCheckPending(scriptId: string): Promise<ValueSnapshot> {
@@ -5182,7 +5194,7 @@ async function broadcastValueUpdate(
   if (excludeTabId !== undefined && excludeDocId) {
     for (const documentId of openerDocs.get(scriptId)?.get(excludeTabId) ?? []) {
       if (documentId === excludeDocId) continue;
-      void chrome.tabs.sendMessage(excludeTabId, message, { documentId }).catch(() => undefined);
+      void pushToTab(excludeTabId, message, { documentId }).catch(() => undefined);
     }
   }
   // Fire-and-forget per tab. chrome.tabs.sendMessage delivers to
@@ -5194,7 +5206,7 @@ async function broadcastValueUpdate(
     for (const tabId of targets) {
       if (tabId === excludeTabId) continue;
       sent++;
-      void chrome.tabs.sendMessage(tabId, message).catch(() => undefined);
+      void pushToTab(tabId, message).catch(() => undefined);
     }
   }
   // A write with nowhere to go is the normal single-tab case, so this
@@ -5268,7 +5280,7 @@ async function nudgeGmResync(): Promise<void> {
     const tabs = await chrome.tabs.query({});
     for (const t of tabs) {
       if (t.id == null) continue;
-      void chrome.tabs.sendMessage(t.id, { type: 'sm:gm-resync-hint' }).catch(() => undefined);
+      void pushToTab(t.id, { type: 'sm:gm-resync-hint' }).catch(() => undefined);
     }
   } catch (err) {
     dlog('[SourceMonkey] gm resync nudge failed:', err);
@@ -5521,6 +5533,7 @@ async function frameShowsStartupLogs(
 // the "userScripts" permission is active; guard so SW startup survives
 // older Chromes / permission-revoked states without blowing up the
 // rest of the bootstrap.
+let scriptMessageListener: Parameters<chrome.runtime.ExtensionMessageEvent['addListener']>[0] | null = null;
 function installScriptMessageListener(): void {
   const ev = chrome.runtime.onUserScriptMessage as
     | chrome.runtime.ExtensionMessageEvent | undefined;
@@ -5528,7 +5541,10 @@ function installScriptMessageListener(): void {
     console.info('[SourceMonkey] chrome.runtime.onUserScriptMessage not available; skipping listener install');
     return;
   }
-  ev.addListener((msg, sender, sendResponse) => {
+  // Asked of the event, not remembered: Firefox drops the listener when
+  // the permission is taken away.
+  if (scriptMessageListener && ev.hasListener(scriptMessageListener)) return;
+  scriptMessageListener ??= (msg, sender, sendResponse) => {
     if (!msg || typeof msg !== 'object') return;
     const tabId = sender.tab?.id;
     const type = (msg as { type?: unknown }).type;
@@ -5900,6 +5916,18 @@ function installScriptMessageListener(): void {
       __viaBridge?: boolean;
     };
     enqueueTabWork(tabId, () => recordScriptReport(tabId, sender, type, payload));
+  };
+  ev.addListener(scriptMessageListener);
+}
+
+// Firefox grants "userScripts" while the extension runs, when the person
+// allows it (user-scripts-access.ts), and adds the API then. Chrome never
+// fires this for it: there the permission comes with the install.
+function installPermissionListener(): void {
+  chrome.permissions.onAdded.addListener(({ permissions }) => {
+    if (!permissions?.includes('userScripts')) return;
+    installScriptMessageListener();
+    void syncAfterPermissionGrant();
   });
 }
 
@@ -5914,8 +5942,7 @@ function installScriptMessageListener(): void {
 // `chrome.runtime.sendMessage`.
 function fromExtensionPage(sender: chrome.runtime.MessageSender): boolean {
   if (sender.id !== chrome.runtime.id) return false;
-  const origin = `chrome-extension://${chrome.runtime.id}`;
-  return !!sender.url && sender.url.startsWith(`${origin}/`);
+  return !!sender.url && sender.url.startsWith(chrome.runtime.getURL('/'));
 }
 
 // Read an http(s) URL on behalf of an extension PAGE, because a page
@@ -6139,7 +6166,7 @@ async function recordScriptReport(
     if (typeof payload.gmSeq === 'number' && valuesChangedSince(id, payload.gmSeq)) {
       const stale = { type: 'sm:gm-values-stale', smWorld: pushWorld(id), smScript: id, scriptId: id };
       const target = senderDocId ? { documentId: senderDocId } : { frameId: sender.frameId ?? 0 };
-      void chrome.tabs.sendMessage(tabId, stale, target).catch(() => undefined);
+      void pushToTab(tabId, stale, target).catch(() => undefined);
     }
   }
   if (type === SM_START_MSG) {
@@ -6431,6 +6458,7 @@ void clearStaleHeaderRules();
 // don't match.
 void installOriginRule();
 installScriptMessageListener();
+installPermissionListener();
 installPageFetchListener();
 installPageLogWriteListener();
 installConnectAnswerListener();

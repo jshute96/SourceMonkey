@@ -31,6 +31,8 @@ pnpm run watch       # rebuild when TypeScript files change
   [Installing an unpacked build](#installing-an-unpacked-build).
 - The build also writes `sm-dev` and the test harness code to `lib/`
   ([details](architecture.md#two-outputs-dist-and-lib)).
+- It writes the experimental Firefox version to `dist-firefox/`
+  ([firefox.md](firefox.md)). `watch` doesn't update it.
 
 ## Running the `sm-dev` built here
 

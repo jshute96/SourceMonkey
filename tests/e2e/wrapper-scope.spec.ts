@@ -263,7 +263,7 @@ test.describe('user program scope', () => {
     const added = await sm.addCollection(scriptsDir.path);
     const [script] = (await sm.getCollectionWithScripts(added!.id))!.scripts;
     expect(script.status).toBe('invalid');
-    expect(script.errorMessage).toMatch(/^Syntax error: .*with statement/i);
+    expect(script.errorMessage).toMatch(/^Syntax error: .*with'? statement/i);
     expect(script.errorLocation).toEqual({ file: 'a.user.js', line: lineOf(file, 'with'), column: 1 });
   });
 
@@ -277,7 +277,7 @@ test.describe('user program scope', () => {
     const added = await sm.addCollection(scriptsDir.path);
     const [script] = (await sm.getCollectionWithScripts(added!.id))!.scripts;
     expect(script.status).toBe('invalid');
-    expect(script.errorMessage).toMatch(/^Syntax error: .*with statement/i);
+    expect(script.errorMessage).toMatch(/^Syntax error: .*with'? statement/i);
     expect(script.errorLocation).toEqual({ file: 'a.user.js', line: lineOf(file, 'with'), column: 1 });
   });
 

@@ -6,7 +6,7 @@
 //
 // `testWithBrowserDownloads` for the tests that export first: the export
 // reads the saved file's path back from `chrome.downloads`.
-import { testWithBrowserDownloads as test, expect } from '../fixtures/extension';
+import { testWithBrowserDownloads as test, expect, IN_FIREFOX } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
 import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import {
@@ -91,8 +91,8 @@ test.describe('backup import', () => {
     // Into a new collection, not one made like Mine.
     await page.locator(`${IMPORT_DIALOG} #import-new-pick`).check();
     expect(await newRows(page)).toEqual([
-      { name: 'Alpha', version: '', type: 'file', href: fileUrl(`${dir.path}/alpha.user.js`) },
-      { name: 'Beta', version: '', type: 'file', href: fileUrl(`${dir.path}/beta.user.js`) },
+      { name: 'Alpha', version: '', type: 'file', href: IN_FIREFOX ? '' : fileUrl(`${dir.path}/alpha.user.js`) },
+      { name: 'Beta', version: '', type: 'file', href: IN_FIREFOX ? '' : fileUrl(`${dir.path}/beta.user.js`) },
     ]);
     // Only new scripts: no other section.
     await expect(page.locator(`${IMPORT_DIALOG} #import-collections`)).toBeHidden();
@@ -634,7 +634,8 @@ test.describe('backup import', () => {
     // keys with focus in the dialog.
     for (const target of [`${IMPORT_DIALOG} #import-new-table`, `${IMPORT_DIALOG} .dlg-title`]) {
       const box = (await page.locator(target).boundingBox())!;
-      await page.mouse.move(box.x + 20, box.y + 10);
+      // Scrolled off the top, the title can't be pointed at in Firefox.
+      await page.mouse.move(box.x + 20, Math.max(box.y, 0) + 10);
       for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 800);
     }
     for (const key of ['ArrowDown', 'PageDown', 'End']) await page.keyboard.press(key);

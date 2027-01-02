@@ -81,7 +81,7 @@ test.describe('parse check at install time', () => {
     });
     const scripts = await installAndRead(sm);
     expect(scripts[0].status).toBe('invalid');
-    expect(scripts[0].errorMessage).toMatch(/already been declared/i);
+    expect(scripts[0].errorMessage).toMatch(/already been declared|redeclaration of const/i);
   });
 
   test('the error names the @require it is in, and the line', async ({ sm }) => {

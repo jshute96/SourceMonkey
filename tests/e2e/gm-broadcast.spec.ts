@@ -12,7 +12,7 @@
 // and a document that missed a broadcast has to be able to re-sync
 // (both a changed value and a deleted one).
 
-import { expect, test } from '../fixtures/extension';
+import { expect, test, IN_FIREFOX } from '../fixtures/extension';
 import type { BrowserContext, Page } from '@playwright/test';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { waitForGmValues, type SmApi } from '../fixtures/sw-api';
@@ -244,6 +244,9 @@ test.describe('GM_* cross-tab broadcast (Phase 6)', () => {
       await sm.setDebugSuppressGmBroadcast(false);
     }
 
+    // Firefox sends a real focus or visibility event first, and the next
+    // report within 5 seconds of one is dropped.
+    if (IN_FIREFOX) await pageB.waitForTimeout(5100);
     await sm.nudgeGmResync();
     await expect(pageB.locator('body'))
       .toHaveAttribute('data-sm-value', 'missed', { timeout: 3000 });
@@ -289,6 +292,8 @@ test.describe('GM_* cross-tab broadcast (Phase 6)', () => {
       await sm.setDebugSuppressGmBroadcast(false);
     }
 
+    // As above.
+    if (IN_FIREFOX) await pageB.waitForTimeout(5100);
     await sm.nudgeGmResync();
     await expect(pageB.locator('body'))
       .toHaveAttribute('data-sm-value', '_NONE_', { timeout: 3000 });

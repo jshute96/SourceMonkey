@@ -4,7 +4,7 @@
 // world. The headless fixture pages are focused by the time the
 // userscript runs, so the API resolves cleanly.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 test.describe('GM_setClipboard (Phase 5)', () => {
@@ -22,6 +22,7 @@ test.describe('GM_setClipboard (Phase 5)', () => {
     fixtureServer,
     sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't grant clipboard access in Firefox");
     // Playwright Chromium grants clipboard-read permission via the
     // browser context; grant clipboard-write too so navigator.clipboard
     // can be exercised end-to-end.
@@ -61,6 +62,7 @@ test.describe('GM_setClipboard (Phase 5)', () => {
     fixtureServer,
     sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't grant clipboard access in Firefox");
     await extensionContext.grantPermissions(['clipboard-read', 'clipboard-write']);
 
     scriptsDir.write({

@@ -3,6 +3,7 @@
 // the popup can't disagree about a script's status. Painted by
 // `renderBadge` in background.ts. Design: docs/matching.md#tooltip.
 
+import { browserName } from '../browser.js';
 import {
   POPUP_NO_SCRIPTS,
   POPUP_NOT_INJECTABLE,
@@ -90,7 +91,7 @@ export function summarizeToolbar(view: PopupView, state: TabMatchState | null): 
   else {
     if (running > 0) lines.push(`${scripts(running)} running.`);
     if (errors > 0) lines.push(`${scripts(errors)} ${has(errors)} errors.`);
-    if (rejected > 0) lines.push(`Chrome rejected ${scripts(rejected)}.`);
+    if (rejected > 0) lines.push(`${browserName()} rejected ${scripts(rejected)}.`);
     if (invalid > 0) lines.push(`${scripts(invalid)} failed to load.`);
     if (updated > 0) lines.push(`Reload needed to update ${scripts(updated)}.`);
     if (added > 0) lines.push(`Reload needed to add ${scripts(added)}.`);

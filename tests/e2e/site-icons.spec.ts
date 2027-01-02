@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
@@ -110,6 +110,7 @@ test.describe('site-icon slot', () => {
   test('sites sharing one favicon collapse to a single icon; the column re-fits', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     // Two hosts serving the same icon bytes (think maps.google.com and
     // www.google.com), plus a third with its own. Same `context.route`
     // interception the two-tier test below relies on.
@@ -174,6 +175,7 @@ test.describe('site-icon slot', () => {
   test('cached favicons are drawn at once on a later visit, with no globe first', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     await extensionContext.route('https://*.sm-cached.invalid/**', async (route) => {
       const host = new URL(route.request().url()).host;
       const icon = `data:image/png;base64,${host.split('.')[0].toUpperCase()}0000`;
@@ -222,6 +224,7 @@ test.describe('site-icon slot', () => {
   test('a viewer repaint draws the Match rows\' known favicons at once, with no globe first', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     await extensionContext.route('https://*.sm-repaint.invalid/**', async (route) => {
       const host = new URL(route.request().url()).host;
       const icon = `data:image/png;base64,${host.split('.')[0].toUpperCase()}0000`;
@@ -269,6 +272,7 @@ test.describe('site-icon slot', () => {
   test('the viewer heading shows more sites than a collections row', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     // Distinct icons per host so nothing collapses and the counts are
     // the steady state, not a snapshot taken before failing fetches
     // fold every globe into one.
@@ -479,6 +483,7 @@ test.describe('site-icon slot', () => {
   test('two-tier cache: scripts on different deep paths get distinct icons', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     // Regression for the original "all nytimes scripts show the
     // spelling-bee icon" bug. Three scripts on the same synthetic
     // origin — two on distinct deep paths and one on the root —
@@ -690,6 +695,7 @@ test.describe('site-icon slot', () => {
   test('a cached row from an older discovery schema is refetched', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer the background page's requests in Firefox");
     // Rows written before cross-host redirect rejection may hold the
     // SSO host's icon under the app's key. They carry no `v`, so the
     // read counts them as a miss and the refetch overwrites them with
@@ -802,6 +808,7 @@ test.describe('site-icon slot', () => {
   test('uses Chrome\'s _favicon database for visited pages even when network fetches redirect to SSO', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox has no _favicon URLs');
     // Serve a real 1x1 PNG icon when a user tab visits the page so
     // Chromium records the icon in its internal Favicon database.
     let ssoGateOpen = true;
