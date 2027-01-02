@@ -102,7 +102,7 @@ test('a collection is named by number, id, whole name, or a part only it has', (
   assert.equal(pickCollection(collections, 'web').id, 'web');
   assert.equal(pickCollection(collections, 'D1').id, 'run');
   assert.throws(() => pickCollection(collections, 'C9'), /There is no collection `C9`/);
-  assert.throws(() => pickCollection(collections, 'i'), /^Error: `i` names more than one collection: C1 \(mine\), C2 \(Scripts from web\)\. /);
+  assert.throws(() => pickCollection(collections, 'i'), /^Error: i names more than one collection\. Use the ID of the one you want:\n {2}C1: mine \(.*\n(?: {6}.*\n)* {2}C2: Scripts from web \(/);
   // Not a run's test collection by a part of its name.
   assert.throws(() => pickCollection(collections, 'test'), /No collection is named `test`/);
 });

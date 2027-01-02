@@ -23,7 +23,8 @@ sm-dev` in SourceMonkey's own repo).
 
 | To do this | Use |
 |---|---|
-| See the scripts on open tabs | `sm-dev --remote status` |
+| See the scripts on the current tab | `sm-dev --remote status` |
+| See the scripts on all open tabs | `sm-dev --remote tabs` |
 | Find a script and its ID | `sm-dev --remote script find <name>`, or `script find https://example.com/page` for the scripts that match a page |
 | List all scripts | `sm-dev --remote script list` |
 | Install a script | `sm-dev --remote script install /path/file.user.js` |

@@ -311,7 +311,7 @@ debugging port. It can't start runs, or see or control pages.
 
 ```sh
 sm-dev remote connect                     # once for each browser, to pair it
-sm-dev --remote status                    # the browser, and the scripts on its open tabs
+sm-dev --remote status                    # the browser, and the scripts on its current tab
 sm-dev --remote script find dark          # scripts by name or location
 sm-dev --remote script find https://example.com/page
                                           # scripts that match a page
@@ -321,7 +321,9 @@ sm-dev --remote=work script list          # a browser other than the default
 
 These commands work with `--remote`:
 
-- `status` shows the browser, and the scripts running on its open tabs.
+- `status` shows the browser, how many scripts are installed and running,
+  and the scripts on the current tab.
+- `tabs` lists the open tabs that have scripts, and the scripts on each.
 - `script` and `collection` show and change what's installed
   ([Managing what's installed](#managing-whats-installed)).
 - `scripts` and `collections` list all that's installed.
@@ -443,8 +445,8 @@ turn on "Allow User Scripts".
   `--browser` that names a different browser, rather than ignoring it.
 - Commands for a browser rather than a run need `--existing-browser` or
   `--open-browser` when there's no run to use (or `--remote`, for
-  `status` and the `collection` and `script` commands). A temp browser exists
-  only with a run.
+  `status`, `tabs`, and the `collection` and `script` commands). A temp
+  browser exists only with a run.
   - The `collection` and `script` commands for what's installed
     (`collection list`, `script show`, ...) need no run. In a browser
     with no run, they act on that browser.
@@ -1415,7 +1417,7 @@ on files only, with no run or browser.
 
 | Run command | What it does |
 | --- | --- |
-| `tabs` | Lists the controlled tabs |
+| `tabs` | Lists the controlled tabs. With `--remote`, lists the open tabs that have scripts |
 | `tab <tab>` | Picks the current tab, which the page commands act on. `tabs <tab>` works too |
 | `newtab [page...\|all]` | Opens a new tab with the scripts for each page, or a blank tab |
 | `closetab [tab...\|all]` | Closes the current tab, the tabs named, or all of them. Closing the last tab leaves a blank tab open. Runs the pages' `beforeunload` handlers unless `--force` (see [Dialogs](#dialogs)) |

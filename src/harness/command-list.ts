@@ -324,7 +324,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         about: [
           'Show overall status, script list, and tab list.',
           'With no run picked: each active run\'s status. With `--existing-browser`, also that browser and its managers.',
-          'With `--remote`: that browser, and the scripts running on its open tabs.',
+          'With `--remote`: that browser, how many scripts are installed and running, and the scripts on its current tab.',
         ],
         options: [FRAMES_OPTION],
       },
@@ -377,7 +377,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     name: 'tabs',
     summary: 'Work with tabs',
     commands: [
-      { usage: 'tabs', syntax: { args: 'words', max: 1, tab: 'lead' }, about: 'List the tabs this run controls.', options: [FRAMES_OPTION] },
+      { usage: 'tabs', syntax: { args: 'words', max: 1, tab: 'lead' }, about: ['List the tabs this run controls.', 'With `--remote`: list the open tabs that have scripts, and each script\'s status there.'], options: [FRAMES_OPTION] },
       { usage: 'tab <tab>', about: 'Select the active tab by ID.' },
       {
         usage: 'open [page]',
@@ -843,7 +843,8 @@ export const HELP_SECTIONS: HelpSection[] = [
     summary: 'Manage SourceMonkey in your everyday browser',
     text: [
       'With `--remote`, sm-dev manages SourceMonkey in a browser you already use, without a debugging port. It can\'t see or control its pages. These commands work:',
-      '- `status`: Show the browser, and the scripts running on its open tabs.',
+      '- `status`: Show the browser, how many scripts are running, and the scripts on the current tab.',
+      '- `tabs`: List the open tabs that have scripts, and the scripts on each.',
       '- `script find`: Find scripts by name, location or the page they match.',
       '- `script` and `collection`: Show and manage what is installed. See `help installed`.',
       '- `scripts` and `collections`: List everything installed.',
@@ -1089,7 +1090,7 @@ export const HELP_SECTIONS: HelpSection[] = [
               {
                 term: '--remote[=NAME]',
                 about: [
-                  'Manage SourceMonkey in your everyday browser, without a debugging port. Only the `status`, `scripts`, `script` and `collection` commands work with it. See `help remote`.',
+                  'Manage SourceMonkey in your everyday browser, without a debugging port. Only the `status`, `tabs`, `scripts`, `script` and `collection` commands work with it. See `help remote`.',
                   'Without a name, `--remote` uses the browser chosen with `remote default`.',
                 ],
               },

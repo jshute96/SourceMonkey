@@ -9,7 +9,7 @@ or on macOS or Windows.
 | The existing `collection` and `script` commands over `--remote` | Built |
 | `collection add`, `collection update-file`, and the install skill | Built |
 | A script's log, and its status in open tabs | Built |
-| `status`, `script find` and `collection find` | Built |
+| `status`, `tabs`, `script find` and `collection find` | Built |
 
 What still needs a decision or a check is in
 [Open questions](#open-questions).
@@ -338,10 +338,11 @@ sm-dev --remote=work script list
 | `script <script> log` | SourceMonkey's log of the script in this browser session |
 | `script <script> tabs` | The open tabs it matches, with their titles, and its state in each |
 | `script find`, `collection find` | See [Finding a script](#finding-a-script) |
-| `status` | The browser and its versions, how much is installed, and the scripts on each open tab |
+| `status` | The browser and its versions, how much is installed and running, and the scripts on the current tab |
+| `tabs` | The open tabs that have scripts, and each script's state there |
 | `scripts`, `script <script>`, `collection <collection>` | With no run there is nothing to select, so these list or show what's installed |
 
-- All of them work over CDP too, except this form of `status`.
+- All of them work over CDP too, except these forms of `status` and `tabs`.
 - Logs are the ones the viewer's Log tab shows, including the URLs of pages
   where the script ran. They last until the browser closes.
 - A script's status lists the open tabs it matches, with their full
@@ -366,8 +367,21 @@ A person can have hundreds of scripts, and multiple copies of one.
   enabled are listed separately.
 - A URL ending in `.user.js` is taken as a script's location, not a page.
 - `managedMatches` answers for a URL with the extension's own match index,
-  and `managedTabs` gives the open tabs with the scripts on each. `status`
-  and `script tabs` use `managedTabs` too.
+  and `managedTabs` gives the open tabs with the scripts on each. `status`,
+  `tabs` and `script tabs` use `managedTabs` too.
+
+### The current tab
+
+`status` shows the scripts on one tab only, since a browser can have hundreds
+of tabs.
+
+- It is the tab in front in the browser window used last, not a newer one
+  opened in the background.
+- The connection page is passed over, since `sm-dev` may have just opened it to
+  wake the browser. The tab used before it counts instead.
+- Incognito windows are passed over too.
+- When no script matches the tab, `status` gives no URL for it. The person
+  approved sharing only the pages that scripts match.
 
 ### The calls
 

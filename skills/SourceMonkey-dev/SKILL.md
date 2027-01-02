@@ -161,7 +161,7 @@ A line picks one browser mode:
 - `--remote`: manage the scripts installed in the person's everyday
   browser. Start with `sm-dev --remote status`, and
   `sm-dev --remote script find <name or page URL>` to get a script's ID.
-  Only `status` and the `collection` and `script` commands work. It
+  Only `status`, `tabs`, and the `collection` and `script` commands work. It
   needs no debugging port, and can't start runs or reach pages. If no
   browser is set up, ask the person before using `sm-dev remote connect`,
   since they have to click `Allow`.

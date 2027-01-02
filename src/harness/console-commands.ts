@@ -29,7 +29,7 @@ import { firstLine } from './extension-link.js';
 import type { ErrorReport, HarnessHost, MenuCommandRecord, WarningRecord } from './host.js';
 import type { PageAttachment } from './page-watch.js';
 import {
-  collectionList, count, managerVerb, noSuchScript, noSuchVerb, OTHER_STATE, OTHER_STATUS, scriptList, type ManagerControl, type ManagerRun, type RunView,
+  collectionList, count, managerVerb, noSuchScript, noSuchVerb, saidMarked, OTHER_STATE, OTHER_STATUS, scriptList, type ManagerControl, type ManagerRun, type RunView,
 } from './manager-commands.js';
 import { helpRequest, helpSubcommand, parseCommandArgs, splitWords, unquoteWhole, type ParsedArgs } from './command-args.js';
 import { commandLimitMs, DIALOG_LIMIT_MS, givenTimeoutMs, GRACE_MS, pageBusy, stopPageScript } from './command-limit.js';
@@ -1596,7 +1596,7 @@ export async function managerCommand(
   } catch (err) {
     // What it named isn't there, or SourceMonkey failed: a failure, not
     // a mistake in the command, as `pickScript` reports one.
-    ctx.out(`[sm-dev] ${firstLine(err)}`);
+    if (!saidMarked(err, ctx.out)) ctx.out(`[sm-dev] ${firstLine(err)}`);
     return false;
   }
 }

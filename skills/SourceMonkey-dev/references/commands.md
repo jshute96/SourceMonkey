@@ -134,7 +134,7 @@ test a script under VM or TM:
 | `start ... --notab` | No tab at first; `newtab` later |
 | `start ... --detach --new` | Start another detached run, keeping earlier ones |
 | `list` | The active runs |
-| `status` | The run, its log file, tabs, and each script's state. With no run picked: every active run; with `--existing-browser`, also that browser and its managers; with `--remote`, that browser and the scripts on its open tabs |
+| `status` | The run, its log file, tabs, and each script's state. With no run picked: every active run; with `--existing-browser`, also that browser and its managers; with `--remote`, that browser, counts of scripts, and the scripts on its current tab (`--remote tabs` lists all tabs with scripts) |
 | `attach [ID]` | Follow a run's stream (Ctrl-C leaves it going) |
 | `stop [ID]`, `stop --all` | End a run |
 | `exit` | End this sm-dev (at a prompt or on stdin); runs it started without `--detach` stop |
@@ -197,7 +197,7 @@ asked to.
 
 | Command | Does |
 | --- | --- |
-| `tabs`, `tab T2` | List (with targetIds); pick the current tab. `--frames`: each tab's frames too |
+| `tabs`, `tab T2` | List (with targetIds); pick the current tab. `--frames`: each tab's frames too. With `--remote`, `tabs` lists the open tabs that have scripts |
 | `frames [T2\|F3\|all]` | A tab's frames (`F1`, ...) as a tree, with the scripts running in each, `(hidden)` ones marked, each one's CDP `frameId`, and the `targetId` of one from another site |
 | `newtab [page...]` | Open a controlled tab (becomes current) |
 | `newtab --noscript <url>` | A tab the scripts stay out of (sticky) |

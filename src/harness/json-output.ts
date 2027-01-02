@@ -702,6 +702,8 @@ export interface BrowserTab {
   title: string;
   /** The tab in front in its window. */
   active?: true;
+  /** The tab used last, of all windows. */
+  current?: true;
 }
 
 /** What a script is doing in a `BrowserTab`. */
@@ -735,7 +737,17 @@ export interface FoundScript extends Script {
   wouldRun?: boolean;
 }
 
-/** `status` with `--remote`: the browser, and what runs on its open tabs. */
+/** An open tab, with the scripts that match or ran there. */
+export interface TabWithScripts extends BrowserTab {
+  scripts: ({ script: Script } & ScriptInTab)[];
+}
+
+/** `tabs` with `--remote`: the open tabs that have scripts. */
+export interface TabsRemoteData {
+  tabs: TabWithScripts[];
+}
+
+/** `status` with `--remote`: the browser, and the scripts on its current tab. */
 export interface StatusRemoteData {
   remote: {
     /** The name `--remote=` takes. */
@@ -754,8 +766,11 @@ export interface StatusRemoteData {
   /** Those that loaded, and are enabled along with their collection. */
   activeScriptCount: number;
   collectionCount: number;
-  /** The tabs with scripts that match or ran there. */
-  tabs: (BrowserTab & { scripts: ({ script: Script } & ScriptInTab)[] })[];
+  /** How many scripts are running, and in how many open tabs. */
+  runningScriptCount: number;
+  runningTabCount: number;
+  /** The tab used last; absent when it has no scripts. */
+  currentTab?: TabWithScripts;
 }
 
 export interface ScriptPrintData {

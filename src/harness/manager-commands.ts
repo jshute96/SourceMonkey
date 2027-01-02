@@ -334,8 +334,10 @@ export function pickCollection(collections: readonly ManagedCollection[], name: 
   const found = whole.length > 0 ? whole : collections.filter((c) => c.run === undefined && c.name.toLowerCase().includes(lower));
   if (found.length === 1) return found[0];
   if (found.length === 0) throw new Error(`No collection is named ${quoted(name)}. Use ${quoted('collection list')} to list them.`);
-  const which = sortedCollections(found).map((c) => `${collectionLabel(c)} (${c.name})`).join(', ');
-  throw new Error(`${quoted(name)} names more than one collection: ${which}. Name one by its number (${quoted('C1')}), or ${quoted('id=<id>')}.`);
+  throw new MarkedFailure([
+    ui`${cmd(name)} names more than one collection. Use the ID of the one you want:`,
+    ...sortedCollections(found).flatMap((c) => collectionLines(c, null)),
+  ]);
 }
 
 /**
@@ -438,10 +440,10 @@ export function pickManagedScript(scripts: readonly ManagedScript[], name: strin
   if (found.length === 1) return found[0];
   if (found.length === 0) throw new Error(`No script is named ${quoted(name)}. Use ${quoted('script list')} to list them.`);
   // Told apart by version, location and which is on: these are often
-  // copies of one script.
+  // copies of one script. Enabled ones first.
   throw new MarkedFailure([
     ui`${cmd(name)} names more than one script. Use the ID of the one you want:`,
-    ...found.flatMap((s) => [scriptLine(s, view, null), ...locationLine(s)]),
+    ...[...found].sort((a, b) => Number(b.enabled) - Number(a.enabled)).flatMap((s) => [scriptLine(s, view, null), ...locationLine(s)]),
   ]);
 }
 
@@ -527,15 +529,19 @@ export async function managerVerb(
     if (command === 'collection') return await collectionVerb(ctx, verb, subject!, args);
     return await scriptVerb(ctx, verb, subject, args, flags);
   } catch (err) {
-    if (err instanceof MarkedFailure) {
-      ctx.out(SM_DEV_PREFIX + err.lines[0]);
-      for (const line of err.lines.slice(1)) ctx.out(line);
-      return false;
-    }
+    if (saidMarked(err, ctx.out)) return false;
     // Its own message: these start with what they're about (`E2: One`).
     ctx.out(`[sm-dev] ${(err as Error).message}`);
     return false;
   }
+}
+
+/** Prints a failure that has lines of its own, such as the collections a name fits. False for any other. */
+export function saidMarked(err: unknown, out: (line: string) => void): boolean {
+  if (!(err instanceof MarkedFailure)) return false;
+  out(SM_DEV_PREFIX + err.lines[0]);
+  for (const line of err.lines.slice(1)) out(line);
+  return true;
 }
 
 // A change the manager refused, said with what it was: `Could not
@@ -856,7 +862,7 @@ function tabStatus(status: string): string {
 function tabLines(t: ManagedTab, status = ''): string[] {
   return [
     ui`  ${url(t.url)}${status}`,
-    ui`      ${t.title ? `${t.title} ` : ''}(tab ${t.tabId}${t.active ? ', in front in its window' : ''})`,
+    ui`      ${t.title ? `${t.title} ` : ''}(tab ${t.tabId}${t.current ? ', the current tab' : t.active ? ', in front in its window' : ''})`,
   ];
 }
 
@@ -886,7 +892,7 @@ async function scriptTabs(ctx: ManagerContext, picked: ManagedScript, collection
 }
 
 function tabJson(t: ManagedTab): J.BrowserTab {
-  return { tabId: t.tabId, url: t.url, title: t.title, ...(t.active ? { active: true } : {}) };
+  return { tabId: t.tabId, url: t.url, title: t.title, ...(t.active ? { active: true } : {}), ...(t.current ? { current: true } : {}) };
 }
 
 function stateJson({ status, message, framesOnly }: ManagedTab['scripts'][number]): J.ScriptInTab {
@@ -991,13 +997,56 @@ async function scriptFind(ctx: ManagerContext, args: string[], flags: Record<str
   return true;
 }
 
-/** `status --remote`: the browser, and what SourceMonkey is running in it. */
+// Each open tab's scripts, as `tabs` and `status` show them with `--remote`.
+function tabScripts(scripts: readonly ManagedScript[], collections: readonly ManagedCollection[]): {
+  lines(t: ManagedTab): string[]; json(t: ManagedTab): J.TabWithScripts;
+} {
+  const holders = new Map(collections.map((c) => [c.id, c]));
+  const byId = new Map(scripts.map((s) => [s.id, s]));
+  // One removed since the page loaded isn't in either list.
+  const known = (t: ManagedTab) => t.scripts.flatMap((here) => {
+    const script = byId.get(here.id);
+    return script ? [{ here, script }] : [];
+  });
+  return {
+    lines: (t) => [...tabLines(t), ...known(t).flatMap(({ here, script }) => [
+      ui`      ${scriptMarked(script, undefined)}${script.version ? ` ${script.version}` : ''}${here.framesOnly ? ' (in iframes)' : ''}: ${tabStatus(here.status)}${script.enabled ? '' : ' (now disabled)'}`,
+      ...(here.message ? [asError(indentLines(`          ${here.message}`, '          '))] : []),
+    ])],
+    json: (t) => ({
+      ...tabJson(t), scripts: known(t).map(({ here, script }) => ({ script: scriptJson(script, holders.get(script.collectionId), undefined), ...stateJson(here) })),
+    }),
+  };
+}
+
+/** `tabs --remote`: each open tab that has scripts, with what they're doing there. */
+export async function remoteTabs(manager: ManagerControl, out: (line: string) => void, json: boolean): Promise<void> {
+  const [scripts, collections, tabs] = await Promise.all([manager.scripts(), manager.collections(), manager.tabs!()]);
+  const shown = tabScripts(scripts, collections);
+  if (json) {
+    out(jsonResult('tabs', { tabs: tabs.map(shown.json) } satisfies J.TabsRemoteData));
+    return;
+  }
+  out(ui`${heading('Open tabs with scripts')}:${tabs.length === 0 ? ' None' : ''}`);
+  for (const t of tabs) for (const line of shown.lines(t)) out(line);
+}
+
+/**
+ * `status --remote`: the browser, counts of what is installed and running,
+ * and the scripts on the tab used last. `tabs` has the rest: there can be
+ * hundreds.
+ */
 export async function remoteStatus(manager: ManagerControl, browser: ListedBrowser, out: (line: string) => void, json: boolean): Promise<void> {
   const [scripts, collections, tabs, scriptsOn] = await Promise.all([manager.scripts(), manager.collections(), manager.tabs!(), manager.scriptsOn!()]);
   const info = browser.info!;
   const holders = new Map(collections.map((c) => [c.id, c]));
-  const byId = new Map(scripts.map((s) => [s.id, s]));
   const on = scripts.filter((s) => s.enabled && s.status === 'ok' && holders.get(s.collectionId)?.enabled !== false).length;
+  // Not ones removed since the page loaded, which aren't listed either.
+  const known = new Set(scripts.map((s) => s.id));
+  const runningOn = tabs.map((t) => t.scripts.filter((s) => RAN.has(s.status) && known.has(s.id)).map((s) => s.id)).filter((ids) => ids.length > 0);
+  const running = new Set(runningOn.flat()).size;
+  const current = tabs.find((t) => t.current);
+  const shown = tabScripts(scripts, collections);
   if (json) {
     out(jsonResult('status', {
       remote: {
@@ -1005,13 +1054,7 @@ export async function remoteStatus(manager: ManagerControl, browser: ListedBrows
         type: info.type, version: info.version, os: info.os, sourceMonkey: info.extension,
       },
       scriptsOn, scriptCount: scripts.length, activeScriptCount: on, collectionCount: collections.length,
-      tabs: tabs.map((t) => ({
-        ...tabJson(t),
-        scripts: t.scripts.flatMap((here) => {
-          const script = byId.get(here.id);
-          return script ? [{ script: scriptJson(script, holders.get(script.collectionId), undefined), ...stateJson(here) }] : [];
-        }),
-      })),
+      runningScriptCount: running, runningTabCount: runningOn.length, ...(current ? { currentTab: shown.json(current) } : {}),
     } satisfies J.StatusRemoteData));
     return;
   }
@@ -1019,15 +1062,14 @@ export async function remoteStatus(manager: ManagerControl, browser: ListedBrows
   out(ui`  ${info.type} ${info.version} on ${info.os}, SourceMonkey ${info.extension}`);
   out(ui`${heading('Installed')}: ${count(scripts.length, 'script')} (${on} enabled) in ${count(collections.length, 'collection')}`);
   if (!scriptsOn) out(asError('  Scripts are turned off in SourceMonkey, so none run on new pages'));
-  out(ui`${heading('Scripts on open tabs')}:${tabs.length === 0 ? ' None' : ''}`);
-  for (const t of tabs) {
-    for (const line of tabLines(t)) out(line);
-    for (const here of t.scripts) {
-      const script = byId.get(here.id);
-      if (!script) continue;
-      out(ui`      ${scriptMarked(script, undefined)}${script.version ? ` ${script.version}` : ''}${here.framesOnly ? ' (in iframes)' : ''}: ${tabStatus(here.status)}${script.enabled ? '' : ' (now disabled)'}`);
-      if (here.message) out(asError(indentLines(`          ${here.message}`, '          ')));
-    }
+  out(ui`${heading('Running')}: ${running === 0 ? 'No scripts' : `${count(running, 'script')} in ${count(runningOn.length, 'open tab')}`}`);
+  if (running > 0) out(ui`  Use ${cmd('tabs')} to list the tabs, or ${cmd('script find --running')} to list the scripts`);
+  // Its URL isn't known here unless a script matches it.
+  out(ui`${heading('Current tab')}:${current ? '' : ' No scripts match it'}`);
+  if (current) {
+    // The heading says which tab it is.
+    const { current: _current, ...tab } = current;
+    for (const line of shown.lines({ ...tab, active: false })) out(line);
   }
 }
 

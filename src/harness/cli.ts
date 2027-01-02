@@ -1183,9 +1183,9 @@ async function checkSend(words: string[]): Promise<void> {
 // runs, so only the commands for that take it.
 function remoteMistake(words: string[], listed = false): string | null {
   if (!lineRemote) return null;
-  if (!listed && (words[0] === 'remote' || words[0] === 'status' || installedCommandOf(words) !== null)) return null;
+  if (!listed && (words[0] === 'remote' || remoteViewOf(words[0]) || installedCommandOf(words) !== null)) return null;
   if (listed) return `The ${quoted('--remote')} flag can't be used with a list of commands in one argument. Separate them with ${quoted('--')} instead.`;
-  return `The ${quoted(words[0])} command doesn't work with ${quoted('--remote')}, which manages SourceMonkey and can't control pages. Use ${['status', 'scripts', 'script', 'collection', 'remote'].map((c) => quoted(c)).join(', ')}. See ${quoted('sm-dev help remote')}.`;
+  return `The ${quoted(words[0])} command doesn't work with ${quoted('--remote')}, which manages SourceMonkey and can't control pages. Use ${['status', 'tabs', 'scripts', 'script', 'collection', 'remote'].map((c) => quoted(c)).join(', ')}. See ${quoted('sm-dev help remote')}.`;
 }
 
 // What's wrong with `script E4 frob`, for a browser with no run to send it
@@ -1512,7 +1512,7 @@ function promptCommands(client: Client, greeting: string[]): Promise<number> {
  * SourceMonkey, not a run.
  */
 async function listsHere(words: string[], client: Client): Promise<boolean> {
-  if (lineRemote) return words[0] === 'status' || installedCommandOf(words) !== null;
+  if (lineRemote) return remoteViewOf(words[0]) !== null || installedCommandOf(words) !== null;
   // With no browser named, `scripts` and `script <script>` ask for a run.
   const ours = lineExistingBrowser || lineOpenBrowser ? installedCommandOf(words) : managerCommandOf(words);
   return ours !== null && await noRunToUse(client);
@@ -1621,23 +1621,28 @@ async function withRemote(use: (remote: { manager: ManagerControl; browser: List
   }
 }
 
-// `status` with `--remote`.
-async function remoteStatusHere(words: string[]): Promise<number> {
-  const parsed = parseCommandArgs('status', { words });
+// The commands that show the whole browser with `--remote`, and a run
+// otherwise.
+const remoteViewOf = (name: string): 'status' | 'tabs' | null => (name === 'status' ? 'status' : name === 'tab' || name === 'tabs' ? 'tabs' : null);
+
+// `status` or `tabs` with `--remote`.
+async function remoteViewHere(name: 'status' | 'tabs', words: string[]): Promise<number> {
+  const parsed = parseCommandArgs(name, { words });
   if ('error' in parsed) throw new UsageError(parsed.error);
   if (parsed.help) {
-    print(commandHelpFor('status', []).trimEnd());
+    print(commandHelpFor(name, []).trimEnd());
     return 0;
   }
   if (parsed.flags['--frames']) throw new UsageError(`The ${quoted('--frames')} flag doesn't work with ${quoted('--remote')}`);
+  if (parsed.words.length > 0 || parsed.tab !== undefined) throw new UsageError(`With ${quoted('--remote')}, the ${quoted(name)} command only lists. It takes no arguments.`);
   const own = parsed.flags['--json'];
   const mistake = typeof own === 'string' ? jsonLayoutMistake(own) : null;
   if (mistake) throw new UsageError(mistake);
   const json = parsed.flags['--nojson'] ? false : own ? true : lineJson;
   const out = (line: string): void => print(typeof own === 'string' && isJsonLine(line) ? withLayout(line, own as JsonLayout) : line);
-  const { remoteStatus } = await import('./manager-commands.js');
+  const { remoteStatus, remoteTabs } = await import('./manager-commands.js');
   return withRemote(async ({ manager, browser }) => {
-    await remoteStatus(manager, browser, out, json);
+    await (name === 'tabs' ? remoteTabs(manager, out, json) : remoteStatus(manager, browser, out, json));
     return 0;
   });
 }
@@ -1672,7 +1677,8 @@ async function remoteVerbHere(words: string[]): Promise<number> {
  */
 async function managerHere(words: string[]): Promise<number> {
   const [, ...rest] = words;
-  if (words[0] === 'status') return remoteStatusHere(rest);
+  const view = lineRemote ? remoteViewOf(words[0]) : null;
+  if (view) return remoteViewHere(view, rest);
   const name = installedCommandOf(words)!;
   const unknown = unknownVerb(words);
   if (unknown) throw new UsageError(unknown);

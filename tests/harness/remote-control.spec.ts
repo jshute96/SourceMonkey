@@ -131,7 +131,7 @@ test('allowed once, a browser runs collection and script commands', async ({ scr
   const tabs = (await cli('--remote', 'script', 'Logs', 'tabs')).stdout;
   expect(tabs).toMatch(/^E2: Logs matches 1 open tab:\n/);
   expect(tabs).toContain(`\n  ${fixtureServer.baseUrl}/: Running\n`);
-  expect(tabs).toMatch(/\(tab \d+, in front in its window\)/);
+  expect(tabs).toMatch(/\(tab \d+, the current tab\)/);
   // A new fragment is the same page.
   await visited.goto(`${fixtureServer.baseUrl}/#part`);
   expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toContain(`  ${fixtureServer.baseUrl}/#part: Running\n`);
@@ -188,9 +188,28 @@ test('scripts are found by name, page and state, and mistakes name what works', 
   const status = (await cli('--remote', 'status')).stdout;
   expect(status).toMatch(/^Browser: \S+ \(default\), connected by remote control\n/);
   expect(status).toContain('Installed: 3 scripts (2 enabled) in 3 collections');
-  expect(status).toContain('E2: Dark mode 2.0: Running');
+  expect(status).toContain('Running: 2 scripts in 1 open tab\n');
+  // Disabled since the page loaded, it runs there until a reload.
+  expect(status).toContain('E1: Dark mode 1.0: Running (now disabled)');
+  expect(status).toMatch(/Current tab:\n[^]*E2: Dark mode 2\.0: Running/);
+  // Other tabs are only counted there, and listed by `tabs`.
+  const elsewhere = await launched.context.newPage();
+  await elsewhere.goto('about:blank');
+  await expect.poll(async () => (await cli('--remote', 'status')).stdout).toContain('Current tab: No scripts match it\n');
+  // Nor is it a newer tab opened in the background.
+  await elsewhere.goto(`${await sourceMonkeyOrigin()}/options.html`);
+  const backgroundTab = launched.context.waitForEvent('page');
+  const made = await elsewhere.evaluate(async (url) => (await chrome.tabs.create({ url, active: false })).id, page);
+  await (await backgroundTab).waitForLoadState();
+  expect((await cli('--remote', 'status')).stdout).toContain('Current tab: No scripts match it\n');
+  await elsewhere.evaluate((id) => chrome.tabs.remove(id!), made);
+  const tabs = (await cli('--remote', 'tab')).stdout;
+  expect(tabs).toContain(`Open tabs with scripts:\n  ${page}\n`);
+  expect(tabs).toContain('E2: Dark mode 2.0: Running');
+  expect(JSON.parse((await cli('--remote', 'tabs', '--json')).stdout)).toMatchObject({ command: 'tabs', tabs: [{ url: page, scripts: [{ script: { id: 'E1' } }, { script: { id: 'E2' }, state: 'running' }] }] });
+  expect((await cli('--remote', 'tabs', 'T2')).stderr).toContain('takes no arguments');
   expect(JSON.parse((await cli('--remote', 'status', '--json')).stdout)).toMatchObject({
-    command: 'status', remote: { default: true }, scriptsOn: true, scriptCount: 3, activeScriptCount: 2,
+    command: 'status', remote: { default: true }, scriptsOn: true, scriptCount: 3, activeScriptCount: 2, runningScriptCount: 2, runningTabCount: 1,
   });
 
   // With no verb, it shows the one named.
@@ -198,12 +217,14 @@ test('scripts are found by name, page and state, and mistakes name what works', 
   expect((await cli('--remote', 'script', 'e3')).stdout).toContain('https://example.com/*');
   expect((await cli('--remote', 'collection', 'c1', 'list')).stdout).toContain('E1: Dark mode');
   expect((await cli('--remote', 'script', 'e450')).stderr).toContain('There is no script');
-  expect((await cli('--remote', 'script', 'dark')).stderr).toMatch(/names more than one script[^]*E1: Dark mode 1\.0[^]*E2: Dark mode 2\.0/);
+  expect((await cli('--remote', 'script', 'dark')).stderr).toMatch(/names more than one script[^]*E2: Dark mode 2\.0[^]*E1: Dark mode 1\.0 \(disabled\)/);
   expect((await cli('--remote', 'script', 'e3', '--timeout-seconds', '5')).code).toBe(0);
   for (const words of [['e1', 'frob'], ['frob', 'e1'], ['e1', 'frob', '--tail', '20']]) {
     expect((await cli('--remote', 'script', ...words)).stderr).toContain('has no `frob` verb');
   }
-  expect((await cli('--remote', 'tabs')).stderr).toContain('can\'t control pages');
+  expect((await cli('--remote', 'collection', `${path.sep}`)).stderr).toMatch(/names more than one collection[^]*\n {2}C1: [^]*\n {2}C2: /);
+  expect((await cli('--remote', 'script', 'list', `${path.sep}`)).stderr).toMatch(/names more than one collection[^]*\n {2}C1: [^]*\n {2}C2: /);
+  expect((await cli('--remote', 'click', 'a')).stderr).toContain('can\'t control pages');
 });
 
 test('a server that stopped is started again, and the browser comes back by itself', async () => {

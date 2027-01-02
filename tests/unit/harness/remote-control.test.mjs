@@ -167,9 +167,9 @@ test('stopping ends a wait for a browser', () => withServer(async () => {
 }));
 
 test('--remote is refused with the commands that can\'t use it', async () => {
-  for (const words of [['start', 'x.user.js'], ['list'], ['stop'], ['tabs'], ['--headed', 'collection', 'list'], ['--open-browser', 'collection', 'list']]) {
+  for (const words of [['start', 'x.user.js'], ['list'], ['stop'], ['frames'], ['--headed', 'collection', 'list'], ['--open-browser', 'collection', 'list']]) {
     const { code, stderr } = await new Promise((resolve) => {
-      const child = execFile(process.execPath, [CLI, '--remote', ...words], { env: { ...process.env, SM_DEV_RUNS_DIR: path.join(dir, 'runs') } },
+      const child = execFile(process.execPath, [CLI, '--remote', ...words], { env: { ...process.env, SM_DEV_REMOTE_DIR: dir, SM_DEV_RUNS_DIR: path.join(dir, 'runs') } },
         (_err, _out, text) => resolve({ code: child.exitCode, stderr: text }));
     });
     assert.equal(code, 2, words[0]);

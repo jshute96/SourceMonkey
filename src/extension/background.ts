@@ -16,6 +16,7 @@
 // extension via `serviceWorker.evaluate(...)` — MV3 service workers
 // can't be triggered from a Playwright toolbar click.
 
+import { CONNECT_PAGE } from './remote-settings.js';
 import { installRowCache, rowCacheLoadsForTests } from './row-cache.js';
 import { installWorkerOps } from './worker-ops.js';
 import { installRemoteControl, openConnectPage } from './remote-control.js';
@@ -820,6 +821,7 @@ const api: SourceMonkeyApi = {
   managedTabs: async () => {
     await ensureLoaded();
     const [tabs, rejected, usable] = await Promise.all([chrome.tabs.query({}), rejectedScriptIds(), userScriptsUsable()]);
+    const currentId = await lastUsedTab(tabs);
     const found = await Promise.all(tabs.map(async ({ id: tabId, incognito }): Promise<ManagedTab[]> => {
       if (tabId === undefined || incognito) return [];
       // As the popup does: once the tab's pending changes are recorded,
@@ -841,7 +843,7 @@ const api: SourceMonkeyApi = {
       for (const m of await runnableManualScripts(tabId, tab.url)) {
         if (!scripts.some((s) => s.id === m.id)) scripts.push({ id: m.id, status: 'MANUAL' });
       }
-      return scripts.length > 0 ? [{ tabId, url: tab.url, title: tab.title ?? '', active: tab.active, scripts }] : [];
+      return scripts.length > 0 ? [{ tabId, url: tab.url, title: tab.title ?? '', active: tab.active, ...(tabId === currentId ? { current: true as const } : {}), scripts }] : [];
     }));
     return found.flat();
   },
@@ -2886,6 +2888,20 @@ async function dispatchMenuCommand(
 // controls, only what that run allows.
 function manualRunAllowed(claim: SmDevClaim | null, match: MatchedScript): boolean {
   return claim ? claimAllows(claim, match.smDevRun ?? null) : match.smDevRun === undefined;
+}
+
+// The id of the tab the person used last: the one in front in the browser
+// window used last. Passes over incognito tabs, and the connection page,
+// which sm-dev may have just opened to wake this worker.
+async function lastUsedTab(tabs: readonly chrome.tabs.Tab[]): Promise<number | undefined> {
+  const page = chrome.runtime.getURL(CONNECT_PAGE);
+  const own = tabs.filter((t) => !t.incognito && !t.url?.startsWith(page));
+  const last = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+  const inWindow = own.filter((t) => t.windowId === last?.id);
+  // The one in front first: a tab opened in the background has a newer
+  // `lastAccessed`, which is set when a tab is made.
+  return (inWindow.length > 0 ? inWindow : own)
+    .sort((a, b) => Number(b.active) - Number(a.active) || (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]?.id;
 }
 
 // The manual scripts that could be run on `tabId`'s page at `url` now:

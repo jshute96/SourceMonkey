@@ -319,8 +319,15 @@ interface StatusRemoteData {
   scriptCount: number;
   activeScriptCount: number; // loaded, and enabled along with their collection
   collectionCount: number;
-  // The tabs with scripts that match or ran there (see `script tabs`).
-  tabs: (BrowserTab & { scripts: ({ script: Script } & ScriptInTab)[] })[];
+  runningScriptCount: number; // scripts running in any open tab
+  runningTabCount: number; // open tabs with a script running
+  currentTab?: TabWithScripts; // the tab used last; left out when it has no scripts
+}
+
+// An open tab, with the scripts that match or ran there. BrowserTab and
+// ScriptInTab are in `script tabs`.
+interface TabWithScripts extends BrowserTab {
+  scripts: ({ script: Script } & ScriptInTab)[];
 }
 
 // The counts are for the run's scripts; installed ones have none.
@@ -541,6 +548,11 @@ JSON:
 interface TabsData {
   tabs: Tab[];
   unattachedTabs?: UnattachedTab[];  // tabs it couldn't attach to, absent for none
+}
+
+// With --remote: the open tabs that have scripts (see `status`).
+interface TabsRemoteData {
+  tabs: TabWithScripts[];
 }
 
 // A tab one of the run's tabs opened that the run couldn't attach to.
@@ -1446,6 +1458,7 @@ interface BrowserTab {
   url: string;
   title: string;
   active?: true;       // in front in its window
+  current?: true;      // the tab used last, of all windows
 }
 
 interface ScriptInTab {

@@ -319,6 +319,8 @@ export interface ManagedTab {
   title: string;
   /** The tab in front in its window. */
   active: boolean;
+  /** The tab the person used last, of all windows. None has it when scripts match nothing there. */
+  current?: true;
   scripts: {
     id: string;
     /**
