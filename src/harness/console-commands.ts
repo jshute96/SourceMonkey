@@ -670,6 +670,15 @@ function ownWords(input: { line: string } | { words: string[] }): { command: str
 }
 
 /**
+ * A `collection` or `script` command given only what it acts on
+ * (`collection C3`) shows it. In a run, `script <script>` picks the script
+ * instead, and doesn't get here.
+ */
+export function shownByDefault<T extends Pick<ParsedArgs, 'form' | 'subject' | 'words'>>(parsed: T): T {
+  return parsed.form === undefined && parsed.words.length === 1 ? { ...parsed, form: 'show', subject: parsed.words[0], words: [] } : parsed;
+}
+
+/**
  * Which of the commands for what's installed a command is (`collection
  * C3 show`, `script list`), in any spelling, with its verb, or null for
  * another command. These need SourceMonkey but no run.
@@ -701,7 +710,7 @@ function managedVerb(name: string, rest: { line: string } | { words: string[] })
 }
 
 // The verbs that only look.
-const LOOKING_VERBS = new Set(['list', 'show', 'print', 'save', 'log', 'tabs']);
+const LOOKING_VERBS = new Set(['list', 'find', 'show', 'print', 'save', 'log', 'tabs']);
 
 /**
  * A command line's words, as the prompt splits them (quotes kept
@@ -730,7 +739,8 @@ export function onlyInspects(line: string): boolean {
   const rest = words.filter((word) => !/^--(no)?json(=|$)/.test(word) && word !== '--frames');
   // A script or collection named in quotes is one word.
   const managing = managerCommandOf(commandWords(line));
-  if (managing) return managing.verb !== undefined && LOOKING_VERBS.has(managing.verb);
+  // With no verb, it shows the collection named (`shownByDefault`).
+  if (managing) return managing.verb === undefined || LOOKING_VERBS.has(managing.verb);
   const command = RUN_ALIASES[typed] ?? typed;
   if (INSPECTING.has(command)) return true;
   if (command === 'tabs' || command === 'scripts') return rest.length === 0;
@@ -1557,17 +1567,18 @@ export async function managerCommand(
   ctx: Pick<ConsoleContext, 'manager' | 'out' | 'json'> & Partial<ConsoleContext>, command: string,
   parsed: Pick<ParsedArgs, 'form' | 'subject' | 'words' | 'flags'>, cwd = process.cwd(),
 ): Promise<boolean | void> {
-  const { form, subject, words: args, flags } = parsed;
+  const kind = command === 'script' ? 'script' : 'collection';
+  const { form, subject, words: args } = shownByDefault(parsed);
+  const { flags } = parsed;
   if (form === undefined && args.length > 0) {
-    ctx.out(`${MISTAKE_PREFIX}${noSuchVerb(args)}`);
+    ctx.out(`${MISTAKE_PREFIX}${noSuchVerb(kind, args)}`);
     return false;
   }
   if (!ctx.manager) {
     ctx.out('[sm-dev] This run has no SourceMonkey to manage');
     return false;
   }
-  const kind = command === 'script' ? 'script' : 'collection';
-  if (form !== undefined && form !== 'list') {
+  if (form !== undefined && (form !== 'list' || subject !== undefined)) {
     return managerVerb({
       manager: ctx.manager,
       out: ctx.out,

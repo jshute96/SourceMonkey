@@ -26,9 +26,8 @@ import {
 } from '../local-file-overrides.js';
 import { canonicalCollectionInput, fetchFileUrlText, isAbsolutePath } from './directories.js';
 import { describeError, getCollections } from './script-store.js';
-import { changeRemoteControl, deleteHistory, resolveCollectionFiles, turnOffRemoteControl, writeSetting } from './worker-client.js';
-import { CONNECT_PAGE, readRemoteSettings, REMOTE_CONTROL_KEY, REMOTE_STATUS_KEY, type RemoteStatus } from './remote-settings.js';
-import { isPort } from '../remote-protocol.js';
+import { deleteHistory, resolveCollectionFiles, writeSetting } from './worker-client.js';
+import { CONNECT_PAGE, describeRemote, readRemoteSettings, REMOTE_CONTROL_KEY, REMOTE_STATUS_KEY, type RemoteStatus } from './remote-settings.js';
 import {
   HISTORY_RETENTION_KEY, historyUrl, readHistory, readRetentionDays, retentionCutoff,
 } from './change-history.js';
@@ -111,52 +110,19 @@ void Promise.allSettled([
 });
 
 // Remote control by sm-dev (docs/remote-control.md): whether it's allowed
-// and connected, this browser's name and port for it, and turning it off.
-// Allowing it is done on the connect page, which `sm-dev remote connect`
-// opens. Options can open it too once it knows sm-dev's settings file.
+// and connected. The connection page has everything there is to set.
 async function initRemoteControls(): Promise<void> {
   const status = document.getElementById('remote-status') as HTMLElement;
-  const box = document.getElementById('remote-settings') as HTMLElement;
-  const name = document.getElementById('remote-name') as HTMLInputElement;
-  const port = document.getElementById('remote-port') as HTMLInputElement;
-  const page = document.getElementById('remote-page') as HTMLButtonElement;
-  const saved = document.getElementById('remote-save-status') as HTMLElement;
-  const say = (el: HTMLElement, text: string, kind: '' | 'ok' | 'err' = ''): void => {
-    el.textContent = text;
-    el.className = `token-status ${kind}`.trim();
-  };
-
   const paint = async (): Promise<void> => {
     const [settings, session] = await Promise.all([readRemoteSettings(), chrome.storage.session.get(REMOTE_STATUS_KEY)]);
-    const now = session[REMOTE_STATUS_KEY] as RemoteStatus | undefined;
-    box.hidden = !settings?.key;
-    page.hidden = !settings?.config;
-    page.textContent = settings?.key ? 'Connection page' : 'Turn on…';
-    if (!settings?.key) return say(status, 'Remote control is off.');
-    if (!name.matches(':focus')) name.value = settings.name;
-    if (!port.matches(':focus')) port.value = String(settings.port);
-    if (now?.state === 'connected') say(status, `Remote control is on, and sm-dev is connected.${now.name ? ` It calls this browser "${now.name}".` : ''}`, 'ok');
-    else if (now?.problem) say(status, `Remote control is on, but not connected: ${now.problem}`, 'err');
-    else say(status, 'Remote control is on. sm-dev is not connected now.');
+    const [text, kind] = describeRemote(settings, session[REMOTE_STATUS_KEY] as RemoteStatus | undefined);
+    status.textContent = text;
+    status.className = `token-status ${kind}`.trim();
   };
   chrome.storage.onChanged.addListener((changes, area) => {
     if ((area === 'local' && REMOTE_CONTROL_KEY in changes) || (area === 'session' && REMOTE_STATUS_KEY in changes)) void paint();
   });
-
-  page.addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL(CONNECT_PAGE) }));
-  document.getElementById('remote-save')!.addEventListener('click', () => {
-    if (!isPort(port.valueAsNumber)) {
-      say(saved, 'The port must be a number from 1024 to 65535', 'err');
-      return;
-    }
-    changeRemoteControl({ name: name.value, port: port.valueAsNumber })
-      .then(() => say(saved, 'Saved.', 'ok'))
-      .catch((err: unknown) => say(saved, describeError(err), 'err'));
-  });
-  document.getElementById('remote-off')!.addEventListener('click', () => {
-    say(saved, '');
-    turnOffRemoteControl().catch((err: unknown) => say(saved, describeError(err), 'err'));
-  });
+  document.getElementById('remote-page')!.addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL(CONNECT_PAGE) }));
   await paint();
 }
 

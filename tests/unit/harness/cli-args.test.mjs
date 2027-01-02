@@ -733,7 +733,7 @@ test('help for a subcommand shows only its forms, and the options it takes', () 
   // A subcommand the command doesn't have is a mistake, not its whole help.
   assert.deepEqual(help('help', 'script', 'frob'), {
     code: 2,
-    out: 'ERROR: The `script` command has no `frob` subcommand. It has `list`, `show`, `print`, `save`, `log`, `tabs`, `enable`, `disable`, `update`, `install`, `uninstall`, `move`.\n',
+    out: 'ERROR: The `script` command has no `frob` subcommand. It has `list`, `find`, `show`, `print`, `save`, `log`, `tabs`, `enable`, `disable`, `update`, `install`, `uninstall`, `move`.\n',
   });
   assert.equal(help('manager', 'frob', '--help').code, 2);
   // So is a word shaped like one, though `script <script>` could take it;

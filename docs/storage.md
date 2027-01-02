@@ -61,7 +61,7 @@ browsing session, not the user's configuration.
 | `"gmtab:<tabId>"`        | `Record<scid, object>`  | Each script's `GM_getTab` object for that tab; removed when the tab closes (see [GM-APIs.md](GM-APIs.md#gm_gettab--gm_savetab--gm_gettabs)). |
 | `"popupopen:<tabId>"`    | `Record<scid, boolean>` | Scripts whose menu command list was opened or closed in that tab's popup; removed when the tab closes (see [status-popup.md](status-popup.md#menu-commands)). |
 | `"injector-rejections"`  | `Record<string,string>` | `{script id → Chrome's reason for refusing its registration}` — what the UI renders as REJECTED (see [injection.md](injection.md#rejected-registrations)). |
-| `"remoteControlStatus"`  | `RemoteStatus`          | Whether sm-dev's remote control server is connected, for the Options page (see [remote-control.md](remote-control.md)). |
+| `"remoteControlStatus"`  | `RemoteStatus`          | Whether sm-dev's remote control server is connected, for Options and the connection page (see [remote-control.md](remote-control.md)). |
 | `"smDevClaims"`          | `Record<tabId, SmDevClaim>` | sm-dev's tab claims: the run that controls each tab, and its lease (see [sm-dev-design.md](sm-dev-design.md#tab-claims)). |
 | `"smDevRuns"`            | `Record<runId, number>` | When each sm-dev run's lease runs out, for removing a crashed run's test collection (see [sm-dev-design.md](sm-dev-design.md#test-collections)). |
 | `"smDevLastSweep"`       | `number`                | When the test collections were last checked, to tell a gap (the computer slept) from runs gone. |

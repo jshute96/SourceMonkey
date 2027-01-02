@@ -695,22 +695,67 @@ export interface ScriptLogEntry {
   lastTime?: string;
 }
 
-/** `script tabs`: the open tabs it matches or ran in. */
-export interface ScriptTabsData {
-  script: Script;
-  tabs: ScriptTab[];
-}
-
-export interface ScriptTab {
+/** An open tab of a browser with no run, by Chrome's id for it, as log entries give it. */
+export interface BrowserTab {
+  tabId: number;
   url: string;
   title: string;
   /** The tab in front in its window. */
   active?: true;
+}
+
+/** What a script is doing in a `BrowserTab`. */
+export interface ScriptInTab {
   state: TabState;
   /** The error, for `error`. */
   message?: string;
-  /** It applies only to the page's iframes. */
+  /** It matches only the page's iframes. */
   framesOnly?: true;
+}
+
+/** `script tabs`: the open tabs it matches or ran in. */
+export interface ScriptTabsData {
+  script: Script;
+  tabs: (BrowserTab & ScriptInTab)[];
+}
+
+/** `script find`: the enabled ones first. */
+export interface ScriptFindData {
+  /** The page URL given. */
+  url?: string;
+  scripts: FoundScript[];
+}
+
+export interface FoundScript extends Script {
+  /** It loaded, and it and its collection are enabled. */
+  active: boolean;
+  /** How many open tabs it is running in; absent when the manager doesn't say. */
+  runningTabs?: number;
+  /** With a page URL: whether it would run there. */
+  wouldRun?: boolean;
+}
+
+/** `status` with `--remote`: the browser, and what runs on its open tabs. */
+export interface StatusRemoteData {
+  remote: {
+    /** The name `--remote=` takes. */
+    name: string;
+    internalId: string;
+    default?: true;
+    type: string;
+    version: string;
+    os: string;
+    /** SourceMonkey's version. */
+    sourceMonkey: string;
+  };
+  /** SourceMonkey's switch for all scripts. */
+  scriptsOn: boolean;
+  scriptCount: number;
+  /** Those that loaded, and are enabled along with their collection. */
+  activeScriptCount: number;
+  collectionCount: number;
+  /** The tabs with scripts that match or ran there. */
+  tabs: (BrowserTab & { scripts: ({ script: Script } & ScriptInTab)[] })[];
 }
 
 export interface ScriptPrintData {

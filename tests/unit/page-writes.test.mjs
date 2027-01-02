@@ -53,7 +53,7 @@ const WRITERS = {
   'change-history': ['recordHistory', 'markHistorySeen', 'deleteHistory', 'expireHistory'],
   'connect-grants': ['setConnectSite', 'setConnectHost', 'applyConnectChoices', 'allowAllConnectSites', 'copyConnectGrants'],
   'script-log': ['clearScriptLog'],
-  'remote-control': ['allowRemoteControl', 'wakeRemoteControl', 'saveRemoteConnection', 'openConnectPage', 'changeRemoteControl', 'turnOffRemoteControl'],
+  'remote-control': ['allowRemoteControl', 'wakeRemoteControl', 'saveRemoteConnection', 'openConnectPage', 'turnOffRemoteControl'],
   'site-icon': ['ensureCachedIcon', 'refreshCachedIcon', 'deleteCachedIcon', 'deleteAllCachedIcons'],
   'local-copy': ['registerLocalCopy'],
   'sticky-numbers': ['assignNumbers'],

@@ -126,7 +126,7 @@ test('a script is named by its run number in its run, E-id, id, whole name, or a
   assert.equal(pickManagedScript(scripts, 'e4').id, 's1');
   assert.equal(pickManagedScript(scripts, 'id=s2').id, 's2');
   assert.equal(pickManagedScript(scripts, 'dark').id, 's1');
-  assert.throws(() => pickManagedScript(scripts, 'r'), /^Error: `r` names more than one script: E4: Dark mode, Run script\. /);
+  assert.throws(() => pickManagedScript(scripts, 'r'), /^Error: r names more than one script\. Use the ID of the one you want:\n {2}E4: Dark mode 2\.1\n {6}https:\S+\n {2}Run script\n/);
   assert.throws(() => pickManagedScript(scripts, 'E9'), /There is no script `E9`/);
 });
 

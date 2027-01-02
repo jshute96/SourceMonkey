@@ -318,7 +318,7 @@ export class RemoteServer {
         await this.save();
         return null;
       case 'forget':
-        if (this.browsers.has(request.browser)) throw new Error('That browser is connected. Turn off remote control in its SourceMonkey options first.');
+        if (this.browsers.has(request.browser)) throw new Error('That browser is connected. Turn off remote control there first, on the page that `sm-dev remote connect <name>` opens.');
         delete this.config.browsers[request.browser];
         if (this.config.default === request.browser) delete this.config.default;
         await this.save();

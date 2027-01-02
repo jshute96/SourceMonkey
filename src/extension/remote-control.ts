@@ -290,7 +290,9 @@ export async function saveRemoteConnection(name: string, makeDefault: boolean): 
   const now = await readRemoteSettings();
   if (!now?.key) throw new Error('Remote control is off in this browser');
   const next = nameGiven(name);
-  await write({ ...now, name: next, ...(makeDefault ? { makeDefault } : {}) });
+  // Clearing it takes back a choice that is still to be sent.
+  const choice = makeDefault || now.makeDefault !== undefined ? { makeDefault } : {};
+  await write({ ...now, name: next, ...choice });
   // The server learns a name as this browser connects again.
   if (next !== now.name) disconnect();
   nextLook = 0;
@@ -312,23 +314,6 @@ export async function openConnectPage(config: unknown): Promise<void> {
   }
   await chrome.tabs.create({ url, windowId: open.id });
   await chrome.windows.update(open.id, { focused: true });
-}
-
-/** Options: the browser's name or port. */
-export async function changeRemoteControl(change: { name?: string; port?: number }): Promise<void> {
-  const now = await readRemoteSettings();
-  if (!now) return;
-  if (change.port !== undefined && !isPort(change.port)) throw new Error('The port must be a number from 1024 to 65535');
-  await write({
-    ...now,
-    ...(change.name !== undefined ? { name: nameGiven(change.name) } : {}),
-    ...(change.port !== undefined ? { port: change.port } : {}),
-  });
-  // The server learns either as it connects again.
-  disconnect();
-  nextLook = 0;
-  setStatus({ state: now.key ? 'waiting' : 'off' });
-  look();
 }
 
 /** Turns it off: this browser forgets the key, and has to be allowed again. */

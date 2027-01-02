@@ -9,6 +9,7 @@ or on macOS or Windows.
 | The existing `collection` and `script` commands over `--remote` | Built |
 | `collection add`, `collection update-file`, and the install skill | Built |
 | A script's log, and its status in open tabs | Built |
+| `status`, `script find` and `collection find` | Built |
 
 What still needs a decision or a check is in
 [Open questions](#open-questions).
@@ -101,7 +102,6 @@ the same time need different ports.
 - The connection page reads the port from that file, so browsers pick up the
   change the next time `sm-dev` opens the page. A new port with the same key
   doesn't need approval again.
-- The port can also be changed in Options.
 - Until the second person changes theirs, their browser may reach the first
   person's server. It fails [the handshake](#the-handshake), and the browser
   disconnects and waits longer before trying again.
@@ -139,8 +139,8 @@ which directory its profile uses.
 
 The page's URL includes the id of the browser `sm-dev` wants, when it knows
 it. In any other profile, the page doesn't ask for approval. It names the
-browser `sm-dev` is looking for, and gives a link to paste into that one's
-address bar. The command's error gives the same link.
+browser `sm-dev` is looking for, and has a button that copies a link to open
+in that one. The command's error gives the same link.
 
 When the server started less than 6 seconds ago, a command first waits out
 that time for an awake worker to find it, which avoids opening a tab. After
@@ -208,42 +208,56 @@ browser set up, they fail and name that command.
 - It prints the page's link first, for when the page opens in the wrong
   browser or profile, or doesn't open.
 - The link works in any browser with SourceMonkey, since it has no browser
-  id. The page shows it too.
+  id. The page has a button that copies it.
 
-The first time, the page shows the key file's path and the port, and
-explains what `sm-dev` and agents using it will be able to do: change
-scripts, and see logs and the addresses of pages they run on. The person
+The page explains what `sm-dev` and agents using it will be able to do, and
+what they can't. It also shows the key file's path and the port. The person
 clicks **Allow** or **Cancel**.
 
 The page also asks for a name for the browser, and whether to make it
 [the default](#the-default-browser).
 
+- A browser that isn't the default needs a name, since commands reach it only
+  by name. The default can go without one.
+- The name can't be one that another paired browser has.
+
 - **Approval lasts** through restarts of the browser, the extension and
   the server.
 - It covers all later commands. They don't ask again one by one.
-- **To stop it**, the person turns off remote control in Options, which
-  deletes that browser's copy of the key.
+- **To stop it**, the person turns off remote control on the connection
+  page, which deletes that browser's copy of the key.
 - **Deleting `remote-control.json`** revokes all browsers at once, since the
   next command makes a new key. A server with the old key stops at the next
   connection, and never writes its key back.
 - Without "Allow access to file URLs", the page explains how to turn it on.
   Local collections need that setting too.
 
-### The page after pairing
+### One page for the connection
 
-In a browser that is already paired, the same page shows its name and
-whether it's the default, with a Save button in place of Allow.
+The page has the same parts however it was opened, and a reload shows the
+same again:
+
+- whether remote control is on, and connected;
+- the explanation and **Allow**, until the browser is paired;
+- its name, whether it's the default, **Save** and **Turn off remote
+  control**, once it is;
+- the browsers that are paired, and which is the default;
+- a button that copies a link, for pairing another browser.
+
+The list of browsers is shown before pairing too. It comes from
+`remote-control.json`, which the page has already read for the key. That
+file is the person's own, the server isn't asked, and web pages can't read
+the page.
 
 | Opened by | What happens |
 |---|---|
 | `remote connect` | Starts Chrome, even if a browser is connected, since the person may want to pair another profile |
 | `remote connect <name>` | If that browser is connected, asks it to open the page itself (`openConnectPage`), so it can't open in the wrong profile. Otherwise starts Chrome |
 | Options | Uses the settings file's location saved when the browser was paired. It can pair the browser again after remote control was turned off |
-| A command waking the browser | Closes once connected, and shows no settings |
+| A command waking the browser | Closes once connected |
 
-- Options has the name and port too. Only the connection page has the default,
-  which is in `remote-control.json`. The extension can read that file, and the
-  server changes it when the extension asks.
+- The default is in `remote-control.json`. The extension can read that file,
+  and the server changes it when the extension asks.
 - When the server isn't running, the extension keeps the choice of default
   (`makeDefault`) and sends it as it next connects.
 
@@ -268,8 +282,8 @@ hash, and each nonce is a random number used once.
 - Each install makes a random id and keeps it. It identifies the browser
   across reconnects.
 - A browser also reports its type, version and system, and a **name** the
-  person can set in Options. Extensions can't read the Chrome profile's
-  name, so the name starts as the browser's type, such as `Chrome`, with a
+  person can set on the connection page. Extensions can't read the Chrome
+  profile's name, so the name starts as the browser's type, such as `Chrome`, with a
   number added if another browser has it (`Chrome-2`).
 - `sm-dev remote list` shows the connected browsers, and those seen before.
 - A second connection with the same id replaces the first, since a
@@ -322,17 +336,38 @@ sm-dev --remote=work script list
 | `collection add <location>` | Reports the existing collection if there is one, and refuses a location it can't read |
 | `collection update-file <path>`, which updates whatever covers a path | Uses the same selection as the `?update_file=` link (`refresh-targets.ts`) |
 | `script <script> log` | SourceMonkey's log of the script in this browser session |
-| `script <script> tabs` | The open tabs it matches, and its state in each |
+| `script <script> tabs` | The open tabs it matches, with their titles, and its state in each |
+| `script find`, `collection find` | See [Finding a script](#finding-a-script) |
+| `status` | The browser and its versions, how much is installed, and the scripts on each open tab |
+| `scripts`, `script <script>`, `collection <collection>` | With no run there is nothing to select, so these list or show what's installed |
 
-- All of them work over CDP too.
+- All of them work over CDP too, except this form of `status`.
 - Logs are the ones the viewer's Log tab shows, including the URLs of pages
   where the script ran. They last until the browser closes.
 - A script's status lists the open tabs it matches, with their full
   URLs, and whether it ran there.
 - Incognito tabs are left out of both. A log entry is marked as it is
   written, since the tab may be closed by the time the log is read.
-- Page commands and runs given `--remote` fail with an error naming the
-  options that do support them.
+- Page commands and runs given `--remote` fail with an error listing the
+  commands that work with it.
+- A verb that doesn't exist gets an error listing the verbs that go after a
+  script or collection, and those that don't.
+
+### Finding a script
+
+A person can have hundreds of scripts, and multiple copies of one.
+
+- `script find` matches text in names, namespaces and locations, or a page's
+  URL, and can show only enabled or running scripts.
+- It gives each script's ID, version, collection and location, so copies can
+  be told apart. A name that fits multiple scripts gets an error with the
+  same details.
+- Enabled scripts come first. For a URL, the ones that match but aren't
+  enabled are listed separately.
+- A URL ending in `.user.js` is taken as a script's location, not a page.
+- `managedMatches` answers for a URL with the extension's own match index,
+  and `managedTabs` gives the open tabs with the scripts on each. `status`
+  and `script tabs` use `managedTabs` too.
 
 ### The calls
 
@@ -352,11 +387,10 @@ sm-dev --remote=work script list
 - **Settings** are in the `remoteControl` row of `chrome.storage.local`, and
   the connection's state is in `remoteControlStatus` in
   `chrome.storage.session` ([storage.md](storage.md)).
-- **Options** has a Remote control section: on or off, the port, this
-  browser's name, whether it's connected, and a button for the connection
-  page.
+- **Options** shows whether remote control is on and connected, and has a
+  button for the connection page. It has no settings of its own.
 - **`connect-remote-control.html`** is the connection page, which handles
-  waking, approval, and the browser's name and default.
+  waking, approval, the browser's name and default, and turning it off.
 - **The service worker** owns the connection and runs the calls, since only
   it writes storage ([worker-writes.md](worker-writes.md)).
 - Changes appear in the change history like any others.

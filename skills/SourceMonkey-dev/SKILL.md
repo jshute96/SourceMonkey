@@ -159,10 +159,12 @@ A line picks one browser mode:
   (or `--browser PORT`), such as the person's own. Their tabs are left
   alone, and only the run's own tabs are touched.
 - `--remote`: manage the scripts installed in the person's everyday
-  browser, with the `collection` and `script` commands only
-  (`sm-dev --remote script list`). It needs no debugging port, and can't
-  start runs or reach pages. If no browser is set up, ask the person
-  before using `sm-dev remote connect`, since they have to click `Allow`.
+  browser. Start with `sm-dev --remote status`, and
+  `sm-dev --remote script find <name or page URL>` to get a script's ID.
+  Only `status` and the `collection` and `script` commands work. It
+  needs no debugging port, and can't start runs or reach pages. If no
+  browser is set up, ask the person before using `sm-dev remote connect`,
+  since they have to click `Allow`.
 
 Port 9233 is the default in all repos. When a repo keeps a browser of
 its own with its own persistent profile, such as one signed in for its

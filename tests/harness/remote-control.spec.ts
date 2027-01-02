@@ -124,14 +124,17 @@ test('allowed once, a browser runs collection and script commands', async ({ scr
     relativePath: 'logs.user.js', meta: { name: 'Logs', match: [`${fixtureServer.baseUrl}/*`], grant: ['GM_log'] }, body: 'GM_log("hello from it");',
   });
   expect((await cli('--remote', 'script', 'install', path.join(scriptsDir.path, 'logs.user.js'))).code).toBe(0);
-  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toContain('No open tabs');
+  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toContain('matches no open tabs');
   const visited = await launched.context.newPage();
   await visited.goto(`${fixtureServer.baseUrl}/`);
   await expect.poll(async () => (await cli('--remote', 'script', 'Logs', 'log')).stdout).toContain('hello from it');
-  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toBe(`${fixtureServer.baseUrl}/: Running\n`);
+  const tabs = (await cli('--remote', 'script', 'Logs', 'tabs')).stdout;
+  expect(tabs).toMatch(/^E2: Logs matches 1 open tab:\n/);
+  expect(tabs).toContain(`\n  ${fixtureServer.baseUrl}/: Running\n`);
+  expect(tabs).toMatch(/\(tab \d+, in front in its window\)/);
   // A new fragment is the same page.
   await visited.goto(`${fixtureServer.baseUrl}/#part`);
-  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toBe(`${fixtureServer.baseUrl}/#part: Running\n`);
+  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toContain(`  ${fixtureServer.baseUrl}/#part: Running\n`);
   expect(JSON.parse((await cli('--remote', 'script', 'Logs', 'tabs', '--json')).stdout)).toMatchObject({ tabs: [{ url: `${fixtureServer.baseUrl}/#part`, state: 'running' }] });
   expect(JSON.parse((await cli('--remote', 'script', 'Logs', 'log', '--tail', '1', '--json')).stdout).entries).toHaveLength(1);
 
@@ -156,6 +159,53 @@ test('allowed once, a browser runs collection and script commands', async ({ scr
   }
 });
 
+test('scripts are found by name, page and state, and mistakes name what works', async ({ scriptsDir, fixtureServer }) => {
+  test.setTimeout(90_000);
+  await allow();
+  const page = `${fixtureServer.baseUrl}/`;
+  for (const [at, version] of [['one', '1.0'], ['two', '2.0']]) {
+    scriptsDir.write({ relativePath: `${at}/dark.user.js`, meta: { name: 'Dark mode', match: [`${page}*`], extra: [`// @namespace ${at}`, `// @version ${version}`] }, body: '' });
+    expect((await cli('--remote', 'collection', 'add', path.join(scriptsDir.path, at))).code).toBe(0);
+  }
+  scriptsDir.write({ relativePath: 'other.user.js', meta: { name: 'Other', match: ['https://example.com/*'] }, body: '' });
+  expect((await cli('--remote', 'script', 'install', path.join(scriptsDir.path, 'other.user.js'))).code).toBe(0);
+  const tab = await launched.context.newPage();
+  await tab.goto(page);
+  await expect.poll(async () => (await cli('--remote', 'script', 'find', '--running')).stdout).toContain('E2: Dark mode 2.0');
+  expect((await cli('--remote', 'script', 'E1', 'disable')).code).toBe(0);
+
+  const found = JSON.parse((await cli('--remote', 'script', 'find', page, '--json')).stdout);
+  expect(found.scripts).toMatchObject([
+    { id: 'E2', active: true, wouldRun: true, runningTabs: 1 }, { id: 'E1', active: false, wouldRun: false },
+  ]);
+  expect(found.scripts).toHaveLength(2);
+  const text = (await cli('--remote', 'script', 'find', page)).stdout;
+  expect(text).toMatch(/^Enabled scripts that match .*:\n {2}E2: [^]*\nNot enabled, but match .*:\n {2}E1: /);
+  expect((await cli('--remote', 'script', 'find', 'dark', '--enabled')).stdout).not.toContain('E1:');
+  expect((await cli('--remote', 'script', 'find', 'e3')).stdout).toContain('E3: Other');
+  expect((await cli('--remote', 'collection', 'find', `${path.sep}two`)).stdout).toMatch(/^ {2}C2: .*\n$/);
+
+  const status = (await cli('--remote', 'status')).stdout;
+  expect(status).toMatch(/^Browser: \S+ \(default\), connected by remote control\n/);
+  expect(status).toContain('Installed: 3 scripts (2 enabled) in 3 collections');
+  expect(status).toContain('E2: Dark mode 2.0: Running');
+  expect(JSON.parse((await cli('--remote', 'status', '--json')).stdout)).toMatchObject({
+    command: 'status', remote: { default: true }, scriptsOn: true, scriptCount: 3, activeScriptCount: 2,
+  });
+
+  // With no verb, it shows the one named.
+  expect((await cli('--remote', 'scripts')).stdout).toContain('E3: Other');
+  expect((await cli('--remote', 'script', 'e3')).stdout).toContain('https://example.com/*');
+  expect((await cli('--remote', 'collection', 'c1', 'list')).stdout).toContain('E1: Dark mode');
+  expect((await cli('--remote', 'script', 'e450')).stderr).toContain('There is no script');
+  expect((await cli('--remote', 'script', 'dark')).stderr).toMatch(/names more than one script[^]*E1: Dark mode 1\.0[^]*E2: Dark mode 2\.0/);
+  expect((await cli('--remote', 'script', 'e3', '--timeout-seconds', '5')).code).toBe(0);
+  for (const words of [['e1', 'frob'], ['frob', 'e1'], ['e1', 'frob', '--tail', '20']]) {
+    expect((await cli('--remote', 'script', ...words)).stderr).toContain('has no `frob` verb');
+  }
+  expect((await cli('--remote', 'tabs')).stderr).toContain('can\'t control pages');
+});
+
 test('a server that stopped is started again, and the browser comes back by itself', async () => {
   test.setTimeout(90_000);
   await allow();
@@ -177,18 +227,24 @@ test('the connect page wakes a browser, and takes a new port with no new approva
   await expect.poll(() => page.isClosed()).toBe(true);
 });
 
-test('turned off in Options, the browser has to be allowed again', async () => {
+test('turned off on the page Options opens, the browser has to be allowed again', async () => {
   test.setTimeout(90_000);
   await allow();
   const options = await launched.context.newPage();
   await options.goto(`${await sourceMonkeyOrigin()}/options.html`);
   await expect(options.locator('#remote-status')).toContainText('sm-dev is connected');
-  await options.locator('#remote-name').fill('Work');
-  await options.locator('#remote-save').click();
+  const opening = launched.context.waitForEvent('page');
+  await options.locator('#remote-page').click();
+  const settings = await opening;
+  // The name sm-dev gave it, to change.
+  await expect(settings.locator('#name')).toHaveValue(/^Chrom/);
+  await settings.locator('#name').fill('Work');
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(async () => (await cli('remote', 'list')).stdout, { timeout: 20_000 }).toContain('Work: default, connected');
 
-  await options.locator('#remote-off').click();
-  await expect(options.locator('#remote-status')).toHaveText('Remote control is off.');
+  await settings.getByRole('button', { name: 'Turn off remote control' }).click();
+  await expect(options.locator('#remote-status')).toContainText('Remote control is off.');
+  await expect(settings.locator('#ask')).toBeVisible();
   const connecting = cli('remote', 'connect');
   const page = await openAsked(connecting);
   await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
@@ -208,11 +264,23 @@ test('the connection page names the browser, and makes it the default', async ()
   const connecting = cli('remote', 'connect');
   const page = await openAsked(connecting);
   await expect(page.locator('#default')).not.toBeChecked();
-  await expect(page.locator('#default-note')).toHaveText('(now Home)');
+  await expect(page.locator('#default-note')).toHaveText('The default is now "Home".');
+  await expect(page.locator('#browsers')).toContainText('Home');
+  // Only the default can do without a name, or share one.
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(page.locator('#result')).toContainText('Give this browser a name');
+  await page.locator('#name').fill('home');
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(page.locator('#result')).toContainText('Another browser is named "Home"');
   await page.locator('#name').fill('Work');
   await page.getByRole('button', { name: 'Allow', exact: true }).click();
   expect((await connecting).stdout).toBe('Connected to Work\n');
-  await expect(page.locator('#status')).toContainText('calls this browser "Work"');
+  await expect(page.locator('#state')).toContainText('calls this browser "Work"');
+  await expect(page.locator('#result')).toContainText('This browser is paired');
+  // A reload shows the same, less what Allow said.
+  await page.reload();
+  await expect(page.locator('#name')).toHaveValue('Work');
+  await expect(page.locator('#browsers')).toContainText('This browser');
   expect(await listed()).toEqual(['Home*', 'Work']);
   await page.close();
 
@@ -226,7 +294,8 @@ test('the connection page names the browser, and makes it the default', async ()
   await settings.locator('#name').fill('Office');
   await settings.locator('#default').check();
   await settings.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(settings.locator('#status')).toContainText('Saved. sm-dev calls this browser "Office".');
+  await expect(settings.locator('#result')).toHaveText('Saved.');
+  await expect(settings.locator('#state')).toContainText('calls this browser "Office"');
   await expect(settings.locator('#default')).toBeDisabled();
   expect(await listed()).toEqual(['Home', 'Office*']);
 
@@ -239,9 +308,10 @@ test('the connection page names the browser, and makes it the default', async ()
   // Turned off, Options can open the page to pair it again.
   const options = await launched.context.newPage();
   await options.goto(`${await sourceMonkeyOrigin()}/options.html`);
-  await options.locator('#remote-off').click();
+  await settings.getByRole('button', { name: 'Turn off remote control' }).click();
+  await expect(settings.locator('#ask')).toBeVisible();
   const reopening = launched.context.waitForEvent('page');
-  await options.getByRole('button', { name: 'Turn on…' }).click();
+  await options.locator('#remote-page').click();
   const pairing = await reopening;
   await expect(pairing.locator('#name')).toHaveValue('Office');
   // The choice of default waits for the server when it isn't running.
@@ -250,7 +320,7 @@ test('the connection page names the browser, and makes it the default', async ()
   await pairing.reload();
   await pairing.locator('#default').check();
   await pairing.getByRole('button', { name: 'Allow', exact: true }).click();
-  await expect(pairing.locator('#status')).toContainText('Remote control is on.');
+  await expect(pairing.locator('#state')).toContainText('Remote control is on');
   expect(await cli('--remote=Office', 'collections')).toMatchObject({ code: 0 });
   await expect.poll(listed).toEqual(['Home', 'Office*']);
 
@@ -259,7 +329,7 @@ test('the connection page names the browser, and makes it the default', async ()
   await expect(pairing.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   rmSync(file);
   await pairing.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(pairing.locator('#status')).toContainText('run: sm-dev remote connect');
+  await expect(pairing.locator('#message')).toContainText('run: sm-dev remote connect');
 
   // A name that isn't paired is a mistake, not a new browser's.
   expect((await cli('remote', 'connect', 'Nowhere')).stderr).toContain('There is no browser named');
@@ -271,16 +341,30 @@ test('the first browser isn\'t the default when the person says not', async () =
   const page = await openAsked(connecting);
   await expect(page.locator('#default')).toBeChecked();
   await page.locator('#default').uncheck();
+  await page.locator('#name').fill('spare');
   await page.getByRole('button', { name: 'Allow', exact: true }).click();
   expect((await connecting).stdout).not.toContain('default');
+  expect((await cli('--remote', 'collections')).stderr).toContain('There is no default browser for remote control');
+
+  // A choice made while sm-dev isn't running can be taken back.
+  await cli('remote', 'stop');
+  await page.locator('#default').check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#result')).toHaveText('Saved.');
+  await page.locator('#default').uncheck();
+  await page.locator('#result').evaluate((el) => { el.textContent = ''; });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#result')).toHaveText('Saved.');
+  await expect(page.locator('#default')).not.toBeChecked();
+  expect(await cli('--remote=spare', 'collections')).toMatchObject({ code: 0 });
   expect((await cli('--remote', 'collections')).stderr).toContain('There is no default browser for remote control');
 });
 
 test('in another browser than the one wanted, the page asks for nothing', async () => {
   const page = await launched.context.newPage();
   await page.goto(`${await sourceMonkeyOrigin()}/connect-remote-control.html?config=file://${dir}/remote-control.json&browser=another`);
-  await expect(page.locator('#status')).toContainText('another browser or browser profile');
-  await expect(page.locator('#link-url')).toHaveText(page.url());
+  await expect(page.locator('#message')).toContainText('another browser or browser profile');
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
   await expect(page.locator('#allow')).toBeHidden();
 });
 

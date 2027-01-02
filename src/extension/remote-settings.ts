@@ -50,6 +50,14 @@ export function browserBrand(): { type: string; version: string } {
   return { type: own?.brand.replace(/^Google /, '') ?? 'Chrome', version: own?.version ?? '' };
 }
 
+/** The state of remote control in words, for Options and the connection page, and its look. */
+export function describeRemote(settings: RemoteSettings | null, status: RemoteStatus | undefined): [text: string, kind: '' | 'ok' | 'err'] {
+  if (!settings?.key) return ['Remote control is off. This browser is not paired with sm-dev.', ''];
+  if (status?.state === 'connected') return [`Remote control is on, and sm-dev is connected.${status.name ? ` It calls this browser "${status.name}".` : ''}`, 'ok'];
+  if (status?.problem) return [`Remote control is on, but not connected: ${status.problem}`, 'err'];
+  return ['Remote control is on. sm-dev is not running now, and connects when it next uses this browser.', ''];
+}
+
 /** The settings, or null for a browser that was never allowed. */
 export async function readRemoteSettings(): Promise<RemoteSettings | null> {
   const stored = (await chrome.storage.local.get(REMOTE_CONTROL_KEY))[REMOTE_CONTROL_KEY] as Partial<RemoteSettings> | undefined;

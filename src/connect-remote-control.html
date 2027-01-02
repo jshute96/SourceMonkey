@@ -9,18 +9,25 @@
       body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: 720px; }
       .page-body { padding-top: 16px; }
       p { margin: 0 0 10px; line-height: 20px; }
+      h2 { font-size: 15px; margin: 22px 0 8px; }
       ul { margin: 0 0 12px; padding-left: 22px; line-height: 20px; }
-      dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 14px; line-height: 20px; }
-      dt { color: #666; }
-      dd { margin: 0; overflow-wrap: anywhere; }
-      .actions { display: flex; gap: 8px; }
-      .actions button { font: inherit; padding: 0 14px; cursor: pointer; }
-      #allow { font-weight: 600; }
-      #status.err { color: #b00020; }
-      label { display: block; margin: 0 0 10px; line-height: 20px; }
-      #name { font: inherit; width: 14em; padding: 0.3em 0.4em; margin-left: 6px; }
+      .status { font-weight: 600; }
+      .status.ok { color: #1a7f37; }
+      .err { color: #b00020; }
       .hint { color: #666; }
-      #link { margin-top: 16px; }
+      .field { margin: 0 0 14px; line-height: 20px; }
+      .field .hint { margin: 2px 0 0; }
+      #name { font: inherit; width: 16em; padding: 0.3em 0.4em; margin-left: 6px; }
+      .check { padding-left: 22px; }
+      .check > label { margin-left: -22px; }
+      .check input { margin: 0 6px 0 2px; vertical-align: -1px; }
+      .actions { display: flex; gap: 8px; margin: 0 0 10px; }
+      button { font: inherit; padding: 2px 14px; cursor: pointer; }
+      #allow { font-weight: 600; }
+      table { border-collapse: collapse; margin: 0 0 12px; }
+      th, td { text-align: left; padding: 3px 22px 3px 0; line-height: 20px; }
+      th { color: #666; font-weight: normal; }
+      #details { margin-top: 22px; }
       #link-url { overflow-wrap: anywhere; }
       [hidden] { display: none !important; }
     </style>
@@ -28,41 +35,68 @@
   <body>
     <header class="page-header">
       <div class="page-header-inner">
-        <img class="page-icon" src="icons/icon-48.png" alt="" />
-        <h1><span class="brand">SourceMonkey |</span> Remote control connection</h1>
+        <a class="page-home page-icon-link" href="collections.html" target="_blank"
+           rel="noopener" tabindex="-1" aria-hidden="true">
+          <img class="page-icon" src="icons/icon-48.png" alt="" />
+        </a>
+        <h1><a class="page-home brand" href="collections.html" target="_blank" rel="noopener"
+             title="Open the collections page">SourceMonkey</a><span class="brand"> |</span> Remote control connection</h1>
       </div>
     </header>
     <div class="page-body">
-      <div id="ask" hidden>
-        <p><strong>Allow sm-dev to manage SourceMonkey in this browser?</strong></p>
-        <p>The sm-dev command, and coding agents that use it, will be able to:</p>
-        <ul>
-          <li>Install, update, turn on, turn off and remove scripts. Scripts can read and change the pages they run on, including sites you're signed in to.</li>
-          <li>See your collections and scripts, and the addresses of open pages that scripts run on.</li>
-          <li>Read the scripts' logs. These include the addresses of pages they ran on since the browser started, and whatever the scripts log. Incognito pages are left out.</li>
-        </ul>
-        <p>This applies until you turn it off in SourceMonkey's options. Allow it only if you just ran sm-dev, asked an agent to, or came here from the options page.</p>
-        <dl>
-          <dt>Settings file</dt><dd id="config"></dd>
-          <dt>Port</dt><dd id="port"></dd>
-        </dl>
-      </div>
-      <div id="settings" hidden>
-        <label>Name for this browser <input id="name" type="text" autocomplete="off" spellcheck="false" maxlength="60" /></label>
-        <label><input id="default" type="checkbox" /> Use this browser when <code>sm-dev --remote</code> is given no name <span id="default-note" class="hint"></span></label>
-        <div class="actions">
-          <button id="allow" type="button">Allow</button>
-          <button id="cancel" type="button">Cancel</button>
-          <button id="save" type="button">Save</button>
-        </div>
-      </div>
+      <p id="state" class="status" role="status"></p>
+      <p id="message" role="status"></p>
       <div id="file-access"></div>
-      <p id="status" role="status"></p>
+      <div id="ask" hidden>
+        <h2>Allow sm-dev to manage SourceMonkey in this browser?</h2>
+        <p>Allow this only if you just ran <code>sm-dev remote connect</code>, asked an agent to set this up, or came here from SourceMonkey's options.</p>
+        <p>sm-dev, and coding agents that use it, will be able to:</p>
+        <ul>
+          <li>Install, update, enable, disable and remove userscripts. Scripts can read and change the pages they run on, including sites you're signed in to.</li>
+          <li>See your collections and scripts, and the titles and URLs of open pages that scripts match.</li>
+          <li>Read userscript logs since the browser started. Logs have the URLs of pages where scripts ran, plus anything a script logs.</li>
+        </ul>
+        <p>sm-dev works only with SourceMonkey and the output of userscripts. It can't:</p>
+        <ul>
+          <li>See, control or change web pages directly.</li>
+          <li>Read the values a script stores, unless the script logs them.</li>
+          <li>See incognito pages. They are excluded from lists and logs.</li>
+          <li>Delete collections.</li>
+        </ul>
+        <p>You can turn remote control off at any time on this page. SourceMonkey's options have a button that opens it.</p>
+      </div>
+      <form id="settings" hidden>
+        <h2>This browser</h2>
+        <div class="field">
+          <label>Name <input id="name" type="text" autocomplete="off" spellcheck="false" maxlength="60" /></label>
+          <p class="hint">What to call this browser profile in sm-dev commands, such as <code>--remote=work</code>. Choose a short name that tells it apart from your other profiles, such as <code>work</code>, <code>personal</code> or <code>testing</code>. <span id="name-note"></span></p>
+        </div>
+        <div class="field check">
+          <label><input id="default" type="checkbox" />Make this browser profile the default target</label>
+          <p class="hint">sm-dev commands with <code>--remote</code> will go to this browser. Target other browsers with <code>--remote=&lt;name&gt;</code>. <span id="default-note"></span></p>
+        </div>
+        <div class="actions">
+          <button id="allow" type="submit">Allow</button>
+          <button id="cancel" type="button">Cancel</button>
+          <button id="save" type="submit">Save</button>
+          <button id="off" type="button">Turn off remote control</button>
+        </div>
+        <p id="result" role="status"></p>
+      </form>
+      <div id="browsers" hidden>
+        <h2>Paired browsers</h2>
+        <table>
+          <thead><tr><th>Name</th><th>Browser</th><th></th></tr></thead>
+          <tbody id="browser-rows"></tbody>
+        </table>
+      </div>
       <div id="link" hidden>
+        <h2 id="link-title">Wrong browser?</h2>
         <p id="link-about"></p>
-        <p><code id="link-url"></code></p>
+        <p id="link-shown" hidden><code id="link-url"></code></p>
         <button id="link-copy" type="button">Copy link</button>
       </div>
+      <p id="details" class="hint" hidden></p>
     </div>
     <script type="module" src="extension/connect-remote-control.js"></script>
   </body>

@@ -99,8 +99,8 @@ export const SKIP_REASON_SM_DEV = 'tab controlled by sm-dev';
 //   injection on. It now applies to a run's test collection too.
 // 3.4: remote control: the calls in `REMOTE_METHODS` (remote-protocol.ts)
 //   can also come through sm-dev's server, without CDP. Also
-//   `managed.addCollection`, `managed.refreshPath`, `managedScriptLog`
-//   and `managedScriptTabs`.
+//   `managed.addCollection`, `managed.refreshPath`, `managedScriptLog`,
+//   `managedTabs` and `managedMatches`.
 export const SM_DEV_PROTOCOL = { major: 3, minor: 4 } as const;
 
 export interface ProtocolVersion {
@@ -311,21 +311,34 @@ export type CollectionAdd =
   }
   | { empty: true };
 
-/** An open tab a script applies to or ran in, as `managedScriptTabs` gives it. */
-export interface ManagedScriptTab {
+/** An open tab, with the scripts that match it or ran there, as `managedTabs` gives it. */
+export interface ManagedTab {
+  /** Chrome's id for it, which log entries have too. */
+  tabId: number;
   url: string;
   title: string;
   /** The tab in front in its window. */
   active: boolean;
-  /**
-   * What the toolbar popup shows for it there (`RowStatus` in
-   * tab-status.ts), or `MANUAL` for a manual script that hasn't run.
-   */
-  status: string;
-  /** The error, for `ERROR`. */
-  message?: string;
-  /** It applies only to the page's iframes. */
-  framesOnly?: true;
+  scripts: {
+    id: string;
+    /**
+     * What the toolbar popup shows for it there (`RowStatus` in
+     * tab-status.ts), or `MANUAL` for a manual script that hasn't run.
+     */
+    status: string;
+    /** The error, for `ERROR`. */
+    message?: string;
+    /** It matches only the page's iframes. */
+    framesOnly?: true;
+  }[];
+}
+
+/** The scripts that match a URL, by id, as `managedMatches` gives them. */
+export interface ManagedMatches {
+  /** Enabled or not. */
+  matches: string[];
+  /** Those that are on, so would run there (a manual one, when asked to). */
+  runs: string[];
 }
 
 /** What `managed.refreshPath` re-read: whole collections, and single scripts of container collections. */

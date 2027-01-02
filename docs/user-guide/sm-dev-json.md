@@ -34,7 +34,9 @@ output: how sm-dev prints it, and the fields of each command's result.
   - [`probe`](#probe)
   - [`dialog show`](#dialog-show)
   - [`collection list`](#collection-list)
+  - [`collection find`](#collection-find)
   - [`script list`](#script-list)
+  - [`script find`](#script-find)
   - [`script show`](#script-show)
   - [`script log`](#script-log)
   - [`script tabs`](#script-tabs)
@@ -300,6 +302,25 @@ interface BrowserStatus {
   headless?: boolean;
   manager: ManagerName;  // the one --manager picks
   managers?: BrowserManager[]; // left out when not known
+}
+
+// With --remote.
+interface StatusRemoteData {
+  remote: {
+    name: string;          // the name --remote= takes
+    internalId: string;
+    default?: true;
+    type: string;          // "Chrome"
+    version: string;
+    os: string;
+    sourceMonkey: string;  // SourceMonkey's version
+  };
+  scriptsOn: boolean;      // SourceMonkey's switch for all scripts
+  scriptCount: number;
+  activeScriptCount: number; // loaded, and enabled along with their collection
+  collectionCount: number;
+  // The tabs with scripts that match or ran there (see `script tabs`).
+  tabs: (BrowserTab & { scripts: ({ script: Script } & ScriptInTab)[] })[];
 }
 
 // The counts are for the run's scripts; installed ones have none.
@@ -1165,6 +1186,13 @@ JSON:
 
 (`C2` left out here.)
 
+### `collection find`
+
+Syntax: `collection find <text>...`
+
+The same as [`collection list`](#collection-list), with only the collections
+found.
+
 ### `remote list`
 
 ```ts
@@ -1409,14 +1437,36 @@ Syntax: `script [script] tabs`
 ```ts
 interface ScriptTabsData {
   script: Script;
-  tabs: {
-    url: string;
-    title: string;
-    active?: true;       // in front in its window
-    state: TabState;     // see Shared types
-    message?: string;    // the error, for "error"
-    framesOnly?: true;   // it matches only the page's iframes
-  }[];
+  tabs: (BrowserTab & ScriptInTab)[];
+}
+
+// An open tab of a browser with no run.
+interface BrowserTab {
+  tabId: number;       // Chrome's id for it, as in the script's log
+  url: string;
+  title: string;
+  active?: true;       // in front in its window
+}
+
+interface ScriptInTab {
+  state: TabState;     // see Shared types
+  message?: string;    // the error, for "error"
+  framesOnly?: true;   // it matches only the page's iframes
+}
+```
+
+### `script find`
+
+Syntax: `script find [text]... [url]`
+
+```ts
+interface ScriptFindData {
+  url?: string;          // the page URL given
+  scripts: (Script & {
+    active: boolean;     // it loaded, and it and its collection are enabled
+    runningTabs?: number; // open tabs it's running in; left out when not known
+    wouldRun?: boolean;  // with a page URL: whether it would run there
+  })[];                  // active ones first
 }
 ```
 
@@ -1479,7 +1529,8 @@ Site icons, in page order:
 
 ### `collection show`
 
-Syntax: `collection <collection> show`
+Syntax: `collection <collection> show`. `collection <collection> list` gives the
+same result.
 
 ```ts
 interface CollectionShowData {

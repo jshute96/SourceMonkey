@@ -324,6 +324,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         about: [
           'Show overall status, script list, and tab list.',
           'With no run picked: each active run\'s status. With `--existing-browser`, also that browser and its managers.',
+          'With `--remote`: that browser, and the scripts running on its open tabs.',
         ],
         options: [FRAMES_OPTION],
       },
@@ -841,7 +842,12 @@ export const HELP_SECTIONS: HelpSection[] = [
     name: 'remote',
     summary: 'Manage SourceMonkey in your everyday browser',
     text: [
-      'With `--remote`, the `collection` and `script` commands manage SourceMonkey in a browser you already use, without a debugging port. They can\'t see or control its pages.',
+      'With `--remote`, sm-dev manages SourceMonkey in a browser you already use, without a debugging port. It can\'t see or control its pages. These commands work:',
+      '- `status`: Show the browser, and the scripts running on its open tabs.',
+      '- `script find`: Find scripts by name, location or the page they match.',
+      '- `script` and `collection`: Show and manage what is installed. See `help installed`.',
+      '- `scripts` and `collections`: List everything installed.',
+      '',
       'Use `remote connect` once for each browser, to pair it with sm-dev. It opens a connection page in the browser, which explains what sm-dev will be able to do there. Pair the browser by clicking `Allow` on that page.',
       'The first browser paired becomes the default, unless you choose otherwise on that page. Others are used only when named:',
       '  sm-dev --remote=NAME collection list',
@@ -888,16 +894,22 @@ export const HELP_SECTIONS: HelpSection[] = [
         summary: 'Manage SourceMonkey collections',
         commands: [
           {
-            usage: 'collection list',
-            summary: 'List, show, add, enable, disable, update or rename collections.',
+            usage: 'collection [collection] list',
+            summary: 'List, find, show, add, enable, disable, update or rename collections.',
             syntax: NONE,
             about: [
               'List the collections, with their kind, location, script count, and whether they are enabled.',
               'A local collection with files changed on disk since it loaded shows `Updates available`, as the collections page does.',
               '`collection`, `collections` and `collections list` do the same.',
+              'With a collection, list its scripts, as `show` does.',
             ],
           },
-          { usage: 'collection <collection> show', syntax: NONE, about: 'Show one collection, and list its scripts.', args: [COLLECTION_ARG] },
+          {
+            usage: 'collection find <text>...',
+            syntax: WORDS,
+            about: 'List the collections with the text in their name or location. With multiple words, each must be there.',
+          },
+          { usage: 'collection <collection> show', syntax: NONE, about: 'Show one collection, and list its scripts. `collection <collection>` does the same.', args: [COLLECTION_ARG] },
           { usage: 'collection <collection> enable', syntax: NONE, about: 'Turn a collection back on: its scripts run again, except ones turned off on their own.' },
           { usage: 'collection <collection> disable', syntax: NONE, about: 'Turn all of a collection\'s scripts off.' },
           {
@@ -935,15 +947,28 @@ export const HELP_SECTIONS: HelpSection[] = [
         commands: [
           {
             usage: 'script list [collection]',
-            summary: 'List, show, print, check, enable, disable, update, install, uninstall or move installed scripts.',
+            summary: 'List, find, show, print, check, enable, disable, update, install, uninstall or move installed scripts.',
             syntax: { args: 'words', max: 1 },
             about: ['List the installed scripts, under their collections, or one collection\'s. `scripts list` does the same.', 'A run\'s own scripts show as `1`, `2`, ..., and another run\'s by name only. Under Tampermonkey or Violentmonkey, a run\'s show by their `E` IDs, marked as the run\'s. The selected script is marked `*`.', 'A local file changed or deleted since it loaded shows as modified or deleted on disk.'],
             args: [COLLECTION_ARG],
           },
           {
+            usage: 'script find [text]... [url]',
+            syntax: WORDS,
+            about: [
+              'List the scripts that match, with their version, location and collection, and how many open tabs each is running in. Enabled scripts come first.',
+              'With text, find scripts with it in their name, namespace or location. With multiple words, each must be there.',
+              'With a page\'s full URL (`https://example.com/page`), find scripts that match that page.',
+            ],
+            options: [
+              { term: '--enabled', about: 'Only enabled scripts, in enabled collections.' },
+              { term: '--running', about: 'Only scripts running in an open tab.' },
+            ],
+          },
+          {
             usage: 'script [script] show',
             syntax: NONE,
-            about: 'Show one script in full: its header, status, files, and in a run, what it does on each tab.',
+            about: 'Show one script in full: its header, status, files, and in a run, what it does on each tab. Outside a run, `script <script>` does the same.',
             args: [{
               term: '[script]',
               about: ['A script: `E12`, its name or a part of it, or `id=<id>`. In a run, one of its own scripts by its number (`2`).', 'Without one, the selected script.'],
@@ -990,7 +1015,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           {
             usage: 'script [script] tabs',
             syntax: NONE,
-            about: 'List the browser\'s open tabs that a script matches, with its status in each: running, not started, failed with an error, etc. Incognito tabs aren\'t listed.',
+            about: 'List the browser\'s open tabs that a script matches, with each tab\'s title and the script\'s status there: running, not started, failed with an error, etc. Incognito tabs aren\'t listed.',
           },
           { usage: 'script [script] enable', syntax: NONE, about: 'Turn a script on. In a run, one of its own scripts too, in the run\'s tabs.' },
           { usage: 'script [script] disable', syntax: NONE, about: 'Turn a script off. In a run, one of its own scripts too, in the run\'s tabs.' },
@@ -1064,7 +1089,7 @@ export const HELP_SECTIONS: HelpSection[] = [
               {
                 term: '--remote[=NAME]',
                 about: [
-                  'Manage SourceMonkey in your everyday browser, without a debugging port. Only the `collection` and `script` commands work with it. See `help remote`.',
+                  'Manage SourceMonkey in your everyday browser, without a debugging port. Only the `status`, `scripts`, `script` and `collection` commands work with it. See `help remote`.',
                   'Without a name, `--remote` uses the browser chosen with `remote default`.',
                 ],
               },

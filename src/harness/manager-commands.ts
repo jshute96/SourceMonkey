@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import {
   LISTED_BY_LOCATION, RUN_COLLECTION_LOCKED,
   type CollectionAdd, type CollectionRefresh, type ManagedCollection, type ManagedFile, type ManagedFileContent, type ManagedOnDisk, type ManagedScript,
-  type ManagedScriptDetails, type ManagedScriptIcons, type ManagedScriptTab, type ManagedSiteIcon, type PathRefresh, type ScriptEnable, type ScriptIconsLoad, type ScriptInstall, type ScriptRefresh,
+  type ManagedScriptDetails, type ManagedScriptIcons, type ManagedMatches, type ManagedSiteIcon, type ManagedTab, type PathRefresh, type ScriptEnable, type ScriptIconsLoad, type ScriptInstall, type ScriptRefresh,
 } from '../sm-dev-protocol.js';
 import { pendingSummary } from '../script-display.js';
 import {
@@ -29,6 +29,7 @@ import { commandSyntax } from './command-list.js';
 import { errorSentence, writeProblem } from './input-file.js';
 import { shownPath } from './prepare.js';
 import type { LogEntry } from './extension-backend.js';
+import type { ListedBrowser } from './remote-server.js';
 import { logTimestamp } from './run-log.js';
 import { parseTail } from './run-logs.js';
 import {
@@ -52,8 +53,10 @@ export interface ManagerControl {
   scriptsOn?(): Promise<boolean>;
   /** SourceMonkey's log of a script in this browser session, oldest first. Absent when the manager doesn't give one. */
   scriptLog?(id: string): Promise<LogEntry[]>;
-  /** The open tabs a script matches or ran in. Absent when the manager doesn't give them. */
-  scriptTabs?(id: string): Promise<ManagedScriptTab[]>;
+  /** The open tabs with scripts that match or ran there. Absent when the manager doesn't give them. */
+  tabs?(): Promise<ManagedTab[]>;
+  /** The scripts that match a page's URL. Absent when the manager doesn't give them. */
+  matchesFor?(url: string): Promise<ManagedMatches>;
   /** What the disk says of local scripts and collections; null for an extension older than 1.5. */
   onDisk(): Promise<ManagedOnDisk | null>;
   setScriptEnabled(id: string, enabled: boolean): Promise<ScriptEnable>;
@@ -218,20 +221,31 @@ export const OTHER_STATE: Record<string, J.TabState> = {
   EXPECTED: 'expected',
 };
 
-/** The verbs each command takes. `script` without one picks a script instead. */
-export const MANAGER_VERBS = {
-  collection: ['list', 'show', 'enable', 'disable', 'update', 'rename', 'add', 'update-file'],
-  script: ['list', 'show', 'print', 'save', 'log', 'tabs', 'enable', 'disable', 'update', 'install', 'uninstall', 'move'],
+// The verbs that come after what they act on (`script E4 show`), and the
+// ones on their own (`script find`). `list` of a collection is its scripts.
+const VERBS = {
+  collection: {
+    after: ['list', 'show', 'enable', 'disable', 'update', 'rename'],
+    alone: ['list', 'find', 'add', 'update-file'],
+  },
+  script: {
+    after: ['show', 'print', 'save', 'log', 'tabs', 'enable', 'disable', 'update', 'uninstall', 'move'],
+    alone: ['list', 'find', 'install'],
+  },
 } as const;
 
-/** Said for `collection <words>` with no verb it takes: `C3 frob`, or one word alone. */
-export function noSuchVerb(words: readonly string[]): string {
-  const verbs = MANAGER_VERBS.collection.join(', ');
-  if (words.length === 1) return `The ${quoted('collection')} command needs a verb: ${quoted(`collection ${words[0]} <verb>`)}. It takes ${verbs}.`;
-  if (words[1] === 'add' || words[1] === 'update-file') {
-    return `The ${quoted(`collection ${words[1]}`)} command takes no collection before it: ${quoted(`collection ${words[1]} ${words[1] === 'add' ? '<location>' : '<path>'}`)}`;
+/** Said for `<command> <words>` with no verb it takes, such as `collection C3 frob`. */
+export function noSuchVerb(command: 'collection' | 'script', words: readonly string[]): string {
+  const { after, alone } = VERBS[command];
+  // `script frob E4` has them the other way round.
+  const swapped = /^([a-z]\d+|id=.+)$/i.test(words[1]);
+  const [subject, verb] = swapped ? [words[1], words[0]] : words;
+  const listed = (verbs: readonly string[]): string => verbs.map((v) => quoted(v)).join(', ');
+  if ((alone as readonly string[]).includes(verb)) {
+    return `The ${quoted(`${command} ${verb}`)} command takes no ${command} before it: ${quoted(`${command} ${verb} ...`)}`;
   }
-  return `The ${quoted('collection')} command has no ${quoted(words[1])} verb. It takes ${verbs}.`;
+  return `The ${quoted(command)} command has no ${quoted(verb)} verb. After a ${command} (${quoted(`${command} ${subject} <verb>`)}), use ${listed(after)}. `
+    + `Without one (${quoted(`${command} <verb>`)}), use ${listed(alone)}.`;
 }
 
 /** `collection list`: each collection, numbered ones first. */
@@ -244,15 +258,20 @@ export async function collectionList(manager: ManagerControl, out: (line: string
   }
   out(ui`${heading(`Collections in ${manager.label}`)}:`);
   if (collections.length === 0) out('  None');
-  for (const c of collections) {
-    const notes = [count(c.scriptCount, 'script'), ...(c.enabled ? [] : ['disabled'])];
-    out(ui`  ${collectionMarked(c)} (${c.kind}): ${notes.join(', ')}`);
+  for (const c of collections) for (const line of collectionLines(c, disk)) out(line);
+}
+
+// A collection as `collection list` and `collection find` show it.
+function collectionLines(c: ManagedCollection, disk: ManagedOnDisk | null): string[] {
+  const notes = [count(c.scriptCount, 'script'), ...(c.enabled ? [] : ['disabled'])];
+  const pending = pendingText(c, disk);
+  return [
+    ui`  ${collectionMarked(c)} (${c.kind}): ${notes.join(', ')}`,
     // Not when its name is its location, as a directory's is by default.
-    if (c.location !== undefined && c.location !== c.name) out(ui`      ${url(c.location)}`);
-    if (c.error) out(asError(indentLines(`      Failed to load: ${c.error}`, '      ')));
-    const pending = pendingText(c, disk);
-    if (pending) out(`      ${pending}`);
-  }
+    ...(c.location !== undefined && c.location !== c.name ? [ui`      ${url(c.location)}`] : []),
+    ...(c.error ? [asError(indentLines(`      Failed to load: ${c.error}`, '      '))] : []),
+    ...(pending ? [`      ${pending}`] : []),
+  ];
 }
 
 // `Updates available from local files: 1 script updated`, with the same
@@ -260,6 +279,18 @@ export async function collectionList(manager: ManagerControl, out: (line: string
 function pendingText(c: ManagedCollection, disk: ManagedOnDisk | null): string | undefined {
   const counts = disk?.collections[c.id];
   return counts ? `Updates available from local files: ${pendingSummary(counts)}` : undefined;
+}
+
+// Where a script is from: a run's by its path as the run was given it,
+// rather than its `scratch:` URL.
+function shownLocation(s: ManagedScript): string {
+  return s.loadedAs !== undefined ? givenPath(s.loadedAs) : s.location;
+}
+
+// Its location under its name. None for one made in the manager's editor.
+function locationLine(s: ManagedScript): string[] {
+  const where = shownLocation(s);
+  return where ? [ui`      ${url(where)}`] : [];
 }
 
 // A script's line in `script list` and `collection show`: `* E3: Name 1.2 (disabled): INVALID`.
@@ -335,9 +366,7 @@ export async function scriptList(
     if (these.length === 0) out('  No scripts');
     for (const s of these) {
       out(scriptLine(s, view, disk));
-      // A run's script by its path as the run was given it, rather than
-      // its `scratch:` URL.
-      const where = (s.loadedAs !== undefined ? givenPath(s.loadedAs) : s.location);
+      const where = shownLocation(s);
       if (where) out(ui`      ${url(where)}`);
       if (s.error) out(`      ${s.error}`);
       if (s.refreshError) out(asError(`      Its last update failed: ${s.refreshError}`));
@@ -375,6 +404,7 @@ export interface ManagerContext {
 // What each verb takes after it, for the message when it's missing.
 const NEEDS: Record<string, string> = {
   'script install': 'a .user.js file or URL', 'script save': 'a directory to save into', 'script move': 'the collection to move it to', 'collection rename': 'the new name',
+  'collection find': 'part of a name or location',
   'collection add': 'a directory, a manifest or a GitHub directory URL', 'collection update-file': 'a file or directory',
 };
 
@@ -407,8 +437,12 @@ export function pickManagedScript(scripts: readonly ManagedScript[], name: strin
   const found = whole.length > 0 ? whole : scripts.filter((s) => s.name.toLowerCase().includes(lower));
   if (found.length === 1) return found[0];
   if (found.length === 0) throw new Error(`No script is named ${quoted(name)}. Use ${quoted('script list')} to list them.`);
-  const which = found.map((s) => scriptShown(s, view)).join(', ');
-  throw new Error(`${quoted(name)} names more than one script: ${which}. Name one by its number (${quoted('E1')}), or ${quoted('id=<id>')}.`);
+  // Told apart by version, location and which is on: these are often
+  // copies of one script.
+  throw new MarkedFailure([
+    ui`${cmd(name)} names more than one script. Use the ID of the one you want:`,
+    ...found.flatMap((s) => [scriptLine(s, view, null), ...locationLine(s)]),
+  ]);
 }
 
 /** Another manager won't replace the person's own script `shown` (`E3: Name`) without `replace`. */
@@ -467,8 +501,8 @@ export async function managerVerb(
   const usage = commandSyntax(command).usage.find((u) => new RegExp(`^\\S+ (\\S+ )?${verb}(\\s|$)`).test(u));
   // Not uninstall: removing the selected script by leaving it out is too easy a slip.
   const selectable = command === 'script' && verb !== 'uninstall' && ctx.run?.selected !== undefined;
-  // These act on a location, not on something installed.
-  const byLocation = verb === 'install' || verb === 'add' || verb === 'update-file';
+  // These act on a location or look for something, rather than on one named thing.
+  const byLocation = verb === 'install' || verb === 'add' || verb === 'update-file' || verb === 'find';
   // The old order: `collection rename C3 New name`.
   if (command === 'collection' && !byLocation && subject === undefined && args.length > 0) {
     ctx.out(`${MISTAKE_PREFIX}Name the collection before the verb: ${quoted(`collection ${args[0]} ${verb}${args.length > 1 ? ' ...' : ''}`)}`);
@@ -487,6 +521,7 @@ export async function managerVerb(
     return false;
   }
   try {
+    if (verb === 'find') return await (command === 'collection' ? collectionFind(ctx, args) : scriptFind(ctx, args, flags));
     if (verb === 'add') return await collectionAdd(ctx, args[0], flags);
     if (verb === 'update-file') return await collectionUpdateFile(ctx, args[0]);
     if (command === 'collection') return await collectionVerb(ctx, verb, subject!, args);
@@ -529,6 +564,7 @@ async function collectionVerb(ctx: ManagerContext, verb: string, subject: string
     else ctx.out(text);
   };
   switch (verb) {
+    case 'list':
     case 'show':
       await collectionShow(ctx, picked);
       return true;
@@ -810,25 +846,189 @@ async function scriptLog(ctx: ManagerContext, picked: ManagedScript, collection:
   return true;
 }
 
+// What a script is doing in a tab, in words.
+function tabStatus(status: string): string {
+  return status === 'NOT_LOADED' ? 'Not loaded on this page' : OTHER_STATUS[status] ?? status;
+}
+
+// A tab's URL, then its title and which tab it is, for the commands that
+// list tabs outside a run. The tab's id is the one `script log` shows.
+function tabLines(t: ManagedTab, status = ''): string[] {
+  return [
+    ui`  ${url(t.url)}${status}`,
+    ui`      ${t.title ? `${t.title} ` : ''}(tab ${t.tabId}${t.active ? ', in front in its window' : ''})`,
+  ];
+}
+
 // `script tabs`.
 async function scriptTabs(ctx: ManagerContext, picked: ManagedScript, collection: ManagedCollection | undefined): Promise<boolean> {
-  if (!ctx.manager.scriptTabs) throw new Error(`${ctx.manager.label} doesn't give the tabs its scripts run in`);
-  const tabs = await attempt(`list the tabs of ${scriptShown(picked, ctx.run)}`, ctx.manager.scriptTabs(picked.id));
+  if (!ctx.manager.tabs) throw new Error(`${ctx.manager.label} doesn't give the tabs its scripts run in`);
+  const all = await attempt(`list the tabs of ${scriptShown(picked, ctx.run)}`, ctx.manager.tabs());
+  const tabs = all.flatMap((tab) => tab.scripts.filter((s) => s.id === picked.id).map((here) => ({ tab, here })));
   if (ctx.json) {
     ctx.out(jsonResult('script tabs', {
       script: scriptJson(picked, collection, ctx.run),
-      tabs: tabs.map(({ status, active, ...tab }) => ({ ...tab, ...(active ? { active } : {}), state: OTHER_STATE[status] ?? 'unknown' })),
+      tabs: tabs.map(({ tab, here }) => ({ ...tabJson(tab), ...stateJson(here) })),
     } satisfies J.ScriptTabsData));
     return true;
   }
   if (tabs.length === 0) {
-    ctx.out(picked.enabled ? ui`No open tabs that ${scriptMarked(picked, ctx.run)} matches` : ui`${scriptMarked(picked, ctx.run)} is disabled, and runs in no open tabs`);
+    const off = !picked.enabled ? 'It is disabled.' : collection?.enabled === false ? `Its collection, ${collectionShown(collection)}, is disabled.` : '';
+    ctx.out(ui`${scriptMarked(picked, ctx.run)} matches no open tabs${off ? `. ${off}` : ''}`);
+    return true;
   }
-  for (const t of tabs) {
-    ctx.out(ui`${url(t.url)}${t.framesOnly ? ' (in iframes)' : ''}: ${t.status === 'NOT_LOADED' ? 'Not loaded on this page' : OTHER_STATUS[t.status] ?? t.status}`);
-    if (t.message) ctx.out(asError(indentLines(`  ${t.message}`, '  ')));
+  ctx.out(ui`${scriptMarked(picked, ctx.run)}${picked.version ? ` ${picked.version}` : ''} matches ${count(tabs.length, 'open tab')}:`);
+  for (const { tab, here } of tabs) {
+    for (const line of tabLines(tab, `${here.framesOnly ? ' (in iframes)' : ''}: ${tabStatus(here.status)}`)) ctx.out(line);
+    if (here.message) ctx.out(asError(indentLines(`      ${here.message}`, '      ')));
   }
   return true;
+}
+
+function tabJson(t: ManagedTab): J.BrowserTab {
+  return { tabId: t.tabId, url: t.url, title: t.title, ...(t.active ? { active: true } : {}) };
+}
+
+function stateJson({ status, message, framesOnly }: ManagedTab['scripts'][number]): J.ScriptInTab {
+  return { state: OTHER_STATE[status] ?? 'unknown', ...(message !== undefined ? { message } : {}), ...(framesOnly ? { framesOnly } : {}) };
+}
+
+// ---------- Finding ----------
+
+// The badge's statuses for a script that started on the page.
+const RAN = new Set(['OK', 'ERROR', 'UNEXPECTED', 'RELOAD']);
+
+// Whether each word is somewhere in `texts`, in any case.
+function hasWords(words: readonly string[], texts: readonly (string | undefined)[]): boolean {
+  return words.every((w) => texts.some((t) => t?.toLowerCase().includes(w.toLowerCase())));
+}
+
+// A page to match scripts to, rather than text to look for. A script's own
+// URL is text: that's how it was installed.
+function isPageUrl(word: string): boolean {
+  return /^(https?|file):\/\/./i.test(word) && URL.canParse(word) && !/\.user\.js$/i.test(new URL(word).pathname);
+}
+
+// `collection find <text>`.
+async function collectionFind(ctx: ManagerContext, words: string[]): Promise<boolean> {
+  const [all, disk] = await Promise.all([ctx.manager.collections(), ctx.manager.onDisk()]);
+  const found = sortedCollections(all).filter((c) => hasWords(words, [c.name, c.location]) || (words.length === 1 && collectionId(c)?.toLowerCase() === words[0].toLowerCase()));
+  if (ctx.json) ctx.out(jsonResult('collection find', { collections: found.map((c) => collectionJson(c, disk)) } satisfies CollectionListData));
+  else if (found.length === 0) ctx.out(`No collection has ${quoted(words.join(' '))} in its name or location`);
+  else for (const c of found) for (const line of collectionLines(c, disk)) ctx.out(line);
+  return true;
+}
+
+// `script find [text]... [url] [--enabled] [--running]`: the ones that are
+// on first, since those are what a page runs.
+async function scriptFind(ctx: ManagerContext, args: string[], flags: Record<string, string | true>): Promise<boolean> {
+  const pages = args.filter(isPageUrl);
+  const words = args.filter((w) => !isPageUrl(w));
+  if (args.length === 0 && !flags['--enabled'] && !flags['--running']) {
+    ctx.out(`${MISTAKE_PREFIX}The ${quoted('script find')} command needs something to find: part of a name or location, a page's URL, ${quoted('--enabled')} or ${quoted('--running')}`);
+    return false;
+  }
+  if (pages.length > 1) {
+    ctx.out(`${MISTAKE_PREFIX}The ${quoted('script find')} command takes one page URL`);
+    return false;
+  }
+  // As a browser has it: `https://example.com` is `https://example.com/`.
+  const page = pages.length > 0 ? new URL(pages[0]).href : undefined;
+  const { manager } = ctx;
+  if (page !== undefined && !manager.matchesFor) throw new Error(`${manager.label} doesn't give the scripts that match a URL`);
+  if (flags['--running'] && !manager.tabs) throw new Error(`${manager.label} doesn't give the tabs its scripts run in`);
+  const [scripts, collections, tabs, matched, scriptsOn] = await Promise.all([
+    manager.scripts(), manager.collections(),
+    // Only a count unless it was asked for, so an extension too old to
+    // give the tabs can still be searched.
+    flags['--running'] ? manager.tabs!() : manager.tabs?.().catch(() => undefined),
+    page !== undefined ? manager.matchesFor!(page) : undefined, page !== undefined ? manager.scriptsOn?.() : undefined,
+  ]);
+  const holders = new Map(collections.map((c) => [c.id, c]));
+  const found = scripts
+    .filter((s) => hasWords(words, [s.name, s.namespace, shownLocation(s)])
+      || (words.length === 1 && (words[0] === s.id || words[0].toLowerCase() === scriptLabel(s, ctx.run)?.toLowerCase())))
+    .filter((s) => !matched || matched.matches.includes(s.id))
+    .map((script) => {
+      const collection = holders.get(script.collectionId);
+      return {
+        script, collection,
+        on: script.enabled && collection?.enabled !== false && script.status === 'ok',
+        running: tabs?.filter((t) => t.scripts.some((h) => h.id === script.id && RAN.has(h.status))).length,
+      };
+    })
+    .filter((f) => (!flags['--enabled'] || f.on) && (!flags['--running'] || f.running! > 0))
+    .sort((a, b) => Number(b.on) - Number(a.on) || a.script.name.localeCompare(b.script.name) || (a.script.number ?? 0) - (b.script.number ?? 0));
+  if (ctx.json) {
+    ctx.out(jsonResult('script find', {
+      ...(page !== undefined ? { url: page } : {}),
+      scripts: found.map((f) => ({
+        ...scriptJson(f.script, f.collection, ctx.run), active: f.on,
+        ...(f.running !== undefined ? { runningTabs: f.running } : {}), ...(matched ? { wouldRun: matched.runs.includes(f.script.id) } : {}),
+      })),
+    } satisfies J.ScriptFindData));
+    return true;
+  }
+  if (found.length === 0) {
+    const kind = [...(flags['--enabled'] ? ['enabled'] : []), ...(flags['--running'] ? ['running'] : [])].join(', ');
+    const where = [...(words.length > 0 ? [`has ${quoted(words.join(' '))} in its name, namespace or location`] : []), ...(page !== undefined ? [`matches ${page}`] : [])];
+    ctx.out(ui`No ${kind ? `${kind} ` : ''}script ${where.length > 0 ? where.join(' and ') : 'was found'}`);
+    return true;
+  }
+  const section = (title: string, these: typeof found): void => {
+    if (these.length === 0) return;
+    ctx.out(ui`${heading(title)}:`);
+    for (const f of these) {
+      ctx.out(scriptLine(f.script, ctx.run, null));
+      if (f.collection) ctx.out(ui`      In ${collectionMarked(f.collection)}${f.collection.enabled ? '' : ' (disabled)'}`);
+      for (const line of locationLine(f.script)) ctx.out(line);
+      if (f.running) ctx.out(`      Running in ${count(f.running, 'tab')}`);
+    }
+  };
+  if (scriptsOn === false) ctx.out(asError('Scripts are turned off in SourceMonkey, so none run on new pages'));
+  section(page !== undefined ? `Enabled scripts that match ${page}` : 'Enabled', found.filter((f) => f.on));
+  section(page !== undefined ? `Not enabled, but match ${page}` : 'Not enabled', found.filter((f) => !f.on));
+  return true;
+}
+
+/** `status --remote`: the browser, and what SourceMonkey is running in it. */
+export async function remoteStatus(manager: ManagerControl, browser: ListedBrowser, out: (line: string) => void, json: boolean): Promise<void> {
+  const [scripts, collections, tabs, scriptsOn] = await Promise.all([manager.scripts(), manager.collections(), manager.tabs!(), manager.scriptsOn!()]);
+  const info = browser.info!;
+  const holders = new Map(collections.map((c) => [c.id, c]));
+  const byId = new Map(scripts.map((s) => [s.id, s]));
+  const on = scripts.filter((s) => s.enabled && s.status === 'ok' && holders.get(s.collectionId)?.enabled !== false).length;
+  if (json) {
+    out(jsonResult('status', {
+      remote: {
+        name: browser.name, internalId: browser.id, ...(browser.default ? { default: true as const } : {}),
+        type: info.type, version: info.version, os: info.os, sourceMonkey: info.extension,
+      },
+      scriptsOn, scriptCount: scripts.length, activeScriptCount: on, collectionCount: collections.length,
+      tabs: tabs.map((t) => ({
+        ...tabJson(t),
+        scripts: t.scripts.flatMap((here) => {
+          const script = byId.get(here.id);
+          return script ? [{ script: scriptJson(script, holders.get(script.collectionId), undefined), ...stateJson(here) }] : [];
+        }),
+      })),
+    } satisfies J.StatusRemoteData));
+    return;
+  }
+  out(ui`${heading('Browser')}: ${nameRole(browser.name)}${browser.default ? ' (default)' : ''}, connected by remote control`);
+  out(ui`  ${info.type} ${info.version} on ${info.os}, SourceMonkey ${info.extension}`);
+  out(ui`${heading('Installed')}: ${count(scripts.length, 'script')} (${on} enabled) in ${count(collections.length, 'collection')}`);
+  if (!scriptsOn) out(asError('  Scripts are turned off in SourceMonkey, so none run on new pages'));
+  out(ui`${heading('Scripts on open tabs')}:${tabs.length === 0 ? ' None' : ''}`);
+  for (const t of tabs) {
+    for (const line of tabLines(t)) out(line);
+    for (const here of t.scripts) {
+      const script = byId.get(here.id);
+      if (!script) continue;
+      out(ui`      ${scriptMarked(script, undefined)}${script.version ? ` ${script.version}` : ''}${here.framesOnly ? ' (in iframes)' : ''}: ${tabStatus(here.status)}${script.enabled ? '' : ' (now disabled)'}`);
+      if (here.message) out(asError(indentLines(`          ${here.message}`, '          ')));
+    }
+  }
 }
 
 // ---------- Printing and saving a script's files ----------

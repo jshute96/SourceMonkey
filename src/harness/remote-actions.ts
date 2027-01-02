@@ -174,7 +174,7 @@ async function port(value: string, o: RemoteOutput): Promise<boolean> {
     throw new RemoteUsageError((err as Error).message);
   }
   await changePort(wanted);
-  o.out(message(`Remote control now uses port ${wanted}. Each browser switches to it the next time sm-dev opens SourceMonkey there, or you can change it in SourceMonkey's options.`));
+  o.out(message(`Remote control now uses port ${wanted}. Each browser switches to it the next time sm-dev opens SourceMonkey there.`));
   return true;
 }
 
@@ -190,7 +190,7 @@ async function stop(o: RemoteOutput): Promise<boolean> {
 }
 
 /** SourceMonkey in the browser `name` names, or the default one, for one command. */
-export async function openRemoteManager(name: string | undefined): Promise<{ manager: ManagerControl; versionNote: string | null; close(): void }> {
+export async function openRemoteManager(name: string | undefined): Promise<{ manager: ManagerControl; browser: ListedBrowser; versionNote: string | null; close(): void }> {
   const { client, browser } = await openRemote(name);
   const compared = compareProtocol(browser.info!.protocol);
   if (compared?.error) {
@@ -199,6 +199,7 @@ export async function openRemoteManager(name: string | undefined): Promise<{ man
   }
   return {
     manager: managerControl((method, args) => client.call(browser.id, method, args)),
+    browser,
     versionNote: compared?.note ?? null,
     close: () => client.close(),
   };

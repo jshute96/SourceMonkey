@@ -37,7 +37,7 @@ export const CLOSE_REPLACED = 4002;
 export interface RemoteBrowserInfo {
   /** A random id the extension keeps, made when it was approved. */
   id: string;
-  /** The name set in Options; empty when none is. */
+  /** The name set on the connection page; empty when none is. */
   name: string;
   /** `Chrome`, `Microsoft Edge`. */
   type: string;
@@ -82,7 +82,7 @@ export type BrowserToServer = HelloMessage | AuthMessage | ResultMessage | Opene
  * hooks) is out of its reach.
  */
 export const REMOTE_METHODS = [
-  'managedCollections', 'managedScripts', 'managedScriptsOn', 'managedScriptTabs', 'managedScriptLog',
+  'managedCollections', 'managedScripts', 'managedScriptsOn', 'managedTabs', 'managedMatches', 'managedScriptLog',
   'managed.onDisk', 'managed.setScriptEnabled', 'managed.setCollectionEnabled',
   'managed.refreshScript', 'managed.refreshCollection', 'managed.installScript',
   'managed.uninstallScript', 'managed.moveScript', 'managed.renameCollection',
@@ -141,17 +141,17 @@ export interface RemoteConfigFile {
   port: number;
   /** The default browser's id. */
   default?: string;
-  /** What the server calls each browser it knows, by id. */
-  names: Record<string, string>;
+  /** The browsers paired, by id, with what the server calls each. */
+  browsers: Record<string, { name: string; type: string }>;
 }
 
 /** What the connect page needs of the config file's text, or null when it isn't one. */
 export function parseRemoteConfig(text: string): RemoteConfigFile | null {
   try {
-    const { key, port, default: chosen, browsers } = JSON.parse(text) as { key?: unknown; port?: unknown; default?: unknown; browsers?: Record<string, { name?: unknown } | null> };
+    const { key, port, default: chosen, browsers } = JSON.parse(text) as { key?: unknown; port?: unknown; default?: unknown; browsers?: Record<string, { name?: unknown; type?: unknown } | null> };
     if (!isHex256(key) || !isPort(port)) return null;
-    const names = Object.fromEntries(Object.entries(browsers ?? {}).flatMap(([id, b]) => (typeof b?.name === 'string' ? [[id, b.name]] : [])));
-    return { key, port, ...(typeof chosen === 'string' && Object.hasOwn(names, chosen) ? { default: chosen } : {}), names };
+    const known = Object.fromEntries(Object.entries(browsers ?? {}).flatMap(([id, b]) => (typeof b?.name === 'string' && typeof b.type === 'string' ? [[id, { name: b.name, type: b.type }]] : [])));
+    return { key, port, ...(typeof chosen === 'string' && Object.hasOwn(known, chosen) ? { default: chosen } : {}), browsers: known };
   } catch {
     return null;
   }

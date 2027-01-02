@@ -68,7 +68,6 @@
       .token-row input[type="text"] {
         flex: 1; font: inherit; padding: 0.3em 0.5em;
       }
-      #remote-port { font: inherit; width: 5.5em; padding: 0.3em 0.4em; }
       .token-status { font-size: 0.85em; color: #666; min-height: 1.2em; margin: 0.3em 0 0; }
       .token-status.ok { color: #1a7f37; }
       .token-status.err { color: #b00020; }
@@ -230,24 +229,11 @@
         <h2 class="settings-heading">Remote control</h2>
         <p class="settings-hint">
           Lets the <code>sm-dev</code> command, and coding agents that use it,
-          manage the collections and scripts in this browser.<br />
-          To pair this browser with it, run <code>sm-dev remote connect</code>.
+          manage the collections and scripts in this browser.
         </p>
         <p id="remote-status" class="token-status" role="status"></p>
         <div class="token-row">
-          <button id="remote-page" type="button" hidden>Connection page</button>
-        </div>
-        <div id="remote-settings" hidden>
-          <div class="token-row">
-            <label for="remote-name">Browser name</label>
-            <input id="remote-name" type="text" autocomplete="off" spellcheck="false" maxlength="60"
-                   placeholder="Chrome" />
-            <label for="remote-port">Port</label>
-            <input id="remote-port" type="number" min="1024" max="65535" step="1" required />
-            <button id="remote-save" type="button">Save</button>
-            <button id="remote-off" type="button">Turn off</button>
-          </div>
-          <p id="remote-save-status" class="token-status"></p>
+          <button id="remote-page" type="button">Manage remote control…</button>
         </div>
       </div>
 

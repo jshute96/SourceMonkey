@@ -23,7 +23,9 @@ sm-dev` in SourceMonkey's own repo).
 
 | To do this | Use |
 |---|---|
-| List the scripts | `sm-dev --remote script list` |
+| See the scripts on open tabs | `sm-dev --remote status` |
+| Find a script and its ID | `sm-dev --remote script find <name>`, or `script find https://example.com/page` for the scripts that match a page |
+| List all scripts | `sm-dev --remote script list` |
 | Install a script | `sm-dev --remote script install /path/file.user.js` |
 | Add a directory | `sm-dev --remote collection add /path/directory` (`--allow-empty` if it has no scripts yet) |
 | Pick up added, removed or renamed files | `sm-dev --remote collection update-file /path` |

@@ -307,28 +307,40 @@ SourceMonkey installed works too, given that port.
 ### Your everyday browser: `--remote`
 
 `--remote` manages SourceMonkey in a browser you already use, with no
-debugging port. It works with the `collection` and `script` commands for
-what's installed. It can't start runs, or see or control pages.
+debugging port. It can't start runs, or see or control pages.
 
 ```sh
 sm-dev remote connect                     # once for each browser, to pair it
-sm-dev --remote collection list
+sm-dev --remote status                    # the browser, and the scripts on its open tabs
+sm-dev --remote script find dark          # scripts by name or location
+sm-dev --remote script find https://example.com/page
+                                          # scripts that match a page
 sm-dev --remote script install my-script.user.js
 sm-dev --remote=work script list          # a browser other than the default
 ```
 
+These commands work with `--remote`:
+
+- `status` shows the browser, and the scripts running on its open tabs.
+- `script` and `collection` show and change what's installed
+  ([Managing what's installed](#managing-whats-installed)).
+- `scripts` and `collections` list all that's installed.
+
+Setting it up:
+
 - `remote connect` opens SourceMonkey's connection page, which explains what
   sm-dev will be able to do. Pair the browser by clicking **Allow** there.
   - You can name the browser on that page, and choose whether it's the
-    default.
+    default. A browser that isn't the default needs a name.
   - If the page opens in the wrong browser or profile, paste the link that
-    sm-dev prints into the address bar of the right one.
+    sm-dev prints, or the page's **Copy link** button copies, into the
+    address bar of the right one.
 - SourceMonkey needs "Allow access to file URLs" on. The connection page
   explains how, if it's off.
 - Browsers other than the default are used only when you name them.
-- To change a browser's name or the default later, use
-  `remote connect <name>`, or **Connection page** in SourceMonkey's Options.
-  Options can also turn remote control off.
+- To change a browser's name or the default later, or to turn remote
+  control off, open the page again with `remote connect <name>`, or with
+  **Manage remote control** in SourceMonkey's Options.
 - `--remote` can't be combined with the flags that choose or launch another
   browser, or with `--run`.
 - If SourceMonkey is asleep, sm-dev opens a page in your browser to wake it,
@@ -430,8 +442,8 @@ turn on "Allow User Scripts".
 - A command sent to a run acts in the run's browser. sm-dev refuses a
   `--browser` that names a different browser, rather than ignoring it.
 - Commands for a browser rather than a run need `--existing-browser` or
-  `--open-browser` when there's no run to use (or `--remote`, for the
-  `collection` and `script` commands). A temp browser exists
+  `--open-browser` when there's no run to use (or `--remote`, for
+  `status` and the `collection` and `script` commands). A temp browser exists
   only with a run.
   - The `collection` and `script` commands for what's installed
     (`collection list`, `script show`, ...) need no run. In a browser
@@ -1237,21 +1249,43 @@ do. Like the listings, they work with no run too, against `--browser`.
 
 | Command | What it does |
 | --- | --- |
-| `collection <collection> show` | Shows one collection's kind, location and status, and its scripts |
+| `collection find <text>...` | Lists the collections with the text in their name or location |
+| `collection <collection> show` | Shows one collection's kind, location and status, and its scripts. `collection <collection>` and `collection <collection> list` do the same |
 | `collection <collection> enable` / `disable` | Turns a whole collection on or off |
 | `collection <collection> update` | Re-reads it from its location, and reports which scripts it updated |
 | `collection <collection> rename <name>` | Renames it |
 | `collection add <location>` | Adds a directory, a manifest file or URL, or a GitHub directory URL as a persistent collection. One that already exists isn't changed. `--allow-empty` allows a directory with no scripts yet |
 | `collection update-file <path>` | Updates the local collections and scripts that cover a local file or directory (not a URL), such as after adding or removing a script file |
+| `script find [text]... [url]` | Lists matching scripts, enabled ones first (see [Finding a script](#finding-a-script)) |
 | `script [script] show` | Shows one script in full: header rules, status, files, values count, and in a run, what it does on each tab |
 | `script [script] print` | Prints its installed text |
 | `script [script] log` | Prints SourceMonkey's log for it since the browser started, from all tabs except incognito ones: errors, `GM_log` messages and updates, but not `console.log`. `--tail 20` or `--tail 5m` prints only the latest. `--out <file>` writes it to a file |
-| `script [script] tabs` | Lists the open tabs it matches, with its status in each, such as running or failed with an error. Incognito tabs aren't listed |
+| `script [script] tabs` | Lists the open tabs it matches, with each tab's title and the script's status there, such as running or failed with an error. Incognito tabs aren't listed |
 | `script [script] enable` / `disable` | Turns a script on or off; in a run, one of its own too |
 | `script [script] update` | Re-reads it from its location; one of the run's own from disk, as `update` does |
 | `script install <file\|url>` | Installs a `.user.js` file or URL persistently, for all tabs. `--collection <collection>` picks the container collection. Under Violentmonkey, replacing your script with the same name and namespace needs `--force` |
 | `script <script> uninstall` | Removes a script from its container collection |
 | `script [script] move <collection>` | Moves a script to another container collection |
+
+#### Finding a script
+
+`script find` shows each script's ID (`E4`), version, collection and
+location, which tell copies of the same script apart. Use the ID in other
+commands.
+
+```sh
+script find dark mode                  # both words in its name, namespace or location
+script find https://example.com/page   # scripts that match a page
+script find --running                  # scripts running in an open tab
+script find dark --enabled             # only enabled scripts
+```
+
+- Give a page's full URL. Scripts that match it but aren't enabled are
+  listed separately.
+- Outside a run, `script <script>` shows a script, as `script <script>
+  show` does.
+
+#### What applies to changes
 
 - **`--force`:** outside a temp browser the scripts are the
   person's own, so `script uninstall` needs `--force`. Enabling and

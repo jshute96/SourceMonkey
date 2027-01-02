@@ -40,7 +40,7 @@ test('the config is made once, readable by its owner alone', async () => {
   assert.equal(one.key, two.key);
   assert.equal(one.port, 27183);
   if (process.platform !== 'win32') assert.equal(statSync(remoteConfigPath()).mode & 0o077, 0);
-  assert.deepEqual(parseRemoteConfig(readFileSync(remoteConfigPath(), 'utf8')), { key: one.key, port: 27183, names: {} });
+  assert.deepEqual(parseRemoteConfig(readFileSync(remoteConfigPath(), 'utf8')), { key: one.key, port: 27183, browsers: {} });
 });
 
 test('a damaged config is refused rather than replaced', async () => {
@@ -79,7 +79,7 @@ test('the first browser is the default, and names stay unique', async () => {
   assert.deepEqual(await loadRemoteConfig(), config);
   // What the connect page reads of it.
   const shown = parseRemoteConfig(readFileSync(remoteConfigPath(), 'utf8'));
-  assert.deepEqual([shown.default, shown.names], ['a', { a: 'Work', b: 'Chrome-2' }]);
+  assert.deepEqual([shown.default, shown.browsers], ['a', { a: { name: 'Work', type: 'Chrome' }, b: { name: 'Chrome-2', type: 'Chrome' } }]);
 });
 
 test('ports', () => {
