@@ -373,14 +373,25 @@
       /* Network access: the "Declared / Undeclared in @connect:" line
          above each of its lists, muted like the row labels. */
       .list-heading { color: #555; }
-      /* Network access: a site and its permission buttons
-         (`permissionNode` in script-details.ts). Short buttons, so the
-         row keeps the height of its neighbors. */
-      .connect-permission { display: inline-flex; align-items: center; gap: 0.6em; max-width: 100%; }
-      .connect-permission button { height: 20px; padding: 0 7px; font-size: 0.9em; }
-      li:has(> .connect-permission) { padding: 1px 0; }
+      ul + .list-heading { margin-top: 4px; }
+      /* Network access: a site's permission buttons, then the site
+         (`permissionNode` in script-details.ts). The buttons take the
+         bullet's place, in columns: each has a fixed width, since the
+         held one's bold text is wider. Rows (24px) and buttons (50px
+         by 20px) are rounded to a whole number of screen pixels (`--device-px`,
+         set by userscript.ts), which keeps the gaps between rows even
+         at a fractional display scale. 23.8px keeps rounding error from
+         adding a pixel to a height that fits. */
+      #header-summary ul:has(> li > .connect-permission) { list-style: none; padding-left: 0; }
+      .connect-permission { display: flex; align-items: center; gap: 0.6em; min-height: round(up, 23.8px, var(--device-px, 1px)); }
       .connect-permission .seg { flex: none; }
-      .connect-permission .connect-clear { padding: 0 5px; margin-left: -0.2em; }
+      .connect-permission button { box-sizing: border-box; width: round(50px, var(--device-px, 1px)); height: round(20px, var(--device-px, 1px)); padding: 0; font-size: 0.9em; }
+      .connect-clear-glyph { display: block; width: 10px; height: 10px; margin: auto; }
+      .connect-permission .seg button:not(.on) { --btn-bg: #fff; color: #666; }
+      .connect-permission .seg button.on { box-shadow: none; }
+      .connect-permission .seg .on.connect-ask { background: #d6e4fb; border-color: #7fa3dc; color: #1d4ed8; }
+      .connect-permission .seg .on.connect-allow { background: #cfe8cf; border-color: #6fa573; color: #14532d; }
+      .connect-permission .seg .on.connect-deny { background: #f5c2c7; border-color: #c9838b; color: #8a1f2b; }
       /* The install page: the sites to look over before installing. */
       .connect-highlight { background: #fff3a3; border-radius: 3px; padding: 0 3px; }
       /* DIFF, Update and Install after a version row's value, sized like

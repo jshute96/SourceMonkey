@@ -110,12 +110,22 @@ the collection's row, read by `trustsNewSites`).
 
 ### The buttons
 
-The Network access row shows each site with its state's button held
-down.
+The Network access row shows each site after its buttons, with its
+state's button held down and colored: blue for Ask, green for Allow and
+red for Deny.
 
+- The buttons are all one width, so they form columns in both lists.
+- Each row's height is a whole number of screen pixels (`--device-px`,
+  set by `trackDevicePixel` in `page-top.ts`), so the gaps between rows
+  look even at a fractional display scale. Neighboring buttons overlap
+  by their border's drawn width, which is rounded too (`.seg` in
+  `styles.css`).
+- Declared sites are in the script's order, and undeclared ones are
+  sorted by host, so changing a permission doesn't move a site. All
+  other sites is last in its list.
 - Declared sites have **Ask**, **Allow** and **Deny**.
-- An undeclared host has **Allow**, **Deny** and **✕**. Ask would be the
-  same as having no entry, so ✕ removes the entry.
+- An undeclared host has **✕**, **Allow** and **Deny**. Ask would be the
+  same as having no entry, so ✕ takes its place and removes the entry.
 - All other sites is a declared site if the script has `@connect *`.
   Otherwise it is an undeclared one, listed only once it is allowed or
   denied, such as by **Allow all sites** in a prompt. With no site

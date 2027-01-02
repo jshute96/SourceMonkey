@@ -505,8 +505,12 @@ takes effect:
 - The rest of the viewer is still em-derived, so its panel settles on a
   shared *fractional* offset. Uniform is what matters — every checkbox
   in one column rasterizing alike — not whole-pixel specifically.
+- The connect permission rows round to whole *screen* pixels instead, so
+  their gaps look even at a fractional display scale. See
+  [connect-permissions.md](connect-permissions.md#the-buttons).
 - `tests/e2e/layout-metrics.spec.ts` measures each checkbox column and
-  fails if one stops agreeing with itself.
+  fails if one stops agreeing with itself. It also measures the gaps
+  between the connect permission rows.
 
 ### Centering small items on the text
 

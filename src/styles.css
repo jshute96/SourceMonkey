@@ -1139,14 +1139,23 @@ button.versions-btn:hover, button.versions-btn[aria-expanded="true"] {
    edge to edge, and the chosen one held down — pressed darker, sunk
    with an inset shadow — so which state is in force reads as the button
    that stays pushed. */
-.seg { display: inline-flex; }
+/* The segments overlap by one border, so they share it. Chrome draws a
+   1px border as a whole number of screen pixels: rounded down, but at
+   least one. The overlap has to match that, or the chosen segment's edge
+   misses its neighbor's at a fractional display scale. (1.01px keeps
+   rounding error from dropping a pixel, and `--device-px` is set by
+   page-top.ts.) */
+.seg {
+  display: inline-flex;
+  --seg-border: max(var(--device-px, 1px), round(down, 1.01px, var(--device-px, 1px)));
+}
 .seg button {
   padding: 0 10px;
   border-radius: 0;
 }
 .seg button:first-child { border-radius: 3px 0 0 3px; }
 .seg button:last-child { border-radius: 0 3px 3px 0; }
-.seg button + button { margin-left: -1px; }
+.seg button + button { margin-left: calc(-1 * var(--seg-border)); }
 .seg button.on {
   background: var(--btn-bg-active);
   border-color: #999;

@@ -272,7 +272,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/managed-changes.ts` | sm-dev's changes to collections and installed scripts, and what `script show`, `print` and `save` read |
 | `src/extension/managed-items.ts` | The collections and installed scripts in the shapes sm-dev's `collection list` and `script list` read |
 | `src/extension/fit-labels.ts` | Keeps a button as wide as the widest label it can have, so changing it doesn't move its neighbors |
-| `src/extension/page-top.ts` | The part of a page that stays in place as it scrolls, and the space a page keeps for its scrollbar |
+| `src/extension/page-top.ts` | The part of a page that stays in place as it scrolls, the space kept for its scrollbar, and the size of a screen pixel |
 | `src/extension/sticky-numbers.ts` | Script and collection numbers (sm-dev's `E4`, `C3`): handing them out, and holding removed ones back before reuse |
 | `src/extension/script-log.ts` | Per-script event log store: chrome.storage.session keyed by script ID, serialized appends with a fixed cap, a sibling `loglevel:` sentinel, and a page→worker write relay kept as a guard |
 | `src/extension/log-format.ts` | Log cell formatting (time, status/level, source, message) shared by the viewer's table and its CSV export, plus the export's filename |

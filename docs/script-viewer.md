@@ -120,6 +120,9 @@ Both name the script the same way, pivoted for where they're read.
   preview.
   - The verb takes its own `|`: it names the page, alongside the
     product's name — it is not a word governing the script's name.
+  - It is redrawn only when something in it changes
+    (`headingDrawnFrom`), so its icon doesn't flicker when the page
+    repaints, such as after a permission change.
 - **Title** — `<label> | SourceMonkey`, with `Install script: ` in
   front in preview.
 - The prefix is what tells the two modes apart at a glance; before it
@@ -428,9 +431,10 @@ Both name the script the same way, pivoted for where they're read.
          script and on the install page. What they do is in
          [connect-permissions.md](connect-permissions.md#the-buttons).
          An invalid download gets no buttons.
-       - An allowed or asked-about site gets its favicon. A denied one
-         keeps the globe, so opening the page never contacts a site the
-         user refused.
+       - Each site gets its favicon, but only an allowed site is contacted
+         for it. One set to Ask or Deny shows a favicon that SourceMonkey
+         or Chrome already has, or the globe. So does every site until
+         the install page has read the installed versions' permissions.
        - The row repaints from the storage change
          (`connectGrants:<id>` in local storage), and the pressed button
          keeps the focus.

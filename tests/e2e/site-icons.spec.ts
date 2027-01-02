@@ -867,6 +867,18 @@ test.describe('site-icon slot', () => {
       // default PNG so the lookup reports a miss, not an icon.
       expect(await chromeFavicon('https://never-visited.sm-chrome-db.invalid/', false)).toBe(null);
 
+      // A local-only icon comes from there too.
+      await extProbe.evaluate(async () => {
+        const spec = '/extension/site-icon.js';
+        const mod = await import(spec) as typeof import('../../src/extension/site-icon');
+        const slot = document.createElement('span');
+        slot.id = 'local-only';
+        document.body.append(slot);
+        const origin = 'https://visited.sm-chrome-db.invalid';
+        mod.renderPatternIconInto(slot, { origin, linkUrl: `${origin}/` }, `${origin}/`, undefined, true);
+      });
+      await expect(extProbe.locator('#local-only img')).toHaveCount(1);
+
       // Now close the SSO gate so any direct network fetch to
       // `visited.sm-chrome-db.invalid` bounces to `login.sm-sso.invalid`.
       ssoGateOpen = false;

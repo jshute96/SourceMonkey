@@ -86,8 +86,8 @@ test.describe('userscript viewer details panel', () => {
       .locator('+ dd');
     const buttons = 'AskAllowDeny';
     await expect(row.locator('li')).toHaveText([
-      `api.example.org${buttons}`, `*.cdn.example.net${buttons}`, `self${buttons}`, `foo*.com${buttons}`,
-      `All other sites${buttons}`,
+      `${buttons}api.example.org`, `${buttons}*.cdn.example.net`, `${buttons}self`, `${buttons}foo*.com`,
+      `${buttons}All other sites`,
     ]);
     // The declared sites are allowed; `*` allows nothing.
     await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Allow', 'Allow', 'Allow', 'Ask']);

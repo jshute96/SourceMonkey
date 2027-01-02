@@ -950,7 +950,11 @@ export function iconCacheKeys(script: ScriptWithMatching): string[] {
   const url = declaredIconUrl(script);
   if (url && !url.startsWith('data:')) return [urlIconKey(url)];
   const target = representativeMatches(script.matching, 1)[0];
-  if (!target) return [];
+  return target ? siteCacheKeys(target) : [];
+}
+
+// A site's rows, the page's before the origin's.
+function siteCacheKeys(target: MatchTarget): string[] {
   const probe = pathProbeUrl(target.origin, target.linkUrl);
   return [...(probe ? [pathIconKey(probe)] : []), siteIconKey(target.origin)];
 }
@@ -1052,11 +1056,14 @@ export function sitesTooltip(urls: readonly string[]): string {
 // inert otherwise. The favicon comes from `target`'s site; a linkable
 // pattern that names no site (`*://*/x/page.html`) keeps the globe.
 // `noLinkTitle` replaces the inert globe's default tooltip.
+// `localOnly` shows an icon from our cache or Chrome's favicon store, or
+// else the globe, and never contacts the site.
 export function renderPatternIconInto(
   slot: HTMLElement,
   target: MatchTarget | null,
   linkUrl: string | null,
   noLinkTitle?: string,
+  localOnly = false,
 ): void {
   const inner = buildInner(slot, linkUrl, noLinkTitle);
   if (target) {
@@ -1064,9 +1071,24 @@ export function renderPatternIconInto(
     // repaint then keeps the favicon instead of flashing the globe.
     const known = settledSiteIcon(target);
     if (known !== undefined) showIcon(inner, known);
-    else void paintIcon(inner, ensureSiteIcon(target.origin, target.linkUrl));
+    else void paintIcon(inner, localOnly ? localSiteIcon(target) : ensureSiteIcon(target.origin, target.linkUrl));
   }
   slot.replaceChildren(inner);
+}
+
+// The site's icon from our cache (an expired one too) or else Chrome's
+// favicon store, or null. A lookup already running is waited for, since
+// it has contacted the site anyway.
+async function localSiteIcon(target: MatchTarget): Promise<string | null> {
+  const keys = siteCacheKeys(target);
+  await Promise.allSettled(keys.map((key) => inflight.get(key)));
+  const icons = await readCachedIcons(keys);
+  const found = keys.map((key) => icons.get(key)).find((icon) => icon !== undefined)
+    ?? await fetchChromeFavicon(target.linkUrl);
+  // So a repaint draws it at once. A miss isn't kept: a full lookup may
+  // still find an icon, if the site is allowed later.
+  if (found) settled.set(keys[0], found);
+  return found;
 }
 
 // Tooltip for a script with no site to link to: the inert globe here,

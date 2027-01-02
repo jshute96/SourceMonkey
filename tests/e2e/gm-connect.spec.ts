@@ -740,6 +740,32 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     await viewer.close();
   });
 
+  test('changing a permission leaves the heading and its icon alone', async ({
+    extensionContext, extensionId, sm,
+  }) => {
+    scriptsDir.writeRaw('icon.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>');
+    scriptsDir.write({
+      relativePath: 'icon.user.js',
+      meta: { name: 'Has icon', match: ['https://example.com/*'], connect: ['api.example.com'], extra: ['// @icon icon.svg'] },
+      body: '',
+    });
+    await sm.addCollection(scriptsDir.path);
+    await sm.syncNow();
+    const id = (await allScripts(sm))[0].id;
+    await extensionContext.route(/^https:/, (route) => route.abort());
+    const viewer = await extensionContext.newPage();
+    await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
+    await expect(viewer.locator('#filename .site-icon img')).toHaveCount(1);
+    await viewer.evaluate(() => {
+      new MutationObserver(() => { document.body.dataset.headingChanged = 'true'; })
+        .observe(document.getElementById('filename')!, { childList: true, subtree: true, attributes: true });
+    });
+    await press(networkRow(viewer), 'api.example.com', 'Deny');
+    await expect(buttonState(networkRow(viewer), 'api.example.com')).toHaveText('Deny');
+    await expect(viewer.locator('body')).not.toHaveAttribute('data-heading-changed');
+    await viewer.close();
+  });
+
   test('Deny for all other sites refuses an undeclared one without asking', async ({
     extensionContext, extensionId, fixtureServer, sm,
   }) => {
@@ -748,7 +774,7 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     const viewer = await extensionContext.newPage();
     await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}`);
     // With no other site listed, it isn't "other".
-    await expect(networkRow(viewer).locator('li')).toHaveText(['All sitesAskAllowDeny']);
+    await expect(networkRow(viewer).locator('li')).toHaveText(['AskAllowDenyAll sites']);
     await expect(networkRow(viewer).getByTitle('Allow connecting to all sites without asking')).toHaveText('Allow');
     await press(networkRow(viewer), 'All sites', 'Deny');
     await expect(buttonState(networkRow(viewer), 'All sites')).toHaveText('Deny');
@@ -767,15 +793,16 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     const id = (await allScripts(sm))[0].id;
     // Favicon lookups: one for the allowed host, as a control that the
     // route sees them, and none for the denied one. The regex covers a
-    // lookup that only names the host in its query, too.
+    // lookup that only names the host in its query, too, but not one
+    // in Chrome's own favicon store.
     const contacted: string[] = [];
-    await extensionContext.route(/cdn\.example\.net|tracker\.example\.org/, (route) => {
+    await extensionContext.route(/^https?:.*((cdn|zoo)\.example\.net|tracker\.example\.org)/, (route) => {
       contacted.push(route.request().url());
       return route.abort();
     });
     expect(await sm.answerConnectPrompt('none', 'allow')).toBe(false);
     await extensionContext.serviceWorkers()[0].evaluate(async (key) => {
-      await chrome.storage.local.set({ [key]: { hosts: ['cdn.example.net'], allHosts: true, denied: ['tracker.example.org'] } });
+      await chrome.storage.local.set({ [key]: { hosts: ['zoo.example.net', 'cdn.example.net'], allHosts: true, denied: ['tracker.example.org'] } });
     }, `connectGrants:${id}`);
 
     const viewer = await extensionContext.newPage();
@@ -783,23 +810,38 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     const row = networkRow(viewer);
     await expect(row.locator('.list-heading')).toHaveText(['Declared in @connect:', 'Undeclared in @connect:']);
     await expect(row.locator('li')).toHaveText([
-      'api.example.comAskAllowDeny', 'cdn.example.netAllowDeny✕', 'tracker.example.orgAllowDeny✕', 'All other sitesAllowDeny✕',
+      'AskAllowDenyapi.example.com', 'AllowDenycdn.example.net', 'AllowDenytracker.example.org',
+      'AllowDenyzoo.example.net', 'AllowDenyAll other sites',
     ]);
-    await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Allow', 'Deny', 'Allow']);
+    await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Allow', 'Deny', 'Allow', 'Allow']);
     // The denied host is still linked, but keeps the globe.
     await expect(row.locator('.connect-permission', { hasText: 'tracker' }).locator('a.site-icon-inner'))
       .toHaveAttribute('href', 'https://tracker.example.org/');
     await expect.poll(() => contacted.some((u) => u.includes('cdn.example.net'))).toBe(true);
     expect(contacted.filter((u) => u.includes('tracker.example.org'))).toEqual([]);
 
+    // Denying a site keeps an icon that's already cached, after a reload
+    // too. The cached row is expired, so looking it up would fetch again.
+    await extensionContext.serviceWorkers()[0].evaluate(async () => {
+      const dataUrl = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+      await chrome.storage.local.set({ 'siteIcon:https://cdn.example.net': { dataUrl, fetchedAt: 1, v: 2 } });
+    });
     await press(row, 'cdn.example.net', 'Deny');
     await expect(buttonState(row, 'cdn.example.net')).toHaveText('Deny');
-    for (const host of ['cdn.example.net', 'tracker.example.org']) {
+    // The sites stay in order.
+    await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Deny', 'Deny', 'Allow', 'Allow']);
+    await expect(row.locator('li')).toContainText(['api.', 'cdn.', 'tracker.', 'zoo.', 'All other sites']);
+    contacted.length = 0;
+    await viewer.reload();
+    await expect(row.locator('.connect-permission', { hasText: 'cdn.example.net' }).locator('.site-icon img')).toHaveCount(1);
+    await expect(row.locator('.connect-permission', { hasText: 'tracker' }).locator('.site-icon img')).toHaveCount(0);
+    expect(contacted.filter((u) => !u.includes('zoo.example.net'))).toEqual([]);
+    for (const host of ['cdn.example.net', 'tracker.example.org', 'zoo.example.net']) {
       await press(row, host, `Remove the permission for ${host}`);
       await expect(row).not.toContainText(host);
     }
     await press(row, 'All other sites', 'Remove the permission for All other sites');
-    await expect(row.locator('li')).toHaveText(['api.example.comAskAllowDeny']);
+    await expect(row.locator('li')).toHaveText(['AskAllowDenyapi.example.com']);
     expect(await storedGrants(extensionContext, id)).toBeNull();
     await viewer.close();
   });
@@ -880,7 +922,7 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     const viewer = await extensionContext.newPage();
     await viewer.goto(`chrome-extension://${extensionId}/userscript.html?script=${id}#log`);
     await expect(networkRow(viewer).locator('li')).toHaveText([
-      'api.example.comAskAllowDeny', '127.0.0.1AskAllowDeny']);
+      'AskAllowDenyapi.example.com', 'AskAllowDeny127.0.0.1']);
     await expect(buttonState(networkRow(viewer), '127.0.0.1')).toHaveText('Allow');
     await expect.poll(async () => JSON.stringify(await sm.getScriptLog(id)))
       .toContain('The new version adds @connect sites that need your permission: 127.0.0.1.');
@@ -892,6 +934,12 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
     const source = (connect: string[], version: string) => [
       '// ==UserScript==', '// @name Installed', `// @version ${version}`, '// @match https://example.com/*',
       '// @grant GM_xmlhttpRequest', ...connect.map((c) => `// @connect ${c}`), '// ==/UserScript==', ''].join('\n');
+    // The sites contacted for their favicons.
+    const contacted = new Set<string>();
+    await extensionContext.route(/^https:\/\/[a-d]\.example\.net\//, (route) => {
+      contacted.add(new URL(route.request().url()).hostname);
+      return route.abort();
+    });
     dataServer.setRoute('/s.user.js', source(['a.example.net', 'b.example.net'], '1'), { contentType: 'text/javascript' });
     const url = `${dataServer.baseUrl}/s.user.js`;
     const preview = await extensionContext.newPage();
@@ -917,7 +965,12 @@ test.describe('GM_xmlhttpRequest @connect gating', () => {
       source(['a.example.net', 'b.example.net', 'c.example.net', 'd.example.net'], '2'), { contentType: 'text/javascript' });
     await open();
     await expect(row.locator('button[aria-pressed="true"]')).toHaveText(['Allow', 'Deny', 'Ask', 'Ask']);
+    // Allowing a site looks up its favicon. One left as Ask, drawn since
+    // the page opened, isn't contacted.
+    expect([...contacted]).not.toContain('c.example.net');
     await press(row, 'c.example.net', 'Allow');
+    await expect.poll(() => [...contacted]).toContain('c.example.net');
+    expect([...contacted]).not.toContain('d.example.net');
     await preview.locator('#other-versions').getByRole('button', { name: 'Update' }).first().click();
     await expect.poll(() => storedGrants(extensionContext, id)).toEqual({
       hosts: [],

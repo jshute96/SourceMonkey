@@ -199,4 +199,63 @@ test.describe('layout metrics', () => {
     expect([...new Set(tops)]).toEqual([0]);
     await page.close();
   });
+
+  // Rows of a height that isn't a whole number of screen pixels get
+  // uneven gaps, as each row's edges round differently.
+  test('viewer: connect permission buttons are evenly spaced and in columns at any display scale', async ({
+    sm,
+    extensionId,
+    extensionContext,
+  }) => {
+    const dir = makeDir();
+    dir.write({
+      relativePath: 'a.user.js',
+      meta: {
+        name: 'Connects',
+        match: ['https://example.com/*'],
+        connect: Array.from({ length: 12 }, (_, i) => `${'a'.repeat(i + 1)}.example.net`),
+      },
+      body: '',
+    });
+    const collection = await sm.addCollection(dir.path);
+    await sm.syncNow();
+    const [script] = (await sm.getCollectionWithScripts(collection!.id))!.scripts as { id: string }[];
+    // An undeclared site too, which has different buttons.
+    await extensionContext.serviceWorkers()[0].evaluate(async (key) => {
+      await chrome.storage.local.set({ [key]: { hosts: [], denied: ['b.example.org'] } });
+    }, `connectGrants:${script.id}`);
+
+    const page = await extensionContext.newPage();
+    await page.goto(`chrome-extension://${extensionId}/userscript.html?script=${script.id}`);
+    await expect(page.locator('.connect-permission')).toHaveCount(13);
+    // Browser zoom, since an emulated scale doesn't round borders to
+    // screen pixels as a real one does.
+    for (const deviceScaleFactor of [1, 1.1, 1.25, 4 / 3, 1.359375, 1.5, 2]) {
+      await page.evaluate((zoom) => chrome.tabs.setZoom(zoom), deviceScaleFactor);
+      await expect.poll(() => page.evaluate(() =>
+        devicePixelRatio * parseFloat(document.documentElement.style.getPropertyValue('--device-px')))).toBeCloseTo(1);
+      await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBeCloseTo(deviceScaleFactor);
+      const { gaps, columns, overlaps, border } = await page.evaluate(() => {
+        const lists = Array.from(document.querySelectorAll('ul:has(> li > .connect-permission)'));
+        const px = (v: number) => Math.round(v * devicePixelRatio);
+        const boxes = Array.from(lists[0].querySelectorAll('.seg'), (e) => e.getBoundingClientRect());
+        const segs = lists.flatMap((l) => Array.from(l.querySelectorAll('.seg')));
+        return {
+          // Neighbors share one border: how far each overlaps the next,
+          // and the border's drawn width, in screen pixels.
+          overlaps: segs.flatMap((seg) => Array.from(seg.children).slice(1).map((b) =>
+            px(b.previousElementSibling!.getBoundingClientRect().right) - px(b.getBoundingClientRect().left))),
+          border: px(parseFloat(getComputedStyle(segs[0].children[0]).borderLeftWidth)),
+          gaps: boxes.slice(1).map((b, i) => px(b.top) - px(boxes[i].bottom)),
+          columns: lists.flatMap((l) => Array.from(l.querySelectorAll('.seg'),
+            (seg) => Array.from(seg.children, (b) => b.getBoundingClientRect().left).join())),
+        };
+      });
+      expect(new Set(gaps).size, `gaps at ${deviceScaleFactor}: ${gaps}`).toBe(1);
+      expect([...new Set(overlaps)], `overlaps at ${deviceScaleFactor}`).toEqual([border]);
+      expect(new Set(columns).size, `columns at ${deviceScaleFactor}`).toBe(1);
+    }
+    await page.evaluate(() => chrome.tabs.setZoom(0));
+    await page.close();
+  });
 });

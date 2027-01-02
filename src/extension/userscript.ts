@@ -27,7 +27,7 @@
 // See [docs/script-viewer.md] and [docs/install-capture.md].
 
 import { fitLabels } from './fit-labels.js';
-import { keepScrollbarSpace } from './page-top.js';
+import { keepScrollbarSpace, trackDevicePixel } from './page-top.js';
 import {
   ALREADY_INSTALLED_IN_TARGET,
   type InstallTarget,
@@ -372,6 +372,7 @@ void loadDebugLoggingFlag();
 // it survives the heading repaints an in-place copy switch does.
 installHomeLinkHandler();
 keepScrollbarSpace();
+trackDevicePixel();
 // Reused for a link to the script on screen: show the pane the link
 // names (Log, or the default for a script link).
 onScriptTabFocus((hash) => {
@@ -3868,6 +3869,13 @@ function startBusy(btn: HTMLButtonElement): HTMLElement {
 // paints a clickable globe placeholder synchronously (when the script
 // targets a usable origin) and swaps it for the real favicon once the
 // fetch resolves.
+// What the heading on screen was drawn from, or null when `renderHeading`
+// didn't draw it.
+let headingDrawnFrom: string | null = null;
+
+// Draw the heading, unless the one on screen was drawn from the same
+// things. The page repaints on every storage change, and rebuilding the
+// heading each time makes its icon flicker.
 function renderHeading(
   prefix: string,
   label: string,
@@ -3888,6 +3896,11 @@ function renderHeading(
   localFiles: LocalFileScope = { enabled: true },
 ): void {
   notePainted();
+  const localRoots = localSearchRoots(script.fileUrl, localFiles);
+  const drawnFrom = JSON.stringify(
+    [prefix, label, location, script.fileUrl, script.matching.matches, script.header?.tags, localRoots]);
+  if (drawnFrom === headingDrawnFrom) return;
+  headingDrawnFrom = drawnFrom;
   filenameEl.replaceChildren();
   filenameEl.appendChild(headingPrefixEl(prefix));
   const iconSlot = document.createElement('span');
@@ -3903,9 +3916,7 @@ function renderHeading(
   } else {
     filenameEl.removeAttribute('aria-label');
   }
-  void renderSiteIconInto(
-    iconSlot, script, localSearchRoots(script.fileUrl, localFiles), HEADING_SITE_ICONS,
-  );
+  void renderSiteIconInto(iconSlot, script, localRoots, HEADING_SITE_ICONS);
 }
 
 
@@ -4137,6 +4148,7 @@ function showMissing(message: string): void {
   // it to offer — with no script to install, dropping the verb stops
   // the heading promising an offer this page isn't making.
   notePainted();
+  headingDrawnFrom = null;
   filenameEl.replaceChildren();
   filenameEl.removeAttribute('aria-label');
   filenameEl.append(headingPrefixEl(INSTALLED_HEADING), MISSING_LABEL);

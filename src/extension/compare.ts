@@ -68,6 +68,7 @@ import {
   setPageTitle,
 } from './page-heading.js';
 import { installHomeLinkHandler } from './page-links.js';
+import { trackDevicePixel } from './page-top.js';
 import { installGithubAuthListener, loadGithubAuthToken } from '../github-auth.js';
 import { installLocalRootsListener, localRootsReady, localSearchRoots } from '../local-file-overrides.js';
 import { setGlyphButton } from './glyph.js';
@@ -178,6 +179,7 @@ function writeSetting(key: string, value: string): void {
 }
 
 installHomeLinkHandler();
+trackDevicePixel();
 ignoreResizeObserverLoopErrors();
 // Ctrl/Cmd-A selects the diff on screen rather than the page: the one
 // pane there is, or, side by side, the pane focus is in — the left one

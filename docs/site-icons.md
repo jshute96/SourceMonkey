@@ -216,6 +216,10 @@ is reported when the script loads instead (`checkScriptIcon` in
 - An icon this page already fetched or read from the cache is drawn
   before its slot is shown (`settledSiteIcon`). A repaint of the panel, such as after an enable
   toggle, keeps the favicon on screen instead of flashing the globe.
+- The `Network access` row leads each site with the same icon. Only
+  a site set to Allow is contacted for it. Any other is `localOnly`: our
+  cached favicon (even an expired one), or the one in Chrome's favicon
+  store, or the globe.
 
 ## How an origin and link URL are picked
 

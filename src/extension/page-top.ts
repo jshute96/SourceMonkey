@@ -1,5 +1,5 @@
-// The top part of a page that stays in place as it scrolls, and the
-// space a page keeps for its scrollbar.
+// The top part of a page that stays in place as it scrolls, the space a
+// page keeps for its scrollbar, and the size of a screen pixel.
 
 // The width a scrollbar takes from a page: 0 where they overlay it.
 function measureScrollbar(): number {
@@ -16,6 +16,17 @@ function measureScrollbar(): number {
 export function keepScrollbarSpace(): void {
   const set = (): void => {
     document.documentElement.style.setProperty('--scrollbar-width', `${measureScrollbar()}px`);
+  };
+  window.addEventListener('resize', set);
+  set();
+}
+
+// Set `--device-px` on the page to the size of one screen pixel in CSS
+// px, for lengths that CSS rounds to whole screen pixels. Browser zoom
+// changes it, and fires `resize`.
+export function trackDevicePixel(): void {
+  const set = (): void => {
+    document.documentElement.style.setProperty('--device-px', `${1 / window.devicePixelRatio}px`);
   };
   window.addEventListener('resize', set);
   set();

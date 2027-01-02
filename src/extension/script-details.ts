@@ -41,6 +41,7 @@ import { standInTag, tagLocalFile } from './file-changes.js';
 import { locationCell, type LocationRow } from './location-cell.js';
 import { PENDING_ONLINE_TOOLTIP, rowTooltip, type DetailsMode } from './details-tooltips.js';
 import { matchTargetInfo, sameDirLinkUrl, type MatchTarget } from '../match-targets.js';
+import { renderGlyph } from './glyph.js';
 import { connectLinkUrl } from '../script-links.js';
 import { renderPatternIconInto } from './site-icon.js';
 import type { StoredCollection } from './script-store.js';
@@ -604,17 +605,22 @@ function addConnect(dl: HTMLDListElement, header: ParsedHeader, connect?: Connec
   const allSites = (isDeclared: boolean, alone: boolean): Item => (
     { site: null, value: alone ? 'All sites' : 'All other sites', declared: isDeclared });
   const items: Item[] = declared.map(({ key, value }) => ({ site: key, value, declared: true }));
+  // No buttons: an invalid download, or the install page before it has
+  // read what the installed versions allow. Nothing is known to be
+  // allowed, so no site is contacted for its favicon.
   if (!connect) {
     if (wildcard) items.push(allSites(true, items.length === 0));
-    addGroup('Declared in @connect:', items, (i) => (i.site === null ? allSitesNode(i.value) : connectValueNode(i.value)));
+    addGroup('Declared in @connect:', items, (i) => (i.site === null ? allSitesNode(i.value) : connectValueNode(i.value, true)));
     if (items.length > 0) appendRow(dl, 'Network access', cell);
     return;
   }
   const { grants } = connect;
   const keys = new Set(declared.map((s) => s.key));
   // An answer about a declared site's own host shows on that site.
+  // Sorted, so a site keeps its place when its permission changes.
   const others: Item[] = [...new Set([...grants.hosts, ...grants.denied ?? [], ...formerDenials(grants, header)])]
     .filter((h) => !keys.has(h))
+    .sort()
     .map((h) => ({ site: h, value: h, declared: false }));
   const alone = items.length + others.length === 0;
   if (wildcard) items.push(allSites(true, alone));
@@ -638,16 +644,17 @@ const CONNECT_STATES: readonly { state: ConnectState; label: string; title: stri
 
 // One site with its permission buttons, the current one held down. Ask
 // for something the script doesn't declare is the same as having no entry
-// for it, so that gets a button that removes the entry.
+// for it, so that has ✕ in place of Ask, to remove the entry. The buttons
+// come first and are all one width, so they line up down the list.
 function permissionNode(
   item: { site: string | null; value: string; declared: boolean }, state: ConnectState, connect: ConnectPermissionsRow,
 ): HTMLElement {
   const { site, value } = item;
   const span = document.createElement('span');
   span.className = 'connect-permission';
-  // A denied site gets no favicon fetch: opening this page must not
-  // contact a site the user refused.
-  const name = site === null ? allSitesNode(value) : connectValueNode(value, state !== 'deny');
+  // Only an allowed site is contacted for its favicon. Another one's
+  // shows if we or Chrome already have it.
+  const name = site === null ? allSitesNode(value) : connectValueNode(value, state !== 'allow');
   if (connect.highlight) name.classList.add('connect-highlight');
   const seg = document.createElement('span');
   seg.className = 'seg';
@@ -668,19 +675,21 @@ function permissionNode(
     return btn;
   };
   for (const { state: to, label, title } of CONNECT_STATES) {
-    if (removable && to === 'ask') continue;
+    if (removable && to === 'ask') {
+      const clear = makeButton('ask', '', 'Remove this permission and ask next time');
+      // A glyph, since the height a text ✕ sits at depends on the font.
+      clear.append(renderGlyph(document, 'sm-close', 'connect-clear-glyph'));
+      clear.setAttribute('aria-label', `Remove the permission for ${value}`);
+      seg.append(clear);
+      continue;
+    }
     const btn = makeButton(to, label, site === null ? title.replace('this site', value.toLowerCase()) : title);
     btn.setAttribute('aria-pressed', String(to === state));
     btn.classList.toggle('on', to === state);
+    btn.classList.add(`connect-${to}`);
     seg.append(btn);
   }
-  span.append(name, seg);
-  if (removable) {
-    const clear = makeButton('ask', '✕', 'Remove this permission and ask next time');
-    clear.className = 'connect-clear';
-    clear.setAttribute('aria-label', `Remove the permission for ${value}`);
-    span.append(clear);
-  }
+  span.append(seg, name);
   return span;
 }
 
@@ -895,12 +904,12 @@ function patternValueNode(pattern: string, scriptUrl: string | undefined): Node 
 // cell as a Match pattern. `connectLinkUrl` picks the site: a host
 // links to its https root, `*.host` to the bare host, and `self` / `*`
 // name no single site, so they stay plain text beside the globe.
-// `fetchIcon` false keeps the globe (still linked) instead of looking
-// up the site's favicon.
-function connectValueNode(value: string, fetchIcon = true): HTMLElement {
+// `localIcon` shows the site's favicon only if we or Chrome already have
+// it, without contacting the site.
+function connectValueNode(value: string, localIcon = false): HTMLElement {
   const linkUrl = connectLinkUrl(value);
-  const target = linkUrl && fetchIcon ? { origin: new URL(linkUrl).origin, linkUrl } : null;
-  return siteCell(value, target, linkUrl, connectNoLinkTitle(value));
+  const target = linkUrl ? { origin: new URL(linkUrl).origin, linkUrl } : null;
+  return siteCell(value, target, linkUrl, connectNoLinkTitle(value), localIcon);
 }
 
 // The globe's tooltip for `self`, which names no single site to link
@@ -917,12 +926,13 @@ function connectNoLinkTitle(value: string): string | undefined {
 
 // One value with its site icon: a Match pattern or a `@connect` value.
 // `noLinkTitle` replaces the icon's default tooltip when there's no
-// link.
+// link. `localIcon` is as for `connectValueNode`.
 function siteCell(
   value: string,
   target: MatchTarget | null,
   linkUrl: string | null,
   noLinkTitle?: string,
+  localIcon = false,
 ): HTMLElement {
   let text: Node;
   if (!linkUrl) {
@@ -940,7 +950,7 @@ function siteCell(
   cell.className = 'pattern-cell';
   const slot = document.createElement('span');
   slot.className = 'site-icon pattern-icon';
-  renderPatternIconInto(slot, target, linkUrl, noLinkTitle);
+  renderPatternIconInto(slot, target, linkUrl, noLinkTitle, localIcon);
   cell.append(slot, text);
   return cell;
 }
