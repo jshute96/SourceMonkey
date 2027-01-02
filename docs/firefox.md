@@ -29,9 +29,10 @@ To use scripts from local disk:
    **Manage Extension**.
 2. On the **Permissions and data** tab, turn on **Access local files on
    your computer**.
-3. Keep a tab open on any local folder or file, such as `file:///home/`.
-   SourceMonkey can read local files only while there is one
-   ([why](#local-files)).
+3. Open `file:///`, or any other local folder or file, in a tab, and pin
+   the tab. SourceMonkey can read all local files while there is such a
+   tab, and none otherwise ([why](#local-files)). Firefox opens pinned
+   tabs again when it restarts.
 
 ### After restarting Firefox
 
@@ -48,8 +49,9 @@ keeps an unpacked extension.
 
 ## Limitations
 
-- **Local scripts update only while a local file tab is open.** Automatic
-  updates skip them otherwise, and an Update you ask for gives an error.
+- **Local scripts, directories and manifests need a local file tab open**,
+  to add or update them. Without one, automatic updates skip them, and
+  scripts already installed still run.
 - **Local files can't be opened from SourceMonkey's pages.** Their
   locations are plain text, not links.
 - **Inline page scripts are blocked on sites with a strict CSP** (content
@@ -100,6 +102,11 @@ read runs in such a tab (`src/file-tab-reader.ts`).
 
 - **With no such tab**, reads fail with `NoFileTabError`, whose message
   says to open one.
+- **The tab used is marked not to be unloaded** when memory is short. One
+  unloaded already, such as an unpinned tab after a restart, counts only
+  once it has been selected.
+- **The collections page** shows a banner while there are local scripts and
+  no such tab.
 - **Automatic updates** skip local scripts then, and leave what is stored
   as it is. Having no such tab is normal, not a failure to report.
 - **A local stand-in** already in use for a `@require` or `@resource` is
@@ -108,8 +115,9 @@ read runs in such a tab (`src/file-tab-reader.ts`).
   has none.
 - **Links to local files** are plain text, and the install page has no
   **View raw source** or **Continue to file** for one (`canOpenInTab`).
-- **Capturing a local `.user.js`** leaves its tab open, since it may be the
-  only one that can read files.
+- **Capturing a local `.user.js`** leaves its tab on the file, where a web
+  script's goes back or closes, since it may be the only one that can read
+  files.
 
 ## Injection
 

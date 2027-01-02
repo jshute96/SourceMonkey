@@ -241,7 +241,8 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/prism-userscript.ts` | Side-effect module: teaches Prism the `// ==UserScript== …` metadata block so it renders as a tinted band |
 | `src/extension/directories.ts` | Collection I/O: `classifyLocation`, input canonicalizer, script and http(s) fetch, recursive scanner, manifest parser, scratch-script text reads |
 | `src/extension/location-kinds.ts` | Storage-free location naming: a script location's scheme kind, scratch and imported script URLs and keys, sm-dev collection paths |
-| `src/extension/file-access.ts` | "Allow access to file URLs" probe plus the shared "File access is disabled." banner, and the "Open extension settings" line the banners share |
+| `src/extension/file-access.ts` | "Allow access to file URLs" probe plus the shared "File access is disabled." banner, and the "Open extension settings" line banners share |
+| `src/extension/file-tab-banner.ts` | The collections page's banner asking for a local file tab, in Firefox |
 | `src/extension/github-provider.ts` | GitHub-only provider integration: URL parsing, default-branch resolution, blob→raw rewrite, Contents-API recursive dir scanner, per-script raw/display URL builders |
 | `src/extension/structural-keys.ts` | Storage key layout of the collection index, collection and script rows, `touchesStructuralRows`, the listed collections among stored rows, the pending-removals and active-times keys |
 | `src/extension/store-lock.ts` | The one lock that the store's read-and-write sections take turns on |
@@ -515,7 +516,8 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/status-row-message.spec.ts` | The script page's Status row shows the reason after any status but OK, in the status's color |
 | `tests/e2e/refresh-failed.spec.ts` | Update failures (markup response, soft 200-not-a-script, hard 404) keep the prior good copy running with `refreshError`, and land in the script's Log once |
 | `tests/e2e/install-capture.spec.ts` | E2E for the `.user.js` capture: preview in a new tab, middle-click, attachments, another manager's page, Install, web pages, option off |
-| `tests/e2e/firefox-local-files.spec.ts` | E2E for Firefox with no tab open that can read local files: automatic updates, Update, the install page |
+| `tests/e2e/firefox-local-files.spec.ts` | E2E for Firefox's local file tab: having none, opening a script from a web page's tab, the banner |
+| `tests/e2e/firefox-tab-icon.spec.ts` | E2E for the icon on SourceMonkey's tabs in Firefox |
 | `tests/e2e/install-capture-file.spec.ts` | E2E for the `file://` half of the capture: preview takeover, bare-path install + refresh, dedup, bypass paths |
 | `tests/e2e/auto-refresh.spec.ts` | The daily background refresh, run by `?auto_update`, and the settings that control it |
 | `tests/e2e/updates-off.spec.ts` | With automatic updates off: page loads, tab switches and the daily run load nothing, new copies get chips, and settings changes load no edit |

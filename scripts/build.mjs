@@ -274,6 +274,13 @@ if (!watch) {
     const file = resolve(firefoxDist, page);
     await writeFile(file, (await readFile(file, 'utf8')).replace(/\bChrome\b/g, 'Firefox'));
   }
+  // Chrome gives an extension's tabs its icon. Firefox needs a link to it.
+  for (const page of (await readdir(firefoxDist)).filter((name) => name.endsWith('.html'))) {
+    const file = resolve(firefoxDist, page);
+    const html = await readFile(file, 'utf8');
+    if (html.includes('rel="icon"')) continue;
+    await writeFile(file, html.replace('</title>', '</title>\n    <link rel="icon" href="icons/icon-48.png" />'));
+  }
   const manifest = JSON.parse(await readFile(resolve(src, 'manifest.json'), 'utf8'));
   await writeFile(resolve(firefoxDist, 'manifest.json'), JSON.stringify(firefoxManifest(manifest), null, 2) + '\n');
 }

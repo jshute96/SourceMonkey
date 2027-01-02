@@ -7,7 +7,7 @@
 // open. Firefox doesn't let an extension open one.
 
 export const NO_FILE_TAB =
-  'Firefox can only read local files while a tab shows one. Open any local folder or file in a tab, then try again.';
+  'Firefox can only read local files while a tab shows one. Open any local folder or file in a tab, such as file:///, then try again.';
 
 /** No tab can read a local file now, so nothing is known about the file. */
 export class NoFileTabError extends Error {
@@ -23,7 +23,8 @@ let lastTab: number | null = null;
 async function fileTabs(): Promise<number[]> {
   // Firefox lists these only with local file access on.
   const tabs = await chrome.tabs.query({ url: 'file:///*' }).catch(() => []);
-  // A discarded tab has no page to run in.
+  // A tab Firefox has unloaded has no page to run in. Reloading one from
+  // here can leave it blank, so it waits for the person to select it.
   const ids = tabs.filter((t) => !t.discarded && t.id !== undefined).map((t) => t.id!);
   return ids.sort((a, b) => Number(b === lastTab) - Number(a === lastTab));
 }
@@ -99,7 +100,11 @@ async function readThroughFileTab(url: string): Promise<Response> {
       // scripts out of. Another may do.
     }
     if (!read) continue;
-    lastTab = tabId;
+    if (tabId !== lastTab) {
+      lastTab = tabId;
+      // Firefox unloads tabs when memory is short. Not this one.
+      chrome.tabs.update(tabId, { autoDiscardable: false }).catch(() => {});
+    }
     // Asked for a file as if it were a folder, with a slash after its
     // name, Firefox gives the file.
     const notFolder = url.endsWith('/') && 'contentType' in read && !read.contentType.startsWith(FOLDER_TYPE);

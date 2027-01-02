@@ -336,6 +336,9 @@ function leaveRawScriptSoon(tabId: number, w: Watch): void {
 // an HTML document, or text that starts with `<` (a page served as
 // JavaScript, which Chrome shows as text).
 async function leaveRawScript(tabId: number, w: Watch): Promise<void> {
+  // In Firefox, it may be the only tab that can read local files
+  // (file-tab-reader.ts): going back would lose it as closing it would.
+  if (isFirefox() && w.url.startsWith('file:')) return;
   const previewTabId = await w.preview;
   if (previewTabId !== undefined && !await chrome.tabs.get(previewTabId).catch(() => undefined)) return;
   const [probe] = await chrome.scripting.executeScript({
@@ -344,12 +347,7 @@ async function leaveRawScript(tabId: number, w: Watch): Promise<void> {
       || (document.body?.textContent ?? '').trimStart().startsWith('<'),
   }).catch(() => []);
   if (probe?.result === true) return;
-  const remove = async (): Promise<void> => {
-    // In Firefox, it may be the only tab that can read local files
-    // (file-tab-reader.ts).
-    if (isFirefox() && w.url.startsWith('file:')) return;
-    await chrome.tabs.remove(tabId).catch(() => {});
-  };
+  const remove = () => chrome.tabs.remove(tabId).catch(() => {});
   const backTo = await w.backTo;
   if (backTo === undefined || !isScriptCommit(w, backTo)) {
     if (isBlankPage(backTo)) await remove();

@@ -62,7 +62,7 @@ function fakeTabs(tabs, files = {}) {
     return new Response(files[url], { headers: { 'content-type': url.endsWith('/') ? 'application/http-index-format' : 'text/plain' } });
   };
   globalThis.chrome = {
-    tabs: { query: async () => tabs },
+    tabs: { query: async () => tabs, update: async () => {} },
     scripting: {
       executeScript: async ({ func, args }) => {
         const real = globalThis.fetch;

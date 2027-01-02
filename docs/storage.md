@@ -1701,7 +1701,9 @@ collection, as if it had just been made, so the page jumps to it.
 
 Verdicts are cached per dialog session, but **refusals are forgotten on
 every edit** — a location that couldn't be read may become readable
-while the dialog is open, so retyping it is the retry.
+while the dialog is open, so retyping it is the retry. In Firefox, one
+refused because no tab could read local files is also checked again when
+the person returns to the page ([firefox.md](firefox.md#local-files)).
 
 Each rendered collection section gets a stable DOM id
 (`collection-<collectionId>`) so it can be scrolled to via the URL fragment
