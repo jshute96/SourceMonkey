@@ -387,10 +387,21 @@ test('the command that starts a run shows all it prints, while it connects too',
       meta: { name: 'Counter', match: ['*://*/target.html'] },
       body: 'let n = 0; setInterval(() => console.log(`count ${n++}.`), 2);',
     });
-    const { lines } = await cliExit('--browser', `http://127.0.0.1:${port}`, 'start', file, `${fixtureServer.baseUrl}/target.html`, '--stop-after-seconds', '3');
-    const counts = lines.flatMap((l) => /count (\d+)\.$/.exec(l)?.[1] ?? []).map(Number);
-    expect(counts.length, lines.slice(0, 20).join('\n')).toBeGreaterThan(100);
-    expect(counts.filter((n, i) => i > 0 && n !== counts[i - 1] + 1)).toEqual([]);
+    const { lines } = await cliExit('--browser', `http://127.0.0.1:${port}`, 'start', file, `${fixtureServer.baseUrl}/target.html`, '--', 'wait', '1s');
+    // The wait is sent over the connection, so lines after its echo came
+    // that way. How many there are depends on the machine's speed.
+    const waiting = lines.indexOf('arg > wait 1s');
+    // To stop the run, the command drops that connection and makes another.
+    // The check ends here because a line printed between the two is only in
+    // the log.
+    const stopping = lines.indexOf('[sm-dev] Stopping run D1');
+    expect(waiting, lines.slice(0, 20).join('\n')).toBeGreaterThan(0);
+    expect(stopping, lines.slice(-20).join('\n')).toBeGreaterThan(waiting);
+    const countsIn = (some: string[]): number[] => some.flatMap((l) => /count (\d+)\.$/.exec(l)?.[1] ?? []).map(Number);
+    expect(countsIn(lines.slice(0, waiting)).length).toBeGreaterThan(0);
+    expect(countsIn(lines.slice(waiting, stopping)).length).toBeGreaterThan(0);
+    const counts = countsIn(lines.slice(0, stopping));
+    expect(counts.filter((n, k) => k > 0 && n !== counts[k - 1] + 1)).toEqual([]);
   } finally {
     await cleanup();
   }

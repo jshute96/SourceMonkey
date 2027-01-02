@@ -197,6 +197,9 @@ test('a failed catch-up is reported, and the lines sent still show; without foll
     const client = await RunClient.open(control.id, (l) => out.push(l), {
       follow: true, catchUp: async () => { throw new Error('Read failed'); },
     });
+    // `live` can arrive in a later chunk than the log's size, after `open`
+    // has resolved. The run sends it before it answers this command.
+    assert.equal(await client.send('a'), 0);
     assert.equal(out.length, 2);
     assert.match(plainLine(out[0]), /could not be read from its log: Read failed$/);
     assert.equal(out[1], 'live');
