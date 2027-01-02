@@ -2,7 +2,7 @@
 
 import type { Page } from '@playwright/test';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 test.describe('welcome page', () => {
@@ -75,7 +75,7 @@ test.describe('welcome page', () => {
     await expect(problem).toContainText('set a policy that blocks uninstall');
     await refuse('Not allowed in kiosk.');
     await page.locator('#remove').click();
-    await expect(problem).toHaveText('Chrome could not remove SourceMonkey: Not allowed in kiosk.');
+    await expect(problem).toHaveText(`${IN_FIREFOX ? 'Firefox' : 'Chrome'} could not remove SourceMonkey: Not allowed in kiosk.`);
     await refuse('Extension abc uninstall canceled by user.');
     await page.locator('#remove').click();
     await expect(problem).toBeHidden();

@@ -41,6 +41,7 @@
 //
 // See [docs/install-capture.md].
 
+import { isFirefox } from '../browser.js';
 import { dlog } from '../debug-log.js';
 import { VIEWER_PAGE } from '../script-display.js';
 
@@ -194,6 +195,14 @@ export async function consumeInstallBypass(url: string): Promise<boolean> {
   return expiresAt > Date.now();
 }
 
+// Firefox only: navigations let through by a bypass and not committed
+// yet, by tab id. Firefox announces a navigation again when it moves to
+// another process, as one from our own page to a site does, and the
+// marker is gone by then. Only for a moment: one that becomes a download
+// never commits, and the next click on it is captured again.
+const LET_THROUGH_MS = 3000;
+const letThrough = new Map<number, { url: string; until: number }>();
+
 // Captured navigations still under way, keyed by tab id.
 //
 // The capture opens the preview in a new tab beside the one navigating,
@@ -276,6 +285,8 @@ function newWatch(url: string, tabId: number): Watch {
 // where going back lands is unknown until it has.
 function isBlankPage(url: string | undefined): boolean {
   return !url || url === 'about:blank'
+    // Firefox's.
+    || /^about:(newtab|home|privatebrowsing)$/.test(url)
     || /^chrome:\/\/(newtab|new-tab-page)\/?$/.test(url)
     || url.startsWith('chrome-search://local-ntp');
 }
@@ -333,7 +344,12 @@ async function leaveRawScript(tabId: number, w: Watch): Promise<void> {
       || (document.body?.textContent ?? '').trimStart().startsWith('<'),
   }).catch(() => []);
   if (probe?.result === true) return;
-  const remove = () => chrome.tabs.remove(tabId).catch(() => {});
+  const remove = async (): Promise<void> => {
+    // In Firefox, it may be the only tab that can read local files
+    // (file-tab-reader.ts).
+    if (isFirefox() && w.url.startsWith('file:')) return;
+    await chrome.tabs.remove(tabId).catch(() => {});
+  };
   const backTo = await w.backTo;
   if (backTo === undefined || !isScriptCommit(w, backTo)) {
     if (isBlankPage(backTo)) await remove();
@@ -433,6 +449,8 @@ export function installUserJsCapture(): void {
       if (d.frameId !== 0) return;
       if (!captureEnabled) return;
       if (!isUserJsUrl(d.url)) return;
+      const passed = letThrough.get(d.tabId);
+      if (passed?.url === d.url && Date.now() < passed.until) return;
       const w = newWatch(d.url, d.tabId);
       // A second navigation in the same tab (a second click while the
       // first loads) takes over from the first, whose `captureNavigation` then stops. To the same
@@ -462,6 +480,7 @@ export function installUserJsCapture(): void {
 
   wn.onCommitted.addListener((d) => {
     if (d.frameId !== 0) return;
+    letThrough.delete(d.tabId);
     const w = watchedTabs.get(d.tabId);
     if (!w) return;
     if (w.state === 'deciding') {
@@ -510,7 +529,10 @@ export function installUserJsCapture(): void {
     else endWatchSoon(d.tabId, w);
   });
 
-  chrome.tabs.onRemoved.addListener((tabId) => { watchedTabs.delete(tabId); });
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    watchedTabs.delete(tabId);
+    letThrough.delete(tabId);
+  });
 }
 
 // A failed navigation's watch ends a second later: one that became a
@@ -537,6 +559,7 @@ async function captureNavigation(tabId: number, w: Watch, navigationStart: numbe
   const bypassed = captureEnabled && await consumeInstallBypass(url);
   step('bypass');
   if (!captureEnabled || bypassed) {
+    if (bypassed && isFirefox()) letThrough.set(tabId, { url, until: Date.now() + LET_THROUGH_MS });
     if (captureEnabled) dlog(`[SourceMonkey] .user.js capture bypassed for ${url}`);
     endWatch(tabId, w);
     w.decide(false);

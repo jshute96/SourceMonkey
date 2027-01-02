@@ -12,7 +12,7 @@
 // The pure target-selection / comparison logic lives in
 // tests/unit/version-probe.test.mjs.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, EXTENSION_SCHEME } from '../fixtures/extension';
 import { UserscriptServer } from '../fixtures/userscript-server';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
@@ -524,7 +524,7 @@ test.describe('update probes', () => {
     // Clicking the chip opens the script page.
     const scriptId = (await sm.getCollectionWithScripts(collection!.id))!.scripts[0].id;
     const [opened] = await Promise.all([extensionContext.waitForEvent('page'), chip.click()]);
-    await expect(opened).toHaveURL(`chrome-extension://${extensionId}/userscript.html?script=${scriptId}`);
+    await expect(opened).toHaveURL(`${EXTENSION_SCHEME}//${extensionId}/userscript.html?script=${scriptId}`);
     await opened.close();
 
     // And the viewer's details panel carries the comparison.
@@ -579,7 +579,7 @@ test.describe('update probes', () => {
       download.getByRole('button', { name: 'Install…' }).click(),
     ]);
     await expect(preview).toHaveURL(
-      `chrome-extension://${extensionId}/userscript.html?preview=${encodeURIComponent(downloadUrl)}`);
+      `${EXTENSION_SCHEME}//${extensionId}/userscript.html?preview=${encodeURIComponent(downloadUrl)}`);
     await preview.close();
 
     // The OUTDATED chip names the download URL too.

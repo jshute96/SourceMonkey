@@ -9,6 +9,7 @@
 //   - `runExport` gathers those inputs on the collections page, builds
 //     the zip and hands it to Chrome's Save As.
 
+import { browserName } from '../browser.js';
 import { MANIFEST_FILENAME } from '../collection-scan.js';
 import { base64ToBytes } from '../bytes.js';
 import { collectionKind, containerKind, isFileUrl, isHttpUrl, locationFsPath } from '../file-locations.js';
@@ -436,15 +437,15 @@ export async function runExport(scope: ExportScope, options: ExportOptions): Pro
 // to disk realistically hits. Others show Chrome's code.
 const SAVE_FAILURES: Record<string, string> = {
   FILE_NO_SPACE: 'The disk is full',
-  FILE_ACCESS_DENIED: 'Chrome was not allowed to write to that folder',
+  FILE_ACCESS_DENIED: `${browserName()} was not allowed to write to that folder`,
   FILE_NAME_TOO_LONG: 'The file name is too long',
   FILE_TOO_LARGE: 'The file is too large for that disk',
   FILE_TRANSIENT_ERROR: 'The disk was busy. Try again.',
-  FILE_BLOCKED: 'Chrome or the system blocked the file',
+  FILE_BLOCKED: `${browserName()} or the system blocked the file`,
 };
 
 export function saveFailureMessage(reason: string | undefined): string {
-  return (reason && SAVE_FAILURES[reason]) || `Chrome stopped the save (${reason || 'no reason given'})`;
+  return (reason && SAVE_FAILURES[reason]) || `${browserName()} stopped the save (${reason || 'no reason given'})`;
 }
 
 // Test seam: headless Chrome can't show a Save As, and reports it as
@@ -500,7 +501,7 @@ async function saveFile(blob: Blob, fileName: string): Promise<string> {
       // Chrome's "Download canceled".
       const text = err instanceof Error ? err.message : String(err);
       if (/cancel/i.test(text)) throw new Error(EXPORT_CANCELED);
-      throw new Error(`Chrome refused to save the file (${text})`);
+      throw new Error(`${browserName()} refused to save the file (${text})`);
     }
     // No deadline: the Save As waits on the person.
     return await downloadFinished(id);

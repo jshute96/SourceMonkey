@@ -45,6 +45,8 @@
 // the collection row and leaves every existing script untouched — see
 // that function's docstring for the rationale.
 
+import { browserName } from '../browser.js';
+import { cannotReadLocalFiles } from '../file-locations.js';
 import { automaticUpdatesOn, togglesGiven, togglesToStore, trustsNewSites, type CollectionToggles } from './collection-settings.js';
 import {
   canonicalCollectionInput,
@@ -2852,6 +2854,8 @@ export interface RefreshOptions {
   // / `@resource` files are still resolved again, which is what a change
   // to the local-file settings needs. An empty set reads no script.
   readOnly?: ReadonlySet<string>;
+  // Started by SourceMonkey itself, not by an Update.
+  automatic?: boolean;
 }
 
 export interface RefreshedCollection {
@@ -2872,6 +2876,16 @@ export async function refreshCollection(
   const { collection, scripts: existingScripts } = prior;
   timer.mark('read');
   timer.note(collection.path);
+  // With no tab to read local files through, an automatic pass leaves
+  // them as they are. That is no failure to report: Firefox usually has none.
+  if (opts.automatic && await cannotReadLocalFiles()) {
+    const web = existingScripts.filter((s) => isHttpUrl(s.fileUrl));
+    if (isContainerCollection(collection.path)) {
+      if (web.length < existingScripts.length) opts = { ...opts, readOnly: new Set(web.map((s) => s.relativePath)) };
+    } else if (!isHttpUrl(collection.path)) {
+      return { collection, scripts: existingScripts };
+    }
+  }
 
   let scan: { relativePath: string; size?: number; mtime?: number }[] = [];
   let scanError: string | undefined;
@@ -4115,7 +4129,7 @@ const CHROME_QUOTA_REJECTION = /quota exceeded/i;
 export function storageFullMessage(): string {
   const quota = chrome.storage.local.QUOTA_BYTES;
   const limit = typeof quota === 'number' && quota > 0
-    ? ` (Chrome allows ${Math.round(quota / (1024 * 1024))} MB)`
+    ? ` (${browserName()} allows ${Math.round(quota / (1024 * 1024))} MB)`
     : '';
   // "Out of storage space" is also the collections banner's heading
   // (`renderStorageBanner`), so the two read as one condition.

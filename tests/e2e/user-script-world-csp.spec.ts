@@ -13,7 +13,7 @@
 //   USER_SCRIPT world, so it is exempt there too.
 // - Inline event handlers stay under the page CSP in either world.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import type { Page } from '@playwright/test';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
@@ -79,7 +79,10 @@ test.describe('<script> insertion and CSP', () => {
 
       const page = await extensionContext.newPage();
       await page.goto(`${fixtureServer.baseUrl}/strict-script-csp.html`);
-      expect(await pageGlobals(page)).toEqual({ create: world === 'MAIN' ? null : 1, addElement: 1 });
+      // Firefox holds a script's text to the page's CSP, whoever set it.
+      expect(await pageGlobals(page)).toEqual(IN_FIREFOX
+        ? { create: null, addElement: null }
+        : { create: world === 'MAIN' ? null : 1, addElement: 1 });
       await page.close();
     });
 

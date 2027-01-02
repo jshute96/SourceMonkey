@@ -2,7 +2,7 @@
 // work around: `chrome.userScripts.update` ignores `includeGlobs` /
 // `excludeGlobs` entirely. Only Chrome can say that, so this is e2e.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 test.describe('@exclude', () => {
@@ -83,6 +83,7 @@ test.describe('@exclude', () => {
   test('Chrome honors excludeGlobs at register, and ignores them on update', async ({
     extensionContext, fixtureServer, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'This is a Chrome bug');
     const sw = await getServiceWorker();
     const reported = await sw.evaluate(async (base) => {
       await chrome.userScripts.register([{

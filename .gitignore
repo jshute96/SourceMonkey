@@ -21,6 +21,7 @@ node_modules/
 *.crx
 *.pem
 dist/
+dist-firefox/
 
 # the npm package's build output (see docs/architecture.md)
 lib/

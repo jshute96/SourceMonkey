@@ -8,6 +8,8 @@
 //
 // See docs/local-copy.md.
 
+import { browserName } from '../browser.js';
+import { NO_FILE_TAB, NoFileTabError } from '../file-tab-reader.js';
 import { fitLabels } from './fit-labels.js';
 import {
   checkExistingFiles,
@@ -153,7 +155,7 @@ function buildDialog(): DialogElements {
   const target = el<HTMLElement>('span', 'dlg-static');
   target.id = 'copy-target';
   row('Target collection', target,
-    'Copy to this collection. It uses a directory under Chrome\u2019s Downloads directory.');
+    `Copy to this collection. It uses a directory under ${browserName()}\u2019s Downloads directory.`);
 
   const fileName = textInput('copy-file-name');
   row('Filename', fileName,
@@ -362,7 +364,7 @@ function runDialog(
   ui.target.replaceChildren();
   ui.target.appendChild(el('span', 'dlg-target-name', DOWNLOADS_COPIES_NAME));
   const targetHint = el<HTMLElement>('span', 'dlg-hint',
-    ` (a ${DOWNLOADS_COPIES_SUBDIR} directory under Chrome's Downloads directory)`);
+    ` (a ${DOWNLOADS_COPIES_SUBDIR} directory under ${browserName()}'s Downloads directory)`);
   ui.target.appendChild(targetHint);
   ui.banner.replaceChildren();
 
@@ -468,12 +470,15 @@ function runDialog(
     } catch (err) {
       if (seq !== checkSeq || settled) return;
       dlog(`[SourceMonkey] copy dialog could not check existing files: ${describeError(err)}`);
+      if (err instanceof NoFileTabError) report = err.message;
     }
     checking = false;
     sync();
   };
 
   ui.fileName.oninput = scheduleCheck;
+  // Back from opening a local file or folder, as the message asks.
+  window.onfocus = () => { if (report === NO_FILE_TAB) scheduleCheck(); };
   // No re-check: the check covers every file the plan COULD write, so
   // the box only changes which of them count. `report` is cleared like
   // any other edit — otherwise a failed copy's message would sit there

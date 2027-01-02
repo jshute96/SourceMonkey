@@ -8,7 +8,7 @@
 // `chrome.userScripts` ORs `includeGlobs` with `matches` instead of
 // filtering within them as the content-script docs describe.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { waitForTabState, activeTabId, hasBadgeColor } from '../fixtures/sw-api';
 
@@ -143,6 +143,7 @@ test.describe('glob-only @include', () => {
   test('Chrome ORs includeGlobs with matches, it does not filter within them', async ({
     extensionContext, fixtureServer, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'The patterns name a port, which Firefox never matches');
     const sw = await getServiceWorker();
     await sw.evaluate(async (base) => {
       await chrome.userScripts.register([{
@@ -182,6 +183,7 @@ test.describe('glob-only @include', () => {
   test('Chrome crashes a glob-only page on a message unless matches covers its host', async ({
     extensionContext, fixtureServer, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'This is a Chrome bug');
     const sw = await getServiceWorker();
     await sw.evaluate(() => {
       chrome.runtime.onUserScriptMessage.addListener((msg: { type?: string }, sender) => {

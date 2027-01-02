@@ -94,7 +94,8 @@ test.describe('.user.js link capture', () => {
 
     // Close closes the tab.
     const closed = page.waitForEvent('close');
-    await page.locator('#close-tab-btn').click();
+    // The tab can be gone before the click returns.
+    await page.locator('#close-tab-btn').click().catch((err: unknown) => { if (!page.isClosed()) throw err; });
     await closed;
   });
 
@@ -427,6 +428,7 @@ test.describe('.user.js link capture', () => {
     const listingUrl = serveListing('/hello.user.js');
     const page = await extensionContext.newPage();
     await page.goto(listingUrl);
+    const historyBefore = await page.evaluate(() => history.length);
     const newPreviews = trackNewPreviews(extensionContext);
     await page.evaluate(() => {
       const link = document.getElementById('install')!;
@@ -437,7 +439,7 @@ test.describe('.user.js link capture', () => {
     // The script commits after the server's delay, and a second later
     // the tab goes back to the listing, so the watch survived the first
     // navigation's abort. Still one preview.
-    await expect.poll(() => page.evaluate(() => history.length).catch(() => 0), { timeout: 10_000 }).toBeGreaterThan(2);
+    await expect.poll(() => page.evaluate(() => history.length).catch(() => 0), { timeout: 10_000 }).toBeGreaterThan(historyBefore);
     await expect.poll(() => page.url(), { timeout: 10_000 }).toBe(listingUrl);
     expect(newPreviews()).toBe(1);
     for (const p of extensionContext.pages()) if (p.url().includes('userscript.html?preview=')) await p.close();

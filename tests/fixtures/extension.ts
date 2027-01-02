@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runsFirefox } from './firefox-launch';
 import { extensionIdFromPath } from './extension-id';
 import { makeSwApi } from './sw-api';
 import { SM_DEV_MARKERS } from '../../lib/sm-dev-protocol.js';
@@ -30,6 +31,13 @@ const FIXTURE_PAGES_DIR = path.resolve(__dirname, 'pages');
 // example userscripts' `@match *://*/*<api>/<api>.html` patterns working
 // against both the test harness and a standalone http-server.
 const EXAMPLES_DIR = path.resolve(__dirname, '../../userscripts/api-examples');
+/** For a spec that skips what only Chrome does: `test.skip(IN_FIREFOX, why)`. */
+export const IN_FIREFOX = runsFirefox();
+/** The browser's name, as SourceMonkey's own text gives it. */
+export const BROWSER = IN_FIREFOX ? 'Firefox' : 'Chrome';
+// Extension pages' scheme, for a spec that checks a URL. `page.goto`
+// takes Chrome's in both browsers (firefox-launch.ts).
+export const EXTENSION_SCHEME = runsFirefox() ? 'moz-extension:' : 'chrome-extension:';
 export const EXTENSION_ID = extensionIdFromPath(EXTENSION_PATH);
 
 // `extensionContext` is *worker-scoped* so a single Chromium window

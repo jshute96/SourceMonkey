@@ -5,7 +5,7 @@
 // (docs/updates.md#when-automatic-updates-are-off).
 
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, EXTENSION_SCHEME } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
@@ -255,7 +255,7 @@ test.describe('automatic updates off', () => {
       for (const id of ids) await setAutomatic(where, false, { page, extensionId, sm, id });
       server.setRoute('/live.user.js', scriptText(match, '2'));
 
-      const url = `chrome-extension://${extensionId}/collections.html`;
+      const url = `${EXTENSION_SCHEME}//${extensionId}/collections.html`;
       await page.goto(`${url}?auto_update`);
       await expect(page).toHaveURL(url);
       const rows = (await Promise.all(ids.map((id) => sm.getCollectionWithScripts(id)))).flatMap((c) => c!.scripts) as {

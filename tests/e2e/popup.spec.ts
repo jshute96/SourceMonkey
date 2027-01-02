@@ -5,7 +5,7 @@
 
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 
-import { closeCollectionsTabs, test, expect } from '../fixtures/extension';
+import { closeCollectionsTabs, test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { activeTabId, allScripts, waitFor, waitForTabState, type SmApi } from '../fixtures/sw-api';
 
@@ -870,6 +870,7 @@ test.describe('toolbar popup', () => {
   test('a popup that closes within the double-click time counts as the second click', async ({
     extensionContext, fixtureServer, sm, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'This needs CDP');
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     await page.bringToFront();
@@ -895,6 +896,7 @@ test.describe('toolbar popup', () => {
   test('a click soon after an open popup closes counts as the second click', async ({
     extensionContext, fixtureServer, sm, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'This needs CDP');
     const page = await extensionContext.newPage();
     await page.goto(`${fixtureServer.baseUrl}/target.html`);
     await page.bringToFront();

@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 // The expectations are shared with `sm-dev validate`'s test — see the
 // header of that module for why they can't live in either test.
 import {
@@ -92,11 +92,19 @@ test.describe('bad-examples corpus', () => {
       const s = byFile.get(c.file);
       expect(s, `missing entry for ${c.file}`).toBeDefined();
       expect(s!.status, `wrong status for ${c.file}`).toBe(c.expectedStatus);
+      // The same error in Firefox's words.
+      const strayBrace = IN_FIREFOX && c.file.startsWith('stray-brace');
+      const inFirefox = strayBrace ? /expected expression, got '\}'/
+        : IN_FIREFOX && c.file === 'require-collision.user.js' ? /redeclaration of const SHARED_CONFIG/
+          : undefined;
       if (c.errorMatcher) {
-        expect(s!.errorMessage ?? '', `wrong errorMessage for ${c.file}`).toMatch(c.errorMatcher);
+        expect(s!.errorMessage ?? '', `wrong errorMessage for ${c.file}`).toMatch(inFirefox ?? c.errorMatcher);
       } else {
         expect(s!.errorMessage ?? '', `expected no errorMessage for ${c.file}`).toBe('');
       }
+      // Firefox puts an unterminated comment at the end of the code, not
+      // where the comment opens, so no line is given.
+      if (IN_FIREFOX && c.errorIn === 'unparsable-require-lib.js') continue;
       if (c.errorIn) {
         // Two assertions, because two different things have to hold.
         //
@@ -107,7 +115,8 @@ test.describe('bad-examples corpus', () => {
         const at = s!.errorLocation;
         expect(at?.file ?? '', `wrong error file for ${c.file}`)
           .toMatch(expectedFilePattern(c));
-        expect(at?.line, `wrong error line for ${c.file}`).toBe(expectedErrorLine(c));
+        // Firefox blames the code just before a stray brace.
+        if (!strayBrace) expect(at?.line, `wrong error line for ${c.file}`).toBe(expectedErrorLine(c));
         if (c.expectColumn) {
           expect(at?.column, `no error column for ${c.file}`).toBeGreaterThan(0);
         } else {

@@ -13,6 +13,13 @@ delete process.env.FORCE_COLOR;
 // inherit it from the runner.
 useTestTmpdir();
 
+// The `firefox` project runs the same fixtures in Firefox. Set here, in
+// the runner, for the workers to inherit: a fixture launching a browser
+// can't always see which project it is for.
+if (process.argv.some((a, i) => a === '--project=firefox' || (a === '--project' && process.argv[i + 1] === 'firefox'))) {
+  process.env.SM_BROWSER = 'firefox';
+}
+
 // Extension e2e tests must run in a persistent Chromium context with the
 // unpacked extension loaded. Each worker spins up its own context, which
 // is what makes running several at once safe: the fixture server binds
@@ -73,6 +80,16 @@ export default defineConfig({
       metadata: { manager: 'sourcemonkey' },
       // A retry starts from a fresh browser (Playwright discards the
       // crashed worker and its context), which is what makes it safe.
+      retries: 1,
+    },
+    {
+      // The same specs in Firefox (`pnpm run test:firefox`). See
+      // docs/firefox.md#testing.
+      name: 'firefox',
+      testMatch: ['tests/e2e/**/*.spec.ts', 'userscripts/**/*.spec.ts'],
+      // Starts Chromium itself.
+      testIgnore: ['tests/e2e/install-events.spec.ts'],
+      metadata: { manager: 'sourcemonkey' },
       retries: 1,
     },
     {

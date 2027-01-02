@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { bridgeSend } from '../fixtures/bridge-forge';
 import { activeTabId, allScripts, waitForTabState } from '../fixtures/sw-api';
@@ -160,6 +160,7 @@ test.describe('injection', () => {
     fixtureServer,
     getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox accepts such a pattern and never matches it');
     const host = fixtureServer.baseUrl.replace(/^https?:\/\//, '');
     const sw = await getServiceWorker();
     const error = await sw.evaluate(async (pattern) => {
@@ -418,6 +419,7 @@ test.describe('injection', () => {
   test('a page-world script ahead of the bridge gets its answer at once', async ({
     extensionContext, fixtureServer, sm, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox has no fixed order to put the script ahead of the bridge');
     const base = fixtureServer.baseUrl;
     scriptsDir.write({
       relativePath: 'first/early.user.js',
@@ -505,7 +507,9 @@ test.describe('injection', () => {
       (await chrome.userScripts.getScripts({ ids: ['sourcemonkey-gm-runtime'] }))
         .map((r) => ({ matches: r.matches ?? [], code: r.js?.[0]?.code?.length ?? 0 })));
     expect(runtime).toHaveLength(1);
-    expect(runtime[0].matches).toContain(`${fixtureServer.baseUrl}/other.html`);
+    // Registered without the port in Firefox (`withoutPort`).
+    const base = IN_FIREFOX ? fixtureServer.baseUrl.replace(/:\d+$/, '') : fixtureServer.baseUrl;
+    expect(runtime[0].matches).toContain(`${base}/other.html`);
     expect(runtime[0].code).toBeGreaterThan(10_000);
 
     const page = await extensionContext.newPage();

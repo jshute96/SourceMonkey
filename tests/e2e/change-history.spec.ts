@@ -4,7 +4,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 
@@ -694,10 +694,11 @@ test.describe('change history', () => {
       '/tmp/c d.user.js',
       'imported:///e f.user.js',
     ]);
-    await expect(history.locator('.entry a.filename-text')).toHaveCount(3);
+    // Firefox can't open the local one from here, so it is plain text.
+    await expect(history.locator('.entry a.filename-text')).toHaveCount(IN_FIREFOX ? 2 : 3);
     await expect(cells.first()).toHaveCSS('color', 'rgb(85, 85, 85)');
     await expect(cells.first()).toHaveCSS('text-decoration-line', 'none');
-    expect(await cells.nth(2).getAttribute('href')).toBe('file:///tmp/c%20d.user.js');
+    if (!IN_FIREFOX) expect(await cells.nth(2).getAttribute('href')).toBe('file:///tmp/c%20d.user.js');
 
     await history.evaluate(() => {
       navigator.clipboard.writeText = async (text) => { document.body.dataset.copied = text; };

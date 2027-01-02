@@ -7,7 +7,7 @@
 // without a second reload. See docs/updates.md#focus-triggered-refresh.
 
 import type { BrowserContext, Page } from '@playwright/test';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { UserscriptServer } from '../fixtures/userscript-server';
 import { waitForTabState, activeTabId, hasBadgeColor } from '../fixtures/sw-api';
@@ -121,6 +121,9 @@ test.describe('focus-triggered refresh', () => {
     // so raise the event the prelude listens for directly. Everything
     // after this point — the throttle, the message, the SW handler —
     // is production code.
+    // Firefox sends a real focus or visibility event first, and the next
+    // report within 5 seconds of one is dropped.
+    if (IN_FIREFOX) await page.waitForTimeout(5100);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
     await waitForTabState(

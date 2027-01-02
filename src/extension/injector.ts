@@ -103,7 +103,7 @@ import {
   COLLECTION_PREFIX, COLLECTIONS_INDEX_KEY, SCRIPT_PREFIX, isStructuralKey, listedCollectionIds, listedCollectionRows,
 } from './structural-keys.js';
 import { evalHookKey, withEvalHook } from '../eval-hook.js';
-import { canonicalMatchPatterns, chromeIncludeGlob, hostEndsInTld, matchPatternProblem, pageMatcher, tldCoarseGlob } from '../url-match.js';
+import { canonicalMatchPatterns, chromeIncludeGlob, hostEndsInTld, matchPatternProblem, pageMatcher, tldCoarseGlob, withoutHash, withoutPort } from '../url-match.js';
 import type { PageMatcher } from '../url-match.js';
 import { dlog } from '../debug-log.js';
 import { startPhaseTimer, type PhaseTimer } from '../phase-timing.js';
@@ -136,6 +136,7 @@ import { computeLogIds, type LogIdInput } from './script-log-id.js';
 import { numberMap, numbersFrom, readScriptNumbers, SCRIPT_NUMBERS_KEY } from './sticky-numbers.js';
 import { scriptBasename, scriptDisplayName } from '../script-display.js';
 import { logScriptEvent } from './script-log.js';
+import { browserName, isFirefox } from '../browser.js';
 import { assertWorkerContext } from '../run-context.js';
 import {
   describeRejection,
@@ -976,7 +977,10 @@ export async function buildRegistrationSpec(
   // `.tld` rule registers as a coarse glob (`*://www.google.*/*`, see
   // `tldCoarseGlob`), which Chrome ORs with `matches` (measured; see
   // below), and the wrapper's matcher narrows it to the exact rule.
-  const matches = usableMatches.filter((m) => !hostEndsInTld(m));
+  const wantedMatches = usableMatches.filter((m) => !hostEndsInTld(m));
+  // Firefox's patterns have no ports (see `withoutPort`).
+  const matches = isFirefox() ? [...new Set(wantedMatches.map(withoutPort))] : wantedMatches;
+  const hasDroppedPort = matches.some((m) => !wantedMatches.includes(m));
   const tldMatches = usableMatches.filter((m) => hostEndsInTld(m));
   // Deduplicated like `matches` above, and for a reason beyond tidiness:
   // `needsReplace` compares the glob lists we sent against the ones
@@ -1009,7 +1013,7 @@ export async function buildRegistrationSpec(
   for (const ex of script.matching.excludes) {
     if (!isRegexLiteral(ex) && !hostEndsInTld(ex) && !ex.includes('?')) excludeGlobSet.add(ex);
   }
-  const includeGlobs = [...includeGlobSet];
+  const includeGlobs = isFirefox() ? [...new Set([...includeGlobSet].map(withoutHash))] : [...includeGlobSet];
   const excludeGlobs = [...excludeGlobSet];
 
   // Chrome refuses a registration without `matches` ("must specify
@@ -1066,7 +1070,9 @@ export async function buildRegistrationSpec(
   // reading isn't ours (case, `?`), a `.tld` glob is coarse, and
   // `NO_PAGE_MATCH` is a real (if unlikely) path.
   const needsWrapperFilter = hasRegexInclude || hasExclude || usedAllUrlsFallback
-    || usedNoPageStandIn || hasTldRule;
+    || usedNoPageStandIn || hasTldRule || hasDroppedPort
+    // Tested without the URL's `#part` (see `withoutHash`).
+    || (isFirefox() && includeGlobs.length > 0);
   const sourceUrl = buildSourceUrl(logLabel);
 
   const world = resolveScriptWorld(script);
@@ -1708,6 +1714,15 @@ let syncState: RegistrationState | null = null;
 // Bumped by `forgetRegistrationState`, which a sync in flight checks.
 let stateGeneration = 0;
 
+// After Firefox grants the "userScripts" permission. Taking it away
+// deleted the registrations and the world's settings, so no record of
+// them holds, in memory or saved.
+export function syncAfterPermissionGrant(): Promise<void> {
+  forgetRegistrationState();
+  worldConfigured = false;
+  return syncRegistrations();
+}
+
 export function forgetRegistrationState(): void {
   stateGeneration++;
   syncState = null;
@@ -2071,7 +2086,8 @@ async function repairWorldConfiguration(): Promise<void> {
   const api = chrome.userScripts as unknown as {
     getWorldConfigurations(): Promise<{ worldId?: string; messaging?: boolean }[]>;
   };
-  const held = (await api.getWorldConfigurations()).find((c) => c.worldId === undefined);
+  // The default world: Chrome leaves its id out, Firefox gives it as ''.
+  const held = (await api.getWorldConfigurations()).find((c) => !c.worldId);
   if (held?.messaging === true) {
     worldConfigured = true;
     return;
@@ -3752,7 +3768,7 @@ function logRecoveries(scriptIds: readonly string[]): void {
       level: 'info',
       state: 'ok',
       source: 'chrome-injector',
-      message: 'Chrome accepted this script\'s registration, so it runs again',
+      message: `${browserName()} accepted this script's registration, so it runs again`,
     });
   }
 }

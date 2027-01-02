@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect } from '../../../tests/fixtures/manager';
+import { test, expect, IN_FIREFOX } from '../../../tests/fixtures/manager';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -118,6 +118,7 @@ test.describe('examples / gm-menu', () => {
   test('register and unregister by name: the command leaves the menu (TM accepts only ids)', async ({
     extensionContext, fixtureServer, setup,
   }) => {
+    test.skip(IN_FIREFOX, 'This needs CDP');
     await setup.installScriptsFrom(__dirname);
 
     const page = await extensionContext.newPage();

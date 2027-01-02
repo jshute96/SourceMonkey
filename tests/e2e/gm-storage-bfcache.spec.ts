@@ -2,7 +2,7 @@
 // while it was cached. It hears no broadcasts while cached, so the
 // runtime resyncs on a restore (docs/GM-APIs-storage.md, "Resync").
 
-import { expect, testWithBackForwardCache as test } from '../fixtures/extension';
+import { expect, testWithBackForwardCache as test, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { waitForGmValues } from '../fixtures/sw-api';
 
@@ -19,6 +19,7 @@ test.describe('GM values across the back/forward cache', () => {
   test('a restored page reads a value written while it was cached', async ({
     extensionContext, fixtureServer, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'The test Firefox has the back/forward cache off');
     // Reports its cached `shared` value every 50 ms; on `?write=`, writes
     // that value first.
     scriptsDir.write({

@@ -176,6 +176,9 @@ A script runs on a page when:
 A script with no `@match` and no `@include` is INVALID, so it never
 runs.
 
+Firefox needs some rules registered differently, with the same result. See
+[firefox.md](firefox.md#injection).
+
 ## Compared with other managers
 
 - **Chrome** is what `chrome.userScripts` does with a registration's

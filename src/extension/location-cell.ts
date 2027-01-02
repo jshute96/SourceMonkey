@@ -2,6 +2,7 @@
 // viewer's Location row, and the history page's rows. Its CSS
 // (`.filename-cell`) is in styles.css.
 
+import { canOpenInTab } from '../browser.js';
 import { appendWithSlashBreaks, displayLocation } from '../script-display.js';
 import { isFileUrl, isHttpUrl, isStoredTextUrl, locationFsPath, pathToFileUrl } from './directories.js';
 import { githubRawToBlobUrl } from '../github-urls.js';
@@ -29,7 +30,8 @@ export interface LocationRow {
   // loaded (`updateChip`).
   updateChip?: UpdateChip;
   // A location nothing can open: a scratch script's, which names a
-  // storage row rather than a place. Rendered as text, no anchor.
+  // storage row rather than a place. Rendered as text, no anchor, as is
+  // any the browser won't open (`canOpenInTab`).
   unopenable?: boolean;
   // Intercepts activation of the location anchor. Both viewer modes
   // use it, because a plain navigation to a `.user.js` URL — http(s)
@@ -47,11 +49,12 @@ export interface LocationRow {
 export function locationCell(row: LocationRow): Node {
   const cell = document.createElement('span');
   cell.className = 'filename-cell';
-  if (row.unopenable) {
+  if (row.unopenable || !canOpenInTab(row.href)) {
     const textEl = document.createElement('span');
     textEl.className = 'filename-text';
     textEl.title = row.text;
     appendWithSlashBreaks(textEl, row.text);
+    if (row.localFile) tagLocalFile(textEl, row.localFile);
     cell.appendChild(textEl);
     if (row.trailing) cell.appendChild(row.trailing);
     if (row.updateChip) cell.appendChild(updateChipElement(row.updateChip));

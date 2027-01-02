@@ -15,6 +15,7 @@
 // click or close has to reach the page after a fresh worker starts.
 // Every export that reads or changes it waits for the restore first.
 
+import { isFirefox } from '../browser.js';
 import { dropEntriesForOriginator } from './gm-originator-map.js';
 import { hasAllowedScheme, WEB_SCHEMES } from './gm-url-scheme.js';
 import { sessionMirror } from './session-mirror.js';
@@ -142,7 +143,8 @@ export async function showGmNotification(
     iconUrl: pickIconUrl(d.image),
     title: d.title || 'SourceMonkey',
     message: d.text,
-    silent: d.silent,
+    // Firefox refuses an option it doesn't have.
+    ...(isFirefox() ? {} : { silent: d.silent }),
   };
   try {
     // The installed @types/chrome declares the callback form only,

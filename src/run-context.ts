@@ -10,15 +10,20 @@
 // `script-log.ts`.
 //
 // `document` is the test: the service worker has none, every extension
-// page does. Not `window` — the worker has a global `self` that some
-// bundlers alias.
+// page does. In Firefox the worker is a background page, which has one
+// too, so it is told apart by its URL. Comments across the code call it
+// the worker in both browsers. Not `window` — the worker has a global
+// `self` that some bundlers alias.
 //
 // Caveat for a future caller: the sandboxed parse page
 // (`parse-sandbox.html`) has a `document` too, but runs at an opaque
 // origin with no `chrome.runtime` — so it would answer true here and
 // then have nothing to hop to. Nothing that hops is loaded there today.
+
+import { isBackgroundPage } from './browser.js';
+
 export function isPageContext(): boolean {
-  return typeof document !== 'undefined';
+  return typeof document !== 'undefined' && !isBackgroundPage();
 }
 
 // Only the service worker writes storage and places registrations

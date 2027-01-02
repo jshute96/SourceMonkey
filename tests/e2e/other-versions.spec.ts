@@ -11,7 +11,7 @@
 // Every test takes the `sm` fixture even when it never calls it: `sm`
 // is what runs `resetAllState()` around each test.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, EXTENSION_SCHEME, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { allScripts, type SmApi } from '../fixtures/sw-api';
 
@@ -1026,7 +1026,8 @@ test.describe('other-versions panel', () => {
     const offerHead = page.locator(`${PANEL} table`).last().locator('thead');
     await expect(offerHead).toHaveClass(/visually-hidden/);
     await expect(offerHead.locator('th')).toHaveCount(8);
-    await expect(offerHead).not.toBeInViewport();
+    // Firefox counts its one pixel as in view.
+    if (!IN_FIREFOX) await expect(offerHead).not.toBeInViewport();
     // The dropdown is labeled, and the callout's own copy of it is not
     // in the document twice over.
     await expect(page.locator('label[for="install-target-offer"]')).toHaveText('into');
@@ -1184,7 +1185,7 @@ test.describe('other-versions panel', () => {
       diffBtn.click(),
     ]);
     await expect(comparePage).toHaveURL(
-      `chrome-extension://${extensionId}/compare.html?script=${standalone.id}&other=${twin.id}`,
+      `${EXTENSION_SCHEME}//${extensionId}/compare.html?script=${standalone.id}&other=${twin.id}`,
     );
     await comparePage.close();
     await expect(content(inFolder.id)).toHaveText('SAME');

@@ -3,6 +3,7 @@
 // happens, then import. Then it shows only what was done. See
 // docs/import.md.
 
+import { canOpenInTab } from '../browser.js';
 import { fitLabels } from './fit-labels.js';
 import {
   describeError, getAllScriptMetas, getCollections, isCollectionEnabled, isScriptEnabled, type StoredCollection,
@@ -955,7 +956,7 @@ function locationCell(location: string | null): HTMLElement {
   const td = el<HTMLTableCellElement>('td', 'import-location');
   if (!location) return td;
   const a = el<HTMLAnchorElement>('a', undefined, displayLocation(location));
-  a.href = locationHref(location);
+  if (canOpenInTab(locationHref(location))) a.href = locationHref(location);
   a.target = '_blank';
   a.rel = 'noopener';
   td.appendChild(a);
@@ -1056,7 +1057,7 @@ function typeCell(location: string | undefined, what: string): HTMLElement {
     return td;
   }
   const a = el<HTMLAnchorElement>('a');
-  a.href = locationHref(location);
+  if (canOpenInTab(locationHref(location))) a.href = locationHref(location);
   a.target = '_blank';
   a.rel = 'noopener';
   a.title = `${what}: ${displayLocation(location)}`;

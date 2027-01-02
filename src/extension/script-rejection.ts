@@ -36,6 +36,7 @@
 // read/write; the alternative would need a full session scan to find
 // the strays.
 
+import { browserName } from '../browser.js';
 import { assertWorkerContext } from '../run-context.js';
 
 // Session-storage key holding the whole `RejectionMap`.
@@ -58,7 +59,7 @@ export type RejectionMap = Record<string, string>;
 // because it names the offending header value. See
 // [docs/diagnostics.md](../docs/diagnostics.md#rejected-registrations).
 export function describeRejection(reason: string): string {
-  return `Chrome rejected this script's registration, so it will not run: ${reason}`;
+  return `${browserName()} rejected this script's registration, so it will not run: ${reason}`;
 }
 
 // Coerce an unknown storage value into a RejectionMap, dropping any

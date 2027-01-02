@@ -267,6 +267,17 @@
          path's first entry is it, where `target` is its host. */
       var parent = ev.composedPath()[0];
       if (!(el instanceof Element) || !(parent instanceof Node)) return;
+      /* Firefox exempts a style or script from the page's CSP by who set
+         its text or `src`, not who inserted it, so set it again here.
+         It has no such exemption for a script's text. */
+      if (globalThis !== window) {
+        if (el instanceof HTMLStyleElement) el.textContent = el.textContent;
+        else if (el instanceof HTMLScriptElement && el.src) {
+          var src = el.src;
+          el.removeAttribute("src");
+          el.src = src;
+        }
+      }
       appendChild.call(parent, el);
       ev.preventDefault();
       ev.stopImmediatePropagation();
@@ -374,20 +385,30 @@
      sources page's own messages, say — out of the page. */
   var _extensionId = null;
   try { _extensionId = chrome.runtime.id; } catch (_idE) {}
+  function onPush(msg) {
+    try {
+      if (!msg || typeof msg !== "object") return;
+      if (PUSHED_ANY_WORLD.indexOf(msg.type) === -1) {
+        if (PUSHED.indexOf(msg.type) === -1) return;
+        if (msg.smWorld !== "MAIN") return;
+        if (!ours(msg.smScript)) return;
+      }
+      toPage(PUSH_EVENT, msg);
+    } catch (_e3) {}
+  }
   try {
     if (chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
       chrome.runtime.onMessage.addListener(function (msg, sender /*, sendResponse */) {
-        try {
-          if (!sender || sender.id !== _extensionId || sender.tab) return;
-          if (!msg || typeof msg !== "object") return;
-          if (PUSHED_ANY_WORLD.indexOf(msg.type) === -1) {
-            if (PUSHED.indexOf(msg.type) === -1) return;
-            if (msg.smWorld !== "MAIN") return;
-            if (!ours(msg.smScript)) return;
-          }
-          toPage(PUSH_EVENT, msg);
-        } catch (_e3) {}
+        if (!sender || sender.id !== _extensionId || sender.tab) return;
+        onPush(msg);
       });
+    } else {
+      /* Firefox has no onMessage here. The SW calls these itself
+         (src/extension/tab-push.ts). */
+      if (!Object.prototype.hasOwnProperty.call(globalThis, "__smPushListeners")) {
+        Object.defineProperty(globalThis, "__smPushListeners", { value: [] });
+      }
+      globalThis.__smPushListeners.push(onPush);
     }
   } catch (_e4) {}
   /* Announce that requests are heard now. A MAIN-world wrapper or GM

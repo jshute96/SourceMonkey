@@ -25,6 +25,7 @@
 // write is in flight. The repaint is careful not to overwrite a control
 // whose spinner is up.
 
+import { browserName, isFirefox } from '../browser.js';
 import { keepScrollbarSpace, trackPageTop } from './page-top.js';
 import { scriptRowBytes } from './script-blobs.js';
 import { openDeleteDialog } from './delete-dialog.js';
@@ -1536,7 +1537,9 @@ async function focusHashTarget(hash: string): Promise<void> {
   const section = document.getElementById(anchor);
   if (!section) return;
   history.replaceState(null, '', `#${anchor}`);
-  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Firefox drops a smooth scroll in a tab that isn't showing yet.
+  const behavior = isFirefox() && document.hidden ? 'instant' : 'smooth';
+  section.scrollIntoView({ behavior, block: 'start' });
   if (editId !== null) await onEditCollection(editId);
 }
 
@@ -3838,13 +3841,13 @@ async function buildStorageBanner(liveIds: ReadonlySet<string>): Promise<HTMLEle
 
   const explain = document.createElement('p');
   explain.textContent = full
-    ? 'Collections below were read successfully, but Chrome refused to '
+    ? `Collections below were read successfully, but ${browserName()} refused to `
       + 'store them, so their scripts are still running the last version '
       + 'that fit. Removing a collection you no longer need (or trimming '
       + 'a very large one) frees the space to save them.'
     // The non-full branch is genuinely unexplained, so it says so
     // rather than guessing a cause the reader would then chase.
-    : 'Collections below were read successfully, but Chrome refused to '
+    : `Collections below were read successfully, but ${browserName()} refused to `
       + 'store them, so their scripts are still running the last version '
       + 'that saved. Storage is not full, so the reason is in the message '
       + 'on each collection.';

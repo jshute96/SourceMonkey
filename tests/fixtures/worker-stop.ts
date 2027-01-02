@@ -4,12 +4,15 @@
 // Page-level CDP (`ServiceWorker.stopAllWorkers`) doesn't reach an
 // extension's worker, so this uses the Stop button on
 // chrome://serviceworker-internals. Nothing starts a new worker until
-// an event arrives: `wakeServiceWorker` sends one.
+// an event arrives: `wakeServiceWorker` sends one. In Firefox, this
+// stops the background page instead.
 
 import type { BrowserContext } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { firefoxControls, runsFirefox } from './firefox-launch.js';
 
 export async function stopServiceWorker(ctx: BrowserContext, extensionId: string): Promise<void> {
+  if (runsFirefox()) return firefoxControls(ctx).stopBackground();
   const internals = await ctx.newPage();
   try {
     await internals.goto('chrome://serviceworker-internals/');

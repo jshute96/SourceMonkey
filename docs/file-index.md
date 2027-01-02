@@ -50,7 +50,9 @@ One-line descriptions of every source file, grouped by directory.
 
 | File | Description |
 |------|-------------|
-| `scripts/build.mjs` | Build the extension into `dist/` (assets + `tsc`) and the package into `lib/` (optional `--watch`) |
+| `scripts/firefox-manifest.mjs` | Makes the Firefox build's manifest from Chrome's |
+| `scripts/firefox-test-browser.mjs` | Downloads the Firefox release the tests run in, and patches its automation to show extension pages |
+| `scripts/build.mjs` | Build the extension into `dist/` and `dist-firefox/` (assets + `tsc`) and the package into `lib/` (optional `--watch`) |
 | `scripts/sm-dev` | Runs the harness's command line from this checkout, from the built `lib/` (it never builds) |
 | `scripts/gather-scripts.mjs` | Symlink to the `SourceMonkey-dev` skill's script of the same name, for running it on its own |
 | `scripts/zip_extension.sh` | Build and zip `dist/` for distribution; release builds add a Chrome Web Store zip without `key` |
@@ -110,6 +112,8 @@ and `lib/`.
 | `src/composed-source.ts` | Concatenates `@require` bodies ahead of the script body; owns the injected entry's line layout and the parse check's source, for stack and error mapping |
 | `src/channel-placeholder.ts` | The stand-in for the channel key in the static wrapper files, shared with the harness |
 | `src/sandboxed-page.ts` | Detects a CSP `sandbox` that blocks page-world scripts; the wording the Log warning and sm-dev's note share |
+| `src/browser.ts` | Tells Firefox from Chrome, and what differs for callers: the browser's name, which URLs open in a tab |
+| `src/file-tab-reader.ts` | Reads `file://` URLs in Firefox through a tab that shows a local file |
 | `src/debug-log.ts` | Debug-logging gate for verbose lifecycle messages; off by default, toggled via `chrome.storage.local.smDebugLogging` |
 | `src/phase-timing.ts` | Debug-gated timers behind the refresh / registration / enable paths: per-sequence phases plus cumulative fan-out totals |
 | `src/bytes.ts` | Shared byte helpers: `sha256Hex`, chunked `bytesToBase64` / `base64ToBytes`, and `decodeDataUrl` for `data:` URLs |
@@ -136,6 +140,7 @@ stay directly in `src/` so the extension's URLs have no folder in them.
 |------|-------------|
 | `src/manifest.json` | MV3 extension manifest |
 | `src/parse-sandbox.html` | Sandboxed page (manifest `sandbox.pages`) — the only context allowed `'unsafe-eval'` / `'unsafe-inline'` |
+| `src/background.html` | Firefox's background page, which runs the service worker's module |
 | `src/offscreen.html` | Offscreen document markup — hosts the sandboxed parse iframe |
 | `src/collections.html` | Collections page markup: header bar with the global switch, the history bell, Help / Options / Update All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
 | `src/history.html` | Change history page markup: header bar, the two filter lines, the entries list |
@@ -251,6 +256,7 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/match-index.ts` | In-memory cache of scripts' matching info, world and local-ness, synced with storage; invalid ones only for the popup |
 | `src/extension/channel.ts` | The per-install channel key: made and stored, swapped into wrappers, the registry gate expression, a document's key |
 | `src/extension/injector.ts` | Incrementally syncs the enabled script set into `chrome.userScripts`, re-checking unverified rows first, and wraps each body with an activation/error shim |
+| `src/extension/tab-push.ts` | Sends a message from the worker to our listeners in a tab, in either browser |
 | `src/extension/tab-status.ts` | Pure helpers for per-tab script status (expected ∪ actual, runs in frames), badge colors, and per-tab document LRU |
 | `src/extension/toolbar-summary.ts` | Pure: the toolbar badge's count and color and its tooltip's status lines, from the popup's view |
 | `src/extension/tab-messaging.ts` | The message for a tab whose isolated world can't message the extension, shared by the bridge and the SW |
@@ -404,6 +410,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/fixtures/managers.mjs` | Per-manager table (label, headed env var, test-browser setup) for the TM and VM test fixtures |
 | `tests/fixtures/userscript-files.mjs` | Finds `*.user.js` files on disk and reads their `@name`/`@version`, shared by both manager drivers |
 | `tests/fixtures/sourcemonkey-launch.ts` | Launch (through sm-dev's launcher), SW-handle and HTTP-fixture-server helpers shared by `extension.ts` and `manager.ts` |
+| `tests/fixtures/firefox-launch.ts` | Launches the test Firefox with SourceMonkey, and makes it look like Chromium to the specs |
 | `tests/fixtures/manager-launch.ts` | Launches a new browser and temp profile with TM or VM from sm-dev's cache, with its permissions granted |
 | `tests/fixtures/playwright-browsers.ts` | Finds the folder Playwright keeps its browsers in, for tests that give sm-dev their own environment |
 | `tests/fixtures/remove-dir.ts` | Deletes a test's directory, retrying while a closing browser still writes in it |
@@ -508,6 +515,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/e2e/status-row-message.spec.ts` | The script page's Status row shows the reason after any status but OK, in the status's color |
 | `tests/e2e/refresh-failed.spec.ts` | Update failures (markup response, soft 200-not-a-script, hard 404) keep the prior good copy running with `refreshError`, and land in the script's Log once |
 | `tests/e2e/install-capture.spec.ts` | E2E for the `.user.js` capture: preview in a new tab, middle-click, attachments, another manager's page, Install, web pages, option off |
+| `tests/e2e/firefox-local-files.spec.ts` | E2E for Firefox with no tab open that can read local files: automatic updates, Update, the install page |
 | `tests/e2e/install-capture-file.spec.ts` | E2E for the `file://` half of the capture: preview takeover, bare-path install + refresh, dedup, bypass paths |
 | `tests/e2e/auto-refresh.spec.ts` | The daily background refresh, run by `?auto_update`, and the settings that control it |
 | `tests/e2e/updates-off.spec.ts` | With automatic updates off: page loads, tab switches and the daily run load nothing, new copies get chips, and settings changes load no edit |
@@ -567,6 +575,7 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `tests/unit/url-match.test.mjs` | Unit tests for `@match` / `@include` / `@exclude` URL matching |
 | `tests/unit/match-targets.test.mjs` | Unit tests for `@match` pattern parsing: origin / linkUrl extraction, distinct-site de-dup, wildcard-trim path rule, same-dir fallback |
 | `tests/unit/site-icon.test.mjs` | Unit tests for the icon-specific helpers: `@icon`-header extraction, `<link rel="icon">` parsing + scoring, cache-hit rules, `data:`→Blob decode |
+| `tests/unit/firefox.test.mjs` | Unit tests for the Firefox manifest, browser detection, and the patterns and globs registered there |
 | `tests/unit/parse-sandbox-host.test.mjs` | Unit tests for `isParseVerdict` — only the three real statuses pass, so an odd reply can't read as `invalid` |
 | `tests/unit/parse-location.test.mjs` | Unit tests for probe selection and line mapping, driven by positions Chromium really reported |
 | `tests/unit/parse-check-node.test.mjs` | Unit tests for the Node parse checker: verdict, both probes' positions, and the two probe-selection routes |

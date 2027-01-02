@@ -13,7 +13,7 @@
 
 import path from 'node:path';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { activeTabId, allScripts, hasBadgeColor, waitFor } from '../fixtures/sw-api';
 
@@ -23,6 +23,9 @@ const HEADING = 'SourceMonkey can\'t reach this tab\'s scripts.';
 const NO_STATUS = 'SourceMonkey can\'t get script status';
 
 test.describe('a tab with no messaging', () => {
+  // In Firefox, the repair at the commit can come in time for the
+  // document that should go without messaging.
+  test.describe.configure({ retries: IN_FIREFOX ? 2 : 0 });
   let scriptsDir: ScriptsDir;
   test.beforeEach(() => { scriptsDir = ScriptsDir.create(); });
   test.afterEach(() => { scriptsDir.cleanup(); });

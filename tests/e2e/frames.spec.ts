@@ -224,7 +224,7 @@ test.describe('scripts in iframes', () => {
         }
       });
       await page.waitForTimeout(500);
-      const noUrl = page.frames().filter((f) => f.url().startsWith('about:'));
+      const noUrl = await Promise.all((await page.locator('iframe.no-url').elementHandles()).map(async (f) => (await f.contentFrame())!));
       expect(noUrl).toHaveLength(2);
       for (const f of noUrl) expect(await f.evaluate(() => document.documentElement.dataset.ran ?? '')).toBe('');
       await page.close();

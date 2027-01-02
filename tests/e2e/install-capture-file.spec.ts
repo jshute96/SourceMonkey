@@ -19,7 +19,7 @@
 // is what runs `resetAllState()` around each test.
 
 import fs from 'node:fs';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import { expectNoNewPreview, openCaptured, startCapturedNavigation, trackNewPreviews } from '../fixtures/capture-nav';
 import { LOCATION_ROW } from '../fixtures/viewer-selectors';
@@ -130,6 +130,7 @@ test.describe('.user.js capture for local files', () => {
   test('View raw source opens the local file itself, as http does', async ({
     extensionContext, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab');
     const { url } = writeScript('hello.user.js', 'Hello From Disk');
 
     const source = await extensionContext.newPage();
@@ -159,6 +160,7 @@ test.describe('.user.js capture for local files', () => {
   test('Continue to file bypasses the capture for a local non-userscript', async ({
     extensionContext, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab');
     // The cost of capturing `file://`: a local file that merely ends in
     // `.user.js` gets hijacked. The way out has to actually work, or the
     // only escape would be turning the option off.
@@ -180,6 +182,25 @@ test.describe('.user.js capture for local files', () => {
     await page.waitForURL(url);
     await expectNoNewPreview(newPreviews, page, url);
     expect(await page.locator('body').innerText()).toContain('not a userscript');
+    await page.close();
+  });
+
+  test('Firefox: no button offers to open the local file, and its tab stays open', async ({
+    extensionContext, sm,
+  }) => {
+    test.skip(!IN_FIREFOX, 'Chrome can open it');
+    const path = `${dir.path}/notes.user.js`;
+    fs.writeFileSync(path, 'not a userscript at all\n');
+    const source = await extensionContext.newPage();
+    const page = await openCaptured(source, fileUrl(path));
+    await expect(page.locator('#banner-slot')).toContainText('No // ==UserScript== metadata block');
+    await expect(page.locator('#view-source-btn')).toBeHidden();
+    await expect(page.locator('#continue-btn')).toBeHidden();
+    // Longer than it takes to leave a captured script. The file's tab may
+    // be the only one that can read local files.
+    await page.waitForTimeout(1500);
+    expect(source.isClosed()).toBe(false);
+    await source.close();
     await page.close();
   });
 
@@ -218,6 +239,7 @@ test.describe('.user.js capture for local files', () => {
   test('View raw source falls back to the file itself when the fetch failed', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab');
     // View raw source navigates whether or not the fetch landed. This
     // is the case where there is nothing to land on either, so it
     // proves the button doesn't quietly depend on a successful fetch —
@@ -255,6 +277,7 @@ test.describe('.user.js capture for local files', () => {
   test('the installed viewer\'s Location link opens the file, not a preview', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab');
     // The installed row's Location href IS a `.user.js` URL, so a plain
     // navigation would be captured and land the user on a preview of
     // the script they are already looking at.

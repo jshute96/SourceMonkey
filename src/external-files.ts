@@ -38,6 +38,7 @@
 //     `@resource` failure is a `ResourceProblem`, and the script runs
 //     without the file.
 
+import { NO_FILE_TAB } from './file-tab-reader.js';
 import {
   fetchResourceBytes,
   isNotModified,
@@ -143,6 +144,8 @@ export function describeFetchFailure(failure: FetchFailure, maxBytes = MAX_FILE_
       // read" arrive identically. Not a network problem either way,
       // which is what this case used to be reported as.
       return 'The file may not exist, or may not be readable';
+    case 'no-file-tab':
+      return NO_FILE_TAB;
     case 'http-error':
       return `${HTTP_STATUS_PREFIX}${failure.status}`;
     case 'wrong-content-type':
@@ -153,6 +156,11 @@ export function describeFetchFailure(failure: FetchFailure, maxBytes = MAX_FILE_
     case 'oversize':
       return `The file is larger than the ${byteLimitText(maxBytes)} limit`;
   }
+}
+
+// Whether trying again soon may work, with nothing changed at the URL.
+function mayPassLater(reason: FetchFailure['reason']): boolean {
+  return reason === 'no-response' || reason === 'timeout' || reason === 'no-file-tab';
 }
 
 // Every `FetchFailReason`, so the predicate below can't silently stop
@@ -171,6 +179,7 @@ const FETCH_FAILURE_REASONS: Record<FetchFailure['reason'], true> = {
   'no-response': true,
   'timeout': true,
   'unreadable-file': true,
+  'no-file-tab': true,
   'http-error': true,
   'wrong-content-type': true,
   'empty': true,
@@ -740,7 +749,7 @@ export async function checkScriptIcon(args: CheckIconArgs): Promise<IconCheck | 
     acceptContentType: isIconContentType,
   });
   if ('failed' in res) {
-    const transient = res.reason === 'no-response' || res.reason === 'timeout';
+    const transient = mayPassLater(res.reason);
     return {
       ...problem(describeFetchFailure(res, MAX_ICON_BYTES)),
       url,
@@ -869,6 +878,8 @@ async function readLocalStandIn(
   localRoots: readonly string[],
   fetchCache: FileFetchCache,
   last?: { localUrl?: string },
+  // Whether the copy held came from a stand-in.
+  held = false,
 ): Promise<LoadedBytes | null> {
   const candidates = localFileCandidatesDetailed(declaredUrl, localRoots);
   if (last && !last.localUrl) return null;
@@ -876,6 +887,7 @@ async function readLocalStandIn(
   if (known && candidates.some((c) => c.url === known)) {
     const got = await ensureFetch(fetchCache, known);
     if (!isFailure(got)) return standInRead(known, got);
+    if (got.reason === 'no-file-tab') return { got };
   }
   const listings = listingsFor(fetchCache);
   for (const candidate of candidates) {
@@ -884,6 +896,9 @@ async function readLocalStandIn(
     // A candidate that doesn't read isn't a failure — it just isn't
     // there. Only an actual hit ends the search.
     if (!isFailure(got)) return standInRead(candidate.url, got);
+    // Nothing local can be read now. A stand-in already in use stays,
+    // rather than giving way to the published file.
+    if (got.reason === 'no-file-tab') return held ? { got } : null;
   }
   return null;
 }
@@ -993,10 +1008,13 @@ async function loadRequire(args: LoadRequireArgs): Promise<LoadResult<StoredRequ
   // a refresh. A pushed body is read every time for the same reason.
   const local = args.pushed ? pushedBytes(args.pushed)
     : resolved.inline ?? await timePhase('local-standin', () => readLocalStandIn(
-      resolved.url, args.localRoots, args.fetchCache, lastLookup(args.localLookup, prior)));
+      resolved.url, args.localRoots, args.fetchCache, lastLookup(args.localLookup, prior), !!prior?.localUrl));
   if (!local && !args.pushed && args.recheck === 'preserve' && prior && !prior.localUrl) {
     return { entry: prior };
   }
+
+  // On a page-load check, that is no failure to report.
+  if (local && isFailure(local.got) && args.recheck === 'preserve' && prior) return { entry: prior };
 
   const loaded = local ?? {
     got: await ensureFetch(args.fetchCache, resolved.url, priorCopyOf(prior, priorRequireBytes(prior))),
@@ -1176,7 +1194,7 @@ async function loadResource(args: LoadResourceArgs): Promise<LoadResult<StoredRe
   const failed = (detail: string, url?: string, reason?: FetchFailure['reason']): LoadResult<StoredResource> => {
     const heldCopy = [...args.prior.values()].some((p) => p.name === name || p.url === url);
     if (heldCopy) return { errorMessage: resourceProblemMessage({ name, ref, detail }) };
-    const transient = reason === 'no-response' || reason === 'timeout';
+    const transient = reason !== undefined && mayPassLater(reason);
     return {
       problem: {
         name,
@@ -1207,13 +1225,14 @@ async function loadResource(args: LoadResourceArgs): Promise<LoadResult<StoredRe
   // and same reasoning as `@require`; see `readLocalStandIn`.
   const local = args.pushed ? pushedBytes(args.pushed)
     : resolved.inline ?? await timePhase('local-standin', () => readLocalStandIn(
-      resolved.url, args.localRoots, args.fetchCache, lastLookup(args.localLookup, prior ?? (priorProblem ? {} : undefined))));
+      resolved.url, args.localRoots, args.fetchCache, lastLookup(args.localLookup, prior ?? (priorProblem ? {} : undefined)), !!prior?.localUrl));
   if (
     !local && args.recheck === 'preserve' &&
     prior && prior.name === args.decl.name && !prior.localUrl
   ) {
     return { entry: prior };
   }
+  if (local && isFailure(local.got) && args.recheck === 'preserve' && prior) return { entry: prior };
   // A recorded failure is kept until a recheck, as for an `@icon`, so a dead
   // URL isn't fetched again on each page load. Not one that may pass on
   // its own.

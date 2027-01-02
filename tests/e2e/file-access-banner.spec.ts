@@ -24,7 +24,7 @@
 
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 
 const BANNER = 'File access is disabled';
@@ -62,7 +62,9 @@ test.describe('file-access banner', () => {
     // Scoped to this banner, not the slot: the slot can also hold the
     // "Allow User Scripts" banner, which links to the same page.
     const banner = page.locator('#banner-slot div.banner').filter({ hasText: BANNER });
-    await expect(banner).toContainText('Allow access to file URLs');
+    await expect(banner).toContainText(IN_FIREFOX ? 'Access local files on your computer' : 'Allow access to file URLs');
+    // Firefox's settings have no address a page can open.
+    if (IN_FIREFOX) return page.close();
     // The click-through that fixes it. `chrome://` can't be an <a>
     // navigation, so the href is decorative and a handler does the
     // work — but the address still has to be the right one.

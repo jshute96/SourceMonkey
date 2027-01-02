@@ -7,7 +7,9 @@
 // without the collection scanners and GitHub provider. directories.ts
 // re-exports it for its other callers.
 
+import { isFirefox } from './browser.js';
 import { MANIFEST_FILENAME } from './collection-scan.js';
+import { NoFileTabError, fetchThroughFileTab, hasFileTab } from './file-tab-reader.js';
 
 // ---------- Collection-kind detection ----------
 
@@ -271,7 +273,7 @@ export function baseName(absolutePath: string): string {
 
 // ---------- Reading a file:// URL ----------
 
-// A `file://` URL's text.
+// Whether this context reads `file://` URLs with XMLHttpRequest.
 //
 // Why XMLHttpRequest in page contexts: fetch() treats
 // chrome-extension:// → file:// as cross-origin and returns an opaque
@@ -287,8 +289,26 @@ export function baseName(absolutePath: string): string {
 // URLs") — the cross-origin restriction above is a document-context
 // behavior, not a SW one. Node (the harness) takes this path too. We
 // pick the path at call time by checking for XHR availability.
+//
+// Firefox allows neither in its extension contexts, so a tab reads the
+// file there, answering as `fetch` does (file-tab-reader.ts).
+export function readsFilesWithXhr(): boolean {
+  return typeof XMLHttpRequest !== 'undefined' && !isFirefox();
+}
+
+// Whether no local file can be read now, whatever its path: in Firefox,
+// with no tab open to read them through.
+export async function cannotReadLocalFiles(): Promise<boolean> {
+  return isFirefox() && !await hasFileTab();
+}
+
+export function fetchFileUrl(url: string, init?: RequestInit): Promise<Response> {
+  return isFirefox() ? fetchThroughFileTab(url, init?.signal ?? undefined) : fetch(url, init);
+}
+
+// A `file://` URL's text.
 export function readFileUrlText(url: string): Promise<string> {
-  if (typeof XMLHttpRequest !== 'undefined') return fetchFileUrlTextXhr(url);
+  if (readsFilesWithXhr()) return fetchFileUrlTextXhr(url);
   return fetchFileUrlTextFetch(url);
 }
 
@@ -299,7 +319,7 @@ export function readFileUrlText(url: string): Promise<string> {
 export async function readFileUrlWithStat(
   url: string,
 ): Promise<{ text: string; size: number; fsMtime?: number }> {
-  const { bytes, lastModified } = typeof XMLHttpRequest !== 'undefined'
+  const { bytes, lastModified } = readsFilesWithXhr()
     ? await fetchFileUrlBytesXhr(url)
     : await fetchFileUrlBytesFetch(url);
   // Decoded as the worker's `response.text()` does: UTF-8, a UTF-8 BOM
@@ -374,8 +394,9 @@ async function fetchFileUrlTextFetch(url: string): Promise<string> {
 async function fetchFileUrlResponse(url: string): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url);
+    response = await fetchFileUrl(url);
   } catch (err) {
+    if (err instanceof NoFileTabError) throw err;
     throw new Error(`Could not read ${url}: ${err instanceof Error ? err.message : String(err)}`);
   }
   if (!response.ok && response.status !== 0) {
@@ -403,6 +424,33 @@ export interface ListingEntry {
   mtime?: number;    // opaque modification-time integer for equality only
 }
 
+// Firefox answers a `file://` directory read with a plain-text listing
+// (`application/http-index-format`) of space-separated, percent-encoded
+// fields:
+//   200: filename content-length last-modified file-type
+//   201: a%20b.user.js 24 Sat,%2002%20Jan%202027%2002:39:35%20GMT FILE
+const INDEX_FORMAT_HEADER = '200: filename content-length last-modified file-type';
+
+function parseIndexFormat(text: string): ListingEntry[] {
+  const entries: ListingEntry[] = [];
+  for (const row of text.split('\n')) {
+    const m = /^201: (\S+) (\d+) (\S+) (\S+)/.exec(row);
+    if (!m) continue;
+    let name: string;
+    let modified: string;
+    try {
+      name = decodeURIComponent(m[1]!);
+      modified = decodeURIComponent(m[3]!);
+    } catch {
+      continue;
+    }
+    const isDir = m[4] === 'DIRECTORY';
+    const mtime = fsMtimeFromLastModified(modified);
+    entries.push({ name, isDir, ...(isDir ? {} : { size: Number(m[2]) }), ...(mtime !== undefined ? { mtime } : {}) });
+  }
+  return entries;
+}
+
 // Chrome's file:// directory listing is an HTML page that injects
 // entries via JavaScript calls like:
 //   addRow("name", "url", isdir, size, "size_str", date, "date_str")
@@ -423,6 +471,7 @@ export interface ListingEntry {
 // a page that isn't a listing at all — which is why `listDirectory`
 // checks `isDirectoryListing` first.
 export function parseListing(html: string): ListingEntry[] {
+  if (html.startsWith(INDEX_FORMAT_HEADER)) return parseIndexFormat(html);
   const entries: ListingEntry[] = [];
   const re = /addRow\("((?:\\.|[^"\\])*)"\s*,\s*"(?:\\.|[^"\\])*"\s*,\s*(0|1|true|false)\b(?:\s*,\s*(-?\d+))?(?:\s*,\s*"(?:\\.|[^"\\])*")?(?:\s*,\s*(-?\d+))?/g;
   let m: RegExpExecArray | null;
@@ -493,10 +542,10 @@ export function resetDirectoryListingFetches(): void {
 // have opposite consequences for a refresh: an empty listing drops
 // every script in the collection, a failed one leaves them all alone.
 export function isDirectoryListing(html: string): boolean {
-  return /\bstart\s*\(\s*"/.test(html);
+  return html.startsWith(INDEX_FORMAT_HEADER) || /\bstart\s*\(\s*"/.test(html);
 }
 
-export const NOT_A_DIRECTORY_LISTING = 'Chrome did not return a directory listing for this folder';
+export const NOT_A_DIRECTORY_LISTING = 'The browser did not return a directory listing for this folder';
 
 export async function listDirectory(
   absolutePath: string,

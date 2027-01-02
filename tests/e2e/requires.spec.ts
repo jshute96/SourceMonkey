@@ -26,7 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { waitFor } from '../fixtures/sw-api';
 import { UserscriptServer } from '../fixtures/userscript-server';
@@ -451,6 +451,7 @@ test.describe('@require', () => {
   test('a @require with a syntax error is reported, not silently fatal', async ({
     extensionContext, fixtureServer, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Firefox injects none of a script's files when one fails to parse, so nothing can report it");
     // Everything the user wrote is ONE V8 script now, so an
     // unterminated block comment in a require makes the whole entry
     // fail to parse and the registry's `run` is never reached. Without the
@@ -512,6 +513,7 @@ test.describe('@require', () => {
   test('the parse-failure sentinel stays quiet on pages the script does not match', async ({
     extensionContext, fixtureServer, sm,
   }) => {
+    test.skip(IN_FIREFOX, "Firefox injects none of a script's files when one fails to parse, so nothing can report it");
     // Same reason as the test above: exercise the backstop, not the
     // install-time check that would otherwise stop this script from
     // registering.

@@ -8,7 +8,7 @@
 //     copies, and scrolls it to whatever the link pointed at.
 
 import type { Page, Route } from '@playwright/test';
-import { closeCollectionsTabs, test, expect } from '../fixtures/extension';
+import { closeCollectionsTabs, test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 // Every extension tab currently showing `file`.
@@ -167,6 +167,7 @@ test.describe('cross-page links', () => {
   test('Help opens the user guide in a new tab, by a plain or a middle click', async ({
     extensionContext, extensionId,
   }) => {
+    test.skip(IN_FIREFOX, "Playwright can't answer a new tab's first request in Firefox");
     // Answered here, so the test doesn't reach GitHub.
     const help = (r: Route) => r.fulfill({ body: 'help' });
     await extensionContext.route('https://github.com/**', help);

@@ -212,11 +212,14 @@
      `externally_connectable` has `chrome.runtime.sendMessage` in MAIN
      world too (for talking to that extension), and calling it without
      an extension id throws — so the presence of `sendMessage` alone is
-     the wrong test. Same rule in wrapper-gm-runtime.js. */
+     the wrong test. Firefox gives our world no `id`, but there
+     `globalThis` isn't `window`. This only tells our own worlds apart:
+     a page can set up either sign. Same rule in
+     wrapper-gm-runtime.js. */
   function hasOwnRuntimeChannel() {
     try {
       return typeof chrome !== "undefined" && !!chrome.runtime &&
-        typeof chrome.runtime.id === "string" &&
+        (typeof chrome.runtime.id === "string" || (globalThis !== window && !!window.wrappedJSObject)) &&
         typeof chrome.runtime.sendMessage === "function";
     } catch (_e) { return false; }
   }

@@ -15,7 +15,7 @@
 // headlessly — a headless browser reports every window as focused, and
 // raising is the OS window manager's call anyway).
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 // Reports whether the method the script sees is still the browser's,
@@ -56,7 +56,8 @@ test.describe('window.close / window.focus', () => {
       relativePath: 'closer.user.js',
       meta: {
         name: 'Closer',
-        match: [`${fixtureServer.baseUrl}/*`],
+        // Not the page kept open below.
+        match: [`${fixtureServer.baseUrl}/target.html`],
         runAt: 'document-end',
         grant: ['window.close'],
       },
@@ -86,6 +87,7 @@ test.describe('window.close / window.focus', () => {
   test('ungranted: window.close() is the browser\'s own no-op', async ({
     extensionContext, fixtureServer, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets a page close a tab with no history');
     scriptsDir.write({
       relativePath: 'noclose.user.js',
       meta: {

@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { handleSlowRoute, serveStaticFile } from './slow-route.mjs';
+import { firefoxBackground, launchFirefoxContext, runsFirefox } from './firefox-launch';
 import { launchExtensionBrowser } from '../../lib/harness/extension-launch.js';
 
 export interface LaunchedSmContext {
@@ -33,6 +34,7 @@ export async function launchSourceMonkeyContext(opts: {
   // Keep Chrome's back/forward cache, which Playwright turns off.
   backForwardCache?: boolean;
 } = {}): Promise<LaunchedSmContext> {
+  if (runsFirefox()) return launchFirefoxContext(opts);
   const launched = await launchExtensionBrowser({
     downloadsDir: opts.downloads?.dir,
     backForwardCache: opts.backForwardCache,
@@ -62,6 +64,8 @@ export async function launchSourceMonkeyContext(opts: {
  * is empty.
  */
 export function makeGetServiceWorker(ctx: BrowserContext): () => Promise<Worker> {
+  const background = firefoxBackground(ctx);
+  if (background) return async () => background;
   // The worker is "ready" only once its top-level module has run far
   // enough to expose the `self.SourceMonkey` test surface. Playwright's
   // `serviceworker` event (and a live `serviceWorkers()` entry) can both

@@ -512,7 +512,7 @@ test.describe('reload fast-path', () => {
         injectInto: 'content',
       },
       // \`chrome.runtime\` is there only in the isolated world.
-      body: `document.title = 'v2:' + typeof (window.chrome && chrome.runtime && chrome.runtime.sendMessage);`,
+      body: `document.title = 'v2:' + typeof (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage);`,
     });
     await page.reload();
     // Deferred: the MAIN-world wrapper ran its own body again.

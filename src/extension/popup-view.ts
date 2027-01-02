@@ -5,6 +5,7 @@
 // rendered as-is by src/extension/popup.ts. Kept free of chrome.* so the
 // rules can be unit tested. Design: docs/status-popup.md.
 
+import { browserName, isFirefox } from '../browser.js';
 import { compareScriptNames } from '../script-display.js';
 import { comparePreferred, preferredCopy } from './copy-preference.js';
 import { isSettling, runsHere, skippedOnDocument, type BadgeRow, type RowStatus, type TabMatchState } from './tab-status.js';
@@ -57,7 +58,7 @@ export const SCRIPTS_OFF_HEADING = 'Script injection is off.';
 // Shown in a copy that may not run scripts (install-block.ts).
 export const SCRIPTS_BLOCKED_HEADING = 'Script injection is blocked.';
 export const SCRIPTS_BLOCKED_DETAIL = 'SourceMonkey can\'t run scripts when a policy or another program installed it.\n'
-  + 'To run scripts, install SourceMonkey from the Chrome Web Store.';
+  + (isFirefox() ? 'To run scripts, install SourceMonkey yourself.' : 'To run scripts, install SourceMonkey from the Chrome Web Store.');
 export const POPUP_NO_SCRIPTS = 'No scripts match this page.';
 export const POPUP_NOT_INJECTABLE = 'SourceMonkey can\'t run scripts on this page.';
 // The group for scripts removed since the page loaded that still run in
@@ -302,7 +303,7 @@ export interface PopupClosingMessage { type: typeof POPUP_CLOSING_MESSAGE }
 export const POPUP_STATUS_TOOLTIPS: Record<PopupStatus, string> = {
   OK: 'Running on this page',
   ERROR: 'The script reported an error on this page',
-  REJECTED: 'Chrome refused to register this script, so it can\'t run',
+  REJECTED: `${browserName()} refused to register this script, so it can't run`,
   RELOAD: 'The script changed since this page loaded. Reload to run the new version.',
   MISSING: 'Expected on this page, but it hasn\'t started',
   UNEXPECTED: 'Started on this page, but its rules don\'t match this page',

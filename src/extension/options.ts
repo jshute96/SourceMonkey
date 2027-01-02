@@ -5,6 +5,7 @@
 // per-collection management UI lives on `collections.html` /
 // `collections.ts`; a header link points users back and forth.
 
+import { browserName, isFirefox } from '../browser.js';
 import { keepScrollbarSpace } from './page-top.js';
 import {
   DEBUG_LOGGING_KEY,
@@ -39,6 +40,7 @@ import {
   withRemainder,
   type UsageRow,
 } from './storage-usage.js';
+import { NO_FILE_TAB, NoFileTabError } from '../file-tab-reader.js';
 import { collectionSupportsLocalFiles } from '../local-file-overrides.js';
 import { isFileSchemeAccessAllowed, renderFileAccessBanner } from './file-access.js';
 import {
@@ -192,7 +194,7 @@ function initStorageUsage(): void {
   if (!table || !limit) return;
   const quota = chrome.storage.local.QUOTA_BYTES;
   if (typeof quota === 'number' && quota > 0) {
-    limit.textContent = `Chrome limits each extension to ${formatQuota(quota)} of storage.`;
+    limit.textContent = `${browserName()} limits each extension to ${formatQuota(quota)} of storage.`;
     limit.hidden = false;
   }
   let pending = false;
@@ -214,12 +216,13 @@ function initStorageUsage(): void {
   });
 }
 
-type Usage = { rows: UsageRow[]; used: number; quota: number } | { error: string };
+// `quota` is null in Firefox, which sets no limit of its own.
+type Usage = { rows: UsageRow[]; used: number; quota: number | null } | { error: string };
 
 async function readUsage(): Promise<Usage> {
-  const quota = chrome.storage.local.QUOTA_BYTES;
-  if (typeof quota !== 'number' || quota <= 0) {
-    return { error: 'Chrome did not report its storage limit' };
+  const quota = isFirefox() ? null : chrome.storage.local.QUOTA_BYTES;
+  if (quota !== null && (typeof quota !== 'number' || quota <= 0)) {
+    return { error: `${browserName()} did not report its storage limit` };
   }
   try {
     const [rows, used] = await Promise.all([
@@ -370,6 +373,8 @@ async function initLocalRootControls(): Promise<void> {
   // page's lifetime so re-validating on each keystroke doesn't re-probe
   // every unchanged line.
   const exists = new Map<string, boolean>();
+  // Firefox had no tab to look for them through.
+  let noFileTab = false;
 
   const loaded = chrome.storage.local.get(LOCAL_ROOTS_KEY).then((got) => {
     savedText = textFromRoots(readRootsSetting(got[LOCAL_ROOTS_KEY]));
@@ -477,9 +482,13 @@ async function initLocalRootControls(): Promise<void> {
       return;
     }
     fileAccess!.replaceChildren();
+    noFileTab = false;
     await Promise.all(
       unknown.map(async (url) => {
-        exists.set(url, await isReadableDir(url));
+        const found = await isReadableDir(url);
+        // Unknown for now, so the next check asks again.
+        if (found === null) noFileTab = true;
+        else exists.set(url, found);
       }),
     );
     renderProblems();
@@ -488,8 +497,7 @@ async function initLocalRootControls(): Promise<void> {
   function renderProblems(): void {
     const entries = parseLocalRootLines(box!.value);
     problems!.replaceChildren();
-    for (const entry of entries) {
-      const message = problemFor(entry);
+    for (const message of [noFileTab ? NO_FILE_TAB : null, ...entries.map(problemFor)]) {
       if (!message) continue;
       const li = document.createElement('li');
       li.textContent = message;
@@ -546,12 +554,13 @@ async function initLocalRootControls(): Promise<void> {
 // directory listing for a `file://` URL ending in `/`, and fails for a
 // plain file or a missing path — so the trailing slash the canonical
 // root form already carries is what makes this a directory test.
-async function isReadableDir(rootUrl: string): Promise<boolean> {
+// Null when no tab could look, in Firefox.
+async function isReadableDir(rootUrl: string): Promise<boolean | null> {
   try {
     await fetchFileUrlText(rootUrl);
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    return err instanceof NoFileTabError ? null : false;
   }
 }
 

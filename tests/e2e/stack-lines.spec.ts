@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import { waitFor } from '../fixtures/sw-api';
 import { remapStackText } from '../../lib/stack-link.js';
@@ -51,9 +51,9 @@ test.describe('stack lines with @require', () => {
     const mapped = remapStackText(raw, [layout!]);
     // The script's folder: its log label, numbered (`stacky%23E1`).
     const root = buildSourceUrl(await sm.getScriptLogLabel(scriptId)).replace(/\/[^/]+$/, '');
-    expect(mapped, raw).toContain(`at thrown (${root}/stacky.user.js:9:`);
-    expect(mapped, raw).toContain(`at libCall (${root}/file/`);
-    expect(mapped, raw).toMatch(/\/lib\.js:2:\d+\)/);
+    expect(mapped, raw).toContain(`${IN_FIREFOX ? 'thrown@' : 'at thrown ('}${root}/stacky.user.js:9:`);
+    expect(mapped, raw).toContain(`${IN_FIREFOX ? 'libCall@' : 'at libCall ('}${root}/file/`);
+    expect(mapped, raw).toMatch(IN_FIREFOX ? /\/lib\.js:2:\d+$/m : /\/lib\.js:2:\d+\)/);
     // The raw frames really were off: that's what the mapping is for.
     expect(raw).not.toContain(`${root}/stacky.user.js:9:`);
     await page.close();

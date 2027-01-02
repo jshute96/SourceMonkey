@@ -5,7 +5,7 @@
 
 import type { BrowserContext } from '@playwright/test';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 
 test.describe('userscript viewer link rendering', () => {
@@ -60,6 +60,7 @@ test.describe('userscript viewer link rendering', () => {
   test('Location row renders an anchor pointing at the script URL', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab, so these are plain text');
     scriptsDir.write({
       relativePath: 'b.user.js',
       meta: { name: 'B', match: ['https://example.com/*'] },
@@ -117,6 +118,7 @@ test.describe('userscript viewer link rendering', () => {
   test('site-less Match patterns link into the script directory', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab, so these are plain text');
     // The shape the bundled example scripts use: a host-wildcard pair
     // naming a page that ships beside the script. Both members resolve
     // to the same file next to `demo.user.js`; the third pattern names
@@ -165,6 +167,7 @@ test.describe('userscript viewer link rendering', () => {
   test('the Open button reaches a local page beside the script', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab');
     // The same-directory fallback gives a `file://` target, which the
     // plain link opens like any other.
     scriptsDir.write({
@@ -280,6 +283,7 @@ test.describe('userscript viewer link rendering', () => {
   test('relative @icon resolves against the script\'s parent dir', async ({
     extensionContext, extensionId, sm,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox lets no extension open a local file in a tab, so these are plain text');
     scriptsDir.write({
       relativePath: 'd.user.js',
       meta: {

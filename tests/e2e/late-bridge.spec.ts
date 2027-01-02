@@ -16,7 +16,7 @@ import path from 'node:path';
 
 import type { Worker } from '@playwright/test';
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
 import {
   activeTabId, allScripts, waitFor, waitForTabState, type SmApi,
@@ -71,6 +71,7 @@ test.describe('a bridge injected after the script', () => {
   test('a document-start script reports its start', async ({
     extensionContext, fixtureServer, sm, getServiceWorker,
   }) => {
+    test.skip(IN_FIREFOX, 'Firefox has no fixed order to put the script ahead of the bridge');
     const base = fixtureServer.baseUrl;
     scriptsDir.write({
       relativePath: 'main/early.user.js',
@@ -119,6 +120,7 @@ test.describe('a bridge injected after the script', () => {
     test(`GM calls at document-start reach the worker${runtimeBehind ? ', GM runtime behind too' : ''}`, async ({
       extensionContext, fixtureServer, sm, getServiceWorker,
     }) => {
+      test.skip(IN_FIREFOX, 'Firefox has no fixed order to put the script ahead of the bridge');
       const base = fixtureServer.baseUrl;
       scriptsDir.write({
         relativePath: 'main/gm.user.js',

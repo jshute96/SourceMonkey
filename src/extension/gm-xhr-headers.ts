@@ -51,6 +51,8 @@
 // its own id (so a sweep that failed can't leave a colliding rule
 // live). Don't drop either as redundant.
 
+import { isFirefox } from '../browser.js';
+
 // Headers `fetch()` refuses to send. Close to the Fetch Standard's
 // forbidden-request-header list, but the authority here is what Chrome
 // actually drops, which is not the same set: `user-agent` came off the
@@ -231,6 +233,9 @@ export function taggedRequestUrl(url: string, ruleId: number): string {
 // extension (unit tests); without an id the rule keeps the broader
 // `tabIds` condition alone rather than failing to build.
 function selfInitiatorDomain(): string | undefined {
+  // Not `runtime.id`: Firefox's extension URLs have a host of their own,
+  // made up for each install.
+  if (isFirefox()) return new URL(chrome.runtime.getURL('/')).host;
   return typeof chrome !== 'undefined' ? chrome.runtime?.id : undefined;
 }
 

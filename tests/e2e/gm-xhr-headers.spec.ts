@@ -10,8 +10,12 @@
 // worker always sends `none`, and sites that gate their APIs on a
 // same-origin fetch refuse it.
 
-import { test, expect } from '../fixtures/extension';
+import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir } from '../fixtures/scripts-dir';
+
+// What a request with no override sends: Firefox counts one from the
+// extension as same-origin.
+const NO_SITE = IN_FIREFOX ? 'same-origin' : 'none';
 
 test.describe('GM_xmlhttpRequest header surgery', () => {
   let scriptsDir: ScriptsDir;
@@ -294,7 +298,7 @@ test.describe('GM_xmlhttpRequest header surgery', () => {
     });
     expect(headers['x-plain']).toBe('yes');
     // The browser's own value, untouched — no rule was installed.
-    expect(headers['sec-fetch-site']).toBe('none');
+    expect(headers['sec-fetch-site']).toBe(NO_SITE);
   });
 
   // Same-URL overlap — the case the per-request URL tag exists for.
@@ -344,7 +348,7 @@ test.describe('GM_xmlhttpRequest header surgery', () => {
     ) as { headers: Record<string, string> };
     await page.close();
     expect(surgical.headers['sec-fetch-site']).toBe('same-origin');
-    expect(plain.headers['sec-fetch-site']).toBe('none');
+    expect(plain.headers['sec-fetch-site']).toBe(NO_SITE);
     // No timing assertion here on purpose: Chrome's HTTP cache holds a
     // single-writer lock per cache key, so two identical GETs are
     // serialized by the browser whatever we do (measured: 800ms and
@@ -497,7 +501,7 @@ test.describe('GM_xmlhttpRequest header surgery', () => {
     expect(first.headers['sec-fetch-site']).toBe('same-origin');
     expect(first.headers['referer']).not.toBe('https://b.test/');
     expect(second.headers['referer']).toBe('https://b.test/');
-    expect(second.headers['sec-fetch-site']).toBe('none');
+    expect(second.headers['sec-fetch-site']).toBe(NO_SITE);
     // Both really were in flight together: concurrent they finish in
     // roughly one 800ms hold, serialized in two — so the midpoint is a
     // wide margin either way.

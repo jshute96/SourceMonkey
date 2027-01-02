@@ -17,6 +17,7 @@
 //
 // See docs/storage.md#the-collection-dialog.
 
+import { canOpenInTab } from '../browser.js';
 import {
   COLLECTION_ALREADY_REGISTERED,
   COLLECTION_GONE,
@@ -660,7 +661,9 @@ async function runDialog(
 
   // ---- wiring (replaced on every open, so stale closures can't fire) ----
   const syncOpenLocation = (): void => {
-    ui.openLocation.disabled = locationLink(ui.location.value) === '';
+    const link = locationLink(ui.location.value);
+    ui.openLocation.hidden = !canOpenInTab(link);
+    ui.openLocation.disabled = link === '';
     ui.copyLocation.disabled = ui.location.value.trim() === '';
     // Named by what the box holds: "Copy filename", "Open URL in a new tab".
     const noun = locationNoun(ui.location.value);

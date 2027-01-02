@@ -52,7 +52,8 @@
 // record — works uniformly for file://, http(s)://, and entries
 // reached via a manifest.
 
-import { fsMtimeFromLastModified, isFileUrl, isHttpUrl } from './file-locations.js';
+import { fetchFileUrl, fsMtimeFromLastModified, isFileUrl, isHttpUrl, readsFilesWithXhr } from './file-locations.js';
+import { NoFileTabError } from './file-tab-reader.js';
 import { githubAuthHeaders } from './github-auth.js';
 import { mustHopToWorker, readHttpViaWorker, replyBytes } from './http-read.js';
 
@@ -244,6 +245,8 @@ export type FetchFailReason =
   | 'no-response'
   | 'timeout'
   | 'unreadable-file'
+  // Firefox only: nothing could be read (file-tab-reader.ts).
+  | 'no-file-tab'
   | 'http-error'
   | 'wrong-content-type'
   | 'empty'
@@ -411,7 +414,7 @@ async function fetchFileBytes(
   // opaque-response trap that bites `fetch()`. SW contexts: no XHR,
   // but `fetch()` is permitted for file:// when host_permissions
   // grants `file:///*`.
-  if (typeof XMLHttpRequest !== 'undefined') {
+  if (readsFilesWithXhr()) {
     return fetchFileBytesXhr(url, opts);
   }
   return fetchFileBytesFetch(url, opts);
@@ -499,8 +502,9 @@ async function fetchFileBytesFetch(
   );
   let response: Response;
   try {
-    response = await fetch(url, { signal: controller.signal });
-  } catch {
+    response = await fetchFileUrl(url, { signal: controller.signal });
+  } catch (err) {
+    if (err instanceof NoFileTabError) return fetchFailed('no-file-tab');
     return controller.signal.aborted ? fetchFailed('timeout') : fetchFailed('unreadable-file');
   } finally {
     clearTimeout(timer);
