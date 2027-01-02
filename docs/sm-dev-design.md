@@ -55,7 +55,8 @@ flowchart LR
 | `manifest-command.ts` | `manifest`: adds scripts to a `script_manifest.json`, with no run |
 | `console-commands.ts` | A run's commands across its tabs, the dialog tracker, the `--interactive` prompt |
 | `prompt-history.ts` | The prompt's history file, kept across sessions |
-| `prompt-editor.ts` | Multi-line editing of `{{` blocks at the prompt |
+| `prompt-editor.ts` | Multi-line editing of `{{` blocks at the prompt, and the Tab key |
+| `command-completion.ts` | What Tab inserts and lists at the prompt |
 | `page-commands.ts`, `snapshot.ts` | Commands that drive and read a page |
 | `wait.ts` | `wait`, and when a tab has settled |
 | `tab-refs.ts` | Naming and picking tabs (`T2`, target ids), the current tab, the dialog message |
@@ -638,7 +639,8 @@ npm's `latest` tag.
     without backticks, can fit more. A code span never splits across
     lines.
 - The same list gives each command's syntax (`commandSyntax`), the
-  names Tab completes, and which commands go to a run.
+  names, subcommands and flags Tab completes, and which commands go to
+  a run.
   - Its flags come from its options and usage lines (`cdp --file
     <path>`). One whose term names a value (`--out FILE`) takes one.
   - A subcommand is a form named by a keyword with a `syntax` of its
@@ -830,6 +832,29 @@ Commands from stdin (`--stdin`, or piped with no command) go through a
     redrawing, so a wrapped paste threw later redraws off.
   - Without a terminal (stdout not a TTY, or `TERM=dumb`), lines are
     sent one by one, and `CommandAssembler` collects a block.
+- Tab completion (`command-completion.ts`):
+  - It inserts the next word, but lists whole syntaxes, which readline's
+    own completer can't do. So the editor handles Tab, and prints the
+    list above the prompt with `writeOutputLine`.
+  - As in bash, a Tab with nothing to insert does nothing, and the next
+    one lists. A blank line separates it from a list printed since the
+    last command was sent.
+  - Flags are listed only after a `-`, except that after a flag that
+    needs a value, that flag is shown. A command that takes nothing
+    more (`status`) lists nothing.
+  - `commandForms` gives each form's syntax and flags, from the help.
+  - `parseCommandArgs` reads the words before the cursor, so a flag in
+    an `eval`'s quoted code isn't completed, and `script 2 ` offers only
+    the subcommands that take a script.
+  - A subcommand that needs its subject first (`script <script>
+    uninstall`) is listed after `script un`, but not inserted.
+  - `help` completes topics and command names, then the command's
+    subcommands (`helpWords`), and lists just the names.
+  - Other arguments (IDs, files) aren't completed.
+  - After a `--` between commands, the next command is completed.
+    `splitTypedLine` finds the separators, as it does to run them.
+  - Nothing is completed in a `{{` block or another command of
+    multiple lines.
 - Each command says whether it was typed at a person's prompt
   (`interactive`). There, `menu <label>` answers at once, rather than
   waiting a moment for a script still registering, as it does for

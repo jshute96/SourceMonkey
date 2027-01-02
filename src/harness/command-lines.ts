@@ -63,6 +63,15 @@ const CLOSE_WITH_TEXT = /^}}\s+\S/;
  */
 export const OPEN_NOT_LAST = 'A {{ block\'s content starts on the line after the {{, and its }} goes on a line of its own';
 
+/**
+ * A typed line's commands, split at each `--` standing alone, as on the
+ * command line. Each as typed, spaces included: `eval` takes its text
+ * as it is.
+ */
+export function splitTypedLine(line: string): string[] {
+  return line.split(/(?:^|\s)--(?=\s|$)/);
+}
+
 /** `a, b and c`. */
 export function listed(names: string[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;

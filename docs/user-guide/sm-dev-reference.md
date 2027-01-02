@@ -844,7 +844,12 @@ sm-dev --interactive      # no run yet: type start or attach
   the prompt is the default: plain `sm-dev` is the same as
   `sm-dev --interactive`.
 - Line editing and history work as in most shells (arrows, Ctrl-A /
-  Ctrl-E, Ctrl-U), and Tab completes a command name.
+  Ctrl-E, Ctrl-U).
+- Tab completes command names, subcommands and flags:
+  - When nothing more can be completed, press Tab again to list the
+    command syntaxes that fit so far.
+  - After `help`, it completes topics, commands and their subcommands.
+  - After `--`, press Tab twice to list the flags you can use there.
 - A `{{` block is typed and edited as one unit, over multiple lines:
   - Enter starts a new line until the `}}` line closes the block, then
     runs it, wherever the cursor is. Alt-Enter always starts a new

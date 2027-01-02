@@ -18,7 +18,7 @@ const LEFT = '\x1b[D';
 
 // A prompt over fake streams. `type` writes keys one chunk at a time;
 // a chunk of several characters is a paste.
-function prompt(history = [], { columns = 80, rows = 24 } = {}) {
+function prompt(history = [], { columns = 80, rows = 24, completion } = {}) {
   const input = new PassThrough();
   const output = new PassThrough();
   // Read by readline as the terminal's size.
@@ -27,7 +27,7 @@ function prompt(history = [], { columns = 80, rows = 24 } = {}) {
   output.on('data', (chunk) => { drawn += chunk; });
   const rl = readline.createInterface({ input, output, terminal: true, prompt: '> ', history: [...history], escapeCodeTimeout: 10 });
   const cleared = [];
-  const editor = editMultiLine(rl, '... ', endsOutsideBlock, (text) => cleared.push(text));
+  const editor = editMultiLine(rl, '... ', endsOutsideBlock, (text) => cleared.push(text), undefined, completion);
   const sent = [];
   rl.on('line', (line) => sent.push(line));
   const type = (...chunks) => { for (const chunk of chunks) input.write(chunk); };
@@ -242,5 +242,44 @@ test('Up and Down count a pasted tab to its tab stop on screen', () => {
   // start.
   p.type('eval {{\r', 'xxxxxxxxxx\r', 'a\tbc', UP);
   assert.equal(p.rl.cursor, 'eval {{\nxxxxxx'.length);
+  p.close();
+});
+
+test('Tab inserts at the cursor, and a second Tab with nothing to insert lists', () => {
+  const printed = [];
+  const asked = [];
+  const p = prompt([], {
+    completion: {
+      complete: (text) => { asked.push(text); return { insert: text === 'sta' ? 'tus ' : '', list: () => [`for ${text}`] }; },
+      print: (line) => printed.push(line),
+    },
+  });
+  p.type('sta', '\t');
+  assert.equal(p.rl.line, 'status ');
+  p.type('\t');
+  assert.deepEqual(printed, [], 'the first Tab with nothing to insert');
+  p.type('\t');
+  assert.deepEqual(printed, ['for status ']);
+  // Another key starts over, and only the text before the cursor counts.
+  p.type(LEFT, '\t');
+  assert.deepEqual(printed, ['for status ']);
+  assert.equal(asked.at(-1), 'status');
+  assert.equal(p.rl.line, 'status ');
+  p.type('\t');
+  assert.deepEqual(printed, ['for status ', '', 'for status'], 'a blank line between lists');
+  // Not after a command was sent.
+  p.type('\r', 'x', '\t', '\t');
+  assert.deepEqual(printed.slice(3), ['for x']);
+  p.close();
+});
+
+test('Tab before a space goes past it rather than adding another', () => {
+  const p = prompt([], { completion: { complete: (text) => ({ insert: 'status '.slice(text.length), list: () => [] }), print: () => {} } });
+  for (const typed of ['sta', 'status']) {
+    p.type('\x15', `${typed} x`, LEFT, LEFT, '\t');
+    assert.equal(p.rl.line, 'status x');
+    assert.equal(p.rl.cursor, 'status '.length);
+    p.type('\x05');
+  }
   p.close();
 });

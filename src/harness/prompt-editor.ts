@@ -14,6 +14,8 @@
 // - Home / End and Ctrl-A / Ctrl-E go to the start and end of the line,
 //   Ctrl-U and Ctrl-K delete to them (Ctrl-Y brings it back).
 // - Esc clears the buffer, as Ctrl-C does.
+// - Tab completes a command, with `completion`. A second Tab, when the
+//   first had nothing to insert, lists what can go there.
 // - With `paint`, the prompts and the typed text are drawn in color.
 //
 // readline has no hooks for this. It calls these methods through the
@@ -56,6 +58,14 @@ export interface PromptPaint {
   text: (text: string) => string;
 }
 
+/** What Tab does (see command-completion.ts). */
+export interface PromptCompletion {
+  /** What to insert after `text`, the buffer up to the cursor, and the lines to list for it. */
+  complete: (text: string) => { insert: string; list: (columns: number) => string[] };
+  /** Prints a line above the prompt. */
+  print: (line: string) => void;
+}
+
 export interface PromptEditor {
   /** Empties the buffer, as Ctrl-C and Esc do. */
   clear(): void;
@@ -66,6 +76,7 @@ export interface PromptEditor {
  * a buffer is ready to send, rather than inside an unclosed block.
  * `cleared` gets the text of a buffer emptied by `clear`. `paint`
  * colors the prompts and the typed text as they are drawn.
+ * `completion` is what Tab does; without it, nothing.
  */
 export function editMultiLine(
   rl: readline.Interface,
@@ -73,6 +84,7 @@ export function editMultiLine(
   complete: (text: string) => boolean,
   cleared?: (text: string) => void,
   paint?: PromptPaint,
+  completion?: PromptCompletion,
 ): PromptEditor {
   const r = rl as unknown as Internals;
   const ttyWrite = r._ttyWrite.bind(r);
@@ -282,6 +294,28 @@ export function editMultiLine(
     edit('', 0);
   }
 
+  // The last key was a Tab that had nothing to insert, so another lists.
+  let tabbed = false;
+  // A list was printed since the last command was sent, so a blank line
+  // sets the next one apart. Clearing the buffer leaves it on screen.
+  let listed = false;
+  const tab = (): void => {
+    if (!completion) return;
+    const { insert: text, list } = completion.complete(r.line.slice(0, r.cursor));
+    if (text.endsWith(' ') && r.line[r.cursor] === ' ') {
+      // The space after the word is there already, so go past it.
+      if (text !== ' ') insert(text.trimEnd());
+      set(r.line, r.cursor + 1);
+    } else if (text) insert(text);
+    else if (tabbed) {
+      const lines = list(r.columns);
+      if (listed && lines.length > 0) completion.print('');
+      lines.forEach((line) => completion.print(line));
+      listed ||= lines.length > 0;
+    }
+    tabbed = !text;
+  };
+
   // When the last key was Enter, for the \n of a \r\n pair.
   let returnAt = 0;
   // Pasted text put in the buffer but not yet drawn.
@@ -323,11 +357,18 @@ export function editMultiLine(
       r._refreshLine();
     }
 
+    if (name === 'tab' && plain) {
+      tab();
+      return;
+    }
+    tabbed = false;
+
     if (enter) {
       if (key?.meta || !complete(r.line)) {
         insert('\n');
         return;
       }
+      listed = false;
       // Drawn whole, cursor at the end, so the terminal's scrollback
       // keeps all of what was sent.
       whole = true;

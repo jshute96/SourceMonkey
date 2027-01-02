@@ -26,7 +26,7 @@ import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 
-import { CommandAssembler, NONE_RUN, echoCommand, parseCommandList, shellWord, unclosedBlockMessage, type AssembledCommand } from './command-lines.js';
+import { CommandAssembler, NONE_RUN, echoCommand, parseCommandList, shellWord, unclosedBlockMessage, splitTypedLine, type AssembledCommand } from './command-lines.js';
 import {
   commandWords, managerCommandOf, managerCommand, onlyInspects, PROMPT_READY, PROMPT_STARTED, readPromptCommands, runCommandHelp, runCommandMistake, runLogLabelUi, setJsonOutput, writeOutputLine,
 } from './console-commands.js';
@@ -1236,8 +1236,7 @@ const NO_COMMANDS = 'No commands given on either the command line or stdin';
  */
 function typedCommands(text: string): { words: string[]; text: string }[] {
   if (text.includes('\n')) return [{ words: commandWords(text), text }];
-  // The typed text of each, as typed: eval takes its quotes as they are.
-  return text.split(/(?:^|\s)--(?=\s|$)/).map((part) => part.trim()).filter(Boolean)
+  return splitTypedLine(text).map((part) => part.trim()).filter(Boolean)
     .map((part) => ({ words: commandWords(part), text: part }));
 }
 

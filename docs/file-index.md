@@ -325,7 +325,8 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `src/harness/output-style.ts` | Output markup by role (IDs, URLs, commands), sm-dev's message prefixes, tables, and painting lines for a terminal |
 | `src/harness/help-format.ts` | Help text layout: wrapping by shown width, bullets, `code` spans, and painting them in color for a terminal |
 | `src/harness/command-args.ts` | The one parser of every sm-dev command's words: quotes, flags per subcommand, `--tab` or a leading tab, text, blocks, `--help` |
-| `src/harness/prompt-editor.ts` | Multi-line editing of `{{` blocks at the `--interactive` prompt, on top of readline |
+| `src/harness/prompt-editor.ts` | Multi-line editing of `{{` blocks at the `--interactive` prompt, and its Tab key, on top of readline |
+| `src/harness/command-completion.ts` | What Tab inserts and lists at the `--interactive` prompt: command names, subcommands, flags, syntaxes |
 | `src/harness/prompt-history.ts` | The `--interactive` prompt's history file (`~/.sm-dev-history`), shared by parallel sessions |
 | `src/harness/console-commands.ts` | A run's commands across its tabs (`logs` and `dialog` among them), and the client's `--interactive` prompt |
 | `src/harness/json-output.ts` | `--json` output: each command's result type, and the marks a result and a stderr note travel under |
@@ -719,7 +720,8 @@ unit tests.
 | `tests/unit/harness/script-mark.test.mjs` | Unit tests for sm-dev's comment on scripts in another manager, and where a local script is installed from |
 | `tests/unit/harness/tampermonkey.test.mjs` | Unit tests for the `@require` rewrite sm-dev makes for Tampermonkey, and its uuid numbering |
 | `tests/unit/harness/managers.test.mjs` | Unit tests for `--manager` names, which commands each manager allows, and reading a fetched CRX and its zip |
-| `tests/unit/harness/prompt-editor.test.mjs` | Unit tests for multi-line prompt editing: Enter in blocks, Up/Down, paste, line keys |
+| `tests/unit/harness/prompt-editor.test.mjs` | Unit tests for multi-line prompt editing: Enter in blocks, Up/Down, paste, line keys, Tab |
+| `tests/unit/harness/command-completion.test.mjs` | Unit tests for Tab completion: what is inserted and listed at each place in a command |
 | `tests/unit/harness/prompt-history.test.mjs` | Unit tests for the prompt's history file: loading, appending, trimming |
 | `tests/unit/harness/json-output.test.mjs` | Unit tests for how `--json` results and stderr log messages are marked, and printed multi-line or on one line |
 | `tests/unit/harness/command-lines.test.mjs` | Unit tests for `{{ ... }}` blocks, comments, and lists of commands |

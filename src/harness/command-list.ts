@@ -1,8 +1,8 @@
 // Every sm-dev command in one list, in the sections `sm-dev help all`
 // shows: the ones sm-dev runs itself (start, stop, ...) and the ones it
 // sends to a run (status, click, ...), with their arguments and
-// options. `help <command>` picks a command out of it, the prompt
-// completes its names, and the run takes each command's flags from it.
+// options. `help <command>` picks a command out of it, Tab at the
+// prompt completes from it, and the run takes each command's flags from it.
 //
 // It imports only help-format.ts, json-output.ts and managers.ts, which
 // import nothing else, so cli.ts can load it for help without the run's code.
@@ -36,6 +36,8 @@ export interface HelpItem {
   /** Wrapped to fit; each element starts a new line. */
   about: string | string[];
   commands?: string[];
+  /** For an option given instead of an argument (`--file` for eval's code): that argument, as the usage has it. */
+  replaces?: string;
 }
 
 /**
@@ -168,6 +170,8 @@ const IN_FRAME = ['eval', 'click', 'hover', 'type', 'snapshot', 'screenshot', 'p
 // whose argument is a tab take it too, unlisted (`ArgSyntax.tab`).
 // `logs` lists its own, which takes `all`.
 const ON_TAB = ['open', 'snapshot', 'screenshot', 'savehtml', 'probe', 'click', 'hover', 'type', 'key', 'eval', 'cdp', 'wait selector', 'wait selector-gone'];
+// What `--tab` is for them, and in Tab completion for the others.
+const TAB_OPTION: HelpItem = { term: '--tab <tab>', about: 'Act on a specific tab (`T2`).' };
 // `status` and `tabs` print each tab's frame tree with this.
 const FRAMES_OPTION: HelpItem = { term: '--frames', about: 'Show each tab\'s frames as a tree, with the scripts running in each (see `help frames`).' };
 // The `dialog` forms that act on one dialog, so take `--dialog` and `--tab`.
@@ -309,7 +313,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       { usage: 'start [script]... [url]...', about: 'Start a run, and connect to it. See `help start`.', pointer: true },
       { usage: 'list', syntax: NONE, about: 'List the active runs.' },
       { usage: 'attach [ID]', syntax: { args: 'words', max: 1 }, about: 'Connect to an existing run.' },
-      { usage: 'stop [ID|--all]', syntax: { args: 'words', max: 1 }, about: 'Stop a run, or all runs.' },
+      { usage: 'stop [ID|--all]', syntax: { args: 'words', max: 1 }, about: 'Stop a run, or all runs.', options: [{ term: '--all', about: 'Stop all runs.', replaces: '[ID|--all]' }] },
     ],
   },
   {
@@ -597,7 +601,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         syntax: { args: 'text', before: 1, tab: 'flag', block: true, bracesInText: true },
         about: ['Type text into an element. (Text box, etc.)', 'With multiple matches, the first visible match.', '`type <selector> {{` starts multi-line text, ended by `}}`.'],
         options: [
-          { term: '--file <path>', about: 'Type a file\'s text, in place of `<text>`.' },
+          { term: '--file <path>', about: 'Type a file\'s text, in place of `<text>`.', replaces: '<text>' },
           { term: '--clear', about: 'Empty the element first. With no text, only empty it.' },
         ],
         gap: true,
@@ -620,7 +624,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             term: '--script[=<script>]',
             about: 'Evaluate inside the selected script, or the one named. A script that hasn\'t run on the page is an error.',
           },
-          { term: '--file <path>', about: 'Evaluate a JavaScript file, in place of `<js>`.' },
+          { term: '--file <path>', about: 'Evaluate a JavaScript file, in place of `<js>`.', replaces: '<js>' },
           { term: '--out FILE', about: 'Write the result to a file instead. Printed results are cut past 10,000 characters.' },
         ],
         gap: true,
@@ -735,7 +739,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             syntax: { args: 'text', before: 1, block: true, unquote: 'single' },
             about: ['Store a value for the selected script.', '`set <key> {{` starts a multi-line block of JSON, ended by `}}`.'],
             options: [
-              { term: '--file <path>', about: 'Read the JSON from a file, in place of `<json>`.' },
+              { term: '--file <path>', about: 'Read the JSON from a file, in place of `<json>`.', replaces: '<json>' },
               { term: '--force', about: 'Needed to change the real stored data of a SourceMonkey-managed script (`E1`, ...) outside a temp browser.' },
             ],
           },
@@ -1099,11 +1103,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             ],
             commands: TIMED,
           },
-          {
-            term: '--tab <tab>',
-            about: 'Act on a specific tab (`T2`).',
-            commands: ON_TAB,
-          },
+          { ...TAB_OPTION, commands: ON_TAB },
           {
             term: '--frame <frame>',
             about: 'Act in a frame (`F2`) of the tab. See `help frames`.',
@@ -1400,6 +1400,13 @@ export function helpTarget(words: readonly string[]): HelpTarget | null | { erro
   return missing ? { error: missing } : { command, subcommand };
 }
 
+/** What `help` can take after `words`, for Tab: topics and commands, then a command's subcommands. */
+export function helpWords(words: readonly string[]): string[] {
+  if (words.length === 0) return [...new Set(['all', 'commands', ...allSections().flatMap((s) => s.name ?? []), ...COMMAND_NAMES])];
+  const command = commandNamed(words[0]);
+  return words.length === 1 && command ? subcommandsOf(command) : [];
+}
+
 /** `sm-dev help`'s text for `target` (the index for null), in color for a terminal that has it. */
 export function helpText(target: HelpTarget | null, color = false): string {
   return render(color, () => {
@@ -1641,10 +1648,12 @@ export interface CommandSyntax {
   usage: string[];
 }
 
-// An option's flag, how it takes a value, and what the value is:
-// `--out FILE`, `--visible`, `--script[=<script>]`. Null for a term
-// that is no flag (`<frame>`).
-function termFlag(term: string): { flag: string; kind: FlagKind; value?: string } | null {
+/**
+ * An option's flag, how it takes a value, and what the value is:
+ * `--out FILE`, `--visible`, `--script[=<script>]`. Null for a term
+ * that is no flag (`<frame>`).
+ */
+export function flagOf(term: string): { flag: string; kind: FlagKind; value?: string } | null {
   const optional = /^(--[\w-]+)\[=([^\]]+)\]$/.exec(term);
   if (optional) return { flag: optional[1], kind: 'optional', value: optional[2] };
   const [flag, value] = term.split(/\s+/);
@@ -1659,7 +1668,7 @@ export function commandSyntax(name: string): CommandSyntax {
     base: WORDS, forms: {}, subjectForms: new Set(), flags: {}, formFlags: { '': [] }, values: {}, usage: forms.map(({ command }) => command.usage),
   };
   const take = (term: string, keywords: string[]): void => {
-    const found = termFlag(term);
+    const found = flagOf(term);
     if (!found) return;
     const { flag, kind, value } = found;
     syntax.flags[flag] ??= kind;
@@ -1695,6 +1704,43 @@ export function commandSyntax(name: string): CommandSyntax {
   // Each form that takes a tab takes `--tab`, listed in its help or not.
   for (const { command } of forms) if (command.syntax?.tab) take('--tab <tab>', [keywordOf(command)]);
   return syntax;
+}
+
+/** One form of a command, for Tab completion (command-completion.ts). */
+export interface CommandForm {
+  usage: string;
+  /** Its subcommand (`save`), or '' for a form with none. */
+  keyword: string;
+  /** Whether its subcommand comes after what it acts on (`script [script] save`), and if that can be left out. */
+  subject: 'none' | 'optional' | 'required';
+  /** How its arguments are read. */
+  syntax: ArgSyntax;
+  /** The flags it takes, as its help lists them. */
+  flags: HelpItem[];
+}
+
+/** A command's forms, in its help's order, with the flags `commandSyntax` gives each. */
+export function commandForms(name: string): CommandForm[] {
+  const syntax = commandSyntax(name);
+  const shared = sharedGroupsOf(name).flatMap((group) => group.options);
+  return formsOf(name).map(({ command }) => {
+    const keyword = keywordOf(command);
+    const flags: HelpItem[] = [];
+    const add = (item: HelpItem): void => {
+      if (flagOf(item.term) && !flags.some((f) => f.term === item.term)) flags.push(item);
+    };
+    for (const group of ownGroupsOf(command)) group.options.forEach(add);
+    shared.filter((item) => sharedFor(item, name, keyword)).forEach(add);
+    // Those with no entry of their own: `--tab` for a command that takes
+    // a tab as an argument, and a flag only its usage names.
+    for (const flag of syntax.formFlags[keyword] ?? []) {
+      if (flags.some((f) => flagOf(f.term)!.flag === flag)) continue;
+      if (flag === '--tab') add(TAB_OPTION);
+      else if (command.usage.includes(flag)) add({ term: syntax.values[flag] ? `${flag} ${syntax.values[flag]}` : flag, about: command.about });
+    }
+    const subject = /^\S+ (?:(<)|\[)[^>\]]+[>\]] /.exec(command.usage);
+    return { usage: command.usage, keyword, subject: !keyword || !subject ? 'none' : subject[1] ? 'required' : 'optional', syntax: command.syntax ?? WORDS, flags };
+  });
 }
 
 // The flags for the whole line, which go before any command.

@@ -33,7 +33,8 @@ import {
 } from './manager-commands.js';
 import { helpRequest, helpSubcommand, parseCommandArgs, splitWords, unquoteWhole, type ParsedArgs } from './command-args.js';
 import { commandLimitMs, DIALOG_LIMIT_MS, givenTimeoutMs, GRACE_MS, pageBusy, stopPageScript } from './command-limit.js';
-import { ALIASES, COMMAND_NAMES, RUN_COMMAND_NAMES, SAME_COMMANDS, TIMEOUT_FLAG, commandHelp, commandSuggestion, commandSyntax, currentKeyword, unsupportedCommand } from './command-list.js';
+import { completeCommand } from './command-completion.js';
+import { ALIASES, RUN_COMMAND_NAMES, SAME_COMMANDS, TIMEOUT_FLAG, commandHelp, commandSuggestion, commandSyntax, currentKeyword, unsupportedCommand } from './command-list.js';
 import { errorSentence, readJsonFile, writeProblem } from './input-file.js';
 import { CDP_FRAME_ARG, PAGE_COMMANDS, runPageCommand, type EvalIn } from './page-commands.js';
 import { editMultiLine } from './prompt-editor.js';
@@ -3537,12 +3538,6 @@ function settleWrites(): Promise<void> {
   return new Promise((r) => setTimeout(r, WRITE_FLUSH_MS));
 }
 
-function completeFrom(names: readonly string[], line: string): [string[], string] {
-  if (/\s/.test(line.trimStart())) return [[], line];
-  const word = line.trimStart();
-  return [names.filter((name) => name.startsWith(word)), word];
-}
-
 // Set by the global --json: other log messages print to stderr, and
 // `--json=single` or `=multi` picks how results are laid out.
 let jsonLogs = false;
@@ -3809,11 +3804,12 @@ export const PROMPT_STARTED = [
 /**
  * The `> ` prompt of `sm-dev --interactive`, reading the terminal: line
  * editing and history (readline's own keys: arrows, Ctrl-A/E, Ctrl-U
- * and so on), Tab completion of command names, and `... ` inside an
- * `{{` block (see command-lines.ts), edited as one buffer at a terminal
- * (see prompt-editor.ts). A block is one history entry, and history is
- * kept across sessions (see prompt-history.ts). Ctrl-C clears the
- * typed command, and on an empty line it or Ctrl-D leaves. Each command goes to `runLine` once typed, in order.
+ * and so on), Tab completion (see command-completion.ts), and `... `
+ * inside an `{{` block (see command-lines.ts), edited as one buffer at a
+ * terminal (see prompt-editor.ts). A block is one history entry, and
+ * history is kept across sessions (see prompt-history.ts). Ctrl-C clears
+ * the typed command, and on an empty line it or Ctrl-D leaves. Each
+ * command goes to `runLine` once typed, in order.
  * Returns a function that closes the prompt.
  */
 export function readPromptCommands(
@@ -3831,7 +3827,6 @@ export function readPromptCommands(
   const say = (message: string): void => {
     void runLine('', { start: () => io.out(`${MISTAKE_PREFIX}${message}`) });
   };
-  const names = [...COMMAND_NAMES].sort();
   // Kept across sessions (see prompt-history.ts). Newest first.
   const file = terminal ? historyFile() : null;
   const history = file ? loadHistory(file) : [];
@@ -3848,10 +3843,6 @@ export function readPromptCommands(
     // One over, so readline never drops an entry for the typed line
     // it adds, which the 'history' handler below takes back out.
     historySize: HISTORY_SIZE + 1,
-    // Tab completes a command name, except in a {{ block, where the
-    // text is the block's (JavaScript or JSON). Only at a terminal,
-    // where the editor holds a block as one buffer.
-    completer: (line: string) => (line.includes('\n') ? [[], line] : completeFrom(names, line)),
   });
   // At a terminal a {{ block is typed and edited as one buffer, sent
   // once its }} line ends it (see prompt-editor.ts). Without one, each
@@ -3863,7 +3854,7 @@ export function readPromptCommands(
   const paint = streamHasColor(process.stdout) ? { prompt: (t: string) => paintAs('prompt', t), text: (t: string) => paintAs('typed', t) } : undefined;
   const editor = terminal ? editMultiLine(lines, BLOCK_PROMPT, endsOutsideBlock, (text) => {
     if (text.includes('\n') && !history.includes(text)) remember(text);
-  }, paint) : null;
+  }, paint, { complete: completeCommand, print: writeOutputLine }) : null;
   // readline adds each typed line to the history itself, but a {{
   // block should be one entry of all its lines, so its additions are
   // taken back out here and `remember` adds whole entries instead.
