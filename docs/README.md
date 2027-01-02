@@ -16,7 +16,7 @@ using SourceMonkey and its developer tools, see the
 | [architecture.md](architecture.md) | High-level component map and pointers to topic-specific docs |
 | [development.md](development.md) | Building and testing SourceMonkey from a checkout: setup, build, unpacked install, tests, code layout |
 | [testing.md](testing.md) | Unit + e2e test harness layout, the SW test surface, and the Chrome-flags workaround for headless user-scripts |
-| [firefox.md](firefox.md) | The experimental Firefox version: how it differs from Chrome's, trying it, its limitations and its tests |
+| [firefox.md](firefox.md) | The experimental Firefox version: installing it, its limitations, how it differs from Chrome's, and its tests |
 | [releasing.md](releasing.md) | How to cut a release: the GitHub release, the npm packages, the Chrome Web Store upload and the skills plugins |
 | [industry-research-2027-01.md](industry-research-2027-01.md) | January 2027 survey: agent support in userscript managers, tools for coding agents, in-browser AI tools, and how SourceMonkey compares |
 | [industry-research-2026-05.md](industry-research-2026-05.md) | May 2026 survey of userscript managers and AI-assisted "vibe-coding" tools, with longer descriptions of each |

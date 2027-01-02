@@ -4,25 +4,62 @@ SourceMonkey's experimental Firefox version. It is the same code as the
 Chrome extension, built into `dist-firefox/` with a manifest of its own.
 
 - It needs Firefox 154 or newer.
-- `sm-dev` and the test harness that other repos install work only with
-  Chromium.
-- It isn't published anywhere. See
-  [Trying it](#trying-it).
+- It isn't published anywhere. Install it from a build, as described
+  below.
 
-## Trying it
+## Installing it
 
-1. Run `pnpm run build`.
-2. In Firefox, open `about:debugging#/runtime/this-firefox`, click
-   **Load Temporary Add-on** and select `dist-firefox/manifest.json`.
-3. On SourceMonkey's collections page, click **Allow user scripts** and
-   accept Firefox's prompt.
-4. For local files, open `about:addons`, select SourceMonkey, and turn on
-   **Access local files on your computer** under Permissions. Then keep a
-   tab open on any local folder or file (see [Local files](#local-files)).
+1. Run `pnpm run build`, which writes `dist-firefox/`.
+2. Open Firefox's debugging page:
+   - Open **Extensions and themes** from the Firefox menu, or press
+     Ctrl+Shift+A (Cmd+Shift+A on macOS).
+   - Click the gear button, then **Debug Add-ons**.
+   - Or enter `about:debugging#/runtime/this-firefox` in the address bar.
+3. Click **Load Temporary Add-on** and select `dist-firefox/manifest.json`.
+   SourceMonkey's collections page opens.
+4. Click **Allow user scripts** there, and accept Firefox's prompt.
+5. Pin the toolbar button: click the Extensions (puzzle piece) button,
+   then the gear beside SourceMonkey, then **Pin to Toolbar**.
 
-Firefox removes a temporary add-on when it closes. Installing it for good
-needs a signed add-on, or Firefox Developer Edition or Nightly with
-`xpinstall.signatures.required` off.
+### Allowing local files
+
+To use scripts from local disk:
+
+1. Right-click SourceMonkey's toolbar button and choose
+   **Manage Extension**.
+2. On the **Permissions and data** tab, turn on **Access local files on
+   your computer**.
+3. Keep a tab open on any local folder or file, such as `file:///home/`.
+   SourceMonkey can read local files only while there is one
+   ([why](#local-files)).
+
+### After restarting Firefox
+
+Firefox removes a temporary add-on when it closes, unlike Chrome, which
+keeps an unpacked extension.
+
+- Load it again with steps 2 and 3 above. Collections and settings are
+  still there.
+- After a new build, click **Reload** beside SourceMonkey on the debugging
+  page.
+- To keep it installed, it has to be signed by Mozilla. Firefox Developer
+  Edition and Nightly also take an unsigned one, zipped, with
+  `xpinstall.signatures.required` set to false in `about:config`.
+
+## Limitations
+
+- **Local scripts update only while a local file tab is open.** Automatic
+  updates skip them otherwise, and an Update you ask for gives an error.
+- **Local files can't be opened from SourceMonkey's pages.** Their
+  locations are plain text, not links.
+- **Inline page scripts are blocked on sites with a strict CSP** (content
+  security policy), when a userscript inserts a `<script>` with its code
+  inline. One with a `src` works, and so does `GM_addStyle`.
+- **A script with a syntax error that the install check missed fails
+  silently.** Firefox then also skips the code that would report it.
+- **Syntax errors** have Firefox's wording, and may point slightly before
+  the place Chrome names.
+- **`sm-dev` doesn't drive Firefox.** Develop and test scripts in Chromium.
 
 ## One codebase
 
@@ -87,19 +124,6 @@ read runs in such a tab (`src/file-tab-reader.ts`).
   in `__smPushListeners` (`tab-push.ts`).
 - **The isolated world** has no `chrome.runtime.id`, and its `globalThis`
   isn't `window`.
-
-## Limitations
-
-- **Inline page scripts under a strict CSP:** Firefox blocks a `<script>`
-  with inline code that a userscript inserts, by `GM_addElement` or
-  itself, when the page's CSP blocks inline scripts. One with a `src`
-  works, and so does `GM_addStyle`.
-- **A file that doesn't parse:** Firefox then injects none of the script's
-  entries, including the one that reports the failure. The parse check at
-  install time still finds it.
-- **Local files** need an open tab, as described above.
-- **Syntax errors** have Firefox's wording, and it can blame the token
-  before the one Chrome names.
 
 ## Testing
 
