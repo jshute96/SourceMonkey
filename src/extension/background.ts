@@ -18,6 +18,7 @@
 
 import { installRowCache, rowCacheLoadsForTests } from './row-cache.js';
 import { installWorkerOps } from './worker-ops.js';
+import { installRemoteControl } from './remote-control.js';
 import { droppedBlobRefs, recordStoreFormat, type SweepResult } from './script-blobs.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
 import {
@@ -6441,6 +6442,7 @@ installNotificationListeners();
 installDownloadListeners();
 installPopupListener();
 installWorkerOps(fromExtensionPage);
+installRemoteControl(api);
 // Kick off the initial cache load so the very first navigation doesn't
 // pay the read-everything cost on the critical path. The injector sync
 // runs in parallel so registrations are in place ASAP after SW startup.

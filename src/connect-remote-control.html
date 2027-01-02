@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SourceMonkey | Remote control</title>
+    <link rel="icon" href="icons/icon-48.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      body { font: 14px system-ui, sans-serif; margin: 0; color: #222; --page-width: 720px; }
+      .page-body { padding-top: 16px; }
+      p { margin: 0 0 10px; line-height: 20px; }
+      ul { margin: 0 0 12px; padding-left: 22px; line-height: 20px; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 14px; line-height: 20px; }
+      dt { color: #666; }
+      dd { margin: 0; overflow-wrap: anywhere; }
+      .actions { display: flex; gap: 8px; }
+      .actions button { font: inherit; padding: 0 14px; cursor: pointer; }
+      #allow { font-weight: 600; }
+      #status.err { color: #b00020; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="page-header-inner">
+        <img class="page-icon" src="icons/icon-48.png" alt="" />
+        <h1><span class="brand">SourceMonkey |</span> Remote control</h1>
+      </div>
+    </header>
+    <div class="page-body">
+      <div id="ask" hidden>
+        <p><strong>Allow sm-dev to manage SourceMonkey in this browser?</strong></p>
+        <p>The sm-dev command, and coding agents that use it, will be able to:</p>
+        <ul>
+          <li>Install, update, turn on, turn off and remove scripts. Scripts can read and change the pages they run on, including sites you're signed in to.</li>
+          <li>See your collections and scripts.</li>
+        </ul>
+        <p>This applies until you turn it off in SourceMonkey's options. Allow it only if you just ran sm-dev, or asked an agent to.</p>
+        <dl>
+          <dt>Settings file</dt><dd id="config"></dd>
+          <dt>Port</dt><dd id="port"></dd>
+        </dl>
+        <div class="actions">
+          <button id="allow" type="button">Allow</button>
+          <button id="cancel" type="button">Cancel</button>
+        </div>
+      </div>
+      <div id="file-access"></div>
+      <p id="status" role="status"></p>
+    </div>
+    <script type="module" src="extension/connect-remote-control.js"></script>
+  </body>
+</html>

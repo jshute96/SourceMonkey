@@ -735,6 +735,7 @@ export function onlyInspects(line: string): boolean {
   if (INSPECTING.has(command)) return true;
   if (command === 'tabs' || command === 'scripts') return rest.length === 0;
   if (command === 'dialog') return rest[0] === 'show';
+  if (command === 'remote') return rest[0] === 'list';
   if (command === 'menu') return rest.length === 0 || (rest.length === 1 && (rest[0] === 'all' || /^[Tt]\d+$/.test(rest[0])));
   return false;
 }

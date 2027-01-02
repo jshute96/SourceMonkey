@@ -24,7 +24,7 @@ import { randomBytes } from 'node:crypto';
 import type { BrowserContext, CDPSession, Page, Worker } from '@playwright/test';
 
 import {
-  SM_DEV_EVENT, SM_DEV_MARKERS, SM_DEV_PROTOCOL, type ManagedCollection, type ManagedFileContent, type ManagedOnDisk, type ManagedScriptIcons, type ScriptIconsLoad, type ManagedScript, type ProtocolVersion,
+  SM_DEV_EVENT, SM_DEV_MARKERS, SM_DEV_PROTOCOL, type ProtocolVersion,
 } from '../sm-dev-protocol.js';
 import type { StackLayout } from '../composed-source.js';
 import type { PushedFile } from '../external-files.js';
@@ -33,6 +33,7 @@ import {
   type LogEntry, type PushResult,
 } from './extension-backend.js';
 import { useTempBrowser } from './manager-advice.js';
+import type { RemoteMethod } from '../remote-protocol.js';
 import type { ManagerControl } from './manager-commands.js';
 import { rebuildAdvice } from './rebuild-advice.js';
 import type { ExtensionFrame } from './frames.js';
@@ -587,7 +588,7 @@ export class ExtensionLink {
   }
 
   /** The collections and installed scripts, for the `collection` and `script` commands. */
-  readonly manager: ManagerControl = managerControl((fn, arg) => this.call(fn, arg));
+  readonly manager: ManagerControl = managerControl(callByName((fn, arg) => this.call(fn, arg)));
 
   /** Clicks a shown notification, as the person would. False when it isn't showing. */
   async clickNotification(notificationId: string): Promise<boolean> {
@@ -653,49 +654,59 @@ export async function openManagerLink(context: BrowserContext): Promise<{ manage
   return {
     versionNote: note,
     // Playwright's argument types don't follow a generic through.
-    manager: managerControl((fn, arg) => worker.evaluate(fn as never, arg as never)),
+    manager: managerControl(callByName((fn, arg) => worker.evaluate(fn as never, arg as never))),
   };
 }
 
-// The manager calls, made with `invoke` (in the worker).
-function managerControl(
+// Runs one of `REMOTE_METHODS` in the worker, over CDP.
+function callByName(
   invoke: <A, R>(fn: (arg: A) => R | Promise<R>, arg: A) => Promise<R>,
-): ManagerControl {
-  // `self.SourceMonkey.managed`'s calls. A change it refuses fails with
-  // its message alone, without the `worker.evaluate: Error: `
-  // Playwright puts before it.
-  const managed = async <A, R>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R> => {
+): ManagerCall {
+  return async (method, args) => {
     try {
-      return await invoke(fn, arg);
+      return await invoke(({ m, a }) => {
+        const api = (self as unknown as { SourceMonkey: Record<string, unknown> }).SourceMonkey;
+        const [name, member] = m.split('.');
+        const owner = member === undefined ? api : api[name] as Record<string, unknown>;
+        const fn = owner[member ?? name];
+        // An extension older than 3.3 has no switch that applies to sm-dev.
+        if (m === 'managedScriptsOn' && typeof fn !== 'function') return true;
+        return (fn as (...args: unknown[]) => unknown).apply(owner, a);
+      }, { m: method as string, a: args });
     } catch (err) {
+      // A change it refuses fails with its message alone, without the
+      // `worker.evaluate: Error: ` Playwright puts before it.
       throw new Error(firstLine(err).replace(/^Error: /, ''), { cause: err });
     }
   };
-  type Sm = { SourceMonkey: Api };
+}
+
+/** Runs a method of `self.SourceMonkey` in the extension: over CDP, or through the remote control server. */
+export type ManagerCall = (method: RemoteMethod, args: unknown[]) => Promise<unknown>;
+
+/** The manager calls of SourceMonkey, made with `call`. */
+export function managerControl(call: ManagerCall): ManagerControl {
+  // What each method returns is checked by nothing here: the protocol
+  // version is what says the two sides agree.
+  const run = <R>(method: RemoteMethod, ...args: unknown[]): Promise<R> => call(method, args) as Promise<R>;
   return {
     label: 'SourceMonkey',
-    collections: () => invoke(() => (self as unknown as Sm).SourceMonkey.managedCollections(), undefined),
-    scripts: () => invoke(() => (self as unknown as Sm).SourceMonkey.managedScripts(), undefined),
-    // An extension older than 3.3 has no switch that applies to sm-dev.
-    scriptsOn: () => invoke(() => {
-      const sm = (self as unknown as Sm).SourceMonkey;
-      return typeof sm.managedScriptsOn === 'function' ? sm.managedScriptsOn() : true;
-    }, undefined),
-    onDisk: () => invoke(() => (self as unknown as Sm).SourceMonkey.managed.onDisk(), undefined),
-    setScriptEnabled: (id, enabled) => managed(({ i, e }) => (self as unknown as Sm).SourceMonkey.managed.setScriptEnabled(i, e), { i: id, e: enabled }),
-    setCollectionEnabled: (id, enabled) => managed(({ i, e }) => (self as unknown as Sm).SourceMonkey.managed.setCollectionEnabled(i, e), { i: id, e: enabled }),
-    refreshScript: (id) => managed((i) => (self as unknown as Sm).SourceMonkey.managed.refreshScript(i), id),
-    refreshCollection: (id) => managed((i) => (self as unknown as Sm).SourceMonkey.managed.refreshCollection(i), id),
-    installScript: (location, collectionId) => managed(({ l, c }) =>
-      (self as unknown as Sm).SourceMonkey.managed.installScript(l, c), { l: location, c: collectionId }),
-    uninstallScript: (id) => managed((i) => (self as unknown as Sm).SourceMonkey.managed.uninstallScript(i), id),
-    moveScript: (id, collectionId) => managed(({ i, c }) => (self as unknown as Sm).SourceMonkey.managed.moveScript(i, c), { i: id, c: collectionId }),
-    renameCollection: (id, name) => managed(({ i, n }) => (self as unknown as Sm).SourceMonkey.managed.renameCollection(i, n), { i: id, n: name }),
-    scriptDetails: (id) => managed((i) => (self as unknown as Sm).SourceMonkey.managed.scriptDetails(i), id),
-    scriptText: (id) => managed((i) => (self as unknown as Sm).SourceMonkey.managed.scriptText(i), id),
-    scriptFiles: (id) => managed((i) => (self as unknown as Sm).SourceMonkey.managed.scriptFiles(i), id),
-    // Async, so a failure rejects, which `show` passes over.
-    scriptIcons: async (id, load) => managed(({ i, l }) => (self as unknown as Sm).SourceMonkey.managed.scriptIcons(i, l), { i: id, l: load }),
+    collections: () => run('managedCollections'),
+    scripts: () => run('managedScripts'),
+    scriptsOn: () => run('managedScriptsOn'),
+    onDisk: () => run('managed.onDisk'),
+    setScriptEnabled: (id, enabled) => run('managed.setScriptEnabled', id, enabled),
+    setCollectionEnabled: (id, enabled) => run('managed.setCollectionEnabled', id, enabled),
+    refreshScript: (id) => run('managed.refreshScript', id),
+    refreshCollection: (id) => run('managed.refreshCollection', id),
+    installScript: (location, collectionId) => run('managed.installScript', location, collectionId),
+    uninstallScript: (id) => run('managed.uninstallScript', id),
+    moveScript: (id, collectionId) => run('managed.moveScript', id, collectionId),
+    renameCollection: (id, name) => run('managed.renameCollection', id, name),
+    scriptDetails: (id) => run('managed.scriptDetails', id),
+    scriptText: (id) => run('managed.scriptText', id),
+    scriptFiles: (id) => run('managed.scriptFiles', id),
+    scriptIcons: (id, load) => run('managed.scriptIcons', id, load),
   };
 }
 
@@ -718,12 +729,4 @@ interface Api {
   scriptsOnTab(tabId: number): Promise<{ id: string; name: string; status: string; collection: string; number?: number }[]>;
   clickNotification(notificationId: string): Promise<boolean>;
   answerConnectPrompt(promptId: string, choice: 'once' | 'cancel' | 'allow' | 'allow-all' | 'deny'): Promise<boolean>;
-  managedCollections(): Promise<ManagedCollection[]>;
-  managedScripts(): Promise<ManagedScript[]>;
-  managedScriptsOn?(): Promise<boolean>;
-  managed: Omit<ManagerControl, 'label' | 'collections' | 'scripts' | 'scriptsOn' | 'onDisk'> & {
-    onDisk(): Promise<ManagedOnDisk>;
-    scriptFiles(id: string): Promise<ManagedFileContent[] | null>;
-    scriptIcons(id: string, load: ScriptIconsLoad): Promise<ManagedScriptIcons | null>;
-  };
 }

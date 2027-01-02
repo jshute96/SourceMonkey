@@ -111,6 +111,12 @@ export const addCollection = op('addCollection');
 export const installScript = op('installScript');
 export const importScripts = op('importScripts');
 
+// ---------- Remote control ----------
+export const allowRemoteControl = op('allowRemoteControl');
+export const wakeRemoteControl = op('wakeRemoteControl');
+export const changeRemoteControl = op('changeRemoteControl');
+export const turnOffRemoteControl = op('turnOffRemoteControl');
+
 // ---------- Change history ----------
 export const markHistorySeen = op('markHistorySeen');
 export const deleteHistory = op('deleteHistory');

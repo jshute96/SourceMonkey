@@ -55,7 +55,7 @@ export const STDERR_LINE = '\u0000sm-dev:stderr ';
  * (`hasJsonForm`).
  */
 export const JSON_COMMANDS = [
-  'list', 'status', 'scripts', 'tabs', 'frames', 'values', 'get', 'match', 'validate', 'menu', 'logs', 'probe', 'collection', 'script', 'dialog',
+  'list', 'status', 'scripts', 'tabs', 'frames', 'values', 'get', 'match', 'validate', 'menu', 'logs', 'probe', 'collection', 'script', 'dialog', 'remote',
 ];
 
 /** The line carrying `command`'s result, `data`'s fields after `command`. */
@@ -308,6 +308,25 @@ export interface RunSummary {
 
 export interface ListData {
   runs: RunSummary[];
+}
+
+/** A browser set up for remote control. */
+export interface RemoteBrowser {
+  /** The name `--remote=` takes. */
+  name: string;
+  internalId: string;
+  /** `Chrome`, `Microsoft Edge`. */
+  type: string;
+  connected: boolean;
+  default?: true;
+  /** When it last connected or disconnected, as an ISO time. */
+  lastSeen: string;
+  /** SourceMonkey's version in it, while it's connected. */
+  version?: string;
+}
+
+export interface RemoteListData {
+  browsers: RemoteBrowser[];
 }
 
 /**

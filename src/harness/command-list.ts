@@ -173,8 +173,8 @@ const FRAMES_OPTION: HelpItem = { term: '--frames', about: 'Show each tab\'s fra
 // The `dialog` forms that act on one dialog, so take `--dialog` and `--tab`.
 const DIALOG_ACTS = ['dialog show', 'dialog set', 'dialog accept', 'dialog cancel', 'dialog click'];
 // The commands whose help lists `--json`: of `dialog`, only `show` has
-// a JSON form.
-const JSON_HELP_COMMANDS = JSON_COMMANDS.map((c) => (c === 'dialog' ? 'dialog show' : c));
+// a JSON form, and of `remote`, only `list`.
+const JSON_HELP_COMMANDS = JSON_COMMANDS.map((c) => (c === 'dialog' ? 'dialog show' : c === 'remote' ? 'remote list' : c));
 // The commands that work through SourceMonkey, which a run under
 // another manager doesn't have.
 const SM: ManagerName[] = ['sourcemonkey'];
@@ -836,13 +836,41 @@ export const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    title: 'Remote control',
+    name: 'remote',
+    summary: 'Manage SourceMonkey in your everyday browser',
+    text: [
+      'With `--remote`, the `collection` and `script` commands manage SourceMonkey in a browser you already use, without a debugging port. They can\'t see or control its pages.',
+      'Use `remote connect` once for each browser, and click `Allow` in the page it opens. The first browser becomes the default. Others are used only when named: `sm-dev --remote=NAME collection list`.',
+      'A browser\'s name can be changed in SourceMonkey\'s options, which can also turn remote control off.',
+      '',
+    ],
+    commands: [
+      {
+        usage: 'remote connect',
+        summary: 'Connect to SourceMonkey in your everyday browser.',
+        syntax: NONE,
+        about: 'Open a SourceMonkey page in the browser profile used last, to allow remote control there.',
+      },
+      { usage: 'remote list', syntax: NONE, about: 'List the browsers set up for remote control, and which are connected.' },
+      { usage: 'remote default <name>', syntax: { args: 'words', max: 1 }, about: 'Choose the browser that `--remote` uses when it names none.' },
+      { usage: 'remote forget <name>', syntax: { args: 'words', max: 1 }, about: 'Remove a browser from the list, such as one you no longer use.' },
+      {
+        usage: 'remote port <number>',
+        syntax: { args: 'words', max: 1 },
+        about: 'Use another port, for when a program or another person on this computer uses the default one (27183).',
+      },
+      { usage: 'remote stop', syntax: NONE, about: 'Stop the background server that browsers connect to. It also stops by itself when unused, and starts when needed.' },
+    ],
+  },
+  {
     title: 'Managing installed collections and scripts',
     name: 'installed',
     summary: 'Manage installed collections and scripts',
     text: [
       'What SourceMonkey has installed. Collections are named `C1`, `C2`, ... and scripts `E1`, `E2`, ..., by the numbers SourceMonkey keeps for them.',
       'Under Tampermonkey or Violentmonkey, its scripts are `E1`, `E2`, ..., in one collection, `C0`, whose `enable` and `disable` are its switch for all scripts. Violentmonkey\'s are its own numbers; Tampermonkey\'s are ones sm-dev keeps for it.',
-      'In a run, these use the run\'s browser. Without one, they need `--existing-browser` or `--open-browser`.',
+      'In a run, these use the run\'s browser. Without one, they need `--existing-browser`, `--open-browser` or `--remote`.',
     ],
     subsections: [
       {
@@ -994,6 +1022,13 @@ export const HELP_SECTIONS: HelpSection[] = [
                 ],
               },
               { term: '--existing-browser', about: 'Connect to a browser already running at `--browser`. Assumes the manager is already installed (see `manager install`).' },
+              {
+                term: '--remote[=NAME]',
+                about: [
+                  'For the `collection` and `script` commands: manage SourceMonkey in your everyday browser, without a debugging port. See `help remote`.',
+                  '(Default: the browser chosen with `remote default`)',
+                ],
+              },
             ],
           },
           {
@@ -1698,7 +1733,7 @@ export function commandSyntax(name: string): CommandSyntax {
 }
 
 // The flags for the whole line, which go before any command.
-export const GLOBAL_FLAGS = ['--run', '--root', '--local', '--stdin', '--interactive', '--temp-browser', '--open-browser', '--existing-browser', '--browser', '--browser-type', '--manager', '--profile', '--headed', '--headless', '--mute', '--nomute', '--json', '--version'];
+export const GLOBAL_FLAGS = ['--run', '--root', '--local', '--stdin', '--interactive', '--temp-browser', '--open-browser', '--existing-browser', '--remote', '--browser', '--browser-type', '--manager', '--profile', '--headed', '--headless', '--mute', '--nomute', '--json', '--version'];
 
 // Those of them that take a value.
 export const VALUE_GLOBALS = new Set(['--run', '--root', '--local', '--browser', '--browser-type', '--manager', '--profile']);

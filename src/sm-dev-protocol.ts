@@ -97,7 +97,9 @@ export const SKIP_REASON_SM_DEV = 'tab controlled by sm-dev';
 //   it, so a page loaded right after gets the new set.
 // 3.3: `managedScriptsOn`, whether the global switch has script
 //   injection on. It now applies to a run's test collection too.
-export const SM_DEV_PROTOCOL = { major: 3, minor: 3 } as const;
+// 3.4: remote control: the calls in `REMOTE_METHODS` (remote-protocol.ts)
+//   can also come through sm-dev's server, without CDP.
+export const SM_DEV_PROTOCOL = { major: 3, minor: 4 } as const;
 
 export interface ProtocolVersion {
   major: number;

@@ -1,6 +1,16 @@
-# Remote control (design proposal)
+# Remote control
 
-Status: proposed, not built.
+Status: being built on the `remote-control` branch.
+
+| Part | State |
+|---|---|
+| The server, handshake, connect page, Options section and `remote` commands | Built |
+| The existing `collection` and `script` commands over `--remote` | Built |
+| `collection add`, refreshing by path, and the install skill | Not built |
+| Logs and status in open tabs | Not built |
+
+What still needs a decision or a check is in
+[Open questions](#open-questions).
 
 Remote control lets `sm-dev` talk to SourceMonkey in a person's everyday
 browser, without the Chrome DevTools Protocol (CDP) or a debugging port.
@@ -65,6 +75,10 @@ flowchart LR
 - **Port in use:** the command fails, names the port and explains how to
   choose another. It doesn't pick one by itself, since browsers wouldn't
   know to look there.
+- **One server at a time.** It takes the port first, and then its command
+  socket. Only the server with the port may replace the socket file of one
+  that was killed.
+- **Stopping** waits for calls under way, but ends waits for a browser.
 - **A thin relay.** It authenticates browsers, lists them and passes calls
   through without interpreting them.
   - Checkouts with different `sm-dev` versions share the server, so call
@@ -126,8 +140,12 @@ it. In any other profile, the page doesn't ask for approval. It names the
 browser `sm-dev` is looking for, and the command fails with a message asking
 the person to open SourceMonkey there.
 
-`sm-dev` waits a few seconds for an already awake worker first, when it
-knows the browser has connected before. That avoids opening a tab.
+When the server started less than 6 seconds ago, a command first waits out
+that time for an awake worker to find it, which avoids opening a tab. After
+that, an awake worker would be connected, so the page opens at once.
+
+The page doesn't close itself when it's the only tab in its window. Closing
+that tab would close the window, and could quit the browser.
 
 ## Pairing and trust
 
@@ -148,8 +166,7 @@ key, change the browser's profile or edit local scripts.
 
 ### Between `sm-dev` and the server
 
-On Linux and macOS, this connection needs no key or approval, because both
-ends run as the same user.
+This connection needs no approval, because both ends run as the same user.
 
 - It uses a socket file in a directory only that user can open. Other users
   and web pages can't connect to it.
@@ -157,8 +174,10 @@ ends run as the same user.
   couldn't have put a socket there. `sm-dev` checks the directory's owner and
   permissions first, as it does for runs.
 - **Windows** has no socket files, so it uses a named pipe. Another user
-  could create a pipe with that name first, so there both ends also prove
-  they have [the key](#the-key), with the same handshake as browsers.
+  could create a pipe with that name first.
+- So both ends also prove they have [the key](#the-key), with the same
+  handshake as browsers. This happens on all platforms, to keep one code
+  path.
 - Only this connection accepts commands. Programs connecting to the port can
   only be browsers, which receive commands and answer them.
 
@@ -180,6 +199,10 @@ open a tab in our running Chrome.
 
 ### Approving
 
+`sm-dev remote connect` opens the page and waits up to 2 minutes for the
+person. Other commands never ask for approval: with no browser set up, they
+fail and name that command.
+
 The first time, the page shows the key file's path and the port, and
 explains that `sm-dev` and agents using it will be able to install, change
 and turn on scripts. The person clicks **Allow** or **Cancel**.
@@ -188,8 +211,10 @@ and turn on scripts. The person clicks **Allow** or **Cancel**.
   the server.
 - It covers all later commands. They don't ask again one by one.
 - **To stop it**, the person turns off remote control in Options, which
-  deletes that browser's copy of the key. A new key file revokes all
-  browsers at once.
+  deletes that browser's copy of the key.
+- **Deleting `remote-control.json`** revokes all browsers at once, since the
+  next command makes a new key. A server with the old key stops at the next
+  connection, and never writes its key back.
 - Without "Allow access to file URLs", the page explains how to turn it on.
   Local collections need that setting too.
 
@@ -204,7 +229,7 @@ hash, and each nonce is a random number used once.
 3. The extension checks the proof. If it's wrong, it disconnects and
    Options shows that another program is using the port.
 4. Extension to server:
-   `HMAC(key, "extension", address, nonceE, nonceS)`, then its browser
+   `HMAC(key, "client", address, nonceE, nonceS)`, then its browser
    details and protocol version.
 
 `address` is the `127.0.0.1:port` each side is using.
@@ -229,6 +254,8 @@ normally the Chrome profile the person uses every day.
 
 - The first browser approved becomes the default. Approving others later
   doesn't change it.
+- After the default is forgotten, there is none until the person chooses
+  one, unless no other browsers are set up.
 - `sm-dev remote default <name>` picks a different one.
 - The choice is saved by the browser's id in `remote-control.json`, so it
   lasts through restarts and renames.
@@ -291,6 +318,9 @@ sm-dev --remote=work script list
 
 ## In the extension
 
+- **Settings** are in the `remoteControl` row of `chrome.storage.local`, and
+  the connection's state is in `remoteControlStatus` in
+  `chrome.storage.session` ([storage.md](storage.md)).
 - **Options** gets a Remote control section: on or off, the port, this
   browser's name, and whether it's connected.
 - **`connect-remote-control.html`** handles waking and approval.
@@ -318,12 +348,31 @@ Chromium 161:
 | Which profile does the page open in? | The last active one, or the one `--profile-directory` names. |
 | Can a web page open the connect page? | No, neither by navigating to it nor with `window.open`. |
 
-Still to check:
+## Open questions
+
+### To check in real browsers
 
 - Google Chrome itself, including whether it asks for local network
-  permission in a visible window.
-- Opening the page on macOS and Windows, and whether it takes focus.
+  permission in a visible window. The tests use Playwright's Chromium.
+- Opening the page on macOS and Windows.
 - Whether a browser installed as a Snap or Flatpak can read the key file.
+
+### To decide
+
+- **Focus.** Opening the connect page may bring Chrome to the front. This is
+  accepted for now.
+- **Browsers other than Google Chrome.** `sm-dev` opens the page in Google
+  Chrome. `SM_DEV_REMOTE_BROWSER` names another program, for all browsers at
+  once. Each browser's own program could be remembered instead.
+- **The profile to open.** The page opens in the profile used last. When
+  that isn't the one wanted, the command fails and the person switches by
+  hand. `sm-dev` could be told the profile's directory.
+- **Memory before the handshake.** `ws` has one message size limit for a
+  whole connection, set high for scripts with their files. A program on the
+  same computer without the key can make the server hold one 256 MB message
+  before it is refused.
+- **Temp browsers.** Runs don't set up remote control in them yet, since
+  they have CDP.
 
 ## Build order
 

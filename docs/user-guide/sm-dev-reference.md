@@ -304,6 +304,38 @@ SourceMonkey loaded. Point sm-dev at it with `--existing-browser`, and
 give its address with `--browser`. Your ordinary browser with
 SourceMonkey installed works too, given that port.
 
+### Your everyday browser: `--remote`
+
+`--remote` manages SourceMonkey in a browser you already use, with no
+debugging port. It works with the `collection` and `script` commands for
+what's installed. It can't start runs, or see or control pages.
+
+```sh
+sm-dev remote connect                     # once: then click Allow in the page that opens
+sm-dev --remote collection list
+sm-dev --remote script install my-script.user.js
+sm-dev --remote=work script list          # a browser other than the default
+```
+
+- SourceMonkey needs "Allow access to file URLs" on. The page that opens
+  explains how, if it's off.
+- The first browser you connect is the default. Others are used only when
+  you name them.
+- Name a browser, or turn remote control off, in SourceMonkey's Options.
+- If SourceMonkey is asleep, sm-dev opens a page in your browser to wake it,
+  which then closes.
+- Google Chrome is the browser opened. To use another, set
+  `SM_DEV_REMOTE_BROWSER` to its program.
+
+| Command | What it does |
+| --- | --- |
+| `remote connect` | Opens a page in the browser profile used last, to allow remote control there |
+| `remote list` | Lists the browsers set up, and which are connected |
+| `remote default <name>` | Chooses the browser `--remote` uses when it names none |
+| `remote forget <name>` | Removes a browser from the list |
+| `remote port <number>` | Uses another port, such as when another person on the computer uses the default one (27183) |
+| `remote stop` | Stops the background server browsers connect to. It starts again when needed |
+
 ### A browser with SourceMonkey installed
 
 - Every run needs SourceMonkey in its browser, with "Allow User
@@ -388,7 +420,8 @@ turn on "Allow User Scripts".
 - A command sent to a run acts in the run's browser. sm-dev refuses a
   `--browser` that names a different browser, rather than ignoring it.
 - Commands for a browser rather than a run need `--existing-browser` or
-  `--open-browser` when there's no run to use. A temp browser exists
+  `--open-browser` when there's no run to use (or `--remote`, for the
+  `collection` and `script` commands). A temp browser exists
   only with a run.
   - The `collection` and `script` commands for what's installed
     (`collection list`, `script show`, ...) need no run. In a browser

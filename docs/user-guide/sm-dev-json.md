@@ -1162,6 +1162,24 @@ JSON:
 
 (`C2` left out here.)
 
+### `remote list`
+
+```ts
+interface RemoteListData {
+  browsers: RemoteBrowser[];
+}
+
+interface RemoteBrowser {
+  name: string;       // the name --remote= takes
+  internalId: string;
+  type: string;       // "Chrome", "Microsoft Edge"
+  connected: boolean;
+  default?: true;
+  lastSeen: string;   // ISO 8601: when it last connected or disconnected
+  version?: string;   // SourceMonkey's version, while it's connected
+}
+```
+
 ### `script list`
 
 Syntax: `script list [collection]`

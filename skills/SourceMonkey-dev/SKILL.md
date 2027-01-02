@@ -158,6 +158,11 @@ A line picks one browser mode:
 - `--existing-browser`: connect to the browser already on port 9233
   (or `--browser PORT`), such as the person's own. Their tabs are left
   alone, and only the run's own tabs are touched.
+- `--remote`: manage the scripts installed in the person's everyday
+  browser, with the `collection` and `script` commands only
+  (`sm-dev --remote script list`). It needs no debugging port, and can't
+  start runs or reach pages. If no browser is set up, ask the person
+  before using `sm-dev remote connect`, since they have to click `Allow`.
 
 Port 9233 is the default in all repos. When a repo keeps a browser of
 its own with its own persistent profile, such as one signed in for its
