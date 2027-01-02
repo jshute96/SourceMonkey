@@ -74,6 +74,12 @@ export async function launchFirefoxContext(opts: { downloads?: { dir: string } }
       // restored from this cache, and waits for it forever.
       'fission.bfcacheInParent': false,
       'browser.sessionhistory.max_total_viewers': 0,
+      // Playwright's defaults differ from Firefox's own here, which hides
+      // failures people would meet: a local page can read only its own
+      // file, JSON has a viewer, and pop-ups are blocked.
+      'security.fileuri.strict_origin_policy': true,
+      'devtools.jsonview.enabled': true,
+      'dom.disable_open_during_load': true,
       'extensions.webextensions.uuids': JSON.stringify({ [extensionId]: FIREFOX_HOST }),
       ...(opts.downloads ? { 'browser.download.folderList': 2, 'browser.download.dir': opts.downloads.dir } : {}),
     },

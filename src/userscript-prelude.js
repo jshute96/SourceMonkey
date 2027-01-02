@@ -810,6 +810,12 @@
     return false;
   }
 
+  /* Whether this is the hidden frame SourceMonkey reads a local file
+     through in Firefox (file-tab-reader.ts). No script runs there. */
+  function inFileReadFrame() {
+    try { return location.protocol === "file:" && window.name === "sourcemonkey-read" && window.top !== window; } catch (_e) { return false; }
+  }
+
   /* ---------- startup logs (page-console diagnostics) ---------- */
 
   /* Whether this document is the tab's top frame. Reading `window.top`
@@ -847,6 +853,10 @@
     /* Matcher check first — if we don't match, mark inactive so the
        combined entry's reg.run call is a no-op. Async listeners
        aren't installed either: this URL isn't ours. */
+    if (inFileReadFrame()) {
+      entry.matched = false;
+      return entry;
+    }
     if (cfg.matching) {
       entry.matched = matchScript(location.href, cfg.matching);
       if (!entry.matched) return entry;

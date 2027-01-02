@@ -388,6 +388,8 @@ test.describe('change history', () => {
     const back = await sm.getCollections();
     expect(back.map((c) => c.displayName)).toEqual(['Empty', 'Mine']);
     expect(back[1].path).toBe(before.collection.path);
+    // The button goes once the collection is there, before its scripts are.
+    await expect.poll(async () => (await sm.getCollectionWithScripts(back[1].id))!.scripts.length).toBe(3);
     const scripts = (await sm.getCollectionWithScripts(back[1].id))!.scripts;
     expect(scripts.map((s) => [s.fileUrl.split('/').pop(), s.enabled, s.status])).toEqual([
       ['a.user.js', true, 'ok'], ['b.user.js', false, 'ok'], ['c.user.js', true, 'invalid'],

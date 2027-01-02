@@ -135,4 +135,91 @@ test.describe('no tab that can read local files', () => {
       (await chrome.tabs.query({ url: 'file:///*' })).some((t) => t.autoDiscardable === false)
     ))).toBe(true);
   });
+
+  test('a local page can read only its own file, and SourceMonkey still reads the others', async ({ extensionContext, sm }) => {
+    const read = await extensionContext.serviceWorkers()[0]!.evaluate(async (url) => {
+      const [tab] = await chrome.tabs.query({ url: 'file:///*' });
+      const [r] = await chrome.scripting.executeScript({
+        target: { tabId: tab!.id! }, args: [url], func: (u: string) => fetch(u).then(() => 'read', () => 'refused'),
+      });
+      return r!.result;
+    }, fileUrl(`${dir.path}/a.user.js`));
+    // If this fails, the test browser is laxer than a person's.
+    expect(read).toBe('refused');
+
+    const { id } = (await sm.addCollection(dir.path))!;
+    expect((await sm.getCollectionWithScripts(id))!.scripts).toHaveLength(1);
+    // The frames are gone afterwards, as are any left by a page that was
+    // closed during a read, which are on a timer.
+    await expect.poll(() => extensionContext.serviceWorkers()[0]!.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'file:///*' });
+      const [r] = await chrome.scripting.executeScript({
+        target: { tabId: tab!.id! }, func: () => document.querySelectorAll('html > div').length,
+      });
+      return r!.result;
+    }), { timeout: 12_000 }).toBe(0);
+  });
+
+  test('a userscript for local pages doesn\'t run in the frames files are read through', async ({ extensionContext, sm }) => {
+    dir.write({ relativePath: 'all.user.js', meta: { name: 'all', match: ['file:///*'], grant: ['GM_setValue'] },
+      body: 'GM_setValue(location.pathname.split("/").pop(), 1);' });
+    for (const name of ['read', 'other']) fs.writeFileSync(`${dir.path}/${name}.txt`, name);
+    const { id } = (await sm.addCollection(dir.path))!;
+    await sm.syncNow();
+    const script = (await sm.getCollectionWithScripts(id))!.scripts.find((s) => s.fileUrl.endsWith('all.user.js'))!;
+    // Frames that stay: a real one is gone too soon to tell whether a
+    // script started in it. The names are those of a real one and not.
+    await extensionContext.serviceWorkers()[0]!.evaluate(async (folder) => {
+      const [tab] = await chrome.tabs.query({ url: 'file:///*' });
+      await chrome.scripting.executeScript({
+        target: { tabId: tab!.id! }, args: [folder],
+        func: async (from: string) => {
+          for (const [file, name] of [['read', 'sourcemonkey-read'], ['other', 'other']]) {
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', 'allow-same-origin');
+            frame.name = name!;
+            frame.src = `${from}/${file}.txt`;
+            const loaded = new Promise((resolve) => { frame.onload = resolve; });
+            document.documentElement.append(frame);
+            await loaded;
+            setTimeout(() => frame.remove(), 3000);
+          }
+        },
+      });
+    }, fileUrl(dir.path));
+    // The one added last, so the first had its chance.
+    await expect.poll(async () => Object.keys(await sm.getGmValues(script.id))).toContain('other.txt');
+    await extensionContext.pages()[0]!.waitForTimeout(300);
+    expect(Object.keys(await sm.getGmValues(script.id))).toEqual(['other.txt']);
+  });
+
+  test('a local page can\'t reach the frame a file is read through', async ({ extensionContext, sm }) => {
+    await withoutFileTabs(extensionContext, async () => {
+      fs.writeFileSync(`${dir.path}/page.html`, `<script>
+        window.seen = 0;
+        new MutationObserver(() => { seen += document.querySelectorAll('iframe').length + window.length; })
+          .observe(document, { childList: true, subtree: true });
+      </script>`);
+      const page = await extensionContext.newPage();
+      await page.goto(fileUrl(`${dir.path}/page.html`));
+      const { id } = (await sm.addCollection(dir.path))!;
+      expect((await sm.getCollectionWithScripts(id))!.scripts).toHaveLength(1);
+      expect(await page.evaluate(() => (window as unknown as { seen: number }).seen)).toBe(0);
+      await page.close();
+    });
+  });
+
+  test('a local JSON file\'s tab, which scripts can\'t run in, doesn\'t count', async ({ extensionContext, extensionId, sm }) => {
+    await sm.addCollection(dir.path);
+    fs.writeFileSync(`${dir.path}/x.json`, '{}');
+    await withoutFileTabs(extensionContext, async () => {
+      const json = await extensionContext.newPage();
+      await json.goto(fileUrl(`${dir.path}/x.json`));
+      const page = await extensionContext.newPage();
+      await page.goto(`chrome-extension://${extensionId}/collections.html`);
+      await expect(page.locator('#no-file-tab-banner')).toBeVisible();
+      await page.close();
+      await json.close();
+    });
+  });
 });

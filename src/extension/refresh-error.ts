@@ -89,6 +89,15 @@ export async function readRefreshErrors(): Promise<RefreshErrorMap> {
   }
 }
 
+// Changes to the map, one at a time: two collections refreshed at once
+// would otherwise each write a map without the other's entry.
+let lastChange: Promise<void> = Promise.resolve();
+function inTurn(change: () => Promise<void>): Promise<void> {
+  // `change` never rejects.
+  lastChange = lastChange.then(change);
+  return lastChange;
+}
+
 // Record (or clear, with `reason: null`) one collection's write failure.
 //
 // Never throws. Every call site is already on a failure path or a
@@ -104,6 +113,10 @@ export async function setRefreshError(
   reason: string | null,
 ): Promise<void> {
   assertWorkerContext('write storage');
+  return inTurn(() => changeRefreshError(collectionId, reason));
+}
+
+async function changeRefreshError(collectionId: string, reason: string | null): Promise<void> {
   try {
     const prior = await readRefreshErrors();
     if (reason === null && !(collectionId in prior)) return;
@@ -123,9 +136,13 @@ export async function setRefreshError(
 // authoritative set.
 export async function pruneRefreshErrors(liveIds: Iterable<string>): Promise<void> {
   assertWorkerContext('write storage');
+  const live = new Set(liveIds);
+  return inTurn(() => keepRefreshErrors(live));
+}
+
+async function keepRefreshErrors(live: ReadonlySet<string>): Promise<void> {
   try {
     const prior = await readRefreshErrors();
-    const live = new Set(liveIds);
     const next: RefreshErrorMap = {};
     for (const [id, reason] of Object.entries(prior)) {
       if (live.has(id)) next[id] = reason;

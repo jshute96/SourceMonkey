@@ -29,9 +29,9 @@ To use scripts from local disk:
    **Manage Extension**.
 2. On the **Permissions and data** tab, turn on **Access local files on
    your computer**.
-3. Open `file:///`, or any other local folder or file, in a tab, and pin
-   the tab. SourceMonkey can read all local files while there is such a
-   tab, and none otherwise ([why](#local-files)). Firefox opens pinned
+3. Open `file:///`, or any other local folder, in a tab, and pin the tab.
+   SourceMonkey can read all local files while there is such a tab, and
+   none otherwise ([why](#local-files)). Firefox opens pinned
    tabs again when it restarts.
 
 ### After restarting Firefox
@@ -52,6 +52,8 @@ keeps an unpacked extension.
 - **Local scripts, directories and manifests need a local file tab open**,
   to add or update them. Without one, automatic updates skip them, and
   scripts already installed still run.
+- **Local files that Firefox would download**, such as `.wasm`, can't be
+  used as a `@resource`.
 - **Local files can't be opened from SourceMonkey's pages.** Their
   locations are plain text, not links.
 - **Inline page scripts are blocked on sites with a strict CSP** (content
@@ -97,8 +99,17 @@ keeps an unpacked extension.
 ## Local files
 
 Firefox doesn't let an extension read `file:` URLs, or open one in a tab.
-A content script in a tab that shows a local file can read them, so every
-read runs in such a tab (`src/file-tab-reader.ts`).
+A content script in a page that shows a local file can read that file, and
+no other. So each read loads the file in a hidden frame, in a tab the
+person has open on any local file or folder (`src/file-tab-reader.ts`).
+
+- **The frame is sandboxed**, so an HTML file's scripts don't run.
+- **It is in a closed shadow root**, so the tab's own page can't reach it.
+- **Userscripts don't run in it**, even ones that match `file:` pages.
+- **A file Firefox would download** rather than show, such as `.wasm` or
+  one of an unknown type, can't be read.
+- **Tabs showing JSON, PDF, SVG or XML** don't count, since a frame can't
+  be added there.
 
 - **With no such tab**, reads fail with `NoFileTabError`, whose message
   says to open one.
@@ -142,6 +153,10 @@ pnpm run test:firefox tests/e2e/injection.spec.ts
 
 The `firefox` Playwright project runs the same specs as the
 `sourcemonkey` project, in headless Firefox with temporary profiles.
+
+Playwright changes some of Firefox's settings. The fixture sets back those
+that would hide failures people meet, such as the rule that a local page
+can read only its own file (`tests/fixtures/firefox-launch.ts`).
 
 - **The browser:** `scripts/firefox-test-browser.mjs` downloads a fixed
   release into `~/.cache/sourcemonkey-test-firefox`. It never uses an

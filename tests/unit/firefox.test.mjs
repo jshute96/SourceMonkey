@@ -55,19 +55,27 @@ test('patterns are registered without a port, and globs without a fragment', () 
   }
 });
 
-// Runs the injected reader here, against a folder of `files`.
+// A tab whose frames each show one of `files`, or fail to load. What is
+// injected runs here: into the tab it adds a frame, into the frame it reads.
 function fakeTabs(tabs, files = {}) {
-  const fetchFile = async (url) => {
-    if (files[url] === undefined) throw new TypeError('no');
-    return new Response(files[url], { headers: { 'content-type': url.endsWith('/') ? 'application/http-index-format' : 'text/plain' } });
-  };
+  const frames = new Map();
+  let nextFrame = 1;
   globalThis.chrome = {
     tabs: { query: async () => tabs, update: async () => {} },
     scripting: {
-      executeScript: async ({ func, args }) => {
-        const real = globalThis.fetch;
-        globalThis.fetch = fetchFile;
-        try { return [{ result: await func(...args) }]; } finally { globalThis.fetch = real; }
+      executeScript: async ({ target: { tabId, frameIds }, func, args }) => {
+        if (frameIds) {
+          const url = frames.get(frameIds[0]);
+          if (files[url] === undefined) throw new Error('Missing host permission');
+          const real = { fetch: globalThis.fetch, location: globalThis.location };
+          globalThis.location = { href: url, protocol: 'file:' };
+          globalThis.fetch = async () => new Response(files[url], { headers: { 'content-type': url.endsWith('/') ? 'application/http-index-format' : 'text/plain' } });
+          try { return [{ result: await func(...args) }]; } finally { Object.assign(globalThis, real); }
+        }
+        if (func.name !== 'addFrame') return [{}];
+        const frameId = nextFrame++;
+        frames.set(frameId, args[0]);
+        return [{ result: frameId }];
       },
     },
   };
