@@ -29,10 +29,12 @@ To use scripts from local disk:
    **Manage Extension**.
 2. On the **Permissions and data** tab, turn on **Access local files on
    your computer**.
-3. Open `file:///`, or any other local folder, in a tab, and pin the tab.
-   SourceMonkey can read all local files while there is such a tab, and
-   none otherwise ([why](#local-files)). Firefox opens pinned
-   tabs again when it restarts.
+3. Open `file:///`, or any other local folder, in a tab. SourceMonkey can
+   read local files only while at least one such tab is open
+   ([why](#local-files)).
+4. To keep that tab, you can pin it: right-click the tab and choose
+   **Pin Tab**. It shrinks to an icon at the left of the tab bar, and
+   Firefox opens it again when it restarts.
 
 ### After restarting Firefox
 

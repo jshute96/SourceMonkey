@@ -7,8 +7,10 @@
 // frame, in any tab the person has open on a local file or folder. Firefox
 // doesn't let an extension open such a tab.
 
-export const NO_FILE_TAB =
-  'Firefox can only read local files while a tab shows one. Open a local folder in a tab, such as file:///, then try again.';
+/** Why, for the banner too (file-tab-banner.ts). */
+export const NEEDS_FILE_TAB =
+  'Firefox can only read local files while at least one other tab is open on a file: URL.';
+export const NO_FILE_TAB = `${NEEDS_FILE_TAB} Open file:/// in a tab, then try again.`;
 
 /** No tab can read a local file now, so nothing is known about the file. */
 export class NoFileTabError extends Error {

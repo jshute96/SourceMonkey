@@ -4,6 +4,7 @@
 // Apart from file-access.ts, which the pop-up loads, so the pop-up
 // doesn't load the copy button too.
 
+import { NEEDS_FILE_TAB } from '../file-tab-reader.js';
 import { makeCopyButton } from './copy-button.js';
 
 export function renderNoFileTabBanner(): HTMLElement {
@@ -15,9 +16,9 @@ export function renderNoFileTabBanner(): HTMLElement {
   const address = document.createElement('code');
   address.textContent = 'file:///';
   explain.append(
-    'Firefox can only read local files while a tab shows one. Open ', address,
+    `${NEEDS_FILE_TAB} Open `, address,
     makeCopyButton({ label: 'Copy address to clipboard', text: () => 'file:///' }),
-    ' in a tab, and pin the tab to keep it there.',
+    ' in a tab. (You can pin that tab.)',
   );
   div.append(heading, explain);
   return div;

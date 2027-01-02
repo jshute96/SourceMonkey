@@ -5,7 +5,7 @@ import { test, expect, IN_FIREFOX } from '../fixtures/extension';
 import { ScriptsDir, fileUrl } from '../fixtures/scripts-dir';
 import type { BrowserContext } from '@playwright/test';
 
-const NO_TAB = 'Firefox can only read local files while a tab shows one';
+const NO_TAB = 'Firefox can only read local files while at least one other tab is open on a file: URL';
 
 async function withoutFileTabs(ctx: BrowserContext, work: () => Promise<void>): Promise<void> {
   const tabs = ctx.pages().filter((p) => p.url().startsWith('file:'));
