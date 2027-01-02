@@ -1093,7 +1093,8 @@ Why the split:
     captions. TM accepts only the id.
   - It removes all the script's commands with that caption in the
     document. They show as one entry, so removing only one would leave
-    the entry in the menu. In VM, that entry would be gone.
+    the entry in the menu. In VM, where a repeated caption normally
+    replaces the first, that entry would be gone.
   - The page side resolves the caption to ids, so the worker only sees
     ids.
 - A repeated caption (new id) is kept as its own registration, but the

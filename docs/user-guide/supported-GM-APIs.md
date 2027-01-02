@@ -1330,7 +1330,8 @@ GM_registerMenuCommand(name, callback, options?)    // → the command's id
     top frame and in its iframes shows it once, and choosing it runs
     it in each frame.
   - Each registration still has its own id. Removing one by its id
-    keeps the command for the rest. Removing by name removes them all.
+    keeps the command for the rest. Removing by name removes all of
+    them in the same page or iframe.
 
 **In other managers:**
 

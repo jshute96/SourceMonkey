@@ -108,7 +108,8 @@ test.describe('examples / gm-menu', () => {
     // userscript exercises this by calling GM_unregisterMenuCommand
     // anyway, and TM/VM/SM all accept the unknown id without throwing.
     await page.locator('#btn-unregister-by-fixed-id').click();
-    await expect(page.locator('#log')).toContainText('GM_unregisterMenuCommand("bar-settings") returned');
+    await expect(page.locator('#log li', { hasText: 'GM_unregisterMenuCommand("bar-settings") returned' }))
+      .toHaveCount(2);
     await expect(page.locator('#registered li.empty')).toHaveCount(1);
 
     await page.close();

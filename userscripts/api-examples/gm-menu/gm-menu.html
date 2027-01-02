@@ -38,18 +38,16 @@
     <p id="runStatus" class="status">Waiting for userscript&hellip;</p>
 
     <h3>Register by name, unregister by returned ID</h3>
-    <p>Without <code>options.id</code>,
-      <code>GM_registerMenuCommand</code> mints a fresh id every call,
-      so clicking Register twice gives two registrations with the same
-      caption. The list below shows both; the manager&rsquo;s menu shows
-      the caption once. Unregister passes the id of the
-      most-recently-added one (LIFO).</p>
+    <p>Register doesn&rsquo;t pass <code>options.id</code>, so the
+      manager chooses the id. Unregister passes the id of the
+      most-recently-added command (LIFO).</p>
     <ul>
-      <li>Tampermonkey and SourceMonkey: picking the menu entry runs
-        every registration, and it stays in the menu until the last one
-        is unregistered.</li>
-      <li>Violentmonkey keys commands by caption, so a repeat replaces
-        the entry, and the first Unregister removes it.</li>
+      <li>Tampermonkey and SourceMonkey give each registration a new id.
+        Clicking Register twice adds two commands to the list below, but
+        the menu shows the name once. Picking it runs both, and it stays
+        in the menu until both are unregistered.</li>
+      <li>Violentmonkey uses the name as the id, so a repeat replaces
+        the command, and the first Unregister removes it.</li>
     </ul>
     <div class="buttons">
       <button id="btn-register-by-returned-id"   type="button">Register &ldquo;Toggle Foo&rdquo;</button>
@@ -58,7 +56,7 @@
 
     <h3>Register and unregister by fixed ID</h3>
     <p>With <code>options.id = 'bar-settings'</code>, the second and
-      later Register calls update the existing entry in place — the
+      later Register calls update the existing entry in place. The
       menu only ever shows one row for that id. Unregister removes
       that one row; clicking it again is a silent no-op.</p>
     <div class="buttons">

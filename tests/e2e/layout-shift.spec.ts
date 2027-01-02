@@ -156,7 +156,9 @@ test.describe('layout shift', () => {
       const updates = page.getByRole('button', { name: 'Update this collection' });
       await click('collections: refresh', updates.first());
       // The step above ends while the update still shows as running. This
-      // one lasts until the result shows, which has longer text.
+      // one lasts until the result shows, which has longer text. It starts
+      // once the first result shows, since that moves as its text changes.
+      await expect(page.locator('.collection-header .update-result').first()).toHaveText(/^Updated: /);
       await updates.nth(1).scrollIntoViewIfNeeded();
       await step('collections: refresh result', async () => {
         await updates.nth(1).click();

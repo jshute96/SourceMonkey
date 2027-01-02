@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        SourceMonkey example: gm-menu: GM_registerMenuCommand
 // @namespace   https://github.com/jshute96/SourceMonkey
-// @version     1.1.1
+// @version     1.1.2
 // @description Register and unregister entries in the script's menu in the toolbar popup.
 // @icon        https://jshute96.github.io/SourceMonkey/src/icons/icon-48.png
 // @match       https://jshute96.github.io/SourceMonkey/userscripts/api-examples/gm-menu/gm-menu.html
@@ -25,7 +25,7 @@
   // the only place to see what really is.
   const registered = new Map();
 
-  // Fixed id used by the "by id" buttons. Re-registering with the
+  // Fixed id used by the "fixed ID" buttons. Re-registering with the
   // same id updates the existing entry in place (TM/VM convention).
   const BAR_ID = 'bar-settings';
   const BAR_NAME = 'Open Bar settings';
@@ -43,7 +43,7 @@
     if (registered.size === 0) {
       const li = document.createElement('li');
       li.className = 'empty';
-      li.textContent = '(no commands registered)';
+      li.textContent = '(none)';
       list.appendChild(li);
       return;
     }
@@ -65,7 +65,8 @@
           append('callback fired for "' + name + '" (id=' + id + ')');
         });
     registered.set(id, name);
-    append('GM_registerMenuCommand("' + name + '") returned ' + JSON.stringify(id));
+    const options = opts != null ? ', ' + JSON.stringify(opts) : '';
+    append('GM_registerMenuCommand("' + name + '", callback' + options + ') returned ' + JSON.stringify(id));
     render();
     return id;
   }
