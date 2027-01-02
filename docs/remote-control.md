@@ -1,13 +1,14 @@
 # Remote control
 
-Status: being built on the `remote-control` branch.
+Status: built on the `remote-control` branch. Not yet tried in Google Chrome,
+or on macOS or Windows.
 
 | Part | State |
 |---|---|
 | The server, handshake, connect page, Options section and `remote` commands | Built |
 | The existing `collection` and `script` commands over `--remote` | Built |
 | `collection add`, `collection update-file`, and the install skill | Built |
-| Logs and status in open tabs | Not built |
+| A script's log, and its status in open tabs | Built |
 
 What still needs a decision or a check is in
 [Open questions](#open-questions).
@@ -38,7 +39,8 @@ The extension connects out to a small server on the same computer, and
   ever needs it.
 - **Access from other computers.**
 - **Reading stored values.** Scripts' `GM_setValue` data can hold tokens and
-  private data.
+  private data. A script that writes a value to its log with `GM_log` does
+  make it readable there.
 - **Deleting collections.** That stays on the collections page. Commands can
   turn a collection off.
 - **A read-only mode.** Approval covers both looking and changing.
@@ -204,8 +206,9 @@ person. Other commands never ask for approval: with no browser set up, they
 fail and name that command.
 
 The first time, the page shows the key file's path and the port, and
-explains that `sm-dev` and agents using it will be able to install, change
-and turn on scripts. The person clicks **Allow** or **Cancel**.
+explains what `sm-dev` and agents using it will be able to do: change
+scripts, and see logs and the addresses of pages they run on. The person
+clicks **Allow** or **Cancel**.
 
 - **Approval lasts** through restarts of the browser, the extension and
   the server.
@@ -266,9 +269,10 @@ normally the Chrome profile the person uses every day.
 
 ### Temp browsers and tests
 
-- `sm-dev` already controls these over CDP, so it can set the key and port
-  directly, with no approval page.
-- They never become the default.
+- Runs don't set up remote control in temp browsers, since they control
+  them over CDP already.
+- If that changes, `sm-dev` could set the key and port directly, with no
+  approval page. A temp browser should then never become the default.
 - Tests use their own config directory, server and port, so they never
   touch the person's.
 
@@ -282,23 +286,24 @@ sm-dev --remote collection list
 sm-dev --remote=work script list
 ```
 
-### What it can do first
+### What it can do
 
-| Commands | State today |
+| Commands | Notes |
 |---|---|
-| `collection` list, show, enable, disable, update, rename | Exist over CDP |
-| `script` list, show, print, save, enable, disable, update, install, uninstall, move | Exist over CDP |
-| `collection add <location>` | New, over CDP too. Reports the existing collection if there is one, and refuses a location it can't read |
-| `collection update-file <path>`, which updates whatever covers a path | New, over CDP too. Uses the same selection as the `?update_file=` link (`refresh-targets.ts`) |
-| A script's log | The worker has `getScriptLog`; needs a command that works without a run |
-| A script's status in open tabs | The worker has `scriptsOnTab`; needs a listing over all tabs |
+| `collection` list, show, enable, disable, update, rename | The same as over CDP |
+| `script` list, show, print, save, enable, disable, update, install, uninstall, move | The same as over CDP |
+| `collection add <location>` | Reports the existing collection if there is one, and refuses a location it can't read |
+| `collection update-file <path>`, which updates whatever covers a path | Uses the same selection as the `?update_file=` link (`refresh-targets.ts`) |
+| `script <script> log` | SourceMonkey's log of the script in this browser session |
+| `script <script> tabs` | The open tabs it applies to, and its state in each |
 
-- New commands should work over CDP too, so they aren't tied to
-  `--remote`.
+- All of them work over CDP too.
 - Logs are the ones the viewer's Log tab shows, including the URLs of pages
   where the script ran. They last until the browser closes.
 - A script's status lists the open tabs it applies to, with their full
   URLs, and whether it ran there.
+- Incognito tabs are left out of both. A log entry is marked as it is
+  written, since the tab may be closed by the time the log is read.
 - Page commands and runs given `--remote` fail with an error naming the
   options that do support them.
 
@@ -309,12 +314,11 @@ sm-dev --remote=work script list
   calls are a method name and JSON arguments.
 - The extension has a fixed list of the methods allowed. It leaves out
   claims, run scripts, stored values and everything else in `self.SourceMonkey`.
-- `managed-changes.ts` already has most of them, and its changes return
-  only once Chrome's registrations match.
-- `managerControl` gets a second transport, so the commands themselves
-  don't change.
-- This adds to what `sm-dev` and the extension exchange, so it bumps the
-  protocol's minor version.
+- Most are in `managed-changes.ts`, whose changes return only once Chrome's
+  registrations match.
+- `managerControl` takes either transport, so the commands themselves are the
+  same.
+- This needs protocol 3.4 (`SM_DEV_PROTOCOL`).
 
 ## In the extension
 
@@ -372,12 +376,5 @@ Chromium 161:
   whole connection, set high for scripts with their files. A program on the
   same computer without the key can make the server hold one 256 MB message
   before it is refused.
-- **Temp browsers.** Runs don't set up remote control in them yet, since
-  they have CDP.
-
-## Build order
-
-1. The server, handshake and connect page, with `sm-dev remote list`.
-2. The existing `collection` and `script` commands over `--remote`.
-3. `collection add` and refreshing by path, then the skill.
-4. Logs and status.
+- **Temp browsers.** Whether remote control would be useful in them (see
+  [Temp browsers and tests](#temp-browsers-and-tests)).

@@ -32,12 +32,20 @@ let opened: string;
 
 test.skip(process.platform === 'win32', 'The stand-in browser is a shell script');
 
+// Below the ports systems give outgoing connections, one of which could
+// take it before the server does.
 async function freePort(): Promise<number> {
-  const server = net.createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port: free } = server.address() as net.AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return free;
+  for (;;) {
+    const port = 10_000 + Math.floor(Math.random() * 20_000);
+    const server = net.createServer();
+    const free = await new Promise<boolean>((resolve) => {
+      server.once('error', () => resolve(false));
+      server.listen(port, '127.0.0.1', () => resolve(true));
+    });
+    if (!free) continue;
+    await new Promise((resolve) => server.close(resolve));
+    return port;
+  }
 }
 
 function cli(...args: string[]): Promise<Result> {
@@ -49,9 +57,12 @@ function cli(...args: string[]): Promise<Result> {
   });
 }
 
-// The page sm-dev asked the browser to open, opened.
-async function openAsked(): Promise<Page> {
-  await expect.poll(() => existsSync(opened), { timeout: 15_000 }).toBe(true);
+// The page `command` asked the browser to open, opened. A command that
+// ends without asking fails the test with what it printed.
+async function openAsked(command: Promise<Result>): Promise<Page> {
+  let ended: Result | undefined;
+  void command.then((result) => { ended = result; });
+  await expect.poll(() => (existsSync(opened) ? 'asked' : ended ?? 'waiting'), { timeout: 15_000 }).toBe('asked');
   const url = readFileSync(opened, 'utf8').trim();
   rmSync(opened);
   const page = await launched.context.newPage();
@@ -61,7 +72,7 @@ async function openAsked(): Promise<Page> {
 
 async function allow(): Promise<Result> {
   const connecting = cli('remote', 'connect');
-  const page = await openAsked();
+  const page = await openAsked(connecting);
   await page.getByRole('button', { name: 'Allow', exact: true }).click();
   const result = await connecting;
   await page.close();
@@ -84,7 +95,7 @@ test.afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test('allowed once, a browser runs collection and script commands', async ({ scriptsDir }) => {
+test('allowed once, a browser runs collection and script commands', async ({ scriptsDir, fixtureServer }) => {
   test.setTimeout(90_000);
   expect((await cli('--remote', 'collection', 'list')).stderr).toContain('No browser is set up for remote control yet');
 
@@ -106,8 +117,24 @@ test('allowed once, a browser runs collection and script commands', async ({ scr
   expect((await cli('--remote', 'script', 'list')).stdout).toContain('E1: One');
   expect((await cli(`--remote=${list.browsers[0].name.toLowerCase()}`, 'script', 'E1', 'disable')).code).toBe(0);
   expect(JSON.parse((await cli('--remote', 'script', 'E1', 'show', '--json')).stdout)).toMatchObject({ script: { name: 'One', enabled: false } });
+  // What a script did in the person's own tabs.
+  scriptsDir.write({
+    relativePath: 'logs.user.js', meta: { name: 'Logs', match: [`${fixtureServer.baseUrl}/*`], grant: ['GM_log'] }, body: 'GM_log("hello from it");',
+  });
+  expect((await cli('--remote', 'script', 'install', path.join(scriptsDir.path, 'logs.user.js'))).code).toBe(0);
+  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toContain('No open tabs');
+  const visited = await launched.context.newPage();
+  await visited.goto(`${fixtureServer.baseUrl}/`);
+  await expect.poll(async () => (await cli('--remote', 'script', 'Logs', 'log')).stdout).toContain('hello from it');
+  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toBe(`${fixtureServer.baseUrl}/: Running\n`);
+  // A new fragment is the same page.
+  await visited.goto(`${fixtureServer.baseUrl}/#part`);
+  expect((await cli('--remote', 'script', 'Logs', 'tabs')).stdout).toBe(`${fixtureServer.baseUrl}/#part: Running\n`);
+  expect(JSON.parse((await cli('--remote', 'script', 'Logs', 'tabs', '--json')).stdout)).toMatchObject({ tabs: [{ url: `${fixtureServer.baseUrl}/#part`, state: 'running' }] });
+  expect(JSON.parse((await cli('--remote', 'script', 'Logs', 'log', '--tail', '1', '--json')).stdout).entries).toHaveLength(1);
+
   const added = await cli('--remote', 'collection', 'add', scriptsDir.path);
-  expect(added.stdout).toContain('with 1 script');
+  expect(added.stdout).toContain('with 2 scripts');
   expect((await cli('--remote', 'collection', 'update-file', scriptsDir.path)).stdout).toContain('unchanged');
 
   // The extension refuses anything but the calls meant for this, and a
@@ -136,9 +163,9 @@ test('a server that stopped is started again, and the browser comes back by itse
 test('the connect page wakes a browser, and takes a new port with no new approval', async () => {
   test.setTimeout(90_000);
   await allow();
-  await cli('remote', 'port', String(await freePort()));
+  expect(await cli('remote', 'port', String(await freePort()))).toMatchObject({ code: 0, stderr: '' });
   const listing = cli('--remote', 'collections');
-  const page = await openAsked();
+  const page = await openAsked(listing);
   expect(await listing).toMatchObject({ code: 0 });
   // Another tab is open, so this one closes itself.
   await expect.poll(() => page.isClosed()).toBe(true);
@@ -157,7 +184,7 @@ test('turned off in Options, the browser has to be allowed again', async () => {
   await options.locator('#remote-off').click();
   await expect(options.locator('#remote-status')).toHaveText('Remote control is off.');
   const connecting = cli('remote', 'connect');
-  const page = await openAsked();
+  const page = await openAsked(connecting);
   await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Allow', exact: true }).click();
   expect((await connecting).stdout).toContain('Connected to Work');

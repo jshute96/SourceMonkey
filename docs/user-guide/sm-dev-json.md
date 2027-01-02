@@ -36,6 +36,8 @@ output: how sm-dev prints it, and the fields of each command's result.
   - [`collection list`](#collection-list)
   - [`script list`](#script-list)
   - [`script show`](#script-show)
+  - [`script log`](#script-log)
+  - [`script tabs`](#script-tabs)
   - [`script print`](#script-print)
   - [`script save`](#script-save)
   - [`collection show`](#collection-show)
@@ -226,15 +228,16 @@ type TabState =
   | "running"
   | "not-running"        // a run's script that isn't running there, or a
                          // picked installed one that isn't on the page
-  | "manual"             // a run's manual script (@run-at context-menu)
-                         // that matches, and hasn't been run there
+  | "manual"             // a manual script (@run-at context-menu) that
+                         // matches, and hasn't been run there
   // An installed script, as the toolbar badge shows it:
   | "error"              // started, then threw
   | "refused"            // Chrome refused to run it
   | "not-started"        // it matches, but hasn't started
   | "unexpected"         // running, though it doesn't match
   | "changed"            // changed since it started
-  | "kept-out"           // matches, but the run's claim keeps it out
+  | "kept-out"           // matches, but the run's claim keeps it out, or
+                         // the page was loaded without userscripts
   | "unknown"            // its page loaded before SourceMonkey started, or while user scripts were disabled
   // Under another manager, which doesn't say what ran: by its match rules.
   | "expected"
@@ -1376,6 +1379,45 @@ JSON:
 - `tabs` is there in a run only: what the script does on each of the
   run's tabs.
 - The text leaves out a row with nothing in it.
+
+### `script log`
+
+Syntax: `script [script] log [--tail N|PERIOD]`
+
+```ts
+interface ScriptLogData {
+  script: Script;
+  entries: {             // oldest first
+    time: string;        // ISO 8601
+    level: string;       // "info", "warning", "error"
+    source: string;      // what made it: "gm-log", "script-wrapper", ...
+    message: string;
+    tabId?: number;      // Chrome's id for the tab it came from
+    state?: string;      // the load state it moved the script to, such as
+                         // "ok" or "refresh-failed"
+    count?: number;      // for one that stands for more than one: how many,
+    lastTime?: string;   // and when the latest came
+  }[];
+}
+```
+
+### `script tabs`
+
+Syntax: `script [script] tabs`
+
+```ts
+interface ScriptTabsData {
+  script: Script;
+  tabs: {
+    url: string;
+    title: string;
+    active?: true;       // in front in its window
+    state: TabState;     // see Shared types
+    message?: string;    // the error, for "error"
+    framesOnly?: true;   // it applies only to the page's iframes
+  }[];
+}
+```
 
 ### `script print`
 

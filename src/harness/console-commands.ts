@@ -29,7 +29,7 @@ import { firstLine } from './extension-link.js';
 import type { ErrorReport, HarnessHost, MenuCommandRecord, WarningRecord } from './host.js';
 import type { PageAttachment } from './page-watch.js';
 import {
-  collectionList, count, managerVerb, noSuchScript, noSuchVerb, scriptList, type ManagerControl, type ManagerRun, type RunView,
+  collectionList, count, managerVerb, noSuchScript, noSuchVerb, OTHER_STATE, OTHER_STATUS, scriptList, type ManagerControl, type ManagerRun, type RunView,
 } from './manager-commands.js';
 import { helpRequest, helpSubcommand, parseCommandArgs, splitWords, unquoteWhole, type ParsedArgs } from './command-args.js';
 import { commandLimitMs, DIALOG_LIMIT_MS, givenTimeoutMs, GRACE_MS, pageBusy, stopPageScript } from './command-limit.js';
@@ -701,7 +701,7 @@ function managedVerb(name: string, rest: { line: string } | { words: string[] })
 }
 
 // The verbs that only look.
-const LOOKING_VERBS = new Set(['list', 'show', 'print', 'save']);
+const LOOKING_VERBS = new Set(['list', 'show', 'print', 'save', 'log', 'tabs']);
 
 /**
  * A command line's words, as the prompt splits them (quotes kept
@@ -2465,19 +2465,6 @@ function tabActivityJson(ctx: ConsoleContext, tab: ControlledTab, script: Prepar
   };
 }
 
-// The badge's word for an extension script's state, as JSON.
-const OTHER_STATE: Record<string, J.TabState> = {
-  OK: 'running',
-  ERROR: 'error',
-  REJECTED: 'refused',
-  MISSING: 'not-started',
-  UNEXPECTED: 'unexpected',
-  RELOAD: 'changed',
-  NOT_LOADED: 'kept-out',
-  UNTRACKED: 'unknown',
-  EXPECTED: 'expected',
-};
-
 // The SourceMonkey-managed scripts on `tab`, as JSON; null (said why)
 // when they couldn't be listed.
 async function otherScriptsJson(ctx: ConsoleContext, tab: ControlledTab | undefined): Promise<J.Script[] | null> {
@@ -3449,22 +3436,6 @@ async function otherOnTab(ctx: ConsoleContext, other: OtherScript, tab: Controll
   if (!tab || !ctx.others) return false;
   return (await ctx.others.onTab(tab).catch((): OtherScript[] => [])).includes(other);
 }
-
-// How `scripts` and `status` show an extension script's badge status.
-// In the run's tabs, which the run claims, NOT_LOADED is the claim
-// keeping it out.
-const OTHER_STATUS: Record<string, string> = {
-  OK: 'Running',
-  ERROR: 'Threw an error',
-  REJECTED: 'Refused by Chrome',
-  MISSING: 'Not started',
-  UNEXPECTED: 'Running, though it doesn\'t match',
-  RELOAD: 'Changed since it started',
-  NOT_LOADED: 'SourceMonkey script not loaded in sm-dev tab',
-  UNTRACKED: 'Unknown: the page loaded before SourceMonkey started',
-  // Another manager's, by its match rules (`predicted`).
-  EXPECTED: 'Expected using match rules',
-};
 
 // `E1: Name (Collection)`, without the parentheses for a script whose
 // collection isn't known (one deleted since the page loaded).

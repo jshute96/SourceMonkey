@@ -99,7 +99,8 @@ export const SKIP_REASON_SM_DEV = 'tab controlled by sm-dev';
 //   injection on. It now applies to a run's test collection too.
 // 3.4: remote control: the calls in `REMOTE_METHODS` (remote-protocol.ts)
 //   can also come through sm-dev's server, without CDP. Also
-//   `managed.addCollection` and `managed.refreshPath`.
+//   `managed.addCollection`, `managed.refreshPath`, `managedScriptLog`
+//   and `managedScriptTabs`.
 export const SM_DEV_PROTOCOL = { major: 3, minor: 4 } as const;
 
 export interface ProtocolVersion {
@@ -309,6 +310,23 @@ export type CollectionAdd =
     empty?: undefined;
   }
   | { empty: true };
+
+/** An open tab a script applies to or ran in, as `managedScriptTabs` gives it. */
+export interface ManagedScriptTab {
+  url: string;
+  title: string;
+  /** The tab in front in its window. */
+  active: boolean;
+  /**
+   * What the toolbar popup shows for it there (`RowStatus` in
+   * tab-status.ts), or `MANUAL` for a manual script that hasn't run.
+   */
+  status: string;
+  /** The error, for `ERROR`. */
+  message?: string;
+  /** It applies only to the page's iframes. */
+  framesOnly?: true;
+}
 
 /** What `managed.refreshPath` re-read: whole collections, and single scripts of container collections. */
 export interface PathRefresh {

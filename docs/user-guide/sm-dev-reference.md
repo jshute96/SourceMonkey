@@ -1235,6 +1235,8 @@ do. Like the listings, they work with no run too, against `--browser`.
 | `collection update-file <path>` | Updates the local collections and scripts that cover a file or directory, such as after adding or removing a script file |
 | `script [script] show` | Shows one script in full: header rules, status, files, values count, and in a run, what it does on each tab |
 | `script [script] print` | Prints its installed text |
+| `script [script] log` | Prints SourceMonkey's log for it since the browser started, from all tabs except incognito ones: errors, `GM_log` messages and updates, but not `console.log`. `--tail 20` or `--tail 5m` prints only the latest |
+| `script [script] tabs` | Lists the open tabs it applies to, and whether it ran in each. Incognito tabs aren't listed |
 | `script [script] enable` / `disable` | Turns a script on or off; in a run, one of its own too |
 | `script [script] update` | Re-reads it from its location; one of the run's own from disk, as `update` does |
 | `script install <file\|url>` | Installs a `.user.js` file or URL for every tab, to stay. `--collection <collection>` picks the container collection. Under Violentmonkey, replacing your script with the same name and namespace needs `--force` |

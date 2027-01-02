@@ -228,6 +228,7 @@ import {
   clearScriptLog,
   getMaxLogLevel,
   getScriptLog,
+  scriptLogForSmDev,
   handleScriptLogWrite,
   SCRIPT_LOG_WRITE_MESSAGE,
   type ScriptLogWriteRequest,
@@ -259,7 +260,7 @@ import {
 import {
   MANUAL_RUN_COLLECTION_OFF, MANUAL_RUN_NOT_HERE, MANUAL_RUN_NOT_INSTALLED, MANUAL_RUN_NOT_MANUAL, MANUAL_RUN_PAGE,
   MANUAL_RUN_PAGE_CHANGED, MANUAL_RUN_SCRIPT_OFF, MANUAL_RUN_SM_DEV, MANUAL_RUN_TAB_GONE,
-  SKIP_REASON_SM_DEV, SM_DEV_PROTOCOL, type ManagedCollection, type ManagedScript, type ProtocolVersion,
+  SKIP_REASON_SM_DEV, SM_DEV_PROTOCOL, type ManagedCollection, type ManagedScript, type ManagedScriptTab, type ProtocolVersion,
 } from '../sm-dev-protocol.js';
 import { managedChanges } from './managed-changes.js';
 import { managedCollection, managedScripts } from './managed-items.js';
@@ -423,6 +424,12 @@ interface SourceMonkeyApi {
   // Whether the global switch has script injection on (protocol 3.3),
   // for sm-dev's `status`.
   managedScriptsOn: () => Promise<boolean>;
+  // A script's log for sm-dev's `script log`, without entries from
+  // incognito tabs.
+  managedScriptLog: (scriptId: string) => Promise<LogEntry[]>;
+  // The open tabs a script applies to or ran in, for sm-dev's `script
+  // tabs`. Leaves out incognito tabs.
+  managedScriptTabs: (scriptId: string) => Promise<ManagedScriptTab[]>;
   // sm-dev's changes to collections and installed scripts, and `script
   // show` / `script print` (protocol 1.5, managed-changes.ts).
   managed: ReturnType<typeof managedChanges>;
@@ -796,6 +803,36 @@ const api: SourceMonkeyApi = {
     return findMatchesForUrl(url);
   },
   managedScriptsOn: () => readScriptsOn(),
+  managedScriptLog: (scriptId) => scriptLogForSmDev(scriptId),
+  managedScriptTabs: async (scriptId) => {
+    await ensureLoaded();
+    const [tabs, rejected, usable] = await Promise.all([chrome.tabs.query({}), rejectedScriptIds(), userScriptsUsable()]);
+    const found = await Promise.all(tabs.map(async ({ id: tabId, incognito }): Promise<ManagedScriptTab[]> => {
+      if (tabId === undefined || incognito) return [];
+      // As the popup does: once the tab's pending changes are recorded,
+      // and without iframes that are gone.
+      await inTabQueue(tabId, () => pruneGoneFramesAndRepaint(tabId)).catch(() => undefined);
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (!tab?.url || !INJECTABLE_SCHEME.test(tab.url)) return [];
+      const shown = { url: tab.url, title: tab.title ?? '', active: tab.active };
+      const recorded = getCurrentState(await getTabRecord(tabId));
+      // A state for another URL is the previous page's. A new `#hash`
+      // isn't another page, and isn't recorded.
+      const samePage = (url: string): boolean => url.split('#')[0] === tab.url!.split('#')[0];
+      const state = recorded && samePage(recorded.url) ? recorded : null;
+      const row = state && computeBadge(state, rejected, state.loadedWithoutUserscripts === true && !usable).rows.find((r) => r.id === scriptId);
+      if (row) {
+        return [{
+          ...shown, status: row.status,
+          ...(row.message !== undefined ? { message: row.message } : {}), ...(row.framesOnly ? { framesOnly: true as const } : {}),
+        }];
+      }
+      if (!state && findMatchesForUrl(tab.url).some((m) => m.id === scriptId)) return [{ ...shown, status: 'MISSING' }];
+      if ((await runnableManualScripts(tabId, tab.url)).some((m) => m.id === scriptId)) return [{ ...shown, status: 'MANUAL' }];
+      return [];
+    }));
+    return found.flat();
+  },
   managedCollections: async () => {
     const numbers = (await assignAllNumbers()).collections.byId;
     return (await getCollections()).map((c) => managedCollection(c, numbers[c.id]));

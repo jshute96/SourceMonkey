@@ -671,7 +671,8 @@ function callByName(
         const fn = owner[member ?? name];
         // An extension older than 3.3 has no switch that applies to sm-dev.
         if (m === 'managedScriptsOn' && typeof fn !== 'function') return true;
-        // `managed.addCollection` and `refreshPath` came with 3.4.
+        // `managed.addCollection`, `managed.refreshPath`,
+        // `managedScriptLog` and `managedScriptTabs` came with 3.4.
         if (typeof fn !== 'function') throw new Error(older);
         return (fn as (...args: unknown[]) => unknown).apply(owner, a);
       }, { m: method as string, a: args, older: `This command needs a newer SourceMonkey in this browser. ${UPDATE_EXTENSION}` });
@@ -696,6 +697,8 @@ export function managerControl(call: ManagerCall): ManagerControl {
     collections: () => run('managedCollections'),
     scripts: () => run('managedScripts'),
     scriptsOn: () => run('managedScriptsOn'),
+    scriptLog: (id) => run('managedScriptLog', id),
+    scriptTabs: (id) => run('managedScriptTabs', id),
     onDisk: () => run('managed.onDisk'),
     setScriptEnabled: (id, enabled) => run('managed.setScriptEnabled', id, enabled),
     setCollectionEnabled: (id, enabled) => run('managed.setCollectionEnabled', id, enabled),

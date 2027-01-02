@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import {
   LISTED_BY_LOCATION, RUN_COLLECTION_LOCKED,
   type CollectionAdd, type CollectionRefresh, type ManagedCollection, type ManagedFile, type ManagedFileContent, type ManagedOnDisk, type ManagedScript,
-  type ManagedScriptDetails, type ManagedScriptIcons, type ManagedSiteIcon, type PathRefresh, type ScriptEnable, type ScriptIconsLoad, type ScriptInstall, type ScriptRefresh,
+  type ManagedScriptDetails, type ManagedScriptIcons, type ManagedScriptTab, type ManagedSiteIcon, type PathRefresh, type ScriptEnable, type ScriptIconsLoad, type ScriptInstall, type ScriptRefresh,
 } from '../sm-dev-protocol.js';
 import { pendingSummary } from '../script-display.js';
 import {
@@ -28,8 +28,11 @@ import type * as J from './json-output.js';
 import { commandSyntax } from './command-list.js';
 import { errorSentence, writeProblem } from './input-file.js';
 import { shownPath } from './prepare.js';
+import type { LogEntry } from './extension-backend.js';
+import { logTimestamp } from './run-log.js';
+import { parseTail } from './run-logs.js';
 import {
-  asError, cmd, code, err as errorLine, heading, id as idRole, MISTAKE_PREFIX, name as nameRole, plainLine, quoted, selected, SM_DEV_PREFIX, ui, url,
+  asError, cmd, code, dim, err as errorLine, heading, id as idRole, MISTAKE_PREFIX, name as nameRole, plainLine, quoted, selected, SM_DEV_PREFIX, ui, url,
 } from './output-style.js';
 
 /**
@@ -47,6 +50,10 @@ export interface ManagerControl {
    * protocol 3.3.
    */
   scriptsOn?(): Promise<boolean>;
+  /** SourceMonkey's log of a script in this browser session, oldest first. Absent when the manager doesn't give one. */
+  scriptLog?(id: string): Promise<LogEntry[]>;
+  /** The open tabs a script applies to or ran in. Absent when the manager doesn't give them. */
+  scriptTabs?(id: string): Promise<ManagedScriptTab[]>;
   /** What the disk says of local scripts and collections; null for an extension older than 1.5. */
   onDisk(): Promise<ManagedOnDisk | null>;
   setScriptEnabled(id: string, enabled: boolean): Promise<ScriptEnable>;
@@ -176,10 +183,45 @@ function scriptJson(s: ManagedScript, collection: ManagedCollection | undefined,
   };
 }
 
+/**
+ * How `scripts` and `status` show an extension script's badge status.
+ * In the run's tabs, which the run claims, NOT_LOADED is the claim
+ * keeping it out.
+ */
+export const OTHER_STATUS: Record<string, string> = {
+  OK: 'Running',
+  ERROR: 'Threw an error',
+  REJECTED: 'Refused by Chrome',
+  MISSING: 'Not started',
+  UNEXPECTED: 'Running, though it doesn\'t match',
+  RELOAD: 'Changed since it started',
+  NOT_LOADED: 'SourceMonkey script not loaded in sm-dev tab',
+  UNTRACKED: 'Unknown: the page loaded before SourceMonkey started',
+  MANUAL: 'Matches, and runs when asked to',
+  // Another manager's, by its match rules (`predicted`).
+  EXPECTED: 'Expected using match rules',
+};
+
+/**
+ * The badge's word for an extension script's state, as JSON.
+ */
+export const OTHER_STATE: Record<string, J.TabState> = {
+  OK: 'running',
+  ERROR: 'error',
+  REJECTED: 'refused',
+  MISSING: 'not-started',
+  UNEXPECTED: 'unexpected',
+  RELOAD: 'changed',
+  NOT_LOADED: 'kept-out',
+  UNTRACKED: 'unknown',
+  MANUAL: 'manual',
+  EXPECTED: 'expected',
+};
+
 /** The verbs each command takes. `script` without one picks a script instead. */
 export const MANAGER_VERBS = {
   collection: ['list', 'show', 'enable', 'disable', 'update', 'rename', 'add', 'update-file'],
-  script: ['list', 'show', 'print', 'save', 'enable', 'disable', 'update', 'install', 'uninstall', 'move'],
+  script: ['list', 'show', 'print', 'save', 'log', 'tabs', 'enable', 'disable', 'update', 'install', 'uninstall', 'move'],
 } as const;
 
 /** Said for `collection <words>` with no verb it takes: `C3 frob`, or one word alone. */
@@ -665,6 +707,10 @@ async function scriptVerb(
       return true;
     case 'print':
       return scriptPrint(ctx, picked, flags);
+    case 'log':
+      return scriptLog(ctx, picked, collection, flags);
+    case 'tabs':
+      return scriptTabs(ctx, picked, collection);
     case 'save':
       return scriptSave(ctx, picked, args[0], flags);
     case 'enable':
@@ -723,6 +769,57 @@ function scriptUpdated(ctx: ManagerContext, { script: s, updated }: ScriptRefres
   ctx.out(ui`${updated ? 'Updated' : 'No change to'} ${scriptMarked(s, ctx.run)}${s.status === 'invalid' ? ', and it is INVALID' : ''}`);
   if (s.error) ctx.out(`  ${s.error}`);
   if (s.refreshError) ctx.out(`  The update failed, so its last good copy still runs: ${s.refreshError}`);
+}
+
+// `script log`.
+async function scriptLog(ctx: ManagerContext, picked: ManagedScript, collection: ManagedCollection | undefined, flags: Record<string, string | true>): Promise<boolean> {
+  if (!ctx.manager.scriptLog) throw new Error(`${ctx.manager.label} doesn't keep a log for each script`);
+  const tail = typeof flags['--tail'] === 'string' ? parseTail(flags['--tail']) : undefined;
+  if (tail && 'error' in tail) {
+    ctx.out(`${MISTAKE_PREFIX}${tail.error}`);
+    return false;
+  }
+  let entries = await attempt(`read the log of ${scriptShown(picked, ctx.run)}`, ctx.manager.scriptLog(picked.id));
+  if (tail && 'lines' in tail) entries = entries.slice(-tail.lines);
+  else if (tail) entries = entries.filter((e) => (e.lastAt ?? e.timestamp) > Date.now() - tail.micros / 1000);
+  if (ctx.json) {
+    ctx.out(jsonResult('script log', {
+      script: scriptJson(picked, collection, ctx.run),
+      entries: entries.map((e) => ({
+        time: new Date(e.timestamp).toISOString(), level: e.level, source: e.source, message: e.message,
+        ...(e.tabId !== undefined ? { tabId: e.tabId } : {}), ...(e.state !== undefined ? { state: e.state } : {}),
+        ...((e.count ?? 1) > 1 ? { count: e.count, lastTime: new Date(e.lastAt ?? e.timestamp).toISOString() } : {}),
+      })),
+    } satisfies J.ScriptLogData));
+    return true;
+  }
+  if (entries.length === 0) ctx.out(ui`No log entries for ${scriptMarked(picked, ctx.run)}`);
+  for (const e of entries) {
+    const text = `${e.level === 'info' ? '' : `${e.level.toUpperCase()}: `}${indentLines(e.message, '    ')}`;
+    ctx.out(ui`${dim(`${logTimestamp(e.timestamp)} ${e.source}${e.tabId !== undefined ? ` (tab ${e.tabId})` : ''}:`)} ${e.level === 'error' ? asError(text) : text}`);
+  }
+  return true;
+}
+
+// `script tabs`.
+async function scriptTabs(ctx: ManagerContext, picked: ManagedScript, collection: ManagedCollection | undefined): Promise<boolean> {
+  if (!ctx.manager.scriptTabs) throw new Error(`${ctx.manager.label} doesn't give the tabs its scripts run in`);
+  const tabs = await attempt(`list the tabs of ${scriptShown(picked, ctx.run)}`, ctx.manager.scriptTabs(picked.id));
+  if (ctx.json) {
+    ctx.out(jsonResult('script tabs', {
+      script: scriptJson(picked, collection, ctx.run),
+      tabs: tabs.map(({ status, active, ...tab }) => ({ ...tab, ...(active ? { active } : {}), state: OTHER_STATE[status] ?? 'unknown' })),
+    } satisfies J.ScriptTabsData));
+    return true;
+  }
+  if (tabs.length === 0) {
+    ctx.out(picked.enabled ? ui`No open tabs that ${scriptMarked(picked, ctx.run)} applies to` : ui`${scriptMarked(picked, ctx.run)} is disabled, and runs in no open tabs`);
+  }
+  for (const t of tabs) {
+    ctx.out(ui`${url(t.url)}${t.framesOnly ? ' (in iframes)' : ''}: ${t.status === 'NOT_LOADED' ? 'Not loaded on this page' : OTHER_STATUS[t.status] ?? t.status}`);
+    if (t.message) ctx.out(asError(indentLines(`  ${t.message}`, '  ')));
+  }
+  return true;
 }
 
 // ---------- Printing and saving a script's files ----------

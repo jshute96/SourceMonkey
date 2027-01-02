@@ -173,6 +173,8 @@ asked to.
 | --- | --- |
 | `script [script] enable` / `disable` | Turn one on or off. In a run, one of its own too |
 | `script [script] update` | Re-read it from its location; a run's own from disk, as `update` does |
+| `script [script] log` | SourceMonkey's log for one since the browser started, from all tabs except incognito ones (`--tail 20`, `--tail 5m`). No `console.log` messages |
+| `script [script] tabs` | The open tabs one applies to, and whether it ran in each |
 | `script install <file\|url>` | Install for every tab, to stay (`load` is for the run only). `--collection <C>`. Under VM, replacing the person's script of the same name needs `--force`: ask first |
 | `script <script> uninstall`, `script [script] move <C>` | Remove one from, or move it between, container collections |
 | `collection <C> enable` / `disable` / `update`, `collection <C> rename <name>` | The same for a whole collection |

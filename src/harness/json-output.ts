@@ -670,6 +670,47 @@ export interface ScriptInstallData extends Pick<ScriptChangeData, 'turnedOff' | 
   replaced?: true;
 }
 
+/** `script log`: SourceMonkey's log of it in this browser session, as the script's Log tab shows. */
+export interface ScriptLogData {
+  script: Script;
+  /** Oldest first. */
+  entries: ScriptLogEntry[];
+}
+
+export interface ScriptLogEntry {
+  /** ISO 8601. */
+  time: string;
+  level: string;
+  /** What made it: `gm-log`, `script-wrapper`, `manual-update`, ... */
+  source: string;
+  message: string;
+  /** Chrome's id for the tab it came from. */
+  tabId?: number;
+  /** The load state it moved the script to, such as `ok` or `refresh-failed`. */
+  state?: string;
+  /** For one that stands for more than one, how many, and when the latest came. */
+  count?: number;
+  lastTime?: string;
+}
+
+/** `script tabs`: the open tabs it applies to or ran in. */
+export interface ScriptTabsData {
+  script: Script;
+  tabs: ScriptTab[];
+}
+
+export interface ScriptTab {
+  url: string;
+  title: string;
+  /** The tab in front in its window. */
+  active?: true;
+  state: TabState;
+  /** The error, for `error`. */
+  message?: string;
+  /** It applies only to the page's iframes. */
+  framesOnly?: true;
+}
+
 export interface ScriptPrintData {
   /** Its id, absent for another run's script. */
   script?: string;

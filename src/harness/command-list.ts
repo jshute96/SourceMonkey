@@ -925,7 +925,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         commands: [
           {
             usage: 'script list [collection]',
-            summary: 'List, show, print, enable, disable, update, install, uninstall or move installed scripts.',
+            summary: 'List, show, print, check, enable, disable, update, install, uninstall or move installed scripts.',
             syntax: { args: 'words', max: 1 },
             about: ['List the installed scripts, under their collections, or one collection\'s. `scripts list` does the same.', 'A run\'s own scripts show as `1`, `2`, ..., and another run\'s by name only. Under Tampermonkey or Violentmonkey, a run\'s show by their `E` IDs, marked as the run\'s. The selected script is marked `*`.', 'A local file changed or deleted since it loaded shows as modified or deleted on disk.'],
             args: [COLLECTION_ARG],
@@ -966,6 +966,20 @@ export const HELP_SECTIONS: HelpSection[] = [
               { term: '--flat', about: 'Save all files in the target directory.' },
               { term: '--force', about: 'Overwrite files that already exist.' },
             ],
+          },
+          {
+            usage: 'script [script] log',
+            syntax: NONE,
+            about: ['Print SourceMonkey\'s log for a script, as its Log tab shows: errors, `GM_log` messages and updates since the browser started.', 'It covers all tabs. `console.log` messages aren\'t in it. (In a run, `logs` has those for the run\'s tabs.)'],
+            options: [
+              { term: '--tail N', about: 'Only the last `N` entries.' },
+              { term: '--tail PERIOD', about: 'Only the last time period, e.g. `30s` or `5m`.' },
+            ],
+          },
+          {
+            usage: 'script [script] tabs',
+            syntax: NONE,
+            about: 'List the browser\'s open tabs that a script applies to, and whether it ran in each. Incognito tabs aren\'t listed.',
           },
           { usage: 'script [script] enable', syntax: NONE, about: 'Turn a script on. In a run, one of its own scripts too, in the run\'s tabs.' },
           { usage: 'script [script] disable', syntax: NONE, about: 'Turn a script off. In a run, one of its own scripts too, in the run\'s tabs.' },

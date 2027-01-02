@@ -79,12 +79,20 @@ test('ports', () => {
 
 const CLI = fileURLToPath(new URL('../../../lib/harness/cli.js', import.meta.url));
 
+// Below the ports systems give outgoing connections, one of which could
+// take it before the server does.
 async function freePort() {
-  const server = net.createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address();
-  server.close();
-  return port;
+  for (;;) {
+    const port = 10_000 + Math.floor(Math.random() * 20_000);
+    const server = net.createServer();
+    const free = await new Promise((resolve) => {
+      server.once('error', () => resolve(false));
+      server.listen(port, '127.0.0.1', () => resolve(true));
+    });
+    if (!free) continue;
+    await new Promise((resolve) => server.close(resolve));
+    return port;
+  }
 }
 
 async function withServer(run) {
@@ -154,4 +162,10 @@ test('--remote is refused with the commands that can\'t use it', async () => {
     assert.equal(code, 2, words[0]);
     assert.match(stderr, /doesn't work with `?--remote/);
   }
+});
+
+test('the commands that only look answer just the client that asked', async () => {
+  const { onlyInspects } = await import('../../../lib/harness/console-commands.js');
+  for (const line of ['script E1 log', 'script E1 tabs', 'script E1 show']) assert.ok(onlyInspects(line), line);
+  assert.equal(onlyInspects('script E1 disable'), false);
 });

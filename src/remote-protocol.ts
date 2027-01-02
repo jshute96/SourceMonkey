@@ -80,7 +80,7 @@ export type BrowserToServer = HelloMessage | AuthMessage | ResultMessage | Opene
  * hooks) is out of its reach.
  */
 export const REMOTE_METHODS = [
-  'managedCollections', 'managedScripts', 'managedScriptsOn',
+  'managedCollections', 'managedScripts', 'managedScriptsOn', 'managedScriptTabs', 'managedScriptLog',
   'managed.onDisk', 'managed.setScriptEnabled', 'managed.setCollectionEnabled',
   'managed.refreshScript', 'managed.refreshCollection', 'managed.installScript',
   'managed.uninstallScript', 'managed.moveScript', 'managed.renameCollection',
