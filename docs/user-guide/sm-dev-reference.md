@@ -1231,6 +1231,8 @@ do. Like the listings, they work with no run too, against `--browser`.
 | `collection <collection> enable` / `disable` | Turns a whole collection on or off |
 | `collection <collection> update` | Re-reads it from its location, and reports which scripts it updated |
 | `collection <collection> rename <name>` | Renames it |
+| `collection add <location>` | Adds a directory, a manifest file or URL, or a GitHub directory URL as a collection. `--allow-empty` adds a directory with no scripts yet |
+| `collection update-file <path>` | Updates the local collections and scripts that cover a file or directory, such as after adding or removing a script file |
 | `script [script] show` | Shows one script in full: header rules, status, files, values count, and in a run, what it does on each tab |
 | `script [script] print` | Prints its installed text |
 | `script [script] enable` / `disable` | Turns a script on or off; in a run, one of its own too |

@@ -164,7 +164,8 @@ The script or collection comes before the verb: `script E4 disable`,
 script left out is the selected one, except for `uninstall`.
 
 These change SourceMonkey's real collections and scripts, as its pages
-do, and need no run (with no run, they need `--existing-browser`).
+do, and need no run (with no run, they need `--existing-browser`, or
+`--remote` for the person's everyday browser).
 Outside a temp browser they're the person's own: change them only when
 asked to.
 
@@ -175,6 +176,8 @@ asked to.
 | `script install <file\|url>` | Install for every tab, to stay (`load` is for the run only). `--collection <C>`. Under VM, replacing the person's script of the same name needs `--force`: ask first |
 | `script <script> uninstall`, `script [script] move <C>` | Remove one from, or move it between, container collections |
 | `collection <C> enable` / `disable` / `update`, `collection <C> rename <name>` | The same for a whole collection |
+| `collection add <dir\|manifest\|url>` | Add a collection, to stay. `--allow-empty` for a directory with no scripts yet |
+| `collection update-file <path>` | Update whatever covers a local file or directory, after adding or removing a script file |
 
 - `script uninstall` needs `--force` outside a temp browser.
 - A run's test collection and other runs' scripts are refused, as is

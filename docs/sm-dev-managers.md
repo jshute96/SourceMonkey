@@ -210,7 +210,7 @@ number (`C3`).
 - **Assigned at a sync:** adding a collection with no scripts doesn't
   start a registration sync, so it has no number until a later one.
   So the extension's calls behind the `collection` and `script`
-  commands number first (`assignNumbers`), and `collection add` will too.
+  commands, `collection add` included, number first (`assignNumbers`).
 - **Other managers:** Tampermonkey and Violentmonkey show one virtual
   collection, so it needs no number.
 
@@ -319,7 +319,8 @@ added to or removed.
 | --- | --- | --- | --- |
 | `collection list` | List collections: id, name, kind, location, script count, enabled, status | yes | one `All scripts` row |
 | `collection <C> show` | Show one collection's details and its scripts | yes | yes |
-| `collection add [location] [--name N]` | Add a collection, the same as the Add dialog: the kind comes from the location. With no location, an empty container collection to install scripts into | yes | refused |
+| `collection add <location>` | Add a collection, the same as the Add dialog: the kind comes from the location. One that exists is left as it is. A location with no scripts needs `--allow-empty` | yes | refused |
+| `collection update-file <path>` | Re-read the local collections and scripts that cover a path, as a `?update_file=` link does | yes | refused |
 | `collection <C> drop` | Remove a collection and its scripts | yes | refused |
 | `collection <C> rename <name>` | Rename a collection | yes | refused |
 | `collection <C> enable` / `collection <C> disable` | Turn a whole collection on or off, keeping one copy of each script running ([script-enablement.md](script-enablement.md)) | yes | refused |
@@ -561,7 +562,9 @@ What `script show` shows, where the manager has it:
      (done);
    - `show`, `print`, `enable`, `disable`, `update`, `rename`, and
      `script install` / `uninstall` / `move` (done);
-   - `collection add` / `drop`, and `script install --text`.
+   - `collection add` and `update-file` (done);
+   - `collection drop`, `collection add --name`, an empty container
+     collection, and `script install --text`.
 5. `ManagerControl` around those, with SourceMonkey as its first
    implementation (done).
 6. `--manager`, `manager fetch|install|enable|disable`, the managers in

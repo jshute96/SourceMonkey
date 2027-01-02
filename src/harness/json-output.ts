@@ -609,6 +609,26 @@ export interface CollectionChangeData {
   collection: Collection;
 }
 
+export interface CollectionAddData {
+  /** With its scripts, or as it was when it was there `already`. */
+  collection: Collection;
+  /** The scripts added. */
+  scripts: Script[];
+  /** Other copies of its scripts, which it disabled. */
+  turnedOff?: Script[];
+  /** Its location was a collection already, so nothing changed. */
+  already?: true;
+}
+
+/** `collection update-file`: what covers the path, each as its own update gives it. */
+export interface CollectionUpdateFileData {
+  collections: CollectionUpdateData[];
+  /** Scripts of container collections, installed from the path. */
+  scripts: ScriptUpdateData[];
+  /** What couldn't be updated, by name. */
+  failed?: { name: string; error: string }[];
+}
+
 export interface CollectionUpdateData {
   /** As it is after. */
   collection: Collection;

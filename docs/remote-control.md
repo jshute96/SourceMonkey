@@ -6,7 +6,7 @@ Status: being built on the `remote-control` branch.
 |---|---|
 | The server, handshake, connect page, Options section and `remote` commands | Built |
 | The existing `collection` and `script` commands over `--remote` | Built |
-| `collection add`, refreshing by path, and the install skill | Not built |
+| `collection add`, `collection update-file`, and the install skill | Built |
 | Logs and status in open tabs | Not built |
 
 What still needs a decision or a check is in
@@ -288,8 +288,8 @@ sm-dev --remote=work script list
 |---|---|
 | `collection` list, show, enable, disable, update, rename | Exist over CDP |
 | `script` list, show, print, save, enable, disable, update, install, uninstall, move | Exist over CDP |
-| `collection add <path or url>` | New. Reports the existing collection if there is one |
-| Refresh whatever covers a path, as `?refresh_file=` does | New to `sm-dev`; the selection is in `refresh-targets.ts` |
+| `collection add <location>` | New, over CDP too. Reports the existing collection if there is one, and refuses a location it can't read |
+| `collection update-file <path>`, which updates whatever covers a path | New, over CDP too. Uses the same selection as the `?update_file=` link (`refresh-targets.ts`) |
 | A script's log | The worker has `getScriptLog`; needs a command that works without a run |
 | A script's status in open tabs | The worker has `scriptsOnTab`; needs a listing over all tabs |
 
@@ -330,8 +330,9 @@ sm-dev --remote=work script list
 
 ## The install skill
 
-`install-in-SourceMonkey` would use `sm-dev --remote` when `sm-dev` is
-available, and check the result. The links stay for people without it.
+`install-in-SourceMonkey` uses `sm-dev --remote` when `sm-dev` is
+available, and checks the result. The links stay for people without it, or
+who don't want to allow remote control.
 
 ## Experiments
 

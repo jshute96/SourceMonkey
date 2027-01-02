@@ -84,6 +84,7 @@ export const REMOTE_METHODS = [
   'managed.onDisk', 'managed.setScriptEnabled', 'managed.setCollectionEnabled',
   'managed.refreshScript', 'managed.refreshCollection', 'managed.installScript',
   'managed.uninstallScript', 'managed.moveScript', 'managed.renameCollection',
+  'managed.addCollection', 'managed.refreshPath',
   'managed.scriptDetails', 'managed.scriptText', 'managed.scriptFiles', 'managed.scriptIcons',
 ] as const;
 

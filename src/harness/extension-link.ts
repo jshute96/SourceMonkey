@@ -664,15 +664,17 @@ function callByName(
 ): ManagerCall {
   return async (method, args) => {
     try {
-      return await invoke(({ m, a }) => {
+      return await invoke(({ m, a, older }) => {
         const api = (self as unknown as { SourceMonkey: Record<string, unknown> }).SourceMonkey;
         const [name, member] = m.split('.');
         const owner = member === undefined ? api : api[name] as Record<string, unknown>;
         const fn = owner[member ?? name];
         // An extension older than 3.3 has no switch that applies to sm-dev.
         if (m === 'managedScriptsOn' && typeof fn !== 'function') return true;
+        // `managed.addCollection` and `refreshPath` came with 3.4.
+        if (typeof fn !== 'function') throw new Error(older);
         return (fn as (...args: unknown[]) => unknown).apply(owner, a);
-      }, { m: method as string, a: args });
+      }, { m: method as string, a: args, older: `This command needs a newer SourceMonkey in this browser. ${UPDATE_EXTENSION}` });
     } catch (err) {
       // A change it refuses fails with its message alone, without the
       // `worker.evaluate: Error: ` Playwright puts before it.
@@ -703,6 +705,8 @@ export function managerControl(call: ManagerCall): ManagerControl {
     uninstallScript: (id) => run('managed.uninstallScript', id),
     moveScript: (id, collectionId) => run('managed.moveScript', id, collectionId),
     renameCollection: (id, name) => run('managed.renameCollection', id, name),
+    addCollection: (location, allowEmpty) => run('managed.addCollection', location, allowEmpty),
+    refreshPath: (path) => run('managed.refreshPath', path),
     scriptDetails: (id) => run('managed.scriptDetails', id),
     scriptText: (id) => run('managed.scriptText', id),
     scriptFiles: (id) => run('managed.scriptFiles', id),

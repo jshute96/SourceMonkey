@@ -1489,12 +1489,24 @@ interface ScriptInstallData {
 - A change sm-dev or SourceMonkey refuses is a failure, as text on
   stderr, like any other.
 
-The `update` verbs report what they updated:
+`collection add` and the `update` verbs report what they added or
+updated:
 
 ```ts
 interface ScriptUpdateData {
   script: Script;
   updated: boolean;      // it loaded different text
+}
+interface CollectionAddData {          // collection add
+  collection: Collection;
+  scripts: Script[];     // the scripts added
+  turnedOff?: Script[];  // other copies of them, which it disabled
+  already?: true;        // it was a collection already: nothing changed
+}
+interface CollectionUpdateFileData {   // collection update-file
+  collections: CollectionUpdateData[];
+  scripts: ScriptUpdateData[];   // scripts installed by themselves from the path
+  failed?: { name: string; error: string }[];   // what couldn't be updated
 }
 interface CollectionUpdateData {
   collection: Collection;

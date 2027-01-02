@@ -11,15 +11,18 @@
 //   shows as it is.
 
 import { bytesToBase64 } from '../bytes.js';
-import { canonicalCollectionInput, containerPath, isContainerCollection, isHttpUrl } from '../file-locations.js';
+import { canonicalCollectionInput, collectionCanonicalUrl, containerPath, isContainerCollection, isHttpUrl, isManifestCollection, LOCATION_SHAPES } from '../file-locations.js';
 import type { ScriptMeta } from '../script-build.js';
 import {
   CONTAINER_TARGET_ONLY, LISTED_BY_LOCATION, RUN_COLLECTION_LOCKED,
-  type CollectionRefresh, type ManagedCollection, type ManagedFile, type ManagedFileContent, type ManagedOnDisk, type ManagedScriptIcons, type ScriptIconsLoad, type ManagedScript, type ManagedScriptDetails,
-  type ScriptEnable, type ScriptInstall, type ScriptRefresh,
+  type CollectionAdd, type CollectionRefresh, type ManagedCollection, type ManagedFile, type ManagedFileContent, type ManagedOnDisk, type ManagedScriptIcons, type ScriptIconsLoad, type ManagedScript, type ManagedScriptDetails,
+  type PathRefresh, type ScriptEnable, type ScriptInstall, type ScriptRefresh,
 } from '../sm-dev-protocol.js';
 import { getValue, getValues, joinFullSource } from '../userscript-header.js';
-import { containerKindForSingleFileInput, isScratchUrl, isSmDevCollection, scratchSourceKey, type ScratchSource } from './directories.js';
+import {
+  canReadFileUrl, containerKindForSingleFileInput, isScratchUrl, isSmDevCollection, isValidLocationShape, scratchSourceKey, UNSUPPORTED_LOCATION_FILE,
+  type ScratchSource,
+} from './directories.js';
 import { manifestToProbe, pendingOnDisk, probeFiles, scriptFileTag } from './file-changes.js';
 import { countValues } from './value-store.js';
 import { turnOffOtherCopies } from './script-identity.js';
@@ -27,21 +30,51 @@ import { setCollectionEnabledExclusive } from './script-enablement.js';
 import { managedCollection, managedScript } from './managed-items.js';
 import { recorded, touchAdded } from './history-recorder.js';
 import { mirrorPath } from './local-copy.js';
+import { scriptDisplayName } from '../script-display.js';
+import { keepingAlive } from './auto-refresh.js';
+import { effectiveDisplayName } from './collection-display.js';
 import { dataUrlContent, declaredIconFor, localIconFor, siteIconsFor } from './site-icon.js';
 import { localRootsReady, localSearchRoots } from '../local-file-overrides.js';
 import { iconRefFromHeader } from '../script-icon.js';
 import { resolveScriptResource } from '../file-loader.js';
 import {
-  canonicalLocation, localFileScope, getAllScriptMetas, getCollection, getCollections, getCollectionWithScriptMeta, getScript, getScriptMeta, installScript, moveScript,
+  canonicalLocation, createCollection, describeError, localFileScope, getAllScriptMetas, getCollection, getCollections, getCollectionWithScriptMeta, getScript, getScriptMeta, installScript, moveScript, probeCollectionLocation,
   removeScript, setCollectionOptions, setScriptEnabled, ALREADY_INSTALLED_IN_TARGET, COLLECTION_GONE, SCRIPT_GONE,
-  type InstallTarget, type StoredCollection,
+  type AddCollectionResult, type InstallTarget, type NewCollectionSpec, type StoredCollection,
 } from './script-store.js';
-import { updateCollection, updateScript } from './script-updater.js';
+import { addedScriptIds, checkNewScripts, updateCollection, updateScript } from './script-updater.js';
+import { pathRefreshTargets, refreshPathProblem, toFsPath } from './refresh-targets.js';
+
+// Marks an added script that has a newer version, as the pages' own adds
+// do (worker-ops.ts). Not waited for.
+function lookForNewer(result: AddCollectionResult): void {
+  keepingAlive(() => checkNewScripts(addedScriptIds(result))).catch((err: unknown) => {
+    console.info('[SourceMonkey] could not check added scripts for newer versions:', describeError(err));
+  });
+}
+
+// Why a local location can't be a collection, or null. The collection
+// dialog gives the same reasons (`classifyLocation`), but only a page can
+// ask whether file access is on, so a missing path names both causes.
+async function localLocationProblem(path: string): Promise<string | null> {
+  if (isHttpUrl(path)) return null;
+  const at = collectionCanonicalUrl(path).replace(/\/+$/, '');
+  if (await canReadFileUrl(`${at}/`)) return null;
+  if (await canReadFileUrl(at)) return isManifestCollection(path) ? null : UNSUPPORTED_LOCATION_FILE;
+  return `Could not read ${path}. Check that the path exists, and that "Allow access to file URLs" is on in SourceMonkey's extension settings.`;
+}
 
 // The store's changes, recorded in the change history as sm-dev's.
 const installRecorded = recorded('install-script', async (rec, location: string, target: InstallTarget) => {
   const result = await installScript(location, target);
   touchAdded(rec, result);
+  lookForNewer(result);
+  return result;
+}, 'sm-dev');
+const createRecorded = recorded('add-collection', async (rec, spec: NewCollectionSpec) => {
+  const result = await createCollection(spec, (id) => rec.collections.add(id));
+  touchAdded(rec, result);
+  lookForNewer(result);
   return result;
 }, 'sm-dev');
 const removeRecorded = recorded('remove-script', (rec, id: string) => {
@@ -146,6 +179,33 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
   };
   const shownCollection = async (collection: StoredCollection): Promise<ManagedCollection> =>
     managedCollection(collection, (await numbers()).collections[collection.id]);
+  /** Re-reads a collection from its location, as its Update button does. */
+  const refreshOne = async (id: string): Promise<CollectionRefresh> => {
+    await changeableCollection(id);
+    const before = await getCollectionWithScriptMeta(id);
+    if (!before) throw new Error(COLLECTION_GONE);
+    // Before the refresh: a removed script's number is retired after it.
+    const numbersBefore = await numbers();
+    const after = await updateCollection(id, 'manual', undefined, 'sm-dev');
+    if (!after) throw new Error(COLLECTION_GONE);
+    const numbersAfter = await numbers();
+    const prior = new Map(before.scripts.map((s) => [s.id, s]));
+    const updated: ManagedScript[] = [];
+    let unchanged = 0;
+    for (const script of after.scripts) {
+      if (prior.has(script.id) && prior.get(script.id)!.contentHash === script.contentHash) unchanged++;
+      else updated.push(await shownScript(script, numbersAfter));
+    }
+    const kept = new Set(after.scripts.map((s) => s.id));
+    const removed = await Promise.all(before.scripts.filter((s) => !kept.has(s.id)).map((s) => shownScript(s, numbersBefore)));
+    return { collection: managedCollection(after.collection, numbersAfter.collections[id]), updated, unchanged, removed };
+  };
+  const refreshOneScript = async (id: string): Promise<ScriptRefresh> => {
+    const before = await scriptRow(id);
+    const after = await updateScript(id, 'manual', 'force', undefined, undefined, 'sm-dev');
+    if (!after) throw new Error(SCRIPT_GONE);
+    return { script: await shownScript(after), updated: after.contentHash !== before.contentHash };
+  };
 
   return {
     /**
@@ -175,34 +235,9 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
      * A run's script too: from its stored text, which only its run
      * changes.
      */
-    async refreshScript(id: string): Promise<ScriptRefresh> {
-      const before = await scriptRow(id);
-      const after = await updateScript(id, 'manual', 'force', undefined, undefined, 'sm-dev');
-      if (!after) throw new Error(SCRIPT_GONE);
-      return { script: await shownScript(after), updated: after.contentHash !== before.contentHash };
-    },
+    refreshScript: refreshOneScript,
 
-    /** Re-reads a collection from its location, as its Update button does. */
-    async refreshCollection(id: string): Promise<CollectionRefresh> {
-      await changeableCollection(id);
-      const before = await getCollectionWithScriptMeta(id);
-      if (!before) throw new Error(COLLECTION_GONE);
-      // Before the refresh: a removed script's number is retired after it.
-      const numbersBefore = await numbers();
-      const after = await updateCollection(id, 'manual', undefined, 'sm-dev');
-      if (!after) throw new Error(COLLECTION_GONE);
-      const numbersAfter = await numbers();
-      const prior = new Map(before.scripts.map((s) => [s.id, s]));
-      const updated: ManagedScript[] = [];
-      let unchanged = 0;
-      for (const script of after.scripts) {
-        if (prior.has(script.id) && prior.get(script.id)!.contentHash === script.contentHash) unchanged++;
-        else updated.push(await shownScript(script, numbersAfter));
-      }
-      const kept = new Set(after.scripts.map((s) => s.id));
-      const removed = await Promise.all(before.scripts.filter((s) => !kept.has(s.id)).map((s) => shownScript(s, numbersBefore)));
-      return { collection: managedCollection(after.collection, numbersAfter.collections[id]), updated, unchanged, removed };
-    },
+    refreshCollection: refreshOne,
 
     /**
      * Installs a `.user.js` file or URL into a container collection, or
@@ -247,6 +282,75 @@ export function managedChanges(numbers: () => Promise<Numbers>) {
       const moved = await moveRecorded(id, { collectionId });
       if (!moved) throw new Error(ALREADY_INSTALLED_IN_TARGET);
       return shownEnable(moved, true);
+    },
+
+    /**
+     * Adds a directory, manifest or GitHub directory as a collection, as
+     * the collections page's Add does. One already there is returned as
+     * it is. One that can't be read isn't added, nor one with no scripts
+     * unless `allowEmpty` (`empty`).
+     */
+    async addCollection(location: string, allowEmpty: boolean): Promise<CollectionAdd> {
+      if (!isValidLocationShape(location)) throw new Error(`Location ${LOCATION_SHAPES}`);
+      // A directory is the same one with or without its last slash.
+      const sameForm = (at: string): string => (isHttpUrl(at) ? at : toFsPath(at));
+      const path = sameForm(await canonicalLocation(location));
+      const there = async (): Promise<StoredCollection | undefined> =>
+        (await getCollections()).find((c) => sameForm(c.path) === path);
+      const already = async (collection: StoredCollection): Promise<CollectionAdd> =>
+        ({ collection: await shownCollection(collection), scripts: [], turnedOff: [], already: true });
+      const existing = await there();
+      if (existing) return already(existing);
+      const problem = await localLocationProblem(path);
+      if (problem !== null) throw new Error(problem);
+      // Throws for a single script too, which `installScript` is for.
+      const { scriptCount } = await probeCollectionLocation(path);
+      if (scriptCount === 0 && !allowEmpty) return { empty: true };
+      const on = (await getAllScriptMetas()).filter((s) => s.enabled !== false).map((s) => s.id);
+      const result = await createRecorded({ kind: 'location', path });
+      if (!result) {
+        // Added from elsewhere meanwhile.
+        const other = await there();
+        if (!other) throw new Error(COLLECTION_GONE);
+        return already(other);
+      }
+      const added = await getCollectionWithScriptMeta(result.collection.id);
+      if (!added) throw new Error(COLLECTION_GONE);
+      const known = await numbers();
+      const wasOn = new Set(on);
+      const turnedOff = (await getAllScriptMetas()).filter((s) => wasOn.has(s.id) && s.enabled === false);
+      return {
+        turnedOff: await Promise.all(turnedOff.map((s) => shownScript(s, known))),
+        collection: managedCollection(added.collection, known.collections[added.collection.id]),
+        scripts: await Promise.all(added.scripts.map((s) => shownScript(s, known))),
+      };
+    },
+
+    /**
+     * Re-reads the local collections and scripts that cover a file or
+     * directory, as a `?update_file=` link does. Empty lists when
+     * nothing covers it.
+     */
+    async refreshPath(path: string): Promise<PathRefresh> {
+      const problem = refreshPathProblem(path);
+      if (problem !== null) throw new Error(problem);
+      const [collections, scripts] = await Promise.all([getCollections(), getAllScriptMetas()]);
+      const targets = pathRefreshTargets(
+        collections.filter((c) => !isSmDevCollection(c.path)).map((collection) => ({ collection, scripts: scripts.filter((s) => s.collectionId === collection.id) })), path);
+      const done: PathRefresh = { collections: [], scripts: [], failed: [] };
+      // One that fails doesn't stop the rest, as on the collections page.
+      const each = async (name: string | undefined, update: () => Promise<unknown>): Promise<void> => {
+        await update().catch((err: unknown) => done.failed.push({ name: name ?? '', error: describeError(err) }));
+      };
+      for (const id of targets.collectionIds) {
+        const collection = collections.find((c) => c.id === id);
+        await each(collection && effectiveDisplayName(collection), async () => done.collections.push(await refreshOne(id)));
+      }
+      for (const { id } of targets.scripts) {
+        const script = scripts.find((s) => s.id === id);
+        await each(script && scriptDisplayName(script), async () => done.scripts.push(await refreshOneScript(id)));
+      }
+      return done;
     },
 
     /** Renames a collection, as its dialog does. */

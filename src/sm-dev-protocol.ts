@@ -98,7 +98,8 @@ export const SKIP_REASON_SM_DEV = 'tab controlled by sm-dev';
 // 3.3: `managedScriptsOn`, whether the global switch has script
 //   injection on. It now applies to a run's test collection too.
 // 3.4: remote control: the calls in `REMOTE_METHODS` (remote-protocol.ts)
-//   can also come through sm-dev's server, without CDP.
+//   can also come through sm-dev's server, without CDP. Also
+//   `managed.addCollection` and `managed.refreshPath`.
 export const SM_DEV_PROTOCOL = { major: 3, minor: 4 } as const;
 
 export interface ProtocolVersion {
@@ -292,6 +293,29 @@ export interface CollectionRefresh {
    * Set by sm-dev under another manager, never sent by the extension.
    */
   failed?: ManagedScript[];
+}
+
+/**
+ * What `managed.addCollection` did: nothing when it was `already` there,
+ * or had no scripts (`empty`).
+ */
+export type CollectionAdd =
+  | {
+    collection: ManagedCollection;
+    scripts: ManagedScript[];
+    /** Other copies of its scripts that were on, which it turned off. */
+    turnedOff: ManagedScript[];
+    already?: true;
+    empty?: undefined;
+  }
+  | { empty: true };
+
+/** What `managed.refreshPath` re-read: whole collections, and single scripts of container collections. */
+export interface PathRefresh {
+  collections: CollectionRefresh[];
+  scripts: ScriptRefresh[];
+  /** What couldn't be updated, by name. The rest still were. */
+  failed: { name: string; error: string }[];
 }
 
 /**

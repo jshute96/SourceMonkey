@@ -106,6 +106,9 @@ test('allowed once, a browser runs collection and script commands', async ({ scr
   expect((await cli('--remote', 'script', 'list')).stdout).toContain('E1: One');
   expect((await cli(`--remote=${list.browsers[0].name.toLowerCase()}`, 'script', 'E1', 'disable')).code).toBe(0);
   expect(JSON.parse((await cli('--remote', 'script', 'E1', 'show', '--json')).stdout)).toMatchObject({ script: { name: 'One', enabled: false } });
+  const added = await cli('--remote', 'collection', 'add', scriptsDir.path);
+  expect(added.stdout).toContain('with 1 script');
+  expect((await cli('--remote', 'collection', 'update-file', scriptsDir.path)).stdout).toContain('unchanged');
 
   // The extension refuses anything but the calls meant for this, and a
   // failure there comes back as its own message.

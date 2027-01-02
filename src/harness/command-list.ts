@@ -880,7 +880,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         commands: [
           {
             usage: 'collection list',
-            summary: 'List, show, enable, disable, update or rename collections.',
+            summary: 'List, show, add, enable, disable, update or rename collections.',
             syntax: NONE,
             about: [
               'List the collections, with their kind, location, script count, and whether they are enabled.',
@@ -897,6 +897,20 @@ export const HELP_SECTIONS: HelpSection[] = [
             about: 'Re-read a collection from its location: rescan a directory, re-read a manifest, or re-read each script of a container collection.',
           },
           { usage: 'collection <collection> rename <name>', syntax: { args: 'words' }, about: 'Rename a collection.' },
+          {
+            usage: 'collection add <location>',
+            syntax: { args: 'words', max: 1 },
+            about: [
+              'Add a directory, a manifest file or URL, or a GitHub directory URL as a collection, to stay. Its scripts run in all tabs.',
+              'A location that is already a collection is left as it is. To add one script, use `script install`.',
+            ],
+            options: [{ term: '--allow-empty', about: 'Add a directory that has no scripts yet.' }],
+          },
+          {
+            usage: 'collection update-file <path>',
+            syntax: { args: 'words', max: 1 },
+            about: 'Update the local collections and scripts that cover a file or directory, such as after adding or removing a script file.',
+          },
         ],
       },
       {
