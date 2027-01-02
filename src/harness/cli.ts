@@ -28,14 +28,15 @@ import { fileURLToPath } from 'node:url';
 
 import { CommandAssembler, NONE_RUN, echoCommand, parseCommandList, shellWord, unclosedBlockMessage, type AssembledCommand } from './command-lines.js';
 import {
-  commandWords, managerCommandOf, managerCommand, onlyInspects, PROMPT_READY, PROMPT_STARTED, readPromptCommands, runCommandHelp, runCommandMistake, runLogLabelUi, setJsonOutput, writeOutputLine,
+  commandWords, managerCommandOf, managerCommand, onlyInspects, PROMPT_READY, PROMPT_STARTED, readPromptCommands, runCommandHelp, runCommandMistake, runLogLabelUi, shownByDefault, setJsonOutput, writeOutputLine,
 } from './console-commands.js';
 import { parseLang } from './browser-lang.js';
 import { helpRequest, parseCommandArgs, splitWords } from './command-args.js';
 import { DEFAULT_MANAGER, MANAGERS, managerMistake, managerNamed, type ManagerName } from './managers.js';
 import type { BrowserType } from './browser-launch.js';
 import type { ManagerVerb } from './manager-actions.js';
-import type { ManagerControl } from './manager-commands.js';
+import { noSuchVerb, type ManagerControl } from './manager-commands.js';
+import type { ListedBrowser } from './remote-server.js';
 import { COMMAND_NAMES, MAX_TIMER_SECONDS, OWN_COMMANDS, RUN_COMMAND_NAMES, SHARED_COMMANDS, TIMEOUT_FLAG, TIMEOUT_NEEDS_SECONDS, GLOBAL_FLAGS, VALUE_GLOBALS, commandHelp, commandNamed, commandSuggestion, commandSyntax, globalFlagMistake, helpTarget, helpText, timeoutSecondsMs, unsupportedCommand } from './command-list.js';
 import { readJsonFile } from './input-file.js';
 import { availableUpdate, refreshUpdateCacheIfDue, updateJson, updateNote } from './update-check.js';
@@ -985,7 +986,7 @@ async function targetRun(wanted: string | undefined): Promise<RunRecord> {
 function checkedRunId(typed: string, flag = '--run '): string {
   const id = runIdOf(typed);
   if (id) return id;
-  if (/^\d+$/.test(typed)) throw new UsageError(`Runs are named D1, D2 and so on. Did you mean ${quoted(`${flag}D${typed}`)}?`);
+  if (/^\d+$/.test(typed)) throw new UsageError(`Runs are named D1, D2, etc. Did you mean ${quoted(`${flag}D${typed}`)}?`);
   // A name of one's own that only lacks the leading D.
   const withD = runIdOf(`D${typed}`) ? ` Did you mean ${quoted(`${flag}D${typed}`)}?` : '';
   throw new UsageError(`The run ID ${typed} is not valid. Run IDs are D and then letters, digits, _ or -.${withD}`);
@@ -1004,6 +1005,7 @@ async function sendCommand(words: string[], client: Client): Promise<number> {
   // A list of several lines goes to a run whole, as before.
   const typed = words.length === 1 ? commandWords(words[0]) : words;
   if (!sentList(words) && typed[0] === 'manager') return managerVerbHere(typed, client);
+  if (!sentList(words) && typed[0] === 'remote') return remoteVerbHere(typed);
   if (!sentList(words) && await listsHere(typed, client)) return managerHere(typed);
   // With no run to work with, what the command needs instead.
   const needs = NEEDS_A_RUN[words[0]];
@@ -1172,9 +1174,31 @@ async function checkSend(words: string[]): Promise<void> {
   const commands = list ? list.commands.map((c) => ({ line: c.text }))
     : words.length === 1 ? [{ line: words[0] }] : [{ words }];
   for (const command of commands) {
-    const mistake = commandMistake(command);
+    const mistake = commandMistake(command) ?? remoteMistake('line' in command ? commandWords(command.line) : command.words, list !== null);
     if (mistake) throw new UsageError(mistake);
   }
+}
+
+// `--remote` reaches what SourceMonkey has installed, and no pages or
+// runs, so only the commands for that take it.
+function remoteMistake(words: string[], listed = false): string | null {
+  if (!lineRemote) return null;
+  if (!listed && (words[0] === 'remote' || remoteViewOf(words[0]) || installedCommandOf(words) !== null)) return null;
+  if (listed) return `The ${quoted('--remote')} flag can't be used with a list of commands in one argument. Separate them with ${quoted('--')} instead.`;
+  return `The ${quoted(words[0])} command doesn't work with ${quoted('--remote')}, which manages SourceMonkey and can't control pages. Use ${['status', 'tabs', 'scripts', 'script', 'collection', 'remote'].map((c) => quoted(c)).join(', ')}. See ${quoted('sm-dev help remote')}.`;
+}
+
+// What's wrong with `script E4 frob`, for a browser with no run to send it
+// to: that it has no such verb.
+function unknownVerb(words: string[]): string | null {
+  if (!lineRemote && !lineExistingBrowser && !lineOpenBrowser) return null;
+  const command = installedCommandOf(words);
+  if (!command || managerCommandOf(words)?.verb) return null;
+  const rest = words.slice(1);
+  if (rest.some((w) => HELP_FLAGS.has(w))) return null;
+  const flagAt = rest.findIndex((w) => w.startsWith('--'));
+  const named = flagAt < 0 ? rest : rest.slice(0, flagAt);
+  return named.length > 1 ? noSuchVerb(command, named) : null;
 }
 
 // What's wrong with a run command, before it's sent: as typed (a
@@ -1195,6 +1219,9 @@ function commandMistake(input: { line: string } | { words: string[] }): string |
     name = words[commandIndex(words)];
   }
   if (!isTypedCommand(name)) return unknownRunCommand(name);
+  // Before its flags, which are checked as another form's.
+  const verb = unknownVerb(words);
+  if (verb) return verb;
   const mistake = runCommandMistake(input);
   if (!mistake) return null;
   const flag = lineFlag(mistake.flag);
@@ -1243,7 +1270,7 @@ function typedCommands(text: string): { words: string[]; text: string }[] {
 
 /** What is wrong with a command read from stdin or typed, before it runs; null when nothing. */
 async function typedMistake({ words, text }: { words: string[]; text: string }): Promise<string | null> {
-  if (!runsHere(words)) return commandMistake({ line: text });
+  if (!runsHere(words)) return commandMistake({ line: text }) ?? remoteMistake(words);
   try {
     await checkCommand(words);
     return null;
@@ -1274,6 +1301,10 @@ async function runTyped(command: { words: string[]; text: string }, client: Clie
     if (command.words[0] === 'manager') {
       echo();
       return await managerVerbHere(command.words, client);
+    }
+    if (command.words[0] === 'remote') {
+      echo();
+      return await remoteVerbHere(command.words);
     }
     if (await listsHere(command.words, client)) {
       echo();
@@ -1481,7 +1512,17 @@ function promptCommands(client: Client, greeting: string[]): Promise<number> {
  * SourceMonkey, not a run.
  */
 async function listsHere(words: string[], client: Client): Promise<boolean> {
-  return managerCommandOf(words) !== null && await noRunToUse(client);
+  if (lineRemote) return remoteViewOf(words[0]) !== null || installedCommandOf(words) !== null;
+  // With no browser named, `scripts` and `script <script>` ask for a run.
+  const ours = lineExistingBrowser || lineOpenBrowser ? installedCommandOf(words) : managerCommandOf(words);
+  return ours !== null && await noRunToUse(client);
+}
+
+// Which command for what's installed `words` are, outside a run. There,
+// `scripts` and `script <script>` are too: a run's loaded scripts are what
+// they list and pick otherwise.
+function installedCommandOf(words: string[]): 'collection' | 'script' | null {
+  return managerCommandOf(words)?.command ?? (words[0] === 'script' || words[0] === 'scripts' ? 'script' : null);
 }
 
 // Whether a command for the browser itself, rather than a run's tabs,
@@ -1562,6 +1603,73 @@ async function managerVerbHere(words: string[], client: Client): Promise<number>
   }
 }
 
+// Runs `use` on the browser `--remote` names, and gives its exit code, or 1
+// when the browser can't be reached.
+async function withRemote(use: (remote: { manager: ManagerControl; browser: ListedBrowser }) => Promise<number>): Promise<number> {
+  try {
+    const { openRemoteManager } = await import('./remote-actions.js');
+    const remote = await openRemoteManager(lineRemoteName);
+    try {
+      if (remote.versionNote) writeErr(S.message(remote.versionNote));
+      return await use(remote);
+    } finally {
+      remote.close();
+    }
+  } catch (err) {
+    writeErr(errorLine((err as Error).message));
+    return 1;
+  }
+}
+
+// The commands that show the whole browser with `--remote`, and a run
+// otherwise.
+const remoteViewOf = (name: string): 'status' | 'tabs' | null => (name === 'status' ? 'status' : name === 'tab' || name === 'tabs' ? 'tabs' : null);
+
+// `status` or `tabs` with `--remote`.
+async function remoteViewHere(name: 'status' | 'tabs', words: string[]): Promise<number> {
+  const parsed = parseCommandArgs(name, { words });
+  if ('error' in parsed) throw new UsageError(parsed.error);
+  if (parsed.help) {
+    print(commandHelpFor(name, []).trimEnd());
+    return 0;
+  }
+  if (parsed.flags['--frames']) throw new UsageError(`The ${quoted('--frames')} flag doesn't work with ${quoted('--remote')}`);
+  if (parsed.words.length > 0 || parsed.tab !== undefined) throw new UsageError(`With ${quoted('--remote')}, the ${quoted(name)} command only lists. It takes no arguments.`);
+  const own = parsed.flags['--json'];
+  const mistake = typeof own === 'string' ? jsonLayoutMistake(own) : null;
+  if (mistake) throw new UsageError(mistake);
+  const json = parsed.flags['--nojson'] ? false : own ? true : lineJson;
+  const out = (line: string): void => print(typeof own === 'string' && isJsonLine(line) ? withLayout(line, own as JsonLayout) : line);
+  const { remoteStatus, remoteTabs } = await import('./manager-commands.js');
+  return withRemote(async ({ manager, browser }) => {
+    await (name === 'tabs' ? remoteTabs(manager, out, json) : remoteStatus(manager, browser, out, json));
+    return 0;
+  });
+}
+
+/** A `remote` command, which needs no run or browser of its own. */
+async function remoteVerbHere(words: string[]): Promise<number> {
+  const parsed = parseCommandArgs('remote', { words: words.slice(1) });
+  if ('error' in parsed) throw new UsageError(parsed.error);
+  if (parsed.help) {
+    print(commandHelpFor('remote', words.slice(1).filter((w) => !HELP_FLAGS.has(w))).trimEnd());
+    return 0;
+  }
+  const { RemoteUsageError, remoteAction } = await import('./remote-actions.js');
+  const own = parsed.flags['--json'];
+  const mistake = typeof own === 'string' ? jsonLayoutMistake(own) : null;
+  if (mistake) throw new UsageError(mistake);
+  const json = parsed.flags['--nojson'] ? false : own ? true : lineJson;
+  try {
+    const out = (line: string): void => print(typeof own === 'string' && isJsonLine(line) ? withLayout(line, own as JsonLayout) : line);
+    return await remoteAction(parsed.form, parsed.words, { out, note: writeErr, json }) ? 0 : 1;
+  } catch (err) {
+    if (err instanceof RemoteUsageError) throw new UsageError(err.message);
+    writeErr(errorLine((err as Error).message));
+    return 1;
+  }
+}
+
 /**
  * A `collection` or `script` command with no run: connects to the
  * --existing-browser or --open-browser browser for it, and disconnects
@@ -1569,19 +1677,22 @@ async function managerVerbHere(words: string[], client: Client): Promise<number>
  */
 async function managerHere(words: string[]): Promise<number> {
   const [, ...rest] = words;
-  const name = managerCommandOf(words)!.command;
-  const parsed = parseCommandArgs(name, { words: rest });
+  const view = lineRemote ? remoteViewOf(words[0]) : null;
+  if (view) return remoteViewHere(view, rest);
+  const name = installedCommandOf(words)!;
+  const unknown = unknownVerb(words);
+  if (unknown) throw new UsageError(unknown);
+  const given = parseCommandArgs(name, { words: rest });
+  const parsed = 'error' in given ? given : shownByDefault(given);
   if ('error' in parsed) throw new UsageError(parsed.error);
   if (parsed.help) {
     print(commandHelpFor(words[0], rest.filter((w) => !HELP_FLAGS.has(w))).trimEnd());
     return 0;
   }
-  await needBrowserWithoutRun(words[0]);
+  if (!lineRemote) await needBrowserWithoutRun(words[0]);
   const chosen = lineManager ?? DEFAULT_MANAGER;
   const unsupported = unsupportedCommand(name, chosen, '--manager names');
   if (unsupported) throw new UsageError(unsupported);
-  const { noSuchVerb } = await import('./manager-commands.js');
-  if (parsed.form === undefined && parsed.words.length > 0) throw new UsageError(noSuchVerb(parsed.words));
   const own = parsed.flags['--json'];
   if (typeof own === 'string') {
     const mistake = jsonLayoutMistake(own);
@@ -1591,6 +1702,17 @@ async function managerHere(words: string[]): Promise<number> {
   const out = (line: string): void => print(typeof own === 'string' && isJsonLine(line) ? withLayout(line, own as JsonLayout) : line);
   const { connectWithoutRun } = await import('./run.js');
   const { firstLine, openManagerLink } = await import('./extension-link.js');
+  // Its failures go to stderr, as sm-dev's own commands' do, with the
+  // lines that follow one (the files it lists).
+  let failed = false;
+  const said = (line: string): void => {
+    if (line.startsWith(SM_DEV_PREFIX)) {
+      failed = true;
+      writeErr(errorLine(line.slice(SM_DEV_PREFIX.length)));
+    } else if (failed) writeErr(line);
+    else out(line);
+  };
+  if (lineRemote) return withRemote(async ({ manager }) => (await managerCommand({ manager, out: said, json }, name, parsed) === false ? 1 : 0));
   // What went wrong connecting goes to stderr, as other mistakes do.
   const session = await connectWithoutRun(lineCdp, (line) => writeErr(errorLine(line)));
   if (!session) return 1;
@@ -1609,16 +1731,6 @@ async function managerHere(words: string[]): Promise<number> {
       if (link.versionNote) writeErr(S.message(link.versionNote));
       manager = link.manager;
     }
-    // Its failures go to stderr, as sm-dev's own commands' do, with the
-    // lines that follow one (the files it lists).
-    let failed = false;
-    const said = (line: string): void => {
-      if (line.startsWith(SM_DEV_PREFIX)) {
-        failed = true;
-        writeErr(errorLine(line.slice(SM_DEV_PREFIX.length)));
-      } else if (failed) writeErr(line);
-      else out(line);
-    };
     return await managerCommand({ manager, out: said, json }, name, parsed) === false ? 1 : 0;
   } catch (err) {
     writeErr(errorLine(firstLine(err)));
@@ -1847,6 +1959,10 @@ let lineCdp: string | undefined;
 let lineOpenBrowser = false;
 let lineExistingBrowser = false;
 let lineTempBrowser = false;
+// `--remote`: a browser reached through the remote control server, and
+// the name it gave, if any.
+let lineRemote = false;
+let lineRemoteName: string | undefined;
 let lineProfile: string | undefined;
 // `--headed` (true) or `--headless` (false): the window of a browser the
 // line launches. Unset is headed for --open-browser, and for a temp
@@ -1878,8 +1994,8 @@ interface GlobalFlags {
  * Takes the global options off the front of the line: `--run ID`,
  * `--root DIR`, `--local DIR` (repeatable), `--stdin`, `--interactive`
  * and the browser's: `--temp-browser`, `--open-browser`,
- * `--existing-browser`, `--browser`, `--browser-type`, `--manager`,
- * `--profile`, `--headed`, `--headless`, `--mute`, `--nomute`. One later
+ * `--existing-browser`, `--remote`, `--browser`, `--browser-type`,
+ * `--manager`, `--profile`, `--headed`, `--headless`, `--mute`, `--nomute`. One later
  * on the line, among a command's words, is said to go first.
  */
 function takeGlobalFlags(argv: string[]): GlobalFlags {
@@ -1896,6 +2012,11 @@ function takeGlobalFlags(argv: string[]): GlobalFlags {
     else if (word === '--open-browser') lineOpenBrowser = true;
     else if (word === '--existing-browser') lineExistingBrowser = true;
     else if (word === '--temp-browser') lineTempBrowser = true;
+    else if (word === '--remote') {
+      if (inline === '') throw new UsageError(`The ${quoted('--remote=')} flag needs a browser name. To use the default one, leave off the ${quoted('=')}.`);
+      lineRemote = true;
+      lineRemoteName = inline;
+    }
     else if (word === '--headed' || word === '--headless') {
       const headed = word === '--headed';
       if (lineHeaded !== undefined && lineHeaded !== headed) throw new UsageError('The command line takes --headed or --headless, not both');
@@ -1938,25 +2059,35 @@ function takeGlobalFlags(argv: string[]): GlobalFlags {
   lineRoots = { collectionRoot, localRoots };
   flags.rest = argv.slice(i);
   // At most one browser mode.
-  const modes = [[lineTempBrowser, '--temp-browser'], [lineOpenBrowser, '--open-browser'], [lineExistingBrowser, '--existing-browser']] as const;
+  const modes = [[lineTempBrowser, '--temp-browser'], [lineOpenBrowser, '--open-browser'], [lineExistingBrowser, '--existing-browser'], [lineRemote, '--remote']] as const;
   const given = modes.filter(([on]) => on).map(([, name]) => name);
   if (given.length > 1) throw new UsageError(`The ${quoted(given[0])} flag can't be used with ${given.slice(1).map((f) => quoted(f)).join(' or ')}`);
-  if (lineExistingBrowser) {
+  if (lineExistingBrowser || lineRemote) {
+    const mode = lineRemote ? '--remote' : '--existing-browser';
     const launching = [[lineHeaded !== undefined, lineHeaded ? '--headed' : '--headless'], [lineMuted !== undefined, lineMuted ? '--mute' : '--nomute'], [lineBrowserType !== undefined, '--browser-type']] as const;
     for (const [on, name] of launching) {
-      if (on) throw new UsageError(`The ${quoted(name)} flag only applies when sm-dev launches the browser, so not with ${quoted('--existing-browser')}`);
+      if (on) throw new UsageError(`The ${quoted(name)} flag only applies when sm-dev launches the browser, so not with ${quoted(mode)}`);
+    }
+  }
+  if (lineRemote) {
+    const others = [[globalRun !== undefined, '--run'], [lineCdp !== undefined, '--browser'], [lineManager !== undefined && lineManager !== DEFAULT_MANAGER, '--manager']] as const;
+    for (const [on, name] of others) {
+      if (on) throw new UsageError(`The ${quoted(name)} flag can't be used with ${quoted('--remote')}, which works with SourceMonkey in a browser of yours`);
     }
   }
   if (lineProfile !== undefined && !lineOpenBrowser) throw new UsageError('The `--profile` flag only applies with `--open-browser`');
   return flags;
 }
 
+// Those whose value is optional, and so only ever in the same word.
+const INLINE_ONLY = new Set(['--json', '--remote']);
+
 // A global option with its value in the same word (`--browser=9300`,
 // `--json=multi`), as the option and the value; else the word and no
 // value.
 function splitInline(word: string): [string, string | undefined] {
   const eq = word.indexOf('=');
-  if (eq > 0 && (VALUE_GLOBALS.has(word.slice(0, eq)) || word.slice(0, eq) === '--json')) return [word.slice(0, eq), word.slice(eq + 1)];
+  if (eq > 0 && (VALUE_GLOBALS.has(word.slice(0, eq)) || INLINE_ONLY.has(word.slice(0, eq)))) return [word.slice(0, eq), word.slice(eq + 1)];
   return [word, undefined];
 }
 
@@ -2112,6 +2243,8 @@ async function checkCommand(words: string[]): Promise<void> {
   }
   if (parsed.kind === 'send') return checkSend(parsed.words);
   const { opts } = parsed;
+  const mistake = opts.command && opts.command !== 'exit' ? remoteMistake([opts.command]) : null;
+  if (mistake) throw new UsageError(mistake);
   switch (opts.command) {
     case 'validate': return checkValidate(opts);
     case 'match': return checkMatch(opts);

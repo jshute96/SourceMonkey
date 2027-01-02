@@ -34,8 +34,12 @@ output: how sm-dev prints it, and the fields of each command's result.
   - [`probe`](#probe)
   - [`dialog show`](#dialog-show)
   - [`collection list`](#collection-list)
+  - [`collection find`](#collection-find)
   - [`script list`](#script-list)
+  - [`script find`](#script-find)
   - [`script show`](#script-show)
+  - [`script log`](#script-log)
+  - [`script tabs`](#script-tabs)
   - [`script print`](#script-print)
   - [`script save`](#script-save)
   - [`collection show`](#collection-show)
@@ -226,15 +230,16 @@ type TabState =
   | "running"
   | "not-running"        // a run's script that isn't running there, or a
                          // picked installed one that isn't on the page
-  | "manual"             // a run's manual script (@run-at context-menu)
-                         // that matches, and hasn't been run there
+  | "manual"             // a manual script (@run-at context-menu) that
+                         // matches, and hasn't been run there
   // An installed script, as the toolbar badge shows it:
   | "error"              // started, then threw
   | "refused"            // Chrome refused to run it
   | "not-started"        // it matches, but hasn't started
   | "unexpected"         // running, though it doesn't match
   | "changed"            // changed since it started
-  | "kept-out"           // matches, but the run's claim keeps it out
+  | "kept-out"           // matches, but the run's claim keeps it out, or
+                         // the page was loaded without userscripts
   | "unknown"            // its page loaded before SourceMonkey started, or while user scripts were disabled
   // Under another manager, which doesn't say what ran: by its match rules.
   | "expected"
@@ -297,6 +302,32 @@ interface BrowserStatus {
   headless?: boolean;
   manager: ManagerName;  // the one --manager picks
   managers?: BrowserManager[]; // left out when not known
+}
+
+// With --remote.
+interface StatusRemoteData {
+  remote: {
+    name: string;          // the name --remote= takes
+    internalId: string;
+    default?: true;
+    type: string;          // "Chrome"
+    version: string;
+    os: string;
+    sourceMonkey: string;  // SourceMonkey's version
+  };
+  scriptsOn: boolean;      // SourceMonkey's switch for all scripts
+  scriptCount: number;
+  activeScriptCount: number; // loaded, and enabled along with their collection
+  collectionCount: number;
+  runningScriptCount: number; // scripts running in any open tab
+  runningTabCount: number; // open tabs with a script running
+  currentTab?: TabWithScripts; // the tab used last; left out when it has no scripts
+}
+
+// An open tab, with the scripts that match or ran there. BrowserTab and
+// ScriptInTab are in `script tabs`.
+interface TabWithScripts extends BrowserTab {
+  scripts: ({ script: Script } & ScriptInTab)[];
 }
 
 // The counts are for the run's scripts; installed ones have none.
@@ -517,6 +548,11 @@ JSON:
 interface TabsData {
   tabs: Tab[];
   unattachedTabs?: UnattachedTab[];  // tabs it couldn't attach to, absent for none
+}
+
+// With --remote: the open tabs that have scripts (see `status`).
+interface TabsRemoteData {
+  tabs: TabWithScripts[];
 }
 
 // A tab one of the run's tabs opened that the run couldn't attach to.
@@ -1162,6 +1198,31 @@ JSON:
 
 (`C2` left out here.)
 
+### `collection find`
+
+Syntax: `collection find <text>...`
+
+The same as [`collection list`](#collection-list), with only the collections
+found.
+
+### `remote list`
+
+```ts
+interface RemoteListData {
+  browsers: RemoteBrowser[];
+}
+
+interface RemoteBrowser {
+  name: string;       // the name --remote= takes
+  internalId: string;
+  type: string;       // "Chrome", "Microsoft Edge"
+  connected: boolean;
+  default?: true;
+  lastSeen: string;   // ISO 8601: when it last connected or disconnected
+  version?: string;   // SourceMonkey's version, while it's connected
+}
+```
+
 ### `script list`
 
 Syntax: `script list [collection]`
@@ -1359,6 +1420,69 @@ JSON:
   run's tabs.
 - The text leaves out a row with nothing in it.
 
+### `script log`
+
+Syntax: `script [script] log [--tail N|PERIOD] [--out <file>]`
+
+```ts
+interface ScriptLogData {
+  script: Script;
+  out?: string;          // with --out: the file it was written to, as text
+  entries?: {            // oldest first; absent with --out
+    time: string;        // ISO 8601
+    level: string;       // "info", "warning", "error"
+    source: string;      // what made it: "gm-log", "script-wrapper", ...
+    message: string;
+    tabId?: number;      // Chrome's id for the tab it came from
+    state?: string;      // the load state it moved the script to, such as
+                         // "ok" or "refresh-failed"
+    count?: number;      // for one that stands for more than one: how many,
+    lastTime?: string;   // and when the latest came
+  }[];
+}
+```
+
+### `script tabs`
+
+Syntax: `script [script] tabs`
+
+```ts
+interface ScriptTabsData {
+  script: Script;
+  tabs: (BrowserTab & ScriptInTab)[];
+}
+
+// An open tab of a browser with no run.
+interface BrowserTab {
+  tabId: number;       // Chrome's id for it, as in the script's log
+  url: string;
+  title: string;
+  active?: true;       // in front in its window
+  current?: true;      // the tab used last, of all windows
+}
+
+interface ScriptInTab {
+  state: TabState;     // see Shared types
+  message?: string;    // the error, for "error"
+  framesOnly?: true;   // it matches only the page's iframes
+}
+```
+
+### `script find`
+
+Syntax: `script find [text]... [url]`
+
+```ts
+interface ScriptFindData {
+  url?: string;          // the page URL given
+  scripts: (Script & {
+    active: boolean;     // it loaded, and it and its collection are enabled
+    runningTabs?: number; // open tabs it's running in; left out when not known
+    wouldRun?: boolean;  // with a page URL: whether it would run there
+  })[];                  // active ones first
+}
+```
+
 ### `script print`
 
 Syntax: `script [script] print`
@@ -1418,7 +1542,8 @@ Site icons, in page order:
 
 ### `collection show`
 
-Syntax: `collection <collection> show`
+Syntax: `collection <collection> show`. `collection <collection> list` gives the
+same result.
 
 ```ts
 interface CollectionShowData {
@@ -1471,12 +1596,24 @@ interface ScriptInstallData {
 - A change sm-dev or SourceMonkey refuses is a failure, as text on
   stderr, like any other.
 
-The `update` verbs report what they updated:
+`collection add` and the `update` verbs report what they added or
+updated:
 
 ```ts
 interface ScriptUpdateData {
   script: Script;
   updated: boolean;      // it loaded different text
+}
+interface CollectionAddData {          // collection add
+  collection: Collection;
+  scripts: Script[];     // the scripts added
+  turnedOff?: Script[];  // other copies of them, which it disabled
+  already?: true;        // it was a collection already: nothing changed
+}
+interface CollectionUpdateFileData {   // collection update-file
+  collections: CollectionUpdateData[];
+  scripts: ScriptUpdateData[];   // scripts installed by themselves from the path
+  failed?: { name: string; error: string }[];   // what couldn't be updated
 }
 interface CollectionUpdateData {
   collection: Collection;

@@ -134,7 +134,7 @@ test a script under VM or TM:
 | `start ... --notab` | No tab at first; `newtab` later |
 | `start ... --detach --new` | Start another detached run, keeping earlier ones |
 | `list` | The active runs |
-| `status` | The run, its log file, tabs, and each script's state. With no run picked: every active run; with `--existing-browser`, also that browser and its managers |
+| `status` | The run, its log file, tabs, and each script's state. With no run picked: every active run; with `--existing-browser`, also that browser and its managers; with `--remote`, that browser, counts of scripts, and the scripts on its current tab (`--remote tabs` lists all tabs with scripts) |
 | `attach [ID]` | Follow a run's stream (Ctrl-C leaves it going) |
 | `stop [ID]`, `stop --all` | End a run |
 | `exit` | End this sm-dev (at a prompt or on stdin); runs it started without `--detach` stop |
@@ -152,6 +152,8 @@ test a script under VM or TM:
 | `update [script]` | Re-read changed scripts and reload affected tabs |
 | `collection list` (or `collections`) | SourceMonkey's collections (C1, ...), with kind, script count, enabled. No run needed |
 | `script list [collection]` | Every installed script (E1, ...) under its collection, or one collection's. No run needed |
+| `script find [text]... [url]` | Find scripts by words in the name or location, or by a page's full URL, with the version, collection and location that tell copies apart. `--enabled`, `--running` (in an open tab). No run needed |
+| `collection find <text>...` | Find collections by name or location. No run needed |
 | `script [script] show`, `script [script] print` | One script in full (rules, status, files, values count, and in a run its state on each tab); its installed text. No run needed |
 | `script [script] print --file <name> [--out <file>]` | One of its `@require` / `@resource` / `@icon` files as installed, by a `@resource`'s name, part of its URL, or `icon`. `--out` writes it to a file |
 | `script [script] save <dir> [--include <parts>] [--flat] [--force]` | Save the script and its files as installed into a directory, in folders by URL (`--flat`: all in one). `--force` replaces existing files |
@@ -164,7 +166,8 @@ The script or collection comes before the verb: `script E4 disable`,
 script left out is the selected one, except for `uninstall`.
 
 These change SourceMonkey's real collections and scripts, as its pages
-do, and need no run (with no run, they need `--existing-browser`).
+do, and need no run (with no run, they need `--existing-browser`, or
+`--remote` for the person's everyday browser).
 Outside a temp browser they're the person's own: change them only when
 asked to.
 
@@ -172,9 +175,13 @@ asked to.
 | --- | --- |
 | `script [script] enable` / `disable` | Turn one on or off. In a run, one of its own too |
 | `script [script] update` | Re-read it from its location; a run's own from disk, as `update` does |
-| `script install <file\|url>` | Install for every tab, to stay (`load` is for the run only). `--collection <C>`. Under VM, replacing the person's script of the same name needs `--force`: ask first |
+| `script [script] log` | SourceMonkey's log for one since the browser started, from all tabs except incognito ones (`--tail 20`, `--tail 5m`, `--out <file>`). No `console.log` messages |
+| `script [script] tabs` | The open tabs one matches, with each tab's title, and the script's status and any error there |
+| `script install <file\|url>` | Install persistently, for all tabs (`load` is for the run only). `--collection <C>`. Under VM, replacing the person's script of the same name needs `--force`: ask first |
 | `script <script> uninstall`, `script [script] move <C>` | Remove one from, or move it between, container collections |
 | `collection <C> enable` / `disable` / `update`, `collection <C> rename <name>` | The same for a whole collection |
+| `collection add <dir\|manifest\|url>` | Add a persistent collection. `--allow-empty` for a directory with no scripts yet |
+| `collection update-file <path>` | Update whatever covers a local file or directory, after adding or removing a script file |
 
 - `script uninstall` needs `--force` outside a temp browser.
 - A run's test collection and other runs' scripts are refused, as is
@@ -190,7 +197,7 @@ asked to.
 
 | Command | Does |
 | --- | --- |
-| `tabs`, `tab T2` | List (with targetIds); pick the current tab. `--frames`: each tab's frames too |
+| `tabs`, `tab T2` | List (with targetIds); pick the current tab. `--frames`: each tab's frames too. With `--remote`, `tabs` lists the open tabs that have scripts |
 | `frames [T2\|F3\|all]` | A tab's frames (`F1`, ...) as a tree, with the scripts running in each, `(hidden)` ones marked, each one's CDP `frameId`, and the `targetId` of one from another site |
 | `newtab [page...]` | Open a controlled tab (becomes current) |
 | `newtab --noscript <url>` | A tab the scripts stay out of (sticky) |

@@ -96,6 +96,7 @@ using SourceMonkey and its developer tools, see the
 | [sm-dev-dialogs.md](sm-dev-dialogs.md) | The `dialog` command: page, Chrome and SourceMonkey dialogs and file choosers, their ids and output; what's known of pickers |
 | [sm-dev-json-design.md](sm-dev-json-design.md) | Design: sm-dev's `--json` output beyond the spec: where the types live, planned events and schema file, decisions |
 | [sm-dev-managers.md](sm-dev-managers.md) | Design draft: sm-dev commands for managing installed scripts, collections and managers (SM, TM, VM) |
+| [remote-control.md](remote-control.md) | The local server that lets sm-dev manage SourceMonkey in an everyday browser without CDP: connecting, pairing, multiple browsers, commands, open questions |
 | [sm-dev-violentmonkey.md](sm-dev-violentmonkey.md) | Design: sm-dev's run scripts and collection/script commands under Violentmonkey, and what other managers share |
 | [sm-dev-tampermonkey.md](sm-dev-tampermonkey.md) | Design: sm-dev under Tampermonkey, as differences from Violentmonkey (dashboard messages, ids, `@require`s, line numbers) |
 

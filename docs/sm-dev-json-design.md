@@ -33,8 +33,6 @@ and the decisions behind the format.
 
 These come with [sm-dev-managers.md](sm-dev-managers.md).
 
-- `collection add` gives the collection after, as the
-  [commands that change things](user-guide/sm-dev-json.md#commands-that-change-things) do.
 - `collection drop` gives the collection as it was, with
   `removed: true`.
 

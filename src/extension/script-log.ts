@@ -109,6 +109,11 @@ export interface LogEntry {
   // many matching frames would otherwise fill its Log in a few loads.
   collapseKey?: string;
   count?: number;
+  // For a folded entry, when the latest one came.
+  lastAt?: number;
+  // From an incognito tab, or one that closed before that could be
+  // asked. sm-dev isn't given these (`scriptLogForSmDev`).
+  incognito?: boolean;
 }
 
 // Hard cap on retained entries per script. Older entries are dropped
@@ -266,7 +271,7 @@ async function writeEntry(
       const count = (old.count ?? 1) + 1;
       const level = isHigher(input.level, old.level) ? input.level : old.level;
       const next = prior.slice();
-      next[at] = { ...old, level, count, message: message(count) };
+      next[at] = { ...old, level, count, lastAt: input.timestamp ?? Date.now(), message: message(count) };
       const toSet: Record<string, unknown> = { [lk]: next };
       if (isHigher(input.level, priorLevel)) toSet[mk] = input.level;
       // Not a new entry, so the entry listener isn't told.
@@ -280,7 +285,10 @@ async function writeEntry(
     source: input.source,
     message: input.collapse ? input.collapse.message(1) : input.message,
   };
-  if (input.tabId !== undefined) entry.tabId = input.tabId;
+  if (input.tabId !== undefined) {
+    entry.tabId = input.tabId;
+    if (await isIncognitoTab(input.tabId)) entry.incognito = true;
+  }
   if (input.collapse) entry.collapseKey = input.collapse.key;
   const location = validLocation(input.location);
   if (location) entry.location = location;
@@ -313,6 +321,31 @@ async function writeEntry(
   // sentinel afresh. Skipped when there is nothing to clear — the
   // common case, since most new content lands on a clean badge.
   if (entry.resetsLogLevel && priorLevel !== undefined) await chrome.storage.session.remove(mk);
+}
+
+// Whether each tab seen is incognito, which never changes.
+const incognitoTabs = new Map<number, boolean>();
+const INCOGNITO_TABS_MAX = 1000;
+
+async function isIncognitoTab(tabId: number): Promise<boolean> {
+  const known = incognitoTabs.get(tabId);
+  if (known !== undefined) return known;
+  let incognito: boolean;
+  try {
+    ({ incognito } = await chrome.tabs.get(tabId));
+  } catch {
+    // Closed already, so it could have been.
+    return true;
+  }
+  if (incognitoTabs.size >= INCOGNITO_TABS_MAX) incognitoTabs.clear();
+  incognitoTabs.set(tabId, incognito);
+  return incognito;
+}
+
+/** A script's log for sm-dev's `script log`, once its pending entries are written: without incognito tabs' entries. */
+export async function scriptLogForSmDev(scriptId: string): Promise<LogEntry[]> {
+  await _flushScriptLogQueueForTests(scriptId);
+  return (await getScriptLog(scriptId)).filter((e) => !e.incognito);
 }
 
 export async function getScriptLog(scriptId: string): Promise<LogEntry[]> {

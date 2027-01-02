@@ -355,6 +355,12 @@ export function externalControl(manager: ExternalManager): ManagerControl {
     renameCollection: async () => {
       throw new Error(`C0 stands for all of ${label}'s scripts, so it has no name of its own to change`);
     },
+    addCollection: async () => {
+      throw new Error(`${label} has one collection, C0, which holds all its scripts`);
+    },
+    refreshPath: async () => {
+      throw new Error(`${label} doesn't keep collections of local files, so there is nothing to update by path`);
+    },
     scriptDetails: async (id) => detailsOf(await find(id)),
     scriptText: async (id) => {
       const text = (await manager.texts([Number(id)])).get(Number(id));

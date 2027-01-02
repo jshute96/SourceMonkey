@@ -116,6 +116,7 @@ and `lib/`.
 | `src/match-targets.ts` | Pure `@match` pattern → `{origin, linkUrl}` extractor, the first-few-distinct-sites list behind multi-icon rows, and the same-directory fallback for site-less patterns |
 | `src/file-loader.ts` | Resolves header refs (`@icon`, `@require`, `@resource`) against the script's own URL, containing a local script to its folder; scheme-aware byte + text fetcher reporting why it failed |
 | `src/run-context.ts` | The page-vs-service-worker test (`isPageContext`), and the guard that stops a page writing (`assertWorkerContext`) |
+| `src/remote-protocol.ts` | What remote control's extension and server share: messages, allowed calls, the handshake's proofs, the key file's format |
 | `src/http-read.ts` | One http(s) read, made in the service worker when a page asks — a document fetch acts on the response's `Link: rel=preload` headers |
 | `src/external-files.ts` | `@require` + `@resource` orchestrator: resolve, fetch, dedup (cross-script + cross-kind), attach typed entries, word the failures; the `@icon` check |
 | `src/local-file-overrides.ts` | Local stand-ins for `@require` / `@resource` / `@icon` declared by absolute URL: search roots (script folder, collection root, configured), host/path suffix candidates, listing-gated probing, containment |
@@ -140,8 +141,9 @@ stay directly in `src/` so the extension's URLs have no folder in them.
 | `src/collections.html` | Collections page markup: header bar with the global switch, the history bell, Help / Options / Update All and a ⋯ menu, scripts-off banner, Add field, banner slot, collection list |
 | `src/history.html` | Change history page markup: header bar, the two filter lines, the entries list |
 | `src/popup.html` | Toolbar popup markup ("Active scripts"): header bar with a ⋯ menu (popup.ts adds the global switch), banners, script area |
-| `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), history retention, local search-roots box + file-access banner slot, Downloads-folder field, GitHub auth token, storage-usage table with links to the debug pages |
+| `src/options.html` | Options page markup: header bar with the version and Help / Collections, settings list (link-capture toggle, debug-logging toggle), history retention, local search-roots box + file-access banner slot, Downloads-folder field, remote control, GitHub auth token, storage-usage table with links to the debug pages |
 | `src/welcome.html` | Page about a new install or an update: a release notes link, whether scripts are on, safety advice, removing the extension |
+| `src/connect-remote-control.html` | Page for remote control's connection: pairing, this browser's name and default setting, turning it off |
 | `src/userscript.html` | Userscript viewer markup: header bar, status box (banner + versions panel), controls row, install callout + preview actions, details panel, tab strip, code box, log pane |
 | `src/compare.html` | Compare page markup: header bar, the fields table slot, view controls, tab strip, diff box |
 | `src/connect-prompt.html` | Connection prompt window markup: the standard header bar, the script and site, and the one-time and kept choices |
@@ -260,6 +262,9 @@ scripts, storage, the injector. Compiled into `dist/extension/`.
 | `src/extension/storage-scan.ts` | Whole-store reads (`get(null)`, or only the rows a caller wants), naming each and its cost under debug logging |
 | `src/extension/row-cache.ts` | The worker's one copy of the collection and script rows and active times, with related-copy indexes |
 | `src/extension/worker-client.ts` | Page side of the worker's operations: each page write, sent to the worker over a port |
+| `src/extension/remote-control.ts` | Worker side of remote control: finds and checks sm-dev's server, runs its calls, and changes the settings |
+| `src/extension/remote-settings.ts` | Remote control's stored settings and connection status, as pages read them |
+| `src/extension/connect-remote-control.ts` | Controller for the remote control page: reads sm-dev's key file, pairs, saves the name and default, wakes the worker |
 | `src/extension/worker-ops.ts` | Worker side of those operations: the table of what pages may ask it to run, and the port listener |
 | `src/extension/concurrency.ts` | Bounded fan-out helper plus the nested per-collection / per-script, probe, and directory-scan limits |
 | `src/extension/connect-grants.ts` | Reads and changes each script's stored connect permissions in local storage |
@@ -344,6 +349,11 @@ command. See `docs/harness-design.md` and `docs/sm-dev-design.md`.
 | `src/harness/extension-launch.ts` | Launches Chromium with the built extension (or a fetched manager) on a temp profile: sm-dev's temp browser, and the e2e suites' browser |
 | `src/harness/extension-link.ts` | A run's or fixture test's connection to the real extension: version check, worker calls, pushes, claims and lease, page markers, events; the collection and script calls, also run-less |
 | `src/harness/manager-commands.ts` | The `collection` and `script` verbs: list, show, print, save and change a manager's collections and scripts |
+| `src/harness/remote-actions.ts` | The `remote` verbs, and the connection `--remote` commands use |
+| `src/harness/remote-client.ts` | sm-dev's side of the remote control server: starts it, sends requests, opens the page that wakes a browser |
+| `src/harness/remote-config.ts` | Remote control's config file: the key, the port, and the browsers set up |
+| `src/harness/remote-server.ts` | The remote control server: browsers on a localhost port, commands on a private socket |
+| `src/harness/remote-server-main.ts` | The background process that runs the remote control server |
 | `src/harness/external-manager.ts` | Violentmonkey and Tampermonkey: their `collection`/`script` calls, a run's scripts in them, and scripts on a tab |
 | `src/harness/violentmonkey.ts` | Violentmonkey, driven by the messages its own pages send, from a hidden options page |
 | `src/harness/tampermonkey.ts` | Tampermonkey, driven by the messages its dashboard sends, with local `@require`s rewritten and stack lines mapped back |
@@ -715,6 +725,7 @@ unit tests.
 | `tests/unit/harness/command-args.test.mjs` | Unit tests for the command parser: quotes, flags with `=` or not, tabs, text, forms, refused arguments |
 | `tests/unit/harness/snapshot.test.mjs` | Unit tests for `snapshot`: which words are refs, which lines `--visible`, selectors and `--find` keep, the whole page's tree |
 | `tests/unit/harness/protocol-version.test.mjs` | Unit tests for comparing the extension's sm-dev protocol version with sm-dev's |
+| `tests/unit/harness/remote-control.test.mjs` | Unit tests for remote control's proofs, config file, browser names and ports |
 | `tests/unit/harness/runs.test.mjs` | Unit tests for the run registry: a sent line's round trip, stale records, `stop`'s SIGTERM fallback |
 | `tests/unit/harness/script-mark.test.mjs` | Unit tests for sm-dev's comment on scripts in another manager, and where a local script is installed from |
 | `tests/unit/harness/tampermonkey.test.mjs` | Unit tests for the `@require` rewrite sm-dev makes for Tampermonkey, and its uuid numbering |
@@ -751,6 +762,7 @@ built extension loaded; fixtures in `tests/fixtures/harness.ts`.
 | `tests/harness/background-tab.spec.ts` | `screenshot` in a hidden background tab of a headed browser, which stays hidden |
 | `tests/harness/browser-launch.spec.ts` | `sm-dev --open-browser` and `--browser-type`: a lasting browser, its profile's lock, and a throwaway Chrome |
 | `tests/harness/manager-commands.spec.ts` | The `collection` and `script` verbs from the command line, with no run and in a run, text and `--json` |
+| `tests/harness/remote-control.spec.ts` | Remote control end to end: approval, `--remote` commands, waking, a new port, turning it off, refused connections |
 | `tests/harness/run-remote.spec.ts` | `sm-dev start` driven from other shells: `--detach`, `--run`, `--` lines, sent commands, logs, stuck tabs, `--json` |
 | `tests/harness/temp-extension.spec.ts` | Temp browser runs: the launched extension, `--values` and local files, run commands, managed scripts (E1) kept out |
 | `tests/harness/managers.spec.ts` | Managers in a browser: `manager install` (and restarts), `enable`, `disable`, the warnings, and a run under another manager |

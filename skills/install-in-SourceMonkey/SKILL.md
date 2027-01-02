@@ -3,6 +3,49 @@ name: install-in-SourceMonkey
 description: Interact with the SourceMonkey chrome extension for installing or editing userscripts.
 ---
 
+## With sm-dev: check this first
+
+`sm-dev` can make these changes in the person's own browser and report
+what happened, which opening a link can't. Use it when it's available:
+`npx sm-dev` in a repo with the `sourcemonkey` dev dependency (`pnpm
+sm-dev` in SourceMonkey's own repo).
+
+1. Use `sm-dev remote list` to see whether their browser is set up. One
+   listed as `not connected` is set up too: `--remote` wakes it.
+2. If it isn't, ask whether to pair it with `sm-dev`. If they agree, tell
+   them a connection page will open, where they can read what it allows and
+   pair the browser by clicking **Allow**. Then run `sm-dev remote connect`,
+   which waits up to 2 minutes for them.
+   - It prints a link. Give it to them if the page doesn't open, or opens in
+     the wrong browser or profile.
+3. If they decline, or `sm-dev` isn't available or has no `remote` command,
+   use the links in the rest of this skill.
+
+| To do this | Use |
+|---|---|
+| See the scripts on the current tab | `sm-dev --remote status` |
+| See the scripts on all open tabs | `sm-dev --remote tabs` |
+| Find a script and its ID | `sm-dev --remote script find <name>`, or `script find https://example.com/page` for the scripts that match a page |
+| List all scripts | `sm-dev --remote script list` |
+| Install a script | `sm-dev --remote script install /path/file.user.js` |
+| Add a directory | `sm-dev --remote collection add /path/directory` (`--allow-empty` if it has no scripts yet) |
+| Pick up added, removed or renamed files | `sm-dev --remote collection update-file /path` |
+| Update one collection | `sm-dev --remote collection C3 update` |
+
+- These change the person's real browser, so only make the changes they
+  asked for.
+- `script install` and `collection add` act at once, with no page where the
+  person reviews the script. Before installing a script neither you nor they
+  wrote, read it, and tell them what it does and which sites it can connect
+  to (`@connect`).
+- After adding a script to a directory that has a `script_manifest.json`,
+  update that file too (see
+  [Manifest files](#manifest-files-script_manifestjson)).
+- Report a failure's message to them. Don't retry with a link unless the
+  problem is connecting.
+- When to refresh is the same either way; see
+  [Picking up edits to a script](#picking-up-edits-to-a-script).
+
 ## Setup for the commands
 
 In the commands below, replace these placeholders:

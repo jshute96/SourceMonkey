@@ -287,7 +287,7 @@ function refuseMarkup(url: string, text: string): string {
 // Best-effort "can this file:// URL be read" probe. Returns false on
 // any error (including non-existence and permission failures) —
 // callers should only rely on a true result.
-async function canReadFileUrl(url: string): Promise<boolean> {
+export async function canReadFileUrl(url: string): Promise<boolean> {
   try {
     await fetchFileUrlText(url);
     return true;

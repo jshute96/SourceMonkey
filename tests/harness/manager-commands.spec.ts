@@ -3,7 +3,7 @@
 // in a run, the run answers them. Text and --json.
 
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -333,6 +333,49 @@ test('install, uninstall and move', async ({ scriptsDir }) => {
   expect((await cli('script', 'E4', 'move', 'Off')).stdout)
     .toBe('Moved E4: Listed to C4: Off\n  E4: Listed is enabled, but won\'t run because it\'s inside disabled collection C4: Off\n');
   expect((await cli('script', 'install', path.join(scriptsDir.path, 'dir'))).stderr).toContain('is not a .user.js file or URL');
+});
+
+test('collection add and update-file', async ({ scriptsDir }) => {
+  test.setTimeout(120_000);
+  const meta = (name: string): { name: string; match: string[] } => ({ name, match: ['https://example.com/*'] });
+  const one = scriptsDir.write({ relativePath: 'dir/one.user.js', meta: meta('One'), body: '' });
+  const dir = path.join(scriptsDir.path, 'dir');
+
+  const added = await cli('collection', 'add', path.relative(process.cwd(), dir));
+  expect(added.stderr).toBe('');
+  expect(added.stdout).toMatch(/^Added C1: .*dir, with 1 script\n {2}E1: One/);
+  expect((await cli('collection', 'add', dir)).stdout).toContain('is already C1: ');
+  expect(JSON.parse((await cli('collection', 'add', dir, '--json')).stdout)).toMatchObject({ command: 'collection add', collection: { id: 'C1' }, already: true });
+
+  // A new file is found by its path, or by its directory's.
+  const two = scriptsDir.write({ relativePath: 'dir/two.user.js', meta: meta('Two'), body: '' });
+  expect((await cli('collection', 'update-file', two)).stdout).toMatch(/^Checked C1: .*: 1 updated, 1 unchanged\n {2}Updated E2: Two\n$/);
+  // And a script installed by itself.
+  expect((await cli('script', 'install', one)).code).toBe(0);
+  const updated = JSON.parse((await cli('collection', 'update-file', one, '--json')).stdout);
+  expect(updated).toMatchObject({ collections: [{ collection: { id: 'C1' }, unchanged: 2 }], scripts: [{ script: { id: 'E3' }, updated: false }] });
+
+  // The same directory, as a URL with a last slash.
+  expect((await cli('collection', 'add', `${pathToFileURL(dir).href}/`)).stdout).toContain('is already C1: ');
+  // Its scripts take over from other copies, which it lists.
+  const copies = path.dirname(scriptsDir.write({ relativePath: 'copies/two.user.js', meta: meta('Two'), body: '' }));
+  const took = await cli('collection', 'add', copies);
+  expect(took.stdout).toContain('Another version of one of these scripts was disabled: E2: Two in collection C1: ');
+  expect((await cli('collection', 'C1', 'add', dir)).stderr).toContain('command takes no collection before it');
+
+  // What can't be added isn't, with the reason.
+  const empty = path.join(scriptsDir.path, 'empty');
+  mkdirSync(empty);
+  const refused = await cli('collection', 'add', empty);
+  expect(refused.code).toBe(1);
+  expect(refused.stderr).toContain('has no scripts, so it was not added. Use --allow-empty to add it anyway.');
+  expect((await cli('collection', 'update-file', empty)).stderr).toContain('No local collection or installed script covers');
+  expect((await cli('collection', 'add', empty, '--allow-empty')).stdout).toContain('with 0 scripts');
+  expect((await cli('collection', 'add', path.join(scriptsDir.path, 'none'))).stderr).toContain('Check that the path exists, and that "Allow access to file URLs" is on');
+  expect((await cli('collection', 'add', 'http://')).stderr).toContain('is not a path or a valid URL');
+  expect((await cli('collection', 'add', one)).stderr).toContain('is one script, not a collection. Use `script install` to add it.');
+  expect((await cli('collection', 'add')).stderr).toContain('The `collection add` command needs a directory');
+  expect(JSON.parse((await cli('collection', 'list', '--json')).stdout).collections).toHaveLength(4);
 });
 
 test('status says when script injection is off in SourceMonkey', async ({ scriptsDir }) => {

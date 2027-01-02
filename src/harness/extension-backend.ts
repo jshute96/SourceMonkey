@@ -26,6 +26,10 @@ export interface LogEntry {
   source: string;
   message: string;
   tabId?: number;
+  /** How many times in a row, for a folded entry. */
+  count?: number;
+  /** For a folded entry, when the latest came. */
+  lastAt?: number;
   /** Set on an entry about the script's load state rather than what it did (see script-log.ts). */
   state?: string;
 }

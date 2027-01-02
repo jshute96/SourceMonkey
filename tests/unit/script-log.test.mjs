@@ -12,6 +12,13 @@ import assert from 'node:assert/strict';
 // module under test is sufficient.
 const store = new Map();
 globalThis.chrome = {
+  // Tab 99 is incognito, and tab 404 has closed.
+  tabs: {
+    get: async (id) => {
+      if (id === 404) throw new Error('No tab with id: 404.');
+      return { id, incognito: id === 99 };
+    },
+  },
   storage: {
     session: {
       get: async (key) => {
@@ -457,4 +464,18 @@ test('collapse: a repeat after a reset starts a new entry', async () => {
   assert.deepEqual(log.map((e) => e.message), ['boom x2', 'Loaded new content', 'boom x1']);
   assert.equal(await getMaxLogLevel('s1'), 'error');
   assert.equal(entryBehindLevel(log, 'error').message, 'boom x1');
+});
+
+test('sm-dev is not given entries from incognito tabs', async () => {
+  const { scriptLogForSmDev } = await import('../../dist/extension/script-log.js');
+  const collapse = { key: '99:start', message: (n) => `private ${n}` };
+  await appendScriptLog('private', { level: 'info', source: 'gm-log', tabId: 7, message: 'shown' });
+  await appendScriptLog('private', { level: 'info', source: 'gm-log', tabId: 99, message: 'incognito' });
+  await appendScriptLog('private', { level: 'info', source: 'gm-log', tabId: 404, message: 'closed already' });
+  await appendScriptLog('private', { level: 'info', source: 'script-wrapper', tabId: 99, message: '', collapse });
+  await appendScriptLog('private', { level: 'info', source: 'script-wrapper', tabId: 99, message: '', collapse });
+  await appendScriptLog('private', { level: 'info', source: 'manual-update', message: 'no tab' });
+  assert.deepEqual((await scriptLogForSmDev('private')).map((e) => e.message), ['shown', 'no tab']);
+  // The Log tab shows them all.
+  assert.equal((await getScriptLog('private')).length, 5);
 });

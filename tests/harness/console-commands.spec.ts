@@ -85,7 +85,7 @@ test.describe('sm-dev typed commands', () => {
     expect(existsSync(path.join(scriptsDir.path, 'nobody.json'))).toBe(false);
     expect(await run('values now')).toEqual(['[sm-dev] No loaded script matches `now`. Use `scripts` to list them.']);
     expect(await run('status now')).toEqual([expect.stringMatching(/^\[sm-dev\] ERROR: The `status` command takes no arguments\.\n {2}Usage: /)]);
-    expect(await run('reload now')).toEqual(['[sm-dev] ERROR: `now` is not a tab. Tabs are named T1, T2 and so on; use `tabs` to list them.']);
+    expect(await run('reload now')).toEqual(['[sm-dev] ERROR: `now` is not a tab. Tabs are named T1, T2, etc. Use `tabs` to list them.']);
     // Several lines of JSON, as a {{ block gives them, or from a file,
     // the flag before the key or after it.
     expect(await run('set prefs\n{\n  "units": "metric"\n}')).toEqual(['[sm-dev] Set `prefs` (Second)']);
@@ -413,8 +413,8 @@ test.describe('sm-dev typed commands', () => {
       ]);
       expect(await run('reload ABCDEF')).toEqual(['[sm-dev] No open tab\'s target id starts with ABCDEF. Use `tabs` to list them.']);
       // Too short to be taken for an id, and a long number is still a slip.
-      expect(await run('focus AB12C')).toEqual(['[sm-dev] ERROR: AB12C is not a tab. Tabs are named T1, T2 and so on; use `tabs` to list them.']);
-      expect(await run('focus 123456')).toEqual(['[sm-dev] ERROR: Tabs are named T1, T2 and so on. Did you mean T123456?']);
+      expect(await run('focus AB12C')).toEqual(['[sm-dev] ERROR: AB12C is not a tab. Tabs are named T1, T2, etc. Use `tabs` to list them.']);
+      expect(await run('focus 123456')).toEqual(['[sm-dev] ERROR: Tabs are named T1, T2, etc. Did you mean T123456?']);
       expect(await run('status')).toEqual([
         'Tabs:', `* T1: ${target} [targetId=AB12CD34EF56AB12CD34EF56AB12CD34]`, '   * 1: Menus',
         `  T2: ${other} (opened by T1) [targetId=AB12CD99EF56AB12CD34EF56AB12CD34]`, '     1: Menus',
@@ -440,9 +440,9 @@ test.describe('sm-dev typed commands', () => {
       expect(await run('menu T3.M1')).toEqual(['[sm-dev] There is no open tab T3. Use `tabs` to list them.']);
 
       // Tabs and menu commands take their letter; a bare number gets a hint.
-      expect(await run('tabs 2')).toEqual(['[sm-dev] ERROR: Tabs are named T1, T2 and so on. Did you mean T2?']);
-      expect(await run('reload 2')).toEqual(['[sm-dev] ERROR: Tabs are named T1, T2 and so on. Did you mean T2?']);
-      expect(await run('menu 1')).toEqual(['[sm-dev] ERROR: Menu commands are named M1, M2 and so on. Did you mean M1?']);
+      expect(await run('tabs 2')).toEqual(['[sm-dev] ERROR: Tabs are named T1, T2, etc. Did you mean T2?']);
+      expect(await run('reload 2')).toEqual(['[sm-dev] ERROR: Tabs are named T1, T2, etc. Did you mean T2?']);
+      expect(await run('menu 1')).toEqual(['[sm-dev] ERROR: Menu commands are named M1, M2, etc. Did you mean M1?']);
       // A file name that starts like a tab stays a script name.
       expect(await run('scripts t1.user.js')).toEqual(['[sm-dev] No loaded script matches t1.user.js. Use `scripts` to list them.']);
       expect(await run('values T2')).toEqual(['Stored values:', row, '    hit = "/other.html"']);

@@ -115,8 +115,9 @@ export interface HelpSection {
   /** What it covers, beside its name in the `help` index. */
   summary?: string;
   /**
-   * Lines before the rest, each wrapped to fit (`textLines`). '' is a
-   * blank line; `- ` or `1. `, after any spaces, starts a bullet; any
+   * Lines before the rest, each wrapped to fit (`proseLines`). '' is a
+   * blank line, which a line long enough to wrap gets by itself beside
+   * other prose; `- ` or `1. `, after any spaces, starts a bullet; any
    * other line starting with spaces is code, shown as is.
    */
   text?: string[];
@@ -173,8 +174,8 @@ const FRAMES_OPTION: HelpItem = { term: '--frames', about: 'Show each tab\'s fra
 // The `dialog` forms that act on one dialog, so take `--dialog` and `--tab`.
 const DIALOG_ACTS = ['dialog show', 'dialog set', 'dialog accept', 'dialog cancel', 'dialog click'];
 // The commands whose help lists `--json`: of `dialog`, only `show` has
-// a JSON form.
-const JSON_HELP_COMMANDS = JSON_COMMANDS.map((c) => (c === 'dialog' ? 'dialog show' : c));
+// a JSON form, and of `remote`, only `list`.
+const JSON_HELP_COMMANDS = JSON_COMMANDS.map((c) => (c === 'dialog' ? 'dialog show' : c === 'remote' ? 'remote list' : c));
 // The commands that work through SourceMonkey, which a run under
 // another manager doesn't have.
 const SM: ManagerName[] = ['sourcemonkey'];
@@ -323,6 +324,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         about: [
           'Show overall status, script list, and tab list.',
           'With no run picked: each active run\'s status. With `--existing-browser`, also that browser and its managers.',
+          'With `--remote`: that browser, how many scripts are installed and running, and the scripts on its current tab.',
         ],
         options: [FRAMES_OPTION],
       },
@@ -375,7 +377,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     name: 'tabs',
     summary: 'Work with tabs',
     commands: [
-      { usage: 'tabs', syntax: { args: 'words', max: 1, tab: 'lead' }, about: 'List the tabs this run controls.', options: [FRAMES_OPTION] },
+      { usage: 'tabs', syntax: { args: 'words', max: 1, tab: 'lead' }, about: ['List the tabs this run controls.', 'With `--remote`: list the open tabs that have scripts, and each script\'s status there.'], options: [FRAMES_OPTION] },
       { usage: 'tab <tab>', about: 'Select the active tab by ID.' },
       {
         usage: 'open [page]',
@@ -444,7 +446,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     name: 'frames',
     summary: 'Work with frames',
     text: [
-      'A script runs in each frame (an `<iframe>` in the page) whose own URL it matches, unless it has `@noframes`. Each frame gets an ID, `F1`, `F2` and so on across the run, which it keeps when it reloads. The top frame goes by its tab\'s ID (`T1`).',
+      'A script runs in each frame (an `<iframe>` in the page) whose own URL it matches, unless it has `@noframes`. Each frame gets an ID, `F1`, `F2`, etc. across the run, which it keeps when it reloads. The top frame goes by its tab\'s ID (`T1`).',
       '',
       'Working in a frame:',
       '- `frames`: Show the frames tree, and the scripts running in each.',
@@ -836,13 +838,55 @@ export const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    title: 'Remote control',
+    name: 'remote',
+    summary: 'Manage SourceMonkey in your everyday browser',
+    text: [
+      'With `--remote`, sm-dev manages SourceMonkey in a browser you already use, without a debugging port. It can\'t see or control its pages. These commands work:',
+      '- `status`: Show the browser, how many scripts are running, and the scripts on the current tab.',
+      '- `tabs`: List the open tabs that have scripts, and the scripts on each.',
+      '- `script find`: Find scripts by name, location or the page they match.',
+      '- `script` and `collection`: Show and manage what is installed. See `help installed`.',
+      '- `scripts` and `collections`: List everything installed.',
+      '',
+      'Use `remote connect` once for each browser, to pair it with sm-dev. It opens a connection page in the browser, which explains what sm-dev will be able to do there. Pair the browser by clicking `Allow` on that page.',
+      'The first browser paired becomes the default, unless you choose otherwise on that page. Others are used only when named:',
+      '  sm-dev --remote=NAME collection list',
+      'SourceMonkey\'s options allow changing a browser\'s name and turning remote control off.',
+      '',
+    ],
+    commands: [
+      {
+        usage: 'remote connect [name]',
+        summary: 'Connect to SourceMonkey in your everyday browser.',
+        syntax: { args: 'words', max: 1 },
+        about: [
+          'Pair a browser with sm-dev. Opens SourceMonkey\'s connection page in the browser profile used last, and prints a link for opening it in another.',
+          'With the name of a browser already paired, open the page there, to change its name or make it the default.',
+        ],
+      },
+      { usage: 'remote list', syntax: NONE, about: 'List the browsers set up for remote control, and which are connected.' },
+      { usage: 'remote default <name>', syntax: { args: 'words', max: 1 }, about: 'Choose the browser that `--remote` uses when it is given no name.' },
+      { usage: 'remote forget <name>', syntax: { args: 'words', max: 1 }, about: 'Remove a browser from the list, such as one you no longer use.' },
+      {
+        usage: 'remote port <number>',
+        syntax: { args: 'words', max: 1 },
+        about: [
+          'Save a different port for remote control to use from now on, for when a program or another person on this computer uses the default one (27183).',
+          'It is a saved setting, since sm-dev and the browsers must use the same port.',
+        ],
+      },
+      { usage: 'remote stop', syntax: NONE, about: 'Stop the background server that browsers connect to. It also stops by itself when unused, and starts when needed.' },
+    ],
+  },
+  {
     title: 'Managing installed collections and scripts',
     name: 'installed',
     summary: 'Manage installed collections and scripts',
     text: [
       'What SourceMonkey has installed. Collections are named `C1`, `C2`, ... and scripts `E1`, `E2`, ..., by the numbers SourceMonkey keeps for them.',
       'Under Tampermonkey or Violentmonkey, its scripts are `E1`, `E2`, ..., in one collection, `C0`, whose `enable` and `disable` are its switch for all scripts. Violentmonkey\'s are its own numbers; Tampermonkey\'s are ones sm-dev keeps for it.',
-      'In a run, these use the run\'s browser. Without one, they need `--existing-browser` or `--open-browser`.',
+      'In a run, these use the run\'s browser. Without one, they need `--existing-browser`, `--open-browser` or `--remote`.',
     ],
     subsections: [
       {
@@ -851,16 +895,22 @@ export const HELP_SECTIONS: HelpSection[] = [
         summary: 'Manage SourceMonkey collections',
         commands: [
           {
-            usage: 'collection list',
-            summary: 'List, show, enable, disable, update or rename collections.',
+            usage: 'collection [collection] list',
+            summary: 'List, find, show, add, enable, disable, update or rename collections.',
             syntax: NONE,
             about: [
               'List the collections, with their kind, location, script count, and whether they are enabled.',
               'A local collection with files changed on disk since it loaded shows `Updates available`, as the collections page does.',
               '`collection`, `collections` and `collections list` do the same.',
+              'With a collection, list its scripts, as `show` does.',
             ],
           },
-          { usage: 'collection <collection> show', syntax: NONE, about: 'Show one collection, and list its scripts.', args: [COLLECTION_ARG] },
+          {
+            usage: 'collection find <text>...',
+            syntax: WORDS,
+            about: 'List the collections with the text in their name or location. With multiple words, each must be there.',
+          },
+          { usage: 'collection <collection> show', syntax: NONE, about: 'Show one collection, and list its scripts. `collection <collection>` does the same.', args: [COLLECTION_ARG] },
           { usage: 'collection <collection> enable', syntax: NONE, about: 'Turn a collection back on: its scripts run again, except ones turned off on their own.' },
           { usage: 'collection <collection> disable', syntax: NONE, about: 'Turn all of a collection\'s scripts off.' },
           {
@@ -869,6 +919,21 @@ export const HELP_SECTIONS: HelpSection[] = [
             about: 'Re-read a collection from its location: rescan a directory, re-read a manifest, or re-read each script of a container collection.',
           },
           { usage: 'collection <collection> rename <name>', syntax: { args: 'words' }, about: 'Rename a collection.' },
+          {
+            usage: 'collection add <location>',
+            syntax: { args: 'words', max: 1 },
+            about: [
+              'Add a directory, a manifest file or URL, or a GitHub directory URL as a persistent collection (not a run\'s temporary one). Its scripts run in all tabs.',
+              'If the collection already exists, it isn\'t changed.',
+              'To add one script, use `script install`.',
+            ],
+            options: [{ term: '--allow-empty', about: 'Allow adding a directory that has no scripts yet.' }],
+          },
+          {
+            usage: 'collection update-file <path>',
+            syntax: { args: 'words', max: 1 },
+            about: 'Update the local collections and scripts that cover a local file or directory, such as after adding or removing a script file. It doesn\'t take URLs: use `collection <collection> update` or `script <script> update` for those.',
+          },
         ],
       },
       {
@@ -883,15 +948,28 @@ export const HELP_SECTIONS: HelpSection[] = [
         commands: [
           {
             usage: 'script list [collection]',
-            summary: 'List, show, print, enable, disable, update, install, uninstall or move installed scripts.',
+            summary: 'List, find, show, print, check, enable, disable, update, install, uninstall or move installed scripts.',
             syntax: { args: 'words', max: 1 },
             about: ['List the installed scripts, under their collections, or one collection\'s. `scripts list` does the same.', 'A run\'s own scripts show as `1`, `2`, ..., and another run\'s by name only. Under Tampermonkey or Violentmonkey, a run\'s show by their `E` IDs, marked as the run\'s. The selected script is marked `*`.', 'A local file changed or deleted since it loaded shows as modified or deleted on disk.'],
             args: [COLLECTION_ARG],
           },
           {
+            usage: 'script find [text]... [url]',
+            syntax: WORDS,
+            about: [
+              'List the scripts that match, with their version, location and collection, and how many open tabs each is running in. Enabled scripts come first.',
+              'With text, find scripts with it in their name, namespace or location. With multiple words, each must be there.',
+              'With a page\'s full URL (`https://example.com/page`), find scripts that match that page.',
+            ],
+            options: [
+              { term: '--enabled', about: 'Only enabled scripts, in enabled collections.' },
+              { term: '--running', about: 'Only scripts running in an open tab.' },
+            ],
+          },
+          {
             usage: 'script [script] show',
             syntax: NONE,
-            about: 'Show one script in full: its header, status, files, and in a run, what it does on each tab.',
+            about: 'Show one script in full: its header, status, files, and in a run, what it does on each tab. Outside a run, `script <script>` does the same.',
             args: [{
               term: '[script]',
               about: ['A script: `E12`, its name or a part of it, or `id=<id>`. In a run, one of its own scripts by its number (`2`).', 'Without one, the selected script.'],
@@ -925,6 +1003,21 @@ export const HELP_SECTIONS: HelpSection[] = [
               { term: '--force', about: 'Overwrite files that already exist.' },
             ],
           },
+          {
+            usage: 'script [script] log',
+            syntax: NONE,
+            about: ['Print SourceMonkey\'s log for a script, as its Log tab shows: errors, `GM_log` messages and updates since the browser started.', 'It covers all tabs. `console.log` messages aren\'t in it. (In a run, `logs` has those for the run\'s tabs.)'],
+            options: [
+              { term: '--tail N', about: 'Only the last `N` entries.' },
+              { term: '--tail PERIOD', about: 'Only the last time period, e.g. `30s` or `5m`.' },
+              { term: '--out <file>', about: 'Write the log to a file instead.' },
+            ],
+          },
+          {
+            usage: 'script [script] tabs',
+            syntax: NONE,
+            about: 'List the browser\'s open tabs that a script matches, with each tab\'s title and the script\'s status there: running, not started, failed with an error, etc. Incognito tabs aren\'t listed.',
+          },
           { usage: 'script [script] enable', syntax: NONE, about: 'Turn a script on. In a run, one of its own scripts too, in the run\'s tabs.' },
           { usage: 'script [script] disable', syntax: NONE, about: 'Turn a script off. In a run, one of its own scripts too, in the run\'s tabs.' },
           {
@@ -936,7 +1029,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             usage: 'script install <file|url>',
             syntax: { args: 'words', max: 1 },
             about: [
-              'Install a `.user.js` file or URL in SourceMonkey, for every tab, to stay. (`load` adds one to the run instead, for its tabs only.)',
+              'Install a `.user.js` file or URL persistently in SourceMonkey, for all tabs. (`load` adds one to the run instead, for its tabs only.)',
               'Under Tampermonkey or Violentmonkey, it replaces the script with the same name and namespace.',
             ],
             options: [
@@ -994,6 +1087,13 @@ export const HELP_SECTIONS: HelpSection[] = [
                 ],
               },
               { term: '--existing-browser', about: 'Connect to a browser already running at `--browser`. Assumes the manager is already installed (see `manager install`).' },
+              {
+                term: '--remote[=NAME]',
+                about: [
+                  'Manage SourceMonkey in your everyday browser, without a debugging port. Only the `status`, `tabs`, `scripts`, `script` and `collection` commands work with it. See `help remote`.',
+                  'Without a name, `--remote` uses the browser chosen with `remote default`.',
+                ],
+              },
             ],
           },
           {
@@ -1240,6 +1340,19 @@ function aboutLines(about: string | string[], width: number): string[] {
   return (typeof about === 'string' ? [about] : about).flatMap((line) => wrap(line, width));
 }
 
+// Lines of text, each wrapped to fit. Prose that wraps is a paragraph, so
+// it gets a blank line between it and the prose beside it. Lists and code
+// stay with the text that introduces them, and code ends its paragraph.
+function proseLines(text: string[]): string[] {
+  const isProse = (line: string): boolean => line !== '' && !/^(\s|- |\d+\. )/.test(line);
+  const laid = text.map((line) => textLines(line, WIDTH));
+  return laid.flatMap((lines, i) => {
+    const before = text[i - 1];
+    const apart = i > 0 && isProse(text[i]) && (isProse(before) ? lines.length > 1 || laid[i - 1].length > 1 : /^\s+(?!- |\d+\. |\s)/.test(before));
+    return apart ? ['', ...lines] : lines;
+  });
+}
+
 // A term and its description, the description at `column`; a term too
 // long for that gets a line of its own. Spaces where a list of names
 // (`help commands`) has its bullet.
@@ -1263,7 +1376,7 @@ const sectionHeading = (section: HelpSection): string => `${section.title}${sect
 function sectionLines(section: HelpSection, depth: number): string[] {
   // A blank line after the heading before text, not before a list.
   const lines = [heading(sectionHeading(section), depth)];
-  if (section.text) lines.push('', ...section.text.flatMap((text) => textLines(text, WIDTH)), '');
+  if (section.text) lines.push('', ...proseLines(section.text), '');
   for (const item of section.items ?? []) lines.push(...itemLines(item.term, item.about, 0));
   for (const command of section.commands ?? []) {
     if (command.gap) lines.push('');
@@ -1698,7 +1811,7 @@ export function commandSyntax(name: string): CommandSyntax {
 }
 
 // The flags for the whole line, which go before any command.
-export const GLOBAL_FLAGS = ['--run', '--root', '--local', '--stdin', '--interactive', '--temp-browser', '--open-browser', '--existing-browser', '--browser', '--browser-type', '--manager', '--profile', '--headed', '--headless', '--mute', '--nomute', '--json', '--version'];
+export const GLOBAL_FLAGS = ['--run', '--root', '--local', '--stdin', '--interactive', '--temp-browser', '--open-browser', '--existing-browser', '--remote', '--browser', '--browser-type', '--manager', '--profile', '--headed', '--headless', '--mute', '--nomute', '--json', '--version'];
 
 // Those of them that take a value.
 export const VALUE_GLOBALS = new Set(['--run', '--root', '--local', '--browser', '--browser-type', '--manager', '--profile']);
@@ -1765,7 +1878,7 @@ function commandBlock(name: string, subcommand?: string): string[] {
   const options = groups.length > 0 && rows.length === 1 ? ' [options]' : '';
   const lines = rows.map((command, i) => `${i === 0 ? 'Usage:' : '      '} ${quiet(`sm-dev ${command.usage}${options}`)}`);
   lines.push('');
-  if (rows.length === 1) lines.push(...aboutLines(rows[0].about, WIDTH));
+  if (rows.length === 1) lines.push(...proseLines([rows[0].about].flat()));
   else {
     for (const command of rows) {
       lines.push(...itemLines(command.usage, command.about, 0));
@@ -1781,6 +1894,6 @@ function commandBlock(name: string, subcommand?: string): string[] {
   for (const group of groups) lines.push(...list(group.title, group.options));
   const text = [...forms[0].section.text ?? []];
   while (text.at(-1) === '') text.pop();
-  if (text.length > 0) lines.push('', ...text.flatMap((line) => textLines(line, WIDTH)));
+  if (text.length > 0) lines.push('', ...proseLines(text));
   return lines;
 }

@@ -43,6 +43,9 @@ details live in the topic-specific docs linked below.
   - **Restarts**: Chrome stops the worker after about 30 idle seconds.
     State that open pages depend on is kept in session storage. See
     [worker-restart.md](worker-restart.md).
+  - **Remote control**: once allowed, it connects to a local server that
+    `sm-dev --remote` sends commands through. See
+    [remote-control.md](remote-control.md).
 - **Toolbar popup** (`src/popup.html` + `src/extension/popup.ts`, view
   built by `src/extension/popup-view.ts`) — "Active scripts": the
   scripts that match the current tab, by collection, with toggles,

@@ -184,7 +184,7 @@ export function parseTail(text: string): { lines: number } | { micros: number } 
   if (/^\d+$/.test(text) && Number(text) > 0) return { lines: Number(text) };
   const micros = spanMicros(text);
   if (micros !== null) return { micros };
-  return { error: `The --tail flag takes a number of lines, or a time such as 500ms, 30s, 5m or 1h, not ${text}` };
+  return { error: `The --tail flag takes a number, or a time such as 500ms, 30s, 5m or 1h, not ${text}` };
 }
 
 // A span of time (`500ms`, `30s`, `5m`, `1h`) in microseconds, or null.

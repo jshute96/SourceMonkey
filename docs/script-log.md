@@ -4,6 +4,9 @@
 - Entries are structured records about things that happened TO the
   script: refresh attempts, wrapper runtime errors, etc.
 - Surfaced through the viewer's **Log tab**.
+- Also read by sm-dev's `script log`, over CDP or
+  [remote control](remote-control.md), which leaves out entries from
+  incognito tabs.
 - NOT a general-purpose `console.log` capture for the userscript's
   own page output.
 
@@ -54,6 +57,8 @@ interface LogEntry {
   transient?: boolean;     // about one page, not the script: never bumps `loglevel:`
   collapseKey?: string;    // later entries with this key fold into this one
   count?: number;          // how many it stands for, once folded
+  lastAt?: number;         // when the latest of those came
+  incognito?: boolean;     // from an incognito tab; sm-dev isn't given it
 }
 ```
 
@@ -64,7 +69,7 @@ interface LogEntry {
   - It doesn't fold into an entry from before the last
     `resetsLogLevel` entry, which is about the old version.
   - That entry keeps its place and first time. Its count goes up, and
-    `message(count)` rewords it.
+    `message(count)` rewords it. `lastAt` has the latest one's time.
   - It isn't a new entry, so sm-dev's entry listener isn't told.
 - Used for reports from a page's iframes (see
   [frames.md](frames.md#script-log)), which would otherwise fill a

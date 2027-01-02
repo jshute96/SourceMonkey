@@ -97,7 +97,11 @@ export const SKIP_REASON_SM_DEV = 'tab controlled by sm-dev';
 //   it, so a page loaded right after gets the new set.
 // 3.3: `managedScriptsOn`, whether the global switch has script
 //   injection on. It now applies to a run's test collection too.
-export const SM_DEV_PROTOCOL = { major: 3, minor: 3 } as const;
+// 3.4: remote control: the calls in `REMOTE_METHODS` (remote-protocol.ts)
+//   can also come through sm-dev's server, without CDP. Also
+//   `managed.addCollection`, `managed.refreshPath`, `managedScriptLog`,
+//   `managedTabs` and `managedMatches`.
+export const SM_DEV_PROTOCOL = { major: 3, minor: 4 } as const;
 
 export interface ProtocolVersion {
   major: number;
@@ -290,6 +294,61 @@ export interface CollectionRefresh {
    * Set by sm-dev under another manager, never sent by the extension.
    */
   failed?: ManagedScript[];
+}
+
+/**
+ * What `managed.addCollection` did: nothing when it was `already` there,
+ * or had no scripts (`empty`).
+ */
+export type CollectionAdd =
+  | {
+    collection: ManagedCollection;
+    scripts: ManagedScript[];
+    /** Other copies of its scripts that were on, which it turned off. */
+    turnedOff: ManagedScript[];
+    already?: true;
+    empty?: undefined;
+  }
+  | { empty: true };
+
+/** An open tab, with the scripts that match it or ran there, as `managedTabs` gives it. */
+export interface ManagedTab {
+  /** Chrome's id for it, which log entries have too. */
+  tabId: number;
+  url: string;
+  title: string;
+  /** The tab in front in its window. */
+  active: boolean;
+  /** The tab the person used last, of all windows. None has it when scripts match nothing there. */
+  current?: true;
+  scripts: {
+    id: string;
+    /**
+     * What the toolbar popup shows for it there (`RowStatus` in
+     * tab-status.ts), or `MANUAL` for a manual script that hasn't run.
+     */
+    status: string;
+    /** The error, for `ERROR`. */
+    message?: string;
+    /** It matches only the page's iframes. */
+    framesOnly?: true;
+  }[];
+}
+
+/** The scripts that match a URL, by id, as `managedMatches` gives them. */
+export interface ManagedMatches {
+  /** Enabled or not. */
+  matches: string[];
+  /** Those that are on, so would run there (a manual one, when asked to). */
+  runs: string[];
+}
+
+/** What `managed.refreshPath` re-read: whole collections, and single scripts of container collections. */
+export interface PathRefresh {
+  collections: CollectionRefresh[];
+  scripts: ScriptRefresh[];
+  /** What couldn't be updated, by name. The rest still were. */
+  failed: { name: string; error: string }[];
 }
 
 /**

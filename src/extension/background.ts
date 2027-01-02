@@ -16,8 +16,10 @@
 // extension via `serviceWorker.evaluate(...)` — MV3 service workers
 // can't be triggered from a Playwright toolbar click.
 
+import { CONNECT_PAGE } from './remote-settings.js';
 import { installRowCache, rowCacheLoadsForTests } from './row-cache.js';
 import { installWorkerOps } from './worker-ops.js';
+import { installRemoteControl, openConnectPage } from './remote-control.js';
 import { droppedBlobRefs, recordStoreFormat, type SweepResult } from './script-blobs.js';
 import { describeDiagnostic } from '../diagnostic-location.js';
 import {
@@ -227,6 +229,7 @@ import {
   clearScriptLog,
   getMaxLogLevel,
   getScriptLog,
+  scriptLogForSmDev,
   handleScriptLogWrite,
   SCRIPT_LOG_WRITE_MESSAGE,
   type ScriptLogWriteRequest,
@@ -258,7 +261,7 @@ import {
 import {
   MANUAL_RUN_COLLECTION_OFF, MANUAL_RUN_NOT_HERE, MANUAL_RUN_NOT_INSTALLED, MANUAL_RUN_NOT_MANUAL, MANUAL_RUN_PAGE,
   MANUAL_RUN_PAGE_CHANGED, MANUAL_RUN_SCRIPT_OFF, MANUAL_RUN_SM_DEV, MANUAL_RUN_TAB_GONE,
-  SKIP_REASON_SM_DEV, SM_DEV_PROTOCOL, type ManagedCollection, type ManagedScript, type ProtocolVersion,
+  SKIP_REASON_SM_DEV, SM_DEV_PROTOCOL, type ManagedCollection, type ManagedScript, type ManagedMatches, ManagedTab, type ProtocolVersion,
 } from '../sm-dev-protocol.js';
 import { managedChanges } from './managed-changes.js';
 import { managedCollection, managedScripts } from './managed-items.js';
@@ -422,6 +425,19 @@ interface SourceMonkeyApi {
   // Whether the global switch has script injection on (protocol 3.3),
   // for sm-dev's `status`.
   managedScriptsOn: () => Promise<boolean>;
+  // Shows the remote control connect page, for `sm-dev remote connect
+  // <name>`. Takes sm-dev's config file's URL.
+  openConnectPage: (config: string) => Promise<void>;
+  // A script's log for sm-dev's `script log`, without entries from
+  // incognito tabs.
+  managedScriptLog: (scriptId: string) => Promise<LogEntry[]>;
+  // The open tabs with scripts that match or ran there, for sm-dev's
+  // `script tabs`, `script find` and `status --remote`. Leaves out
+  // incognito tabs.
+  managedTabs: () => Promise<ManagedTab[]>;
+  // The scripts whose rules match a page's URL, and those of them that
+  // would run there, for sm-dev's `script find`.
+  managedMatches: (url: string) => Promise<ManagedMatches>;
   // sm-dev's changes to collections and installed scripts, and `script
   // show` / `script print` (protocol 1.5, managed-changes.ts).
   managed: ReturnType<typeof managedChanges>;
@@ -795,6 +811,42 @@ const api: SourceMonkeyApi = {
     return findMatchesForUrl(url);
   },
   managedScriptsOn: () => readScriptsOn(),
+  openConnectPage,
+  managedScriptLog: (scriptId) => scriptLogForSmDev(scriptId),
+  managedMatches: async (url) => {
+    await ensureLoaded();
+    // A run's scripts run only in its own tabs.
+    return { matches: findAllMatchingIds(url), runs: findMatchesForUrl(url, 'any').filter((m) => m.smDevRun === undefined).map((m) => m.id) };
+  },
+  managedTabs: async () => {
+    await ensureLoaded();
+    const [tabs, rejected, usable] = await Promise.all([chrome.tabs.query({}), rejectedScriptIds(), userScriptsUsable()]);
+    const currentId = await lastUsedTab(tabs);
+    const found = await Promise.all(tabs.map(async ({ id: tabId, incognito }): Promise<ManagedTab[]> => {
+      if (tabId === undefined || incognito) return [];
+      // As the popup does: once the tab's pending changes are recorded,
+      // and without iframes that are gone.
+      await inTabQueue(tabId, () => pruneGoneFramesAndRepaint(tabId)).catch(() => undefined);
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (!tab?.url || !INJECTABLE_SCHEME.test(tab.url)) return [];
+      const recorded = getCurrentState(await getTabRecord(tabId));
+      // A state for another URL is the previous page's. A new `#hash`
+      // isn't another page, and isn't recorded.
+      const samePage = (url: string): boolean => url.split('#')[0] === tab.url!.split('#')[0];
+      const state = recorded && samePage(recorded.url) ? recorded : null;
+      const scripts: ManagedTab['scripts'] = state
+        ? computeBadge(state, rejected, state.loadedWithoutUserscripts === true && !usable).rows.map((row) => ({
+          id: row.id, status: row.status,
+          ...(row.message !== undefined ? { message: row.message } : {}), ...(row.framesOnly ? { framesOnly: true as const } : {}),
+        }))
+        : findMatchesForUrl(tab.url).map((m) => ({ id: m.id, status: 'MISSING' }));
+      for (const m of await runnableManualScripts(tabId, tab.url)) {
+        if (!scripts.some((s) => s.id === m.id)) scripts.push({ id: m.id, status: 'MANUAL' });
+      }
+      return scripts.length > 0 ? [{ tabId, url: tab.url, title: tab.title ?? '', active: tab.active, ...(tabId === currentId ? { current: true as const } : {}), scripts }] : [];
+    }));
+    return found.flat();
+  },
   managedCollections: async () => {
     const numbers = (await assignAllNumbers()).collections.byId;
     return (await getCollections()).map((c) => managedCollection(c, numbers[c.id]));
@@ -2836,6 +2888,20 @@ async function dispatchMenuCommand(
 // controls, only what that run allows.
 function manualRunAllowed(claim: SmDevClaim | null, match: MatchedScript): boolean {
   return claim ? claimAllows(claim, match.smDevRun ?? null) : match.smDevRun === undefined;
+}
+
+// The id of the tab the person used last: the one in front in the browser
+// window used last. Passes over incognito tabs, and the connection page,
+// which sm-dev may have just opened to wake this worker.
+async function lastUsedTab(tabs: readonly chrome.tabs.Tab[]): Promise<number | undefined> {
+  const page = chrome.runtime.getURL(CONNECT_PAGE);
+  const own = tabs.filter((t) => !t.incognito && !t.url?.startsWith(page));
+  const last = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+  const inWindow = own.filter((t) => t.windowId === last?.id);
+  // The one in front first: a tab opened in the background has a newer
+  // `lastAccessed`, which is set when a tab is made.
+  return (inWindow.length > 0 ? inWindow : own)
+    .sort((a, b) => Number(b.active) - Number(a.active) || (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]?.id;
 }
 
 // The manual scripts that could be run on `tabId`'s page at `url` now:
@@ -6441,6 +6507,7 @@ installNotificationListeners();
 installDownloadListeners();
 installPopupListener();
 installWorkerOps(fromExtensionPage);
+installRemoteControl(api);
 // Kick off the initial cache load so the very first navigation doesn't
 // pay the read-everything cost on the critical path. The injector sync
 // runs in parallel so registrations are in place ASAP after SW startup.

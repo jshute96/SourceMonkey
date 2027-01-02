@@ -55,7 +55,7 @@ export const STDERR_LINE = '\u0000sm-dev:stderr ';
  * (`hasJsonForm`).
  */
 export const JSON_COMMANDS = [
-  'list', 'status', 'scripts', 'tabs', 'frames', 'values', 'get', 'match', 'validate', 'menu', 'logs', 'probe', 'collection', 'script', 'dialog',
+  'list', 'status', 'scripts', 'tabs', 'frames', 'values', 'get', 'match', 'validate', 'menu', 'logs', 'probe', 'collection', 'script', 'dialog', 'remote',
 ];
 
 /** The line carrying `command`'s result, `data`'s fields after `command`. */
@@ -308,6 +308,25 @@ export interface RunSummary {
 
 export interface ListData {
   runs: RunSummary[];
+}
+
+/** A browser set up for remote control. */
+export interface RemoteBrowser {
+  /** The name `--remote=` takes. */
+  name: string;
+  internalId: string;
+  /** `Chrome`, `Microsoft Edge`. */
+  type: string;
+  connected: boolean;
+  default?: true;
+  /** When it last connected or disconnected, as an ISO time. */
+  lastSeen: string;
+  /** SourceMonkey's version in it, while it's connected. */
+  version?: string;
+}
+
+export interface RemoteListData {
+  browsers: RemoteBrowser[];
 }
 
 /**
@@ -590,6 +609,26 @@ export interface CollectionChangeData {
   collection: Collection;
 }
 
+export interface CollectionAddData {
+  /** With its scripts, or as it was when it was there `already`. */
+  collection: Collection;
+  /** The scripts added. */
+  scripts: Script[];
+  /** Other copies of its scripts, which it disabled. */
+  turnedOff?: Script[];
+  /** Its location was a collection already, so nothing changed. */
+  already?: true;
+}
+
+/** `collection update-file`: what covers the path, each as its own update gives it. */
+export interface CollectionUpdateFileData {
+  collections: CollectionUpdateData[];
+  /** Scripts of container collections, installed from the path. */
+  scripts: ScriptUpdateData[];
+  /** What couldn't be updated, by name. */
+  failed?: { name: string; error: string }[];
+}
+
 export interface CollectionUpdateData {
   /** As it is after. */
   collection: Collection;
@@ -629,6 +668,109 @@ export interface ScriptInstallData extends Pick<ScriptChangeData, 'turnedOff' | 
   already?: true;
   /** Under another manager: it replaced the script with the same name and namespace. */
   replaced?: true;
+}
+
+/** `script log`: SourceMonkey's log of it in this browser session, as the script's Log tab shows. */
+export interface ScriptLogData {
+  script: Script;
+  /** Oldest first. Absent with `--out`. */
+  entries?: ScriptLogEntry[];
+  /** With `--out`: the file it was written to, as text. */
+  out?: string;
+}
+
+export interface ScriptLogEntry {
+  /** ISO 8601. */
+  time: string;
+  level: string;
+  /** What made it: `gm-log`, `script-wrapper`, `manual-update`, ... */
+  source: string;
+  message: string;
+  /** Chrome's id for the tab it came from. */
+  tabId?: number;
+  /** The load state it moved the script to, such as `ok` or `refresh-failed`. */
+  state?: string;
+  /** For one that stands for more than one, how many, and when the latest came. */
+  count?: number;
+  lastTime?: string;
+}
+
+/** An open tab of a browser with no run, by Chrome's id for it, as log entries give it. */
+export interface BrowserTab {
+  tabId: number;
+  url: string;
+  title: string;
+  /** The tab in front in its window. */
+  active?: true;
+  /** The tab used last, of all windows. */
+  current?: true;
+}
+
+/** What a script is doing in a `BrowserTab`. */
+export interface ScriptInTab {
+  state: TabState;
+  /** The error, for `error`. */
+  message?: string;
+  /** It matches only the page's iframes. */
+  framesOnly?: true;
+}
+
+/** `script tabs`: the open tabs it matches or ran in. */
+export interface ScriptTabsData {
+  script: Script;
+  tabs: (BrowserTab & ScriptInTab)[];
+}
+
+/** `script find`: the enabled ones first. */
+export interface ScriptFindData {
+  /** The page URL given. */
+  url?: string;
+  scripts: FoundScript[];
+}
+
+export interface FoundScript extends Script {
+  /** It loaded, and it and its collection are enabled. */
+  active: boolean;
+  /** How many open tabs it is running in; absent when the manager doesn't say. */
+  runningTabs?: number;
+  /** With a page URL: whether it would run there. */
+  wouldRun?: boolean;
+}
+
+/** An open tab, with the scripts that match or ran there. */
+export interface TabWithScripts extends BrowserTab {
+  scripts: ({ script: Script } & ScriptInTab)[];
+}
+
+/** `tabs` with `--remote`: the open tabs that have scripts. */
+export interface TabsRemoteData {
+  tabs: TabWithScripts[];
+}
+
+/** `status` with `--remote`: the browser, and the scripts on its current tab. */
+export interface StatusRemoteData {
+  remote: {
+    /** The name `--remote=` takes. */
+    name: string;
+    internalId: string;
+    default?: true;
+    type: string;
+    version: string;
+    os: string;
+    /** SourceMonkey's version. */
+    sourceMonkey: string;
+  };
+  /** SourceMonkey's switch for all scripts. */
+  scriptsOn: boolean;
+  scriptCount: number;
+  /** Those that loaded, and are enabled along with their collection. */
+  activeScriptCount: number;
+  collectionCount: number;
+  /** How many scripts are running, and in how many open tabs. */
+  runningScriptCount: number;
+  runningTabCount: number;
+  /** The tab used last; absent when it has no scripts. */
+  currentTab?: TabWithScripts;
 }
 
 export interface ScriptPrintData {

@@ -102,7 +102,7 @@ test('a collection is named by number, id, whole name, or a part only it has', (
   assert.equal(pickCollection(collections, 'web').id, 'web');
   assert.equal(pickCollection(collections, 'D1').id, 'run');
   assert.throws(() => pickCollection(collections, 'C9'), /There is no collection `C9`/);
-  assert.throws(() => pickCollection(collections, 'i'), /^Error: `i` names more than one collection: C1 \(mine\), C2 \(Scripts from web\)\. /);
+  assert.throws(() => pickCollection(collections, 'i'), /^Error: i names more than one collection\. Use the ID of the one you want:\n {2}C1: mine \(.*\n(?: {6}.*\n)* {2}C2: Scripts from web \(/);
   // Not a run's test collection by a part of its name.
   assert.throws(() => pickCollection(collections, 'test'), /No collection is named `test`/);
 });
@@ -126,7 +126,7 @@ test('a script is named by its run number in its run, E-id, id, whole name, or a
   assert.equal(pickManagedScript(scripts, 'e4').id, 's1');
   assert.equal(pickManagedScript(scripts, 'id=s2').id, 's2');
   assert.equal(pickManagedScript(scripts, 'dark').id, 's1');
-  assert.throws(() => pickManagedScript(scripts, 'r'), /^Error: `r` names more than one script: E4: Dark mode, Run script\. /);
+  assert.throws(() => pickManagedScript(scripts, 'r'), /^Error: r names more than one script\. Use the ID of the one you want:\n {2}E4: Dark mode 2\.1\n {6}https:\S+\n {2}Run script\n/);
   assert.throws(() => pickManagedScript(scripts, 'E9'), /There is no script `E9`/);
 });
 

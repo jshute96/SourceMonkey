@@ -27,6 +27,7 @@ import {
 import { canonicalCollectionInput, fetchFileUrlText, isAbsolutePath } from './directories.js';
 import { describeError, getCollections } from './script-store.js';
 import { deleteHistory, resolveCollectionFiles, writeSetting } from './worker-client.js';
+import { CONNECT_PAGE, describeRemote, readRemoteSettings, REMOTE_CONTROL_KEY, REMOTE_STATUS_KEY, type RemoteStatus } from './remote-settings.js';
 import {
   HISTORY_RETENTION_KEY, historyUrl, readHistory, readRetentionDays, retentionCutoff,
 } from './change-history.js';
@@ -97,6 +98,7 @@ void Promise.allSettled([
   initGithubTokenControls(),
   initLocalRootControls(),
   initDownloadsDirControls(),
+  initRemoteControls(),
 ]).then((results) => {
   for (const r of results) {
     if (r.status === 'rejected') console.info('[SourceMonkey] could not read a setting:', describeError(r.reason));
@@ -106,6 +108,23 @@ void Promise.allSettled([
   initStorageUsage();
   document.documentElement.classList.remove('loading');
 });
+
+// Remote control by sm-dev (docs/remote-control.md): whether it's allowed
+// and connected. The connection page has everything there is to set.
+async function initRemoteControls(): Promise<void> {
+  const status = document.getElementById('remote-status') as HTMLElement;
+  const paint = async (): Promise<void> => {
+    const [settings, session] = await Promise.all([readRemoteSettings(), chrome.storage.session.get(REMOTE_STATUS_KEY)]);
+    const [text, kind] = describeRemote(settings, session[REMOTE_STATUS_KEY] as RemoteStatus | undefined);
+    status.textContent = text;
+    status.className = `token-status ${kind}`.trim();
+  };
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if ((area === 'local' && REMOTE_CONTROL_KEY in changes) || (area === 'session' && REMOTE_STATUS_KEY in changes)) void paint();
+  });
+  document.getElementById('remote-page')!.addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL(CONNECT_PAGE) }));
+  await paint();
+}
 
 // How long the change history is kept, and deleting it now
 // (docs/change-history.md). The box saves when an edit is finished, not
